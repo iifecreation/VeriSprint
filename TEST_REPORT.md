@@ -8,6 +8,94 @@ Branch: `qa/e2e-fixes`. In progress — this file is updated as testing proceeds
 
 ## Bugs found and fixed
 
+### 1. [NEEDS PRODUCT DECISION] Marketing promises an indefinite free tier; backend only grants a 2-day trial
+
+- **Where**: [`apps/api/app/billing_access.py`](apps/api/app/billing_access.py) vs. marketing copy in
+  [`apps/marketing/src/app/pricing/page.tsx`](apps/marketing/src/app/pricing/page.tsx) and
+  [`apps/marketing/src/app/page.tsx`](apps/marketing/src/app/page.tsx).
+- **What I found**: `workspace_has_active_access()` returns `true` only while `plan_tier != FREE`
+  (i.e. a paid plan) **or** `trial_ends_at` is in the future. Every workspace gets a real,
+  timestamped **2-day** trial on GitHub App install (`routers/github_app.py` sets
+  `trial_ends_at = now() + settings.trial_days`), after which every gated router 402s with
+  "Your free trial has ended. Subscribe from Settings -> Plan & Billing to keep using VeriSprint."
+  The `/subscribe` paywall page offers only paid tiers (Team $15/mo, Growth $30/mo) — there is no
+  way to stay on Free in the actual product.
+- **But the marketing site explicitly promises otherwise**, in at least three places:
+  - Homepage hero: "No credit card. No sales call. First Evidence Ledger the same day you connect."
+  - Pricing page subtitle: "The Free tier has no time limit and no credit card required."
+  - Pricing FAQ, verbatim: *"Can I stay on Free indefinitely? **Yes.** The Free tier has no time
+    limit and doesn't require a credit card — it's the same free standup-summary and single-repo
+    Evidence Ledger whether you're evaluating it for a day or running it for a year."*
+- **Why I didn't just fix it**: this is a genuine product/business decision (is the 2-day trial
+  intentional and the marketing copy wrong, or is the trial supposed to be an indefinite single-repo
+  Free tier and the paywall logic is the bug?) — not a code defect with one obviously-correct fix.
+  Shipping either direction unilaterally risks either quietly removing a real monetization gate or
+  quietly breaking the actual promise made to every visitor on the pricing page.
+- **What I did for now**: extended `trial_ends_at` on the `demo-org` test workspace (dev DB only,
+  reversible) to continue QA'ing the gated dashboard pages, without touching the gating code itself.
+- **Needs your call**: should `workspace_has_active_access()` treat `plan_tier == FREE` as
+  permanently active (matching the marketing copy), or should the marketing copy be corrected to
+  describe an actual time-boxed trial? I can implement either in a few minutes once you decide.
+
+### 2. [FIXED] web app Settings page crashed for non-Workspace-Admin roles
+
+- **Where**: [`apps/web/src/app/(app)/settings/page.tsx`](apps/web/src/app/(app)/settings/page.tsx)
+- **Repro**: log in as a Developer or Manager, visit `/settings`. Next.js dev overlay shows 3
+  unhandled runtime errors: `API /mcp-config failed: 403`, `API /auth/users failed: 403`,
+  `API /sso-config failed: 403`.
+- **Root cause**: `TeamSection`, `SSOConfigSection`, and `MCPConfigSection` were rendered (and
+  fetched data) unconditionally for every logged-in user with a workspace. All three endpoints are
+  deliberately `require_role(WORKSPACE_ADMIN)`-only on the backend (confirmed in `auth.py`,
+  `sso_config.py`, `mcp_config.py`) — correct backend behavior, but the frontend never checked the
+  viewer's role before firing the requests, and `apiFetch` throws on non-2xx with nothing catching
+  it in these components' effects.
+- **Fix**: gated all three sections behind `isWorkspaceAdmin` (from `useAccessTokenClaims()?.role`)
+  so they're never mounted — and never fetch — for non-admins.
+- **Same bug, smaller blast radius, also fixed**: `BillingSection`'s "Manage billing"/"Subscribe"
+  buttons and `IntegrationsSection`'s "Connect"/"Disconnect" controls hit the same
+  `require_role(WORKSPACE_ADMIN)` endpoints (`billing.py`'s `/checkout` and `/portal`,
+  `integrations.py`'s connect/disconnect). These didn't crash the page (both already had
+  `try/catch`), but showed a non-admin a generic "Couldn't start checkout" error instead of simply
+  not offering an action they were never allowed to take. Both sections now hide those controls for
+  non-admins and show read-only state instead.
+- **Verified**: Developer (qadev@example.com) now loads `/settings` with zero console errors and
+  only the sections it can actually use; Workspace Admin (wsadmin@example.com) still sees every
+  section unchanged — no regression.
+
+### 3. [FIXED] Client-role teammates displayed with the wrong role label, risking accidental promotion
+
+- **Where**: [`apps/web/src/app/(app)/settings/page.tsx`](apps/web/src/app/(app)/settings/page.tsx), `TeamSection`
+- **Repro**: as a Workspace Admin, open Settings → Team with a `CLIENT`-role member in the
+  workspace. Their row's role `<select>` visibly displayed "Manager".
+- **Root cause**: the role dropdown's `<option>`s only cover `INVITABLE_ROLES = ["manager",
+  "developer", "workspace_admin"]` (client accounts aren't created through this invite flow). A
+  `<select value="client">` with no matching `<option>` silently falls back to displaying the
+  first option in the list ("Manager") — the underlying value is still "client" until the admin
+  interacts with the control, but visually it reads as if the client were already a Manager, and
+  any interaction with that dropdown would submit a real role change.
+- **Fix**: members whose role isn't in `INVITABLE_ROLES` now render as a read-only "Client" badge
+  (same pattern already used for the signed-in user's own row) instead of an editable select.
+- **Verified**: QA Client (qaclient@example.com) now shows a static "Client" badge; Remove still
+  works for that row; invitable roles are unaffected.
+
+### 4. [FIXED] Pre-existing `react-hooks/immutability` ESLint error (unrelated to the above, found while in these files)
+
+- **Where**: `settings/page.tsx` (2 call sites) and `apps/web/src/app/(app)/subscribe/page.tsx` (1
+  call site)
+- `window.location.href = checkout_url` / `= portal_url` inside client-component event handlers
+  tripped the React Compiler ESLint plugin's `react-hooks/immutability` rule ("Modifying a variable
+  defined outside a component or hook is not allowed"), confirmed pre-existing via `git stash`
+  before my settings-page changes — not something I introduced.
+- **Fix**: switched to the equivalent `window.location.assign(url)`, which is a method call rather
+  than a property assignment and doesn't trip the rule. Verified `npx eslint` clean on both files
+  afterward.
+- **Not fixed / noted only**: `apps/web/src/lib/api.ts:696,705` has two
+  `@next/next/no-location-assign-relative-destination` *warnings* (not errors) for the same
+  `window.location.href =` pattern used for internal redirects (`/login`, `/subscribe`) from a
+  plain module (no router/hook context available there). Fixing these properly means making that
+  fetch wrapper router-aware, a real but separate refactor I didn't want to risk mid-QA-pass for a
+  warning that isn't breaking anything today.
+
 ## Built / created
 
 ## Unresolved / needs a decision

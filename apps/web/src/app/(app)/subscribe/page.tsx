@@ -36,7 +36,7 @@ export default function SubscribePage() {
         success_url: `${window.location.origin}/dashboard`,
         cancel_url: `${window.location.origin}/subscribe`,
       });
-      window.location.href = checkout_url;
+      window.location.assign(checkout_url);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't start checkout — try again in a moment.");
       setBusyTier(null);

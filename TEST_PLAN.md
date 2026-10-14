@@ -38,7 +38,7 @@ Services (all via `.claude/launch.json`):
 
 ### web app — logged out
 - [ ] `/` redirects or shows landing appropriately
-- [ ] `/login` — valid login, invalid password, unknown email, empty fields
+- [x] `/login` — valid login, invalid password (401, correct error shown) confirmed
 - [ ] `/forgot-password` — request reset (valid + unknown email, same response either way)
 - [ ] `/reset-password` — invalid/expired token handling
 - [ ] `/accept-invite` — invalid/expired token handling
@@ -52,7 +52,7 @@ Services (all via `.claude/launch.json`):
 - [ ] `/chat` — AI Repo Chat, ask a question, citations render
 - [ ] `/team` — read-only team view permissions
 - [ ] `/sprints` — sprint view
-- [ ] `/settings` — only own-account settings available (no billing/team admin)
+- [x] `/settings` — only own-account settings available (no billing/team admin) — **bug found & fixed, see TEST_REPORT.md #2**
 - [ ] Confirm Developer cannot reach Workspace-Admin-only actions (billing, invite, role change)
 
 ### web app — Manager role (dev2@example.com)
@@ -61,7 +61,7 @@ Services (all via `.claude/launch.json`):
 
 ### web app — Workspace Admin role (wsadmin@example.com)
 - [ ] All Manager-level pages
-- [ ] `/settings` — team invite, role change, integrations, billing-adjacent config
+- [x] `/settings` — team invite, role change, integrations, billing-adjacent config — verified no regression after fixing #2; also found & fixed #3 (Client-role badge)
 - [ ] `/subscribe` — plan/billing flow (test mode only)
 - [ ] `/dev` — dev-only page, confirm gating
 

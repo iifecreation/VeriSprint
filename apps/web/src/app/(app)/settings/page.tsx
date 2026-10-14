@@ -52,6 +52,9 @@ export default function SettingsPage() {
     setTimeout(() => setSaved(false), 2000);
   }
 
+  const role = useAccessTokenClaims()?.role;
+  const isWorkspaceAdmin = role === "workspace_admin";
+
   if (!workspaceId) return <div className="mx-auto max-w-lg px-6 py-16 text-sm text-[var(--text-dim)]">Sign in to a workspace to manage settings.</div>;
   if (!settings) return <div className="mx-auto max-w-lg px-6 py-16 text-sm text-[var(--text-dim)]">Loading…</div>;
 
@@ -92,19 +95,23 @@ export default function SettingsPage() {
         </div>
       </Card>
 
-      <BillingSection />
-      <TeamSection />
+      <BillingSection isWorkspaceAdmin={isWorkspaceAdmin} />
       <SegmentationSection />
-      <IntegrationsSection workspaceId={workspaceId} />
-      <SSOConfigSection />
-      <MCPConfigSection />
+      <IntegrationsSection workspaceId={workspaceId} isWorkspaceAdmin={isWorkspaceAdmin} />
+      {/* Team management, SSO/SCIM, and MCP tokens are Workspace-Admin-only
+          on the backend (require_role(WORKSPACE_ADMIN) in auth.py,
+          sso_config.py, mcp_config.py) — gated here too so a Manager or
+          Developer never fires a request that's guaranteed to 403. */}
+      {isWorkspaceAdmin && <TeamSection />}
+      {isWorkspaceAdmin && <SSOConfigSection />}
+      {isWorkspaceAdmin && <MCPConfigSection />}
     </div>
   );
 }
 
 const TIER_LABEL: Record<string, string> = { free: "Free", team: "Team", growth: "Growth", agency: "Agency", enterprise: "Enterprise" };
 
-function BillingSection() {
+function BillingSection({ isWorkspaceAdmin }: { isWorkspaceAdmin: boolean }) {
   const [sub, setSub] = useState<Subscription | null>(null);
   const [plans, setPlans] = useState<PricingPlan[]>([]);
   const [provider, setProvider] = useState<"stripe" | "paystack">("stripe");
@@ -127,7 +134,7 @@ function BillingSection() {
         success_url: `${window.location.origin}/settings`,
         cancel_url: `${window.location.origin}/settings`,
       });
-      window.location.href = checkout_url;
+      window.location.assign(checkout_url);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't start checkout — try again in a moment.");
     } finally {
@@ -139,7 +146,7 @@ function BillingSection() {
     setError(null);
     try {
       const { portal_url } = await api.createBillingPortal(`${window.location.origin}/settings`);
-      window.location.href = portal_url;
+      window.location.assign(portal_url);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't open the billing portal.");
     }
@@ -158,52 +165,60 @@ function BillingSection() {
             {sub.mrr > 0 && <> · ${sub.mrr.toLocaleString()}/mo</>}
           </p>
         </div>
-        {sub.plan_tier !== "free" && sub.payment_provider === "stripe" && (
+        {isWorkspaceAdmin && sub.plan_tier !== "free" && sub.payment_provider === "stripe" && (
           <SecondaryButton onClick={openPortal}>Manage billing</SecondaryButton>
         )}
       </div>
 
-      <div>
-        <p className="text-xs font-semibold text-[var(--text-dim)]">Pay with</p>
-        <div className="mt-1.5 flex gap-2">
-          <button
-            onClick={() => setProvider("stripe")}
-            className={`rounded-lg border px-3 py-1.5 text-xs font-medium ${provider === "stripe" ? "border-brand bg-brand/10 text-brand" : "border-[var(--line-strong)] text-[var(--text-dim)]"}`}
-          >
-            Card (Stripe)
-          </button>
-          <button
-            onClick={() => setProvider("paystack")}
-            className={`rounded-lg border px-3 py-1.5 text-xs font-medium ${provider === "paystack" ? "border-brand bg-brand/10 text-brand" : "border-[var(--line-strong)] text-[var(--text-dim)]"}`}
-          >
-            Paystack
-          </button>
-        </div>
-        <p className="mt-1 text-xs text-[var(--text-dim)]">Paystack is for workspaces billed in a country Stripe doesn&apos;t support payouts to.</p>
-      </div>
-
-      {plans.length > 0 && (
-        <div className="grid gap-3 sm:grid-cols-3">
-          {plans.map((p) => (
-            <div key={p.tier} className={`rounded-xl border p-4 ${sub.plan_tier === p.tier ? "border-brand bg-brand/5" : "border-[var(--line)]"}`}>
-              <p className="font-semibold text-[var(--foreground)]">{p.name}</p>
-              <p className="mt-1 text-2xl font-bold text-[var(--foreground)]">
-                ${p.price_usd}
-                <span className="text-xs font-normal text-[var(--text-dim)]">/{p.billing_interval}</span>
-              </p>
-              {sub.plan_tier === p.tier ? (
-                <Badge tone="brand">Current plan</Badge>
-              ) : (
-                <SecondaryButton className="mt-3 w-full" onClick={() => subscribe(p.tier)} disabled={busyTier === p.tier}>
-                  {busyTier === p.tier ? "Redirecting…" : "Subscribe"}
-                </SecondaryButton>
-              )}
+      {/* Checkout and the billing portal are require_role(WORKSPACE_ADMIN)
+          on the backend (billing.py) — for every other role this section is
+          read-only: current plan only, no pay-with selector or Subscribe
+          buttons that would otherwise 403. */}
+      {isWorkspaceAdmin && (
+        <>
+          <div>
+            <p className="text-xs font-semibold text-[var(--text-dim)]">Pay with</p>
+            <div className="mt-1.5 flex gap-2">
+              <button
+                onClick={() => setProvider("stripe")}
+                className={`rounded-lg border px-3 py-1.5 text-xs font-medium ${provider === "stripe" ? "border-brand bg-brand/10 text-brand" : "border-[var(--line-strong)] text-[var(--text-dim)]"}`}
+              >
+                Card (Stripe)
+              </button>
+              <button
+                onClick={() => setProvider("paystack")}
+                className={`rounded-lg border px-3 py-1.5 text-xs font-medium ${provider === "paystack" ? "border-brand bg-brand/10 text-brand" : "border-[var(--line-strong)] text-[var(--text-dim)]"}`}
+              >
+                Paystack
+              </button>
             </div>
-          ))}
-        </div>
+            <p className="mt-1 text-xs text-[var(--text-dim)]">Paystack is for workspaces billed in a country Stripe doesn&apos;t support payouts to.</p>
+          </div>
+
+          {plans.length > 0 && (
+            <div className="grid gap-3 sm:grid-cols-3">
+              {plans.map((p) => (
+                <div key={p.tier} className={`rounded-xl border p-4 ${sub.plan_tier === p.tier ? "border-brand bg-brand/5" : "border-[var(--line)]"}`}>
+                  <p className="font-semibold text-[var(--foreground)]">{p.name}</p>
+                  <p className="mt-1 text-2xl font-bold text-[var(--foreground)]">
+                    ${p.price_usd}
+                    <span className="text-xs font-normal text-[var(--text-dim)]">/{p.billing_interval}</span>
+                  </p>
+                  {sub.plan_tier === p.tier ? (
+                    <Badge tone="brand">Current plan</Badge>
+                  ) : (
+                    <SecondaryButton className="mt-3 w-full" onClick={() => subscribe(p.tier)} disabled={busyTier === p.tier}>
+                      {busyTier === p.tier ? "Redirecting…" : "Subscribe"}
+                    </SecondaryButton>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+          {plans.length === 0 && <p className="text-xs text-[var(--text-dim)]">No self-serve plans configured yet.</p>}
+          {error && <p className="rounded-lg bg-rose-500/15 p-3 text-xs text-rose-400">{error}</p>}
+        </>
       )}
-      {plans.length === 0 && <p className="text-xs text-[var(--text-dim)]">No self-serve plans configured yet.</p>}
-      {error && <p className="rounded-lg bg-rose-500/15 p-3 text-xs text-rose-400">{error}</p>}
     </Card>
   );
 }
@@ -311,7 +326,7 @@ function TeamSection() {
               <div className="flex shrink-0 items-center gap-2">
                 {isSelf ? (
                   <Badge tone="brand">{ROLE_LABEL[m.role] ?? m.role} (you)</Badge>
-                ) : (
+                ) : (INVITABLE_ROLES as readonly string[]).includes(m.role) ? (
                   <>
                     <select
                       className="rounded-full border border-[var(--line-strong)] bg-[var(--surface)] px-3 py-1 text-xs font-medium text-[var(--text-muted)]"
@@ -322,6 +337,18 @@ function TeamSection() {
                         <option key={r} value={r}>{ROLE_LABEL[r]}</option>
                       ))}
                     </select>
+                    <SecondaryButton className="px-3 py-1 text-xs" onClick={() => handleRemove(m.id)}>Remove</SecondaryButton>
+                  </>
+                ) : (
+                  // m.role is outside INVITABLE_ROLES (e.g. "client") — not
+                  // a role this dropdown can set, so render it as a
+                  // read-only badge instead of a <select> whose value
+                  // wouldn't match any <option> (browsers silently fall
+                  // back to displaying the first option, which previously
+                  // showed every Client teammate mislabeled as "Manager"
+                  // and risked silently promoting them on next interaction).
+                  <>
+                    <Badge tone="default">{ROLE_LABEL[m.role] ?? m.role}</Badge>
                     <SecondaryButton className="px-3 py-1 text-xs" onClick={() => handleRemove(m.id)}>Remove</SecondaryButton>
                   </>
                 )}
@@ -467,7 +494,7 @@ function SegmentationSection() {
   );
 }
 
-function IntegrationsSection({ workspaceId }: { workspaceId: string }) {
+function IntegrationsSection({ workspaceId, isWorkspaceAdmin }: { workspaceId: string; isWorkspaceAdmin: boolean }) {
   const [integrations, setIntegrations] = useState<Integration[]>([]);
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [provider, setProvider] = useState<(typeof KNOWN_PROVIDERS)[number]>("linear");
@@ -516,25 +543,31 @@ function IntegrationsSection({ workspaceId }: { workspaceId: string }) {
         <p className="text-sm text-[var(--text-dim)]">Loading…</p>
       ) : (
         <>
-          <div className="flex flex-wrap items-end gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-[var(--text-dim)]">Provider</label>
-              <select
-                className="mt-1.5 rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--foreground)]"
-                value={provider}
-                onChange={(e) => setProvider(e.target.value as (typeof KNOWN_PROVIDERS)[number])}
-              >
-                {KNOWN_PROVIDERS.map((p) => (
-                  <option key={p} value={p}>{p}</option>
-                ))}
-              </select>
+          {/* Connect/disconnect are require_role(WORKSPACE_ADMIN) on the
+              backend (integrations.py) — the list itself isn't, so every
+              role can see what's connected, but only a Workspace Admin gets
+              the controls that would otherwise 403. */}
+          {isWorkspaceAdmin && (
+            <div className="flex flex-wrap items-end gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-[var(--text-dim)]">Provider</label>
+                <select
+                  className="mt-1.5 rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--foreground)]"
+                  value={provider}
+                  onChange={(e) => setProvider(e.target.value as (typeof KNOWN_PROVIDERS)[number])}
+                >
+                  {KNOWN_PROVIDERS.map((p) => (
+                    <option key={p} value={p}>{p}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[var(--text-dim)]">API key (optional)</label>
+                <Input className="mt-1.5" value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder="••••••" />
+              </div>
+              <PrimaryButton onClick={handleConnect}>Connect</PrimaryButton>
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-[var(--text-dim)]">API key (optional)</label>
-              <Input className="mt-1.5" value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder="••••••" />
-            </div>
-            <PrimaryButton onClick={handleConnect}>Connect</PrimaryButton>
-          </div>
+          )}
 
           <div className="space-y-2">
             {integrations.length === 0 && <p className="text-sm text-[var(--text-dim)]">No integrations connected yet.</p>}
@@ -544,7 +577,7 @@ function IntegrationsSection({ workspaceId }: { workspaceId: string }) {
                   <span className="font-medium text-[var(--text-muted)]">{i.provider}</span>
                   <Badge tone={i.status === "connected" ? "success" : "default"}>{i.status}</Badge>
                 </div>
-                {i.status === "connected" && (
+                {isWorkspaceAdmin && i.status === "connected" && (
                   <SecondaryButton className="px-3 py-1 text-xs" onClick={() => handleDisconnect(i.id)}>Disconnect</SecondaryButton>
                 )}
               </div>
