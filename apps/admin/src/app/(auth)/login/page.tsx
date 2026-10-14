@@ -79,6 +79,7 @@ export default function AdminLoginPage() {
           <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
           <span>Zero-Trust Endpoint</span>
         </span>
+        {process.env.NODE_ENV !== "production" && (
         <button
           type="button"
           onClick={fillDevCredentials}
@@ -88,6 +89,7 @@ export default function AdminLoginPage() {
           <Sparkles className="h-3 w-3" />
           <span>Dev Autofill</span>
         </button>
+        )}
       </div>
 
       {/* Login Form */}

@@ -78,7 +78,32 @@ Branch: `qa/e2e-fixes`. In progress — this file is updated as testing proceeds
 - **Verified**: QA Client (qaclient@example.com) now shows a static "Client" badge; Remove still
   works for that row; invitable roles are unaffected.
 
-### 4. [FIXED] Pre-existing `react-hooks/immutability` ESLint error (unrelated to the above, found while in these files)
+### 4. [FIXED, SECURITY] Admin console shipped a hardcoded super-admin password in every build, including production
+
+- **Where**: [`apps/admin/src/app/(auth)/login/page.tsx`](apps/admin/src/app/(auth)/login/page.tsx)
+- **Found while**: testing the admin login page (Phase 2). Clicked the "Dev Autofill" button next to
+  the "Zero-Trust Endpoint" indicator — it filled in `superadmin@verisprint.dev` /
+  `OperatorPass123!`.
+- **The real issue**: `fillDevCredentials()` and the button that calls it had **no environment
+  gate at all** — not `process.env.NODE_ENV`, not a feature flag, nothing. It rendered
+  unconditionally in every build this app produces, including a real `next build` for production.
+  That means the Operator Console's production bundle would ship a visible, clickable "autofill"
+  button on the super-admin login screen that types in a real-looking admin email and password —
+  readable by anyone with the deployed URL, no login required to see it.
+- **Fix**: wrapped the button in `process.env.NODE_ENV !== "production" && (...)`. Next.js
+  statically replaces `NODE_ENV` at build time, so the dead branch (and the button) is eliminated
+  by the production minifier, not just hidden by CSS.
+- **Verified**: ran a real `next build` (`apps/admin`) and grepped the output —
+  `OperatorPass123` does not appear anywhere under `.next/static` (the actual client bundle served
+  to browsers); it only remains in `.next/dev/*` (dev-mode artifacts, expected) and one
+  server-side sourcemap (not publicly served by default). Confirmed the button still appears
+  normally in `next dev` (no dev-UX regression) via a live browser check.
+- **One more thing worth your attention, not fixed by me**: I don't know whether
+  `OperatorPass123!` / `superadmin@verisprint.dev` is a password ops actually still uses on any
+  real environment. If it's ever been used outside this local dev DB, it should be rotated — I
+  can't verify that from here, only that the client-side exposure of it is now closed.
+
+### 5. [FIXED] Pre-existing `react-hooks/immutability` ESLint error (unrelated to the above, found while in these files)
 
 - **Where**: `settings/page.tsx` (2 call sites) and `apps/web/src/app/(app)/subscribe/page.tsx` (1
   call site)
@@ -95,6 +120,33 @@ Branch: `qa/e2e-fixes`. In progress — this file is updated as testing proceeds
   plain module (no router/hook context available there). Fixing these properly means making that
   fetch wrapper router-aware, a real but separate refactor I didn't want to risk mid-QA-pass for a
   warning that isn't breaking anything today.
+
+### 6. [VERIFIED, no fix needed] GitHub App webhook receiver — signature validation and job isolation
+
+- **Where**: [`apps/api/app/routers/github_app.py`](apps/api/app/routers/github_app.py), `POST /github/webhook`
+- Acted as an external org (GitHub) sending webhook events, computing real `X-Hub-Signature-256`
+  HMAC-SHA256 signatures against the configured `GITHUB_WEBHOOK_SECRET`:
+  - Valid signature, well-formed `push` payload → `200 {"ok": true}`, job enqueued. ✅
+  - Wrong signature → `401 {"detail": "Invalid webhook signature"}`. ✅
+  - Missing `X-Hub-Signature-256` header entirely → `401 {"detail": "Missing X-Hub-Signature-256"}`. ✅
+  - Malformed `push` payload (missing `repository`/`installation`/`commits`) with a *valid*
+    signature → still `200` (the handler only inspects `X-GitHub-Event` before enqueueing; real
+    validation happens async in the worker). The `ingest_push` job then fails with an unhandled
+    `KeyError: 'repository'`, caught by the `capture_worker_errors` wrapper (doesn't crash the
+    worker process, and would raise a real `ErrorEvent` for the admin's `/errors` panel to a
+    production Sentry/error-tracking integration) — but there's no early, cheap shape validation
+    before the first DB/network call. **Not fixing**: the only way to reach this path is already
+    gated behind a valid HMAC signature using a secret only GitHub (or someone who already has the
+    webhook secret) would have — the trust boundary that matters is already enforced. A friendlier
+    400 instead of a failed-then-retried job would be a nice-to-have, not a security or correctness
+    bug.
+  - A **realistic** valid push (real signature, real shape) enqueues correctly but then fails
+    downstream at `fetch_commit_details` with a real GitHub API `404` — expected, since this
+    workspace's `github_installation_id` isn't a real GitHub App installation in this environment.
+    This is an environment limitation (no real third-party credentials, as instructed), not a bug:
+    the webhook layer itself — the actual "external org integration" surface — behaves correctly.
+- I started the `arq` worker (`apps/api`: `arq app.queue.worker.WorkerSettings`) manually for this
+  test since it isn't part of `.claude/launch.json`'s four services; stopped it again afterward.
 
 ## Built / created
 
