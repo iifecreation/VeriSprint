@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   Clock,
   Building,
+  PlayCircle,
   RefreshCw,
   ExternalLink,
 } from "lucide-react";
@@ -32,7 +33,8 @@ export default function ContactMessagesPage() {
   }
 
   useEffect(() => {
-    load();
+    queueMicrotask(() => load());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [includeResolved]);
 
   async function resolveMessage(id: string) {
@@ -51,13 +53,14 @@ export default function ContactMessagesPage() {
 
   const openCount = messages.filter((m) => !m.resolved_at).length;
   const enterpriseCount = messages.filter((m) => m.reason === "enterprise" && !m.resolved_at).length;
+  const demoRequestCount = messages.filter((m) => m.reason === "demo_request" && !m.resolved_at).length;
   const resolvedCount = messages.filter((m) => m.resolved_at !== null).length;
 
   return (
     <div className="space-y-8">
       <AdminPageHeader
         title="Inbound Inquiries"
-        description="Submissions from the public marketing site contact form across enterprise, security, bug reports, and sales."
+        description="Submissions from the public marketing site contact form across demo requests, enterprise, security, bug reports, and sales."
         actions={
           <div className="flex items-center gap-3">
             <button
@@ -85,9 +88,10 @@ export default function ContactMessagesPage() {
       {error && <ServerConnectionAlert error={error} onRetry={load} />}
 
       {/* KPI Stats */}
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-5">
         <StatCard label="Total In Scope" value={loading ? "…" : messages.length} icon={<Mail className="h-4 w-4" />} />
         <StatCard label="Unread / Pending" value={loading ? "…" : openCount} accent={openCount > 0} icon={<Clock className="h-4 w-4" />} />
+        <StatCard label="Demo Requests" value={loading ? "…" : demoRequestCount} accent={demoRequestCount > 0} icon={<PlayCircle className="h-4 w-4" />} />
         <StatCard label="Enterprise Leads" value={loading ? "…" : enterpriseCount} accent={enterpriseCount > 0} icon={<Building className="h-4 w-4" />} />
         <StatCard label="Resolved Tickets" value={loading ? "…" : resolvedCount} icon={<CheckCircle2 className="h-4 w-4" />} />
       </div>
@@ -104,6 +108,7 @@ export default function ContactMessagesPage() {
             className="text-xs"
           >
             <option value="all">All Inquiry Categories</option>
+            <option value="demo_request">Demo Requests</option>
             <option value="enterprise">Enterprise Sales</option>
             <option value="security">Security & Compliance</option>
             <option value="bug_report">Bug Reports</option>

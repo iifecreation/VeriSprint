@@ -182,7 +182,7 @@ export default function CommunicationReportingPage() {
               </p>
 
               <div className="mt-4 rounded-xl border border-[var(--line)] bg-[var(--background)] p-4 font-mono text-xs text-[var(--foreground)]/80 overflow-x-auto">
-                <p className="text-[var(--text-dim)] mb-1">// ~/.cursor/mcp.json</p>
+                <p className="text-[var(--text-dim)] mb-1">{"// ~/.cursor/mcp.json"}</p>
                 <pre>
 {`{
   "mcpServers": {

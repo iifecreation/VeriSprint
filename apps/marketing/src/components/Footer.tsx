@@ -7,6 +7,7 @@ const COLUMNS: { title: string; links: { href: string; label: string }[] }[] = [
     links: [
       { href: "/platform", label: "Platform" },
       { href: "/features", label: "Features" },
+      { href: "/demo", label: "Demo" },
       { href: "/how-it-works", label: "How it works" },
       { href: "/pricing", label: "Pricing" },
       { href: "/security", label: "Security & Trust" },
@@ -53,7 +54,7 @@ export function Footer() {
           </div>
           {COLUMNS.map((col) => (
             <div key={col.title}>
-              <h3 className="text-xs font-semibold uppercase tracking-wider font-monor text-[var(--text-dim)]">{col.title}</h3>
+              <h3 className="text-xs font-semibold uppercase tracking-wider font-mono text-[var(--text-dim)]">{col.title}</h3>
               <ul className="mt-4 space-y-3 text-sm">
                 {col.links.map((link) => (
                   <li key={link.href}>

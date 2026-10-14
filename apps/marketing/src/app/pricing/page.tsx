@@ -138,7 +138,7 @@ export default async function PricingPage() {
                   {tier.highlighted && (
                     <>
                       <BorderBeam size={250} duration={12} delay={9} />
-                      <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 px-3 py-1 bg-[var(--accent-neon)] text-[#04201f] text-xs font-bold uppercase tracking-wider font-monor rounded-full shadow-sm whitespace-nowrap z-10">
+                      <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 px-3 py-1 bg-[var(--accent-neon)] text-[#04201f] text-xs font-bold uppercase tracking-wider font-mono rounded-full shadow-sm whitespace-nowrap z-10">
                         Most Popular
                       </div>
                     </>

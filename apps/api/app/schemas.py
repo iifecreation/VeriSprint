@@ -849,7 +849,7 @@ class WorkspaceSSOConfigUpsert(BaseModel):
     enabled: bool = True
 
 
-CONTACT_REASONS = {"enterprise", "security", "bug_report", "other"}
+CONTACT_REASONS = {"demo_request", "enterprise", "security", "bug_report", "other"}
 
 
 class ContactMessageCreate(BaseModel):

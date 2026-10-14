@@ -112,24 +112,28 @@ const FEATURES = [
     title: "Confidence Score",
     body: "A transparent 0–100 score per ticket, computed from that ticket's own Evidence Ledger — with the evidence always one click away, never a black-box number.",
     mock: { label: "ENG-409", value: "78 / 100", note: "tests added, 1 branch uncovered" },
+    href: undefined,
   },
   {
     icon: Radar,
     title: "Claimed vs. Shipped",
     body: "Flags mismatches as questions, never accusations — 'ENG-123 is marked Done — I don't see tests added yet, did those land under a different commit?'",
     mock: { label: "ENG-123", value: "Flagged", note: "tests missing — different commit?" },
+    href: "/features/claimed-vs-shipped",
   },
   {
     icon: MessagesSquare,
     title: "AI Repo Chat",
     body: "Ask your codebase a plain question — 'did we ship the checkout redesign this week?' — and get an answer grounded in real commits, with citations back to the exact diffs.",
     mock: { label: "Query", value: "6 commits", note: "PR #412 merged Thu · 2 citations" },
+    href: undefined,
   },
   {
     icon: TrendingUp,
     title: "Confidence-Weighted Burndown",
     body: "A sprint burndown built from real Confidence Score history instead of self-reported percentages — a materially more honest read on whether a sprint is actually on track.",
     mock: { label: "Sprint 12", value: "68% complete", note: "confidence-weighted, not self-reported" },
+    href: undefined,
   },
 ];
 
@@ -230,11 +234,11 @@ export default function HomePage() {
               <div className="w-64 bg-[var(--background)]/50 border-r border-[var(--line)] p-4 hidden md:block text-xs text-[var(--text-muted)]">
                 <div className="uppercase tracking-wider text-[var(--text-dim)] mb-4 font-semibold">Explorer</div>
                 <div className="space-y-2">
-                  <div className="text-[var(--foreground)] flex items-center gap-2"><span>📂</span> src</div>
+                  <div className="text-[var(--foreground)] flex items-center gap-2"><span aria-hidden="true">📂</span> src</div>
                   <div className="pl-5 border-l border-[var(--line)] space-y-2 mt-2 ml-2">
-                    <div className="text-[var(--accent-neon)] flex items-center gap-2"><span>📄</span> api_handler.go</div>
-                    <div className="flex items-center gap-2"><span>📄</span> models.rs</div>
-                    <div className="flex items-center gap-2"><span>📄</span> auth_test.go</div>
+                    <div className="text-[var(--accent-neon)] flex items-center gap-2"><span aria-hidden="true">📄</span> api_handler.go</div>
+                    <div className="flex items-center gap-2"><span aria-hidden="true">📄</span> models.rs</div>
+                    <div className="flex items-center gap-2"><span aria-hidden="true">📄</span> auth_test.go</div>
                   </div>
                 </div>
               </div>
@@ -282,7 +286,7 @@ export default function HomePage() {
           done" breaks down, each mapped to a real feature that closes it. */}
       <Section variant="default" className="border-b border-[var(--line)] bg-[var(--surface)]">
         <Reveal className="mx-auto max-w-3xl text-center mb-14">
-          <p className="text-sm font-semibold uppercase tracking-wider font-mono text-brand mb-3">Where "basically done" breaks down</p>
+          <p className="text-sm font-semibold uppercase tracking-wider font-mono text-brand mb-3">Where &ldquo;basically done&rdquo; breaks down</p>
           <h2 className="text-4xl font-bold tracking-tight text-[var(--foreground)] sm:text-5xl">
             Every status update is a claim. <span className="text-brand">Someone still has to check it.</span>
           </h2>
@@ -333,7 +337,7 @@ export default function HomePage() {
               <Card className={i === 0 ? "bg-[var(--background)] md:row-span-2 flex h-full flex-col justify-between border-[var(--line)]" : "h-full bg-[var(--surface)] border-[var(--line)]"}>
                 <div>
                   <h3 className="text-4xl font-bold mb-2 text-[var(--foreground)]">{step.metric}</h3>
-                  <p className="text-xs font-bold uppercase tracking-wider font-monor text-brand mb-10">{step.metricLabel}</p>
+                  <p className="text-xs font-bold uppercase tracking-wider font-mono text-brand mb-10">{step.metricLabel}</p>
                 </div>
                 <div>
                   <h4 className="text-xl font-bold text-[var(--foreground)]">{step.title}</h4>
@@ -364,6 +368,11 @@ export default function HomePage() {
                     </div>
                     <h3 className="text-2xl font-bold text-[var(--foreground)] mb-3">{f.title}</h3>
                     <p className="text-[var(--text-muted)] leading-relaxed">{f.body}</p>
+                    {f.href && (
+                      <Link href={f.href} className="mt-3 inline-block text-sm font-semibold text-brand hover:underline">
+                        Learn more →
+                      </Link>
+                    )}
                   </div>
                   <div className="mt-8 flex-1 p-6 relative overflow-hidden flex items-end justify-center min-h-[220px]">
                     <div className="w-[110%] bg-[var(--surface)] rounded-t-2xl shadow-xl border border-[var(--line)] relative translate-y-4 p-6 grid gap-3 font-mono text-xs transition-transform hover:-translate-y-2 z-20">

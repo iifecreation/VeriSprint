@@ -902,7 +902,7 @@ class ContactMessage(Base):
     id: Mapped[uuid.UUID] = _uuid_pk()
     name: Mapped[str] = mapped_column(String(255))
     email: Mapped[str] = mapped_column(String(255), index=True)
-    reason: Mapped[str] = mapped_column(String(64))  # enterprise | security | bug_report | other
+    reason: Mapped[str] = mapped_column(String(64))  # demo_request | enterprise | security | bug_report | other
     message: Mapped[str] = mapped_column(Text)
     resolved_at: Mapped[datetime | None] = mapped_column(nullable=True)
     resolved_by_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True)

@@ -20,30 +20,35 @@ const SPOTLIGHT = [
     tag: "The foundation everything else is built on",
     body: "Every commit and pull request is analyzed for tests added or missing, TODOs, dead code, call-graph context, and AI-vs-human authorship — each finding stored as a structured, timestamped Evidence Item tied to a file and a ticket key. Nothing here is a rolled-up summary you have to trust; every item is inspectable on its own.",
     mock: { label: "Evidence Item", lines: ["kind: test_added", "file: api_handler.go:88-104", "ticket: ENG-409", "confidence_contribution: +14"] },
+    href: undefined,
   },
   {
     title: "Confidence Score",
     tag: "A number you can actually interrogate",
     body: "Every ticket gets a 0–100 score computed from its own Evidence Ledger, with a plain-English rationale sitting right next to it — 'Tests added for the new endpoint, but the error-handling branch has no coverage yet.' Click the score, see the evidence. There's no version of this feature where the number exists without the explanation.",
     mock: { label: "Confidence Score", lines: ["ticket: ENG-409", "score: 78 / 100", "rationale: tests added,", "  1 branch uncovered"] },
+    href: undefined,
   },
   {
     title: "Claimed vs. Shipped",
     tag: "Mismatches, framed as questions",
     body: "When a ticket is marked Done but its Evidence Ledger doesn't back that up, VeriSprint doesn't silently downgrade the score or send an accusation — it raises a specific, answerable question in the standup: 'ENG-123 is Done — I don't see the tests landing, did those go in under a different commit?' Two-way transparency by default: developers see the exact same flag a PM sees.",
     mock: { label: "Reconciliation Flag", lines: ["type: claimed_not_shipped", "ticket: ENG-123", "question: tests missing —", "  different commit?"] },
+    href: "/features/claimed-vs-shipped",
   },
   {
     title: "AI Repo Chat",
     tag: "Ask your codebase a question",
     body: "Type a plain question — in Slack or the dashboard — like 'did we finish the checkout redesign this week?' and get an answer grounded in real commits and PRs, with citations back to the exact diffs. This turns VeriSprint from a dashboard you have to remember to check into an assistant you ask.",
     mock: { label: "Repo Chat", lines: ['Q: "did we ship checkout', '     redesign this week?"', "A: Yes — 6 commits, PR #412", "   merged Thu. [2 citations]"] },
+    href: undefined,
   },
   {
     title: "Client Proof-of-Work Portal",
     tag: "For agencies and freelancers",
     body: "A branded, read-only, revocable link clients can check any time to see verified proof of what was delivered against what was billed — no codebase access, no shared login. This is the one feature in the category built for an audience outside engineering entirely: the people paying the invoice.",
     mock: { label: "Client Portal", lines: ["client: Acme Co", "period: Aug 1 – Aug 14", "delivered: 3 features,", "  2 bug fixes, verified"] },
+    href: undefined,
   },
 ] as const;
 
@@ -70,7 +75,12 @@ export default function FeaturesPage() {
           given the heading + paragraph + proof treatment instead of a
           one-line card. */}
       <Section variant="default">
-        <div className="mx-auto max-w-5xl space-y-16">
+        <div className="mx-auto max-w-5xl">
+          <Reveal className="mb-16 text-center">
+            <p className="text-sm font-semibold uppercase tracking-wider font-mono text-brand mb-3">Look under the hood</p>
+            <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">Five features that make VeriSprint&apos;s own case</h2>
+          </Reveal>
+          <div className="space-y-16">
           {SPOTLIGHT.map((f, i) => (
             <Reveal key={f.title} delay={0.05 * i}>
               <div className={`flex flex-col gap-10 lg:flex-row lg:items-center ${i % 2 === 1 ? "lg:flex-row-reverse" : ""}`}>
@@ -78,6 +88,14 @@ export default function FeaturesPage() {
                   <p className="text-xs font-bold uppercase tracking-wider font-mono text-brand mb-3">{f.tag}</p>
                   <h3 className="text-3xl font-bold text-[var(--foreground)] tracking-tight">{f.title}</h3>
                   <p className="mt-4 text-base leading-relaxed text-[var(--text-muted)]">{f.body}</p>
+                  {f.href && (
+                    <Link
+                      href={f.href}
+                      className="mt-4 inline-flex items-center gap-1.5 text-xs font-mono font-bold uppercase tracking-wider text-brand hover:underline"
+                    >
+                      Read the full breakdown →
+                    </Link>
+                  )}
                 </div>
                 <div className="flex-1 w-full">
                   <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] shadow-md overflow-hidden font-mono">
@@ -99,6 +117,7 @@ export default function FeaturesPage() {
               </div>
             </Reveal>
           ))}
+          </div>
         </div>
       </Section>
 

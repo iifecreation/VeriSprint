@@ -39,10 +39,14 @@ export function ConstellationHero() {
         className="absolute inset-x-0 top-0 h-[280px] w-full opacity-80 sm:h-[340px]"
       >
         <defs>
+          {/* Light-theme tuning: fades through a pale teal tint into
+              transparent white rather than through the old dark surface/
+              background colors — those read as a visible dark smudge on a
+              white canvas instead of a glow. */}
           <radialGradient id="horizon-glow" cx="50%" cy="0%" r="75%">
-            <stop offset="0%" stopColor="#4fb8c4" stopOpacity="0.35" />
-            <stop offset="45%" stopColor="#16302f" stopOpacity="0.25" />
-            <stop offset="100%" stopColor="#0c1615" stopOpacity="0" />
+            <stop offset="0%" stopColor="#4fb8c4" stopOpacity="0.28" />
+            <stop offset="45%" stopColor="#bfe8ec" stopOpacity="0.3" />
+            <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
           </radialGradient>
           <linearGradient id="fade-mask-grad" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="white" stopOpacity="1" />
@@ -55,7 +59,7 @@ export function ConstellationHero() {
 
         <rect x="0" y="0" width="1200" height="220" fill="url(#horizon-glow)" />
 
-        <g mask="url(#fade-mask)" stroke="#4fb8c4" strokeOpacity="0.22" strokeWidth="1">
+        <g mask="url(#fade-mask)" stroke="#4fb8c4" strokeOpacity="0.3" strokeWidth="1">
           {EDGES.map(([a, b], i) => (
             <line key={i} x1={NODES[a].x} y1={NODES[a].y} x2={NODES[b].x} y2={NODES[b].y} />
           ))}
@@ -63,7 +67,7 @@ export function ConstellationHero() {
 
         <g mask="url(#fade-mask)">
           {NODES.map((n, i) => (
-            <circle key={i} cx={n.x} cy={n.y} r={n.r} fill="#74c9d3" className="animate-node-pulse" style={{ animationDelay: `${n.delay}s` }} />
+            <circle key={i} cx={n.x} cy={n.y} r={n.r} fill="#2b8f9b" className="animate-node-pulse" style={{ animationDelay: `${n.delay}s` }} />
           ))}
         </g>
       </svg>
