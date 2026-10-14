@@ -148,6 +148,30 @@ Branch: `qa/e2e-fixes`. In progress — this file is updated as testing proceeds
 - I started the `arq` worker (`apps/api`: `arq app.queue.worker.WorkerSettings`) manually for this
   test since it isn't part of `.claude/launch.json`'s four services; stopped it again afterward.
 
+### 7. [INVESTIGATED, not a product bug] Repo Chat and other LLM features appeared to fail with a 404
+
+- **Symptom**: asking a question on `/chat` (web app) returned "Couldn't reach the API — check
+  ANTHROPIC_API_KEY is configured server-side," and the API logs showed
+  `anthropic.NotFoundError: 404 page not found` from inside `_complete_text` in
+  `app/integrations/llm_client.py`.
+- **Root cause, confirmed**: my own sandboxed shell (the one this QA session runs in) has an
+  `ANTHROPIC_BASE_URL` environment variable set for Claude Code's own internal use. Since that var
+  already exists in the shell environment *before* the API server process starts, Python's
+  `load_dotenv()` doesn't override it with `.env`'s intentionally-empty `ANTHROPIC_BASE_URL=`, so
+  the server picked up my sandbox's internal endpoint instead of talking to the real Anthropic API
+  — and that endpoint 404s on `/v1/messages` for this kind of request.
+- **Not a VeriSprint bug**: a real developer's machine won't have this variable set. Verified by
+  starting the API server with `ANTHROPIC_BASE_URL` explicitly unset and calling `/chat` directly:
+  real `200`, a real Claude-generated answer, and — notably — the model correctly refused to
+  fabricate an answer for this repo's empty evidence set ("I don't have any evidence to work from
+  ... Answering from general assumptions would mean inventing activity, which I won't do."),
+  which is exactly the project's stated anti-fabrication design.
+- **Why this matters for the rest of this report**: any earlier step in this QA pass that touched
+  an LLM-backed feature (standup generation, confidence scoring, etc.) was running against the same
+  polluted environment and may have silently no-op'd rather than exercising the real code path. I
+  restarted the API server with a clean environment for the remainder of this pass and will re-check
+  LLM-dependent flows under it.
+
 ## Built / created
 
 ## Unresolved / needs a decision
