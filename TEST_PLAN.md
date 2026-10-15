@@ -70,7 +70,7 @@ Services (all via `.claude/launch.json`):
 - [x] MCP server (`/mcp/mcp`) — the literal "external org queries data via API key" surface; driven with the real `mcp` client library, valid/invalid token, cross-tenant isolation — **#12**
 - [x] Rate limiting on `/auth/login` and `/admin/auth/login` — **#12**
 - [ ] Slack slash command endpoint (`app/routers/slack.py`) — not exercised
-- [ ] SCIM provisioning (`app/routers/scim.py`) — not exercised
+- [x] SCIM provisioning (`app/routers/scim.py`) — **bug found & fixed, #15**: deactivation silently no-op'd for Okta's real deprovisioning payload format. Create/list/get/patch/delete all verified with real curl requests as an IdP would send them.
 - [ ] SSO / SSO config (`app/routers/sso.py`, `sso_config.py`) — not exercised (UI confirmed reachable via Settings for Workspace Admin)
 - [x] Client Portal (`app/routers/client_portal.py`) — **bug found & fixed, #12**: was completely unreachable without a customer login token, defeating its entire purpose. Verified fixed with zero auth headers (valid/garbage/expired/revoked token cases).
 - [ ] Billing webhooks (Stripe/Paystack signature validation) — not exercised
@@ -78,12 +78,12 @@ Services (all via `.claude/launch.json`):
 
 ## Phase 4/5 — Fixes & gaps
 
-See `TEST_REPORT.md` for the full list (14 numbered findings: 1 flagged for a product decision,
-10 fixed, 3 verified-working-as-designed).
+See `TEST_REPORT.md` for the full list (15 numbered findings: 1 flagged for a product decision,
+11 fixed, 3 verified-working-as-designed).
 
 ## Phase 6 — Final clean pass
 
-- [x] Re-run backend test suite — 103 passed (98 pre-existing + 5 new regression tests across 2 fixes)
+- [x] Re-run backend test suite — 106 passed (98 pre-existing + 8 new regression tests across 3 fixes)
 - [x] Re-run `tsc`/`eslint` across all three frontend apps — 0 errors in all three (was non-zero
       in web and admin before this pass; marketing was already clean from earlier this session)
 - [x] Console/network check across every re-touched page

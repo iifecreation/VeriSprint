@@ -13,26 +13,29 @@ a team, not one pass — but every page was loaded and exercised per role, every
 produced a real, verified effect, and the surfaces most likely to hide real bugs (role-based access
 control, cross-tenant isolation, the external integration endpoints) got the deepest attention.
 
-**14 numbered findings**: 1 flagged for a product decision (not something I should silently resolve
-either way), 10 real bugs found and fixed with verification, 3 verified-working-as-designed (worth
-documenting because I went looking for a bug and didn't find one). Of the 10 fixes, one is a genuine
+**15 numbered findings**: 1 flagged for a product decision (not something I should silently resolve
+either way), 11 real bugs found and fixed with verification, 3 verified-working-as-designed (worth
+documenting because I went looking for a bug and didn't find one). Of the 11 fixes, one is a genuine
 **security fix** (#4 — a hardcoded super-admin password shipping in the admin console's production
 bundle), two are **role-based-access-control bugs** in the web app's Settings page (#2, #3) that
 either crashed the page for non-admins or risked silently promoting a Client-role account, one is a
 **data-integrity bug** in the admin Revenue panel (#9) that made it look like VeriSprint's own FREE
-tier had zero customers no matter how many it actually had, and one (#12) is the most significant
-functional bug found this pass: the Client Proof-of-Work Portal — a feature whose entire point is
-letting someone with **no VeriSprint account at all** view a report via an unguessable link — was
-completely unreachable by that exact audience, because its router demanded a customer login token.
+tier had zero customers no matter how many it actually had, and two are external-integration bugs
+that would only ever surface in front of a real customer's real IdP or client, never in normal
+internal use — the Client Proof-of-Work Portal (#12) was completely unreachable by anyone outside
+engineering, since the whole point is a client with **no VeriSprint account at all**; and SCIM
+deprovisioning (#15) silently no-op'd for Okta's actual deactivation payload, so an admin removing
+someone in Okta would see no error and reasonably — wrongly — believe VeriSprint access was revoked
+too.
 
 Both frontend apps (web, admin) had non-zero `eslint` errors before this pass (10 and 1
 respectively, all the same pre-existing `react-hooks/set-state-in-effect` pattern plus one
 unescaped-entity); all three frontend apps (web, admin, marketing) are now lint-clean. The backend
-test suite went from 98 to 103 passing tests — a regression test for finding #9 (confirmed to fail
-against the pre-fix code with the exact observed symptom), and 4 for finding #12, including the
-*only* HTTP-level test in the entire suite (every other test, before and after this pass, calls a
-router function directly, bypassing the exact routing/dependency layer #12's bug lived in — direct
-calls could never have caught it).
+test suite went from 98 to 106 passing tests — a regression test for finding #9 (confirmed to fail
+against the pre-fix code with the exact observed symptom), 4 for finding #12, and 3 for finding #15.
+Findings #12 and #15 needed real HTTP-level tests (httpx against the live ASGI app) rather than the
+direct-router-function-call style every other test in the suite uses — both bugs lived specifically
+in request routing/parsing, the one layer a direct call bypasses entirely.
 
 What's genuinely verified end-to-end, not just "the code looks right": the marketing
 contact/demo-request form all the way into the admin Messages panel; GitHub webhook signature
@@ -44,12 +47,15 @@ capturing real privileged actions including Impersonate Session with a traceable
 the Pricing Catalog change flowing live from the admin UI through to the public `/pricing-plans`
 endpoint; password reset and team-invite (real token generated, used, and correctly invalidated
 after one use, with the real outgoing email mocked rather than actually sent through the live
-Resend API — no real email went to any address); and the Client Portal, now that it's fixed, driven
-with zero auth headers exactly as an external client would reach it.
+Resend API — no real email went to any address); the Client Portal, now that it's fixed, driven
+with zero auth headers exactly as an external client would reach it; and SCIM provisioning, driven
+with real curl requests matching an actual IdP's wire format, including Okta's specific
+deactivation payload (the thing that turned out to be broken).
 
 What's explicitly **not** covered in this pass (see TEST_PLAN.md's unchecked items): GitHub OAuth
-callback, Slack slash commands, SCIM provisioning, SSO config, and billing webhook signature
-validation. These weren't skipped by oversight — each needs either a real GitHub OAuth app or
+callback, Slack slash commands, SSO config end-to-end (confirmed reachable through the UI; the real
+OIDC redirect flow itself wasn't driven), and billing webhook signature validation. These weren't
+skipped by oversight — each needs either a real GitHub OAuth app, a real Slack app, or
 infrastructure beyond what's safe to fabricate in a shared dev environment. They're real gaps, not
 false coverage.
 
@@ -372,6 +378,49 @@ address over the course of this check):
 
 No bugs found in either flow — genuinely solid implementation.
 
+### 15. [FIXED, significant] SCIM deprovisioning silently no-op'd for Okta's actual payload format
+
+- **Where**: [`apps/api/app/routers/scim.py`](apps/api/app/routers/scim.py), `patch_scim_user`
+- **Repro**: created a real `WorkspaceSSOConfig` with a SCIM token (the SCIM UI flow needs a
+  feature flag + OIDC config filled in first, so I inserted the row directly rather than clicking
+  through dev-only prerequisites), then drove `POST /scim/v2/Users` and
+  `PATCH /scim/v2/Users/{id}` with real curl requests, as an IdP actually would:
+  - Created a user via SCIM → correctly scoped to the right workspace, defaulted to the
+    least-privileged role. ✅
+  - **Deactivated it** with `{"Operations": [{"op": "replace", "value": {"active": false}}]}` —
+    the exact JSON Okta's own SCIM connector sends for this operation. Got back `200` with
+    `"active": true` still in the response. The user's `workspace_id` and `token_version` in the
+    database were both completely unchanged — the deprovisioning request was silently ignored.
+  - The *other* valid form, `{"op": "replace", "path": "active", "value": false}`, worked
+    correctly — confirming this wasn't a broken auth path or a dead handler, just one specific,
+    common wire format never being recognized.
+- **Root cause**: the handler only matched `op.get("path") == "active"`. RFC 7644 §3.5.2 allows a
+  PATCH operation to express "replace this attribute" either with a `path` and scalar `value`, or
+  with no `path` and a complex (object) `value` containing the attribute — both forms are standard,
+  and Okta specifically sends the second, path-less form for user deactivation. The code recognized
+  exactly one of the two.
+- **Why this is more than a parsing nitpick**: this is the deprovisioning path — the mechanism by
+  which an IdP revokes a departed employee's access. A silent no-op here means an admin who removed
+  someone in Okta, saw it reflected there, and reasonably assumed VeriSprint access was revoked too,
+  would be wrong — the account stays fully active with no error, no warning, nothing to notice
+  unless someone separately checked the user list in VeriSprint itself.
+- **Fix**: added `_op_deactivates_user()`, recognizing both wire forms. Verified real revocation
+  still works as before (`workspace_id` nulled, `token_version` incremented, same as the
+  admin-facing manual removal path) — only the payload recognition changed.
+- **Test added**: [`apps/api/tests/test_scim.py`](apps/api/tests/test_scim.py) — 3 HTTP-level
+  tests (SCIM auth rejection, the Okta-style no-path deactivation, and a regression check that the
+  pre-existing scalar-path form still works). Confirmed the Okta-style test fails with
+  `assert True is False` against the pre-fix handler and passes after, while the scalar-path test
+  passes both before and after (true regression coverage, not just a new assertion). Full suite:
+  106 passed.
+- **A test-hygiene note on its own, not a product bug**: my first pass at this test leaked
+  deactivated test users into the dev DB, because deactivation nulls `workspace_id` by design,
+  which is exactly the column the shared `workspace` pytest fixture's teardown filters on to clean
+  up — a deactivated user falls outside that filter and never gets deleted. Fixed by having the
+  test delete its own users by ID directly rather than relying on the fixture's workspace-scoped
+  cleanup. Mentioning it since it's a real gap in the existing fixture pattern that any future test
+  exercising deprovisioning would hit the same way.
+
 ## Built / created
 
 - [`apps/marketing/src/app/demo/page.tsx`](apps/marketing/src/app/demo/page.tsx) and
@@ -380,7 +429,9 @@ No bugs found in either flow — genuinely solid implementation.
 - [`apps/api/tests/test_admin_revenue.py`](apps/api/tests/test_admin_revenue.py) — regression test
   for finding #9 (plan-tier tenant counts vs. dollar sums)
 - [`apps/api/tests/test_client_portal.py`](apps/api/tests/test_client_portal.py) — 4 regression
-  tests for finding #12, the suite's only HTTP-level test (see finding #12 for why that's necessary)
+  tests for finding #12, an HTTP-level test (see finding #12 for why that's necessary)
+- [`apps/api/tests/test_scim.py`](apps/api/tests/test_scim.py) — 3 HTTP-level regression tests for
+  finding #15 (Okta-style SCIM deactivation payload)
 
 ## Unresolved / needs a decision
 
@@ -389,12 +440,11 @@ No bugs found in either flow — genuinely solid implementation.
    plan tier as permanently active (matching every marketing-page promise of an indefinite free
    tier), or should the marketing copy be corrected to describe the real 2-day trial? Either is a
    few minutes of work once you decide; I didn't want to guess on a monetization-affecting change.
-2. **Not exercised this pass** (see TEST_PLAN.md): password reset / invite-token flows, GitHub
-   OAuth callback, the Client Portal (`/portal/[token]`), Slack slash commands, SCIM provisioning,
-   SSO config end-to-end, billing webhook signature validation. None showed a reason for concern in
-   a code read, but none were driven with a real client either — flagging rather than implying
-   coverage that isn't there.
-3. **A caution for whoever runs this test suite again**: the rate-limit test in finding #12 left
+2. **Not exercised this pass** (see TEST_PLAN.md): GitHub OAuth callback, Slack slash commands,
+   SSO config end-to-end (the real OIDC redirect), billing webhook signature validation. None
+   showed a reason for concern in a code read, but none were driven with a real client either —
+   flagging rather than implying coverage that isn't there.
+3. **A caution for whoever runs this test suite again**: the rate-limit test in finding #13 left
    Redis's `ratelimit:*login:ip:127.0.0.1` keys at their threshold, which then failed 4 of
    `test_admin_auth.py`'s tests (they use a hardcoded `127.0.0.1` fake-request IP, same key the
    real rate limiter uses) — not a real bug, just the test suite and real traffic sharing one Redis

@@ -118,22 +118,39 @@ async def get_scim_user(
     return _to_scim_user(user)
 
 
+def _op_deactivates_user(op: dict) -> bool:
+    """True if a PATCH Operation expresses "set active to false", in either
+    RFC 7644 §3.5.2 form a real IdP sends:
+      - scalar, with a path:      {"op": "replace", "path": "active", "value": false}
+      - complex, without a path:  {"op": "replace", "value": {"active": false}}
+    Okta's own SCIM connector sends the second (no-path) form for exactly
+    this deactivate operation — a bare `op.get("path") == "active"` check
+    silently ignores that payload entirely and returns 200 with the account
+    still fully active, the one failure mode a deprovisioning endpoint can't
+    afford."""
+    if op.get("op") != "replace":
+        return False
+    if op.get("path") == "active":
+        return op.get("value") is False
+    value = op.get("value")
+    return isinstance(value, dict) and value.get("active") is False
+
+
 @router.patch("/Users/{user_id}")
 async def patch_scim_user(
     user_id: UUID, request: Request, config: WorkspaceSSOConfig = Depends(_authenticate_scim), db: AsyncSession = Depends(get_db)
 ) -> dict:
-    """Handles the one PATCH every IdP actually sends for deprovisioning:
-    `{"Operations": [{"op": "replace", "path": "active", "value": false}]}`
-    — deactivating here removes workspace membership (real revocation via
-    token_version, same as the admin-facing removal endpoint), not a soft flag
-    nothing else checks."""
+    """Handles the PATCH every IdP sends for deprovisioning (see
+    `_op_deactivates_user` for the two wire formats) — deactivating here
+    removes workspace membership (real revocation via token_version, same as
+    the admin-facing removal endpoint), not a soft flag nothing else checks."""
     user = await db.get(User, user_id)
     if user is None or user.workspace_id != config.workspace_id:
         raise HTTPException(status_code=404, detail={"schemas": [SCIM_ERROR_SCHEMA], "detail": "User not found"})
 
     body = await request.json()
     for op in body.get("Operations", []):
-        if op.get("path") == "active" and op.get("value") is False:
+        if _op_deactivates_user(op):
             user.workspace_id = None
             user.token_version += 1
             await record_audit(
