@@ -253,6 +253,26 @@ Branch: `qa/e2e-fixes`. In progress — this file is updated as testing proceeds
 - **Verified live**: cleared storage, reloaded `/dashboard` — now shows "Sign in to see your repos,"
   no misleading error.
 
+### 12. [VERIFIED, no fix needed] Rate limiting, and the MCP server's external-org integration surface
+
+- **Rate limiting**: drove `POST /auth/login` and `POST /admin/auth/login` with repeated wrong
+  credentials from a script (acting as an external attacker). Both correctly 401 for the first 10
+  attempts, then 429 for every attempt after — same threshold on the customer and the much more
+  sensitive operator-console login. ✅
+- **MCP server** (`apps/api/app/mcp_server.py`, mounted at `/mcp/mcp`) — this is the literal
+  "external organization authenticates with a token and queries our data" surface described in the
+  QA brief, so I drove it with the real `mcp` Python client library (the same one Claude
+  Desktop/Cursor use), not a hand-rolled HTTP call:
+  - Valid `workspace_token` + a real tool call (`list_tickets`) → real data back (`ENG-1`, matching
+    the ticket seen throughout this session). ✅
+  - Invalid/garbage token → `isError: true`, clear message ("Invalid or revoked workspace_token"),
+    no data. ✅
+  - **Cross-tenant isolation**, the property that matters most here: called `list_tickets` with
+    demo-org's valid token but another real tenant's repo (`other-org/secret-repo`) → correctly
+    rejected ("No repo named 'other-org/secret-repo' connected to this workspace"), not that
+    other tenant's data. ✅ A workspace token cannot be used to pivot into another workspace's
+    data by guessing a repo name.
+
 ## Built / created
 
 - [`apps/marketing/src/app/demo/page.tsx`](apps/marketing/src/app/demo/page.tsx) and
