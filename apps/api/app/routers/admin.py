@@ -401,11 +401,15 @@ async def get_revenue_summary(
     result = await db.execute(select(Workspace.plan_tier, Workspace.status, Workspace.mrr))
     rows = result.all()
 
-    by_plan_tier: dict[str, float] = {}
+    by_plan_tier: dict[str, int] = {}
     by_status: dict[str, int] = {}
     total_mrr = 0.0
     for plan_tier, status, mrr in rows:
-        by_plan_tier[plan_tier.value] = by_plan_tier.get(plan_tier.value, 0.0) + mrr
+        # Tenant count per tier (what the Operator Console's "Subscriptions
+        # by Plan Tier" breakdown displays) — not a dollar sum, which would
+        # always show $0 for every workspace on the FREE tier regardless of
+        # how many of them there are.
+        by_plan_tier[plan_tier.value] = by_plan_tier.get(plan_tier.value, 0) + 1
         by_status[status.value] = by_status.get(status.value, 0) + 1
         total_mrr += mrr
 

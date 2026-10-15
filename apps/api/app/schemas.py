@@ -445,7 +445,7 @@ class SystemMetricOut(BaseModel):
 class RevenueSummary(BaseModel):
     total_mrr: float
     workspace_count: int
-    by_plan_tier: dict[str, float]
+    by_plan_tier: dict[str, int]
     by_status: dict[str, int]
 
 

@@ -172,7 +172,52 @@ Branch: `qa/e2e-fixes`. In progress — this file is updated as testing proceeds
   restarted the API server with a clean environment for the remainder of this pass and will re-check
   LLM-dependent flows under it.
 
+### 8. [VERIFIED, no fix needed] Admin login's "server unreachable" error correctly surfaced a real DB outage
+
+- Mid-session, this sandbox's Docker daemon and all four dev servers were torn down by an external
+  reset. On restart, the admin login showed "Server unreachable at http://localhost:58000 (Failed
+  to fetch)" even though `/health` was returning 200.
+- Root cause: `/health` doesn't touch the database, but `/admin/auth/login` does, and this project's
+  own Postgres/Redis containers (`verisprint-project-postgres-1`/`-redis-1`) hadn't restarted with
+  the Docker daemon (no restart policy configured) while several *other*, unrelated local projects'
+  containers had. Once I started them, login succeeded immediately with no further changes.
+- Noting this only because the error message itself is good, honest behavior worth confirming: a
+  real backend outage produces a clear "server unreachable" message rather than a silent hang or a
+  misleading generic error.
+
+### 9. [FIXED] Admin Revenue panel showed "0 tenants" for the FREE tier no matter how many free workspaces existed
+
+- **Where**: [`apps/api/app/routers/admin.py`](apps/api/app/routers/admin.py) `GET /admin/revenue`
+  (`get_revenue_summary`), [`apps/api/app/schemas.py`](apps/api/app/schemas.py) `RevenueSummary`.
+- **Repro**: Operator Console → Revenue & MRR, with 6 real FREE-tier workspaces in the dev DB.
+  "Subscriptions by Plan Tier" showed **FREE — 0 tenants (0%)**.
+- **Root cause**: the handler built `by_plan_tier` by summing each workspace's `mrr` instead of
+  counting workspaces (`by_plan_tier[tier] = by_plan_tier.get(tier, 0.0) + mrr`), while the sibling
+  `by_status` dict right next to it correctly counts (`+= 1`). Every FREE-tier workspace has
+  `mrr == 0` by definition, so the FREE bucket summed to `0.0` regardless of tenant count — and for
+  any tier with real paying subscribers, the dict would hold a dollar figure mislabeled as a tenant
+  count (e.g. one $15/mo workspace would show "team — 15 tenants", not 1). The frontend
+  (`revenue/page.tsx`) was never wrong — it correctly divides `count / workspace_count` for the
+  percentage; the backend was feeding it the wrong number under the right key name.
+  `RevenueSummary.by_plan_tier` was also typed `dict[str, float]`, consistent with the dollar-sum
+  bug rather than the count the UI needed.
+- **Fix**: changed the accumulation to `+= 1` (matching `by_status`'s pattern) and the schema type
+  to `dict[str, int]`. `total_mrr` (the actual dollar total) is untouched and still correct.
+- **Test added**: [`apps/api/tests/test_admin_revenue.py`](apps/api/tests/test_admin_revenue.py) —
+  asserts `sum(by_plan_tier.values()) == workspace_count` (the invariant the dollar-sum bug broke)
+  and that a $15/mo TEAM-tier workspace contributes `1` to its tier, not `15`. Confirmed this test
+  fails against the pre-fix code (`by_plan_tier={'free': 0, 'team': 15}`, exactly the observed bug)
+  and passes after the fix. Full suite: 99 passed (98 pre-existing + this one).
+- **Verified live**: reloaded the Revenue page after restarting the API — now shows
+  "FREE — 6 tenants (100%)", matching the real workspace count.
+
 ## Built / created
+
+- [`apps/marketing/src/app/demo/page.tsx`](apps/marketing/src/app/demo/page.tsx) and
+  [`apps/marketing/src/app/features/claimed-vs-shipped/page.tsx`](apps/marketing/src/app/features/claimed-vs-shipped/page.tsx)
+  (from the earlier marketing-redesign pass this session, listed here for completeness)
+- [`apps/api/tests/test_admin_revenue.py`](apps/api/tests/test_admin_revenue.py) — regression test
+  for finding #9 (plan-tier tenant counts vs. dollar sums)
 
 ## Unresolved / needs a decision
 
