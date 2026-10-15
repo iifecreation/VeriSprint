@@ -232,6 +232,27 @@ Branch: `qa/e2e-fixes`. In progress — this file is updated as testing proceeds
   the real public endpoint: `curl http://localhost:58000/pricing-plans` now includes the Agency
   tier at `price_usd: 99.0` — the same endpoint the marketing site's `/pricing` page reads from.
 
+### 11. [FIXED] web app's RepoPicker showed "Couldn't reach the API" for a plain logged-out visit
+
+- **Where**: [`apps/web/src/components/RepoPicker.tsx`](apps/web/src/components/RepoPicker.tsx) —
+  used on `/dashboard`, `/standup`, `/chat`, `/sprints`, and several other pages.
+- **Repro**: clear browser storage (fully logged out, no token at all) and visit `/dashboard`.
+  The page showed **"Couldn't reach the API — is it running on NEXT_PUBLIC_API_BASE_URL?"** in red
+  right next to a correctly-working "Sign in" button in the sidebar — two parts of the same page
+  disagreeing about what's actually wrong.
+- **Root cause**: `RepoPicker`'s `.catch()` replaced *any* failure reason — a real network outage,
+  a 500, or (this case) a 401 with no refresh token to retry with — with one hardcoded
+  "can't reach the API" message. `apiFetch` (`lib/api.ts`) already has correct 401 handling (refresh
+  and retry if a refresh token exists, redirect to `/login` if not), but that branch only fires when
+  a refresh token exists; with zero tokens at all it just throws, and `RepoPicker` swallowed the
+  real reason.
+- **Fix**: `RepoPicker` now checks `useAccessTokenClaims()` (the same auth hook `Settings` already
+  uses) before fetching at all, and shows "Sign in to see your repos" when there's no session —
+  matching the sidebar's own state instead of contradicting it. The generic network-failure message
+  is now reserved for an actual fetch failure while signed in.
+- **Verified live**: cleared storage, reloaded `/dashboard` — now shows "Sign in to see your repos,"
+  no misleading error.
+
 ## Built / created
 
 - [`apps/marketing/src/app/demo/page.tsx`](apps/marketing/src/app/demo/page.tsx) and
