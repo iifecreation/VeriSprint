@@ -55,7 +55,7 @@ export default function PricingCatalogPage() {
   }
 
   useEffect(() => {
-    load();
+    queueMicrotask(() => load());
   }, []);
 
   async function handleSave(tier: string) {
@@ -118,7 +118,12 @@ export default function PricingCatalogPage() {
         {SELF_SERVE_TIERS.map((tier) => {
           const current = plans[tier];
           const draftVal = drafts[tier] ?? (current ? String(current.price_usd) : "");
-          const isDirty = current !== undefined && draftVal !== String(current.price_usd);
+          // A tier with no row in the pricing catalog yet (current ===
+          // undefined) must still be saveable the first time — gating on
+          // "current !== undefined" made the button permanently disabled
+          // for any tier that had never been priced before, with no way to
+          // configure it through this screen at all.
+          const isDirty = draftVal !== "" && (current === undefined || draftVal !== String(current.price_usd));
           const isSaving = savingTier === tier;
           const isSaved = savedTier === tier;
 

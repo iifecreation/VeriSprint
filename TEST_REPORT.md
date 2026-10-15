@@ -211,6 +211,27 @@ Branch: `qa/e2e-fixes`. In progress — this file is updated as testing proceeds
 - **Verified live**: reloaded the Revenue page after restarting the API — now shows
   "FREE — 6 tenants (100%)", matching the real workspace count.
 
+### 10. [FIXED] Admin Pricing Catalog's Save button was permanently disabled for any never-priced tier
+
+- **Where**: [`apps/admin/src/app/(dashboard)/pricing/page.tsx`](apps/admin/src/app/(dashboard)/pricing/page.tsx)
+- **Repro**: Operator Console → Pricing Catalog, with "Agency" never configured in the pricing
+  catalog (2 of 3 self-serve tiers priced in this dev DB). Typed `99` into Agency's price field —
+  the button stayed labeled "Price Current" and disabled; clicking it did nothing (confirmed via
+  network tab: zero requests fired).
+- **Root cause**: `isDirty = current !== undefined && draftVal !== String(current.price_usd)`. For
+  a tier with no existing row in the pricing catalog, `current` is `undefined`, so `isDirty` can
+  **never** become `true` no matter what's typed — there was no way to price a new self-serve tier
+  for the first time through this screen at all, only to edit an already-priced one.
+- **Fix**: `isDirty = draftVal !== "" && (current === undefined || draftVal !== String(current.price_usd))`
+  — a tier with no current price is dirty as soon as a non-empty value is entered.
+- **Also fixed while in this file**: the same pre-existing `react-hooks/set-state-in-effect` ESLint
+  error as finding #2/#10's admin fixes (`useEffect(() => { load(); }, [])` → wrapped in
+  `queueMicrotask`), confirmed pre-existing via `git diff` showing that line untouched by my change.
+- **Verified live, end to end**: set Agency to $99/mo and saved — "Catalog Tiers" went 2 → 3,
+  the card now shows "Live DB Price: $99/mo, Status: Active." Confirmed it also flows through to
+  the real public endpoint: `curl http://localhost:58000/pricing-plans` now includes the Agency
+  tier at `price_usd: 99.0` — the same endpoint the marketing site's `/pricing` page reads from.
+
 ## Built / created
 
 - [`apps/marketing/src/app/demo/page.tsx`](apps/marketing/src/app/demo/page.tsx) and
