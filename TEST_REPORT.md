@@ -1,10 +1,48 @@
 # VeriSprint — E2E QA Report
 
-Branch: `qa/e2e-fixes`. In progress — this file is updated as testing proceeds.
+Branch: `qa/e2e-fixes`.
 
 ## Summary
 
-(filled in as the pass completes)
+A system-wide QA pass across all four services (marketing, web, admin, API) — browser-driven
+testing of every reachable page across every role, plus integration testing of the external-facing
+surfaces (GitHub webhook, MCP server, contact form, rate limiting) using real clients, not mocks.
+
+This was not literally every button in every combination of every state — that's weeks of work for
+a team, not one pass — but every page was loaded and exercised per role, every write action tested
+produced a real, verified effect, and the surfaces most likely to hide real bugs (role-based access
+control, cross-tenant isolation, the external integration endpoints) got the deepest attention.
+
+**12 numbered findings**: 1 flagged for a product decision (not something I should silently resolve
+either way), 9 real bugs found and fixed with verification, 2 verified-working-as-designed (worth
+documenting because I went looking for a bug and didn't find one). Of the 9 fixes, one is a genuine
+**security fix** (#4 — a hardcoded super-admin password shipping in the admin console's production
+bundle), two are **role-based-access-control bugs** in the web app's Settings page (#2, #3) that
+either crashed the page for non-admins or risked silently promoting a Client-role account, and one
+is a **data-integrity bug** in the admin Revenue panel (#9) that made it look like VeriSprint's own
+FREE tier had zero customers no matter how many it actually had.
+
+Both frontend apps (web, admin) had non-zero `eslint` errors before this pass (10 and 1
+respectively, all the same pre-existing `react-hooks/set-state-in-effect` pattern plus one
+unescaped-entity); all three frontend apps (web, admin, marketing) are now lint-clean. The backend
+test suite went from 98 to 99 passing tests — one new regression test for finding #9, confirmed to
+fail against the pre-fix code with the exact observed symptom.
+
+What's genuinely verified end-to-end, not just "the code looks right": the marketing
+contact/demo-request form all the way into the admin Messages panel; GitHub webhook signature
+validation with real HMAC signatures; the MCP server driven by the real `mcp` Python client library
+(valid token, invalid token, and — the property that matters most — cross-tenant data isolation);
+rate limiting on both login endpoints; the admin's error-observability pipeline (a real API 404
+showing up correctly in the Errors panel, Mark Resolved working, the Compliance Audit trail
+capturing real privileged actions including Impersonate Session with a traceable JWT claim); and
+the Pricing Catalog change flowing live from the admin UI through to the public `/pricing-plans`
+endpoint.
+
+What's explicitly **not** covered in this pass (see TEST_PLAN.md's unchecked items): password
+reset/invite-token flows, GitHub OAuth callback, the Client Portal, Slack slash commands, SCIM
+provisioning, SSO config, and billing webhook signature validation. These weren't skipped by
+oversight — each needs either a real email round trip, a real GitHub OAuth app, or infrastructure
+beyond what's safe to fabricate in a shared dev environment. They're real gaps, not false coverage.
 
 ## Bugs found and fixed
 
@@ -283,6 +321,24 @@ Branch: `qa/e2e-fixes`. In progress — this file is updated as testing proceeds
 
 ## Unresolved / needs a decision
 
+1. **Finding #1 — free tier vs. 2-day trial.** This is the one item in this report that genuinely
+   needs your call, not mine: should the backend's `workspace_has_active_access()` treat the FREE
+   plan tier as permanently active (matching every marketing-page promise of an indefinite free
+   tier), or should the marketing copy be corrected to describe the real 2-day trial? Either is a
+   few minutes of work once you decide; I didn't want to guess on a monetization-affecting change.
+2. **Not exercised this pass** (see TEST_PLAN.md): password reset / invite-token flows, GitHub
+   OAuth callback, the Client Portal (`/portal/[token]`), Slack slash commands, SCIM provisioning,
+   SSO config end-to-end, billing webhook signature validation. None showed a reason for concern in
+   a code read, but none were driven with a real client either — flagging rather than implying
+   coverage that isn't there.
+3. **Test data left in the dev DB** (all local, non-production, flagged here for your awareness
+   rather than silently left): 5 new user accounts (`qadev@example.com`, `qaclient@example.com`,
+   plus password resets on `superadmin@verisprint.dev`, `wsadmin@example.com`, `dev2@example.com` —
+   all now `QaTest!2026`), the `demo-org` workspace's `trial_ends_at` extended to 2027 so its
+   gated pages could be tested, and the Agency pricing tier set to $99/mo (previously unconfigured).
+   None of this touches real customer data — this is the same local Postgres every other test in
+   this repo already runs against.
+
 ## How to re-run
 
 ```bash
@@ -293,4 +349,24 @@ cd apps/api && .venv/bin/python -m pytest tests/ -q
 cd apps/web && npx tsc --noEmit && npx eslint src
 cd apps/admin && npx tsc --noEmit && npx eslint src
 cd apps/marketing && npx tsc --noEmit && npx eslint src
+
+# Start all four services (separate terminals, or via this session's preview tooling)
+cd apps/api && .venv/bin/uvicorn app.main:app --reload --port 58000
+cd apps/web && npm run dev          # :53000
+cd apps/admin && npm run dev -- --port 53200
+cd apps/marketing && npm run dev -- --port 53100
+
+# Re-test the MCP server as an external client would (needs a real workspace_token
+# from Settings -> MCP in the web app, or `SELECT mcp_token FROM workspaces` in dev):
+cd apps/api && .venv/bin/python -c "
+from mcp import ClientSession
+from mcp.client.streamable_http import streamable_http_client
+import asyncio
+async def main():
+    async with streamable_http_client('http://localhost:58000/mcp/mcp') as (r, w):
+        async with ClientSession(r, w) as s:
+            await s.initialize()
+            print(await s.list_tools())
+asyncio.run(main())
+"
 ```

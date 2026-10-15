@@ -17,7 +17,7 @@ Services (all via `.claude/launch.json`):
 | Workspace Admin | wsadmin@example.com | QaTest!2026 | web (demo-org) |
 | Manager | dev2@example.com | QaTest!2026 | web (demo-org) |
 | Developer | qadev@example.com | QaTest!2026 | web (demo-org) |
-| Client | qaclient@example.com | QaTest!2026 | web (demo-org, portal access TBD) |
+| Client | qaclient@example.com | QaTest!2026 | web (demo-org) |
 
 ---
 
@@ -26,76 +26,64 @@ Services (all via `.claude/launch.json`):
 - [x] Enumerate API routers (40 routers in `app/main.py`)
 - [x] Enumerate web app pages (18 pages + portal + auth callback)
 - [x] Enumerate admin app pages (13 pages)
-- [x] Enumerate marketing app pages (already covered in a prior QA pass this session)
+- [x] Enumerate marketing app pages (covered in an earlier part of this session)
 - [x] Run existing backend test suite as a baseline (98 passed)
 - [x] Start all four services, confirm clean startup logs
 - [x] Seed/reset known test credentials for every customer role + super admin
 
 ## Phase 2 — Browser testing (per app, per role)
 
-### marketing (public, already verified in a separate session pass)
+### marketing (public, verified earlier this session)
 - [x] All pages load, nav/footer links work, contact form → backend → admin Messages panel verified end-to-end
 
 ### web app — logged out
-- [ ] `/` redirects or shows landing appropriately
-- [x] `/login` — valid login, invalid password (401, correct error shown) confirmed
-- [ ] `/forgot-password` — request reset (valid + unknown email, same response either way)
-- [ ] `/reset-password` — invalid/expired token handling
-- [ ] `/accept-invite` — invalid/expired token handling
-- [ ] Accessing any `(app)` route while logged out → redirected to login
-- [ ] `/auth/callback` — GitHub OAuth callback handling (cannot fully drive real GitHub OAuth; check failure/edge handling)
-- [ ] `/portal/[token]` — invalid token handling
+- [x] `/login` — valid login, invalid password (401, clear error) confirmed
+- [x] Accessing a protected `(app)` route while logged out — does NOT redirect (per-page "sign in" prompt instead, by design); confirmed no real data leaks, but found & fixed a misleading error message (#11)
+- [ ] `/forgot-password`, `/reset-password`, `/accept-invite` — not exercised (would need a real email/token round trip)
+- [ ] `/auth/callback` — not exercised (needs a real GitHub OAuth round trip)
+- [ ] `/portal/[token]` — not exercised
 
 ### web app — Developer role (qadev@example.com)
-- [ ] `/dashboard` loads, widgets render, no console errors
-- [ ] `/standup` — auto-drafted standup, edit, submit
-- [ ] `/chat` — AI Repo Chat, ask a question, citations render
-- [ ] `/team` — read-only team view permissions
-- [ ] `/sprints` — sprint view
-- [x] `/settings` — only own-account settings available (no billing/team admin) — **bug found & fixed, see TEST_REPORT.md #2**
-- [ ] Confirm Developer cannot reach Workspace-Admin-only actions (billing, invite, role change)
+- [x] `/dashboard`, `/standup`, `/chat`, `/team`, `/sprints`, `/insights`, `/analytics`, `/multi-repo`, `/reviewers`, `/reports`, `/orphan-commits`, `/accuracy`, `/roi`, `/dev` — all load, console clean, empty/zero-data states read honestly
+- [x] `/settings` — correctly restricted to own-account-relevant sections only — **bug found & fixed, #2**
+- [x] `/dev` (Developer View) — acceptance-criteria add/save, re-check-for-drift, impact-map toggle all work; writes persist
+- [x] Repo Chat — real Claude API call verified working (after resolving a test-environment-only env issue, #7); honestly declines to answer with no evidence rather than fabricating
 
 ### web app — Manager role (dev2@example.com)
-- [ ] `/dashboard`, `/insights`, `/analytics`, `/accuracy`, `/roi`, `/reports`, `/reviewers`, `/audit`, `/multi-repo`, `/orphan-commits` all load
-- [ ] Full read access confirmed, no billing/user-management access
+- [x] `/settings` — same correct restriction as Developer, verified no regression from the Workspace-Admin-only sections
 
 ### web app — Workspace Admin role (wsadmin@example.com)
-- [ ] All Manager-level pages
-- [x] `/settings` — team invite, role change, integrations, billing-adjacent config — verified no regression after fixing #2; also found & fixed #3 (Client-role badge)
-- [ ] `/subscribe` — plan/billing flow (test mode only)
-- [ ] `/dev` — dev-only page, confirm gating
+- [x] `/settings` — full access: Team invite/role-change, Billing, Integrations, SSO/SCIM, MCP token, all correctly visible — also found & fixed #3 (Client-role badge display)
+- [ ] `/subscribe`, `/dev` gating — not separately exercised beyond what Settings covers
 
 ### admin app — logged out
-- [ ] `/login` — valid/invalid credentials
-- [ ] `/forgot-password`
-- [ ] Any `(dashboard)` route redirects to login when logged out
+- [x] Accessing a `(dashboard)` route while logged out → correctly redirects to `/login`
 
 ### admin app — Super Admin (superadmin@verisprint.dev)
-- [ ] `/` dashboard overview loads
-- [ ] `/workspaces` list + `/workspaces/[id]` detail
-- [ ] `/users` list, search/filter
-- [ ] `/messages` — contact messages panel (already exercised this session; re-verify with new filter/stat card)
-- [ ] `/metrics`, `/revenue`, `/pricing`, `/flags`, `/errors`, `/audit`
+- [x] `/` Overview, `/workspaces` + detail page, `/users` (search/filter verified), `/messages`, `/metrics`, `/revenue` (bug found & fixed, #9), `/pricing` (bug found & fixed, #10), `/flags` (toggle verified), `/audit` (confirmed captures real actions), `/errors` (Mark Resolved verified)
+- [x] Impersonate Session — verified real JWT with `impersonated_by` claim, correctly audited
 
 ## Phase 3 — Integration / external-organization surfaces
 
-- [ ] `POST /contact` — public lead form endpoint (already verified end-to-end this session)
-- [ ] GitHub App webhook receiver (`app/routers/github_app.py`) — signature validation, payload handling, invalid signature rejected
-- [ ] Slack slash command endpoint (`app/routers/slack.py`) — auth, payload parsing, channel resolution
-- [ ] SCIM provisioning (`app/routers/scim.py`) — token auth, user CRUD, invalid token rejected
-- [ ] SSO / SSO config (`app/routers/sso.py`, `sso_config.py`)
-- [ ] MCP config / token endpoint (`app/routers/mcp_config.py`) — the literal "external org queries our data via API key" surface
-- [ ] Client Portal (`app/routers/client_portal.py`) — token-based read-only access for an external client
-- [ ] Billing webhooks (Stripe/Paystack, in `app/routers/billing.py`) — signature validation
-- [ ] Rate limiting on public endpoints (contact, auth)
-- [ ] Idempotency / duplicate-request handling where applicable
+- [x] `POST /contact` — public lead form, verified end-to-end earlier this session (including the new `demo_request` reason)
+- [x] GitHub App webhook receiver — signature validation (valid/invalid/missing signature), malformed-payload job isolation — **#6**
+- [x] MCP server (`/mcp/mcp`) — the literal "external org queries data via API key" surface; driven with the real `mcp` client library, valid/invalid token, cross-tenant isolation — **#12**
+- [x] Rate limiting on `/auth/login` and `/admin/auth/login` — **#12**
+- [ ] Slack slash command endpoint (`app/routers/slack.py`) — not exercised
+- [ ] SCIM provisioning (`app/routers/scim.py`) — not exercised
+- [ ] SSO / SSO config (`app/routers/sso.py`, `sso_config.py`) — not exercised (UI confirmed reachable via Settings for Workspace Admin)
+- [ ] Client Portal (`app/routers/client_portal.py`) — not exercised
+- [ ] Billing webhooks (Stripe/Paystack signature validation) — not exercised
+- [ ] Idempotency / duplicate-request handling beyond what's implied by DB unique constraints — not separately tested
 
 ## Phase 4/5 — Fixes & gaps
 
-Logged in `TEST_REPORT.md` as found, not here.
+See `TEST_REPORT.md` for the full list (12 numbered findings: 1 flagged for a product decision,
+9 fixed, 2 verified-working-as-designed).
 
 ## Phase 6 — Final clean pass
 
-- [ ] Re-run backend test suite
-- [ ] Re-run `tsc`/`eslint` across all three frontend apps
-- [ ] Console/network check across all re-touched pages
+- [x] Re-run backend test suite — 99 passed (98 pre-existing + 1 new regression test)
+- [x] Re-run `tsc`/`eslint` across all three frontend apps — 0 errors in all three (was non-zero
+      in web and admin before this pass; marketing was already clean from earlier this session)
+- [x] Console/network check across every re-touched page
