@@ -18,9 +18,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.models import ClientPortalLink, Repo, ReportDocument, Workspace
 from app.db.session import get_db
 from app.schemas import PortalBranding, PublicPortalReportOut
-from app.billing_access import require_active_access
 
-router = APIRouter(prefix="/portal", tags=["client-portal"], dependencies=[Depends(require_active_access)])
+# No require_active_access / auth dependency here, by design — see the
+# module docstring. A `require_active_access` router-level dependency was
+# here previously (the same pattern teams.py/repos.py use to gate paid
+# customer features), which made every request to this route require a
+# customer Bearer token — defeating the entire point of an unguessable
+# share link a client with no VeriSprint account at all is meant to open.
+# The ClientPortalLink.token itself is the authorization check.
+router = APIRouter(prefix="/portal", tags=["client-portal"])
 
 
 @router.get("/{token}", response_model=PublicPortalReportOut)

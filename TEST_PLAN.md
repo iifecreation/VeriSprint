@@ -39,7 +39,7 @@ Services (all via `.claude/launch.json`):
 ### web app — logged out
 - [x] `/login` — valid login, invalid password (401, clear error) confirmed
 - [x] Accessing a protected `(app)` route while logged out — does NOT redirect (per-page "sign in" prompt instead, by design); confirmed no real data leaks, but found & fixed a misleading error message (#11)
-- [ ] `/forgot-password`, `/reset-password`, `/accept-invite` — not exercised (would need a real email/token round trip)
+- [x] Password reset + invite business logic — tested at the router-function level with `send_email` mocked (no real email sent); anti-enumeration, token generation/validation/single-use, garbage-token rejection all verified — **#14**
 - [ ] `/auth/callback` — not exercised (needs a real GitHub OAuth round trip)
 - [ ] `/portal/[token]` — not exercised
 
@@ -72,18 +72,18 @@ Services (all via `.claude/launch.json`):
 - [ ] Slack slash command endpoint (`app/routers/slack.py`) — not exercised
 - [ ] SCIM provisioning (`app/routers/scim.py`) — not exercised
 - [ ] SSO / SSO config (`app/routers/sso.py`, `sso_config.py`) — not exercised (UI confirmed reachable via Settings for Workspace Admin)
-- [ ] Client Portal (`app/routers/client_portal.py`) — not exercised
+- [x] Client Portal (`app/routers/client_portal.py`) — **bug found & fixed, #12**: was completely unreachable without a customer login token, defeating its entire purpose. Verified fixed with zero auth headers (valid/garbage/expired/revoked token cases).
 - [ ] Billing webhooks (Stripe/Paystack signature validation) — not exercised
 - [ ] Idempotency / duplicate-request handling beyond what's implied by DB unique constraints — not separately tested
 
 ## Phase 4/5 — Fixes & gaps
 
-See `TEST_REPORT.md` for the full list (12 numbered findings: 1 flagged for a product decision,
-9 fixed, 2 verified-working-as-designed).
+See `TEST_REPORT.md` for the full list (14 numbered findings: 1 flagged for a product decision,
+10 fixed, 3 verified-working-as-designed).
 
 ## Phase 6 — Final clean pass
 
-- [x] Re-run backend test suite — 99 passed (98 pre-existing + 1 new regression test)
+- [x] Re-run backend test suite — 103 passed (98 pre-existing + 5 new regression tests across 2 fixes)
 - [x] Re-run `tsc`/`eslint` across all three frontend apps — 0 errors in all three (was non-zero
       in web and admin before this pass; marketing was already clean from earlier this session)
 - [x] Console/network check across every re-touched page

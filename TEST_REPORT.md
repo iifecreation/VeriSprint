@@ -13,20 +13,26 @@ a team, not one pass — but every page was loaded and exercised per role, every
 produced a real, verified effect, and the surfaces most likely to hide real bugs (role-based access
 control, cross-tenant isolation, the external integration endpoints) got the deepest attention.
 
-**12 numbered findings**: 1 flagged for a product decision (not something I should silently resolve
-either way), 9 real bugs found and fixed with verification, 2 verified-working-as-designed (worth
-documenting because I went looking for a bug and didn't find one). Of the 9 fixes, one is a genuine
+**14 numbered findings**: 1 flagged for a product decision (not something I should silently resolve
+either way), 10 real bugs found and fixed with verification, 3 verified-working-as-designed (worth
+documenting because I went looking for a bug and didn't find one). Of the 10 fixes, one is a genuine
 **security fix** (#4 — a hardcoded super-admin password shipping in the admin console's production
 bundle), two are **role-based-access-control bugs** in the web app's Settings page (#2, #3) that
-either crashed the page for non-admins or risked silently promoting a Client-role account, and one
-is a **data-integrity bug** in the admin Revenue panel (#9) that made it look like VeriSprint's own
-FREE tier had zero customers no matter how many it actually had.
+either crashed the page for non-admins or risked silently promoting a Client-role account, one is a
+**data-integrity bug** in the admin Revenue panel (#9) that made it look like VeriSprint's own FREE
+tier had zero customers no matter how many it actually had, and one (#12) is the most significant
+functional bug found this pass: the Client Proof-of-Work Portal — a feature whose entire point is
+letting someone with **no VeriSprint account at all** view a report via an unguessable link — was
+completely unreachable by that exact audience, because its router demanded a customer login token.
 
 Both frontend apps (web, admin) had non-zero `eslint` errors before this pass (10 and 1
 respectively, all the same pre-existing `react-hooks/set-state-in-effect` pattern plus one
 unescaped-entity); all three frontend apps (web, admin, marketing) are now lint-clean. The backend
-test suite went from 98 to 99 passing tests — one new regression test for finding #9, confirmed to
-fail against the pre-fix code with the exact observed symptom.
+test suite went from 98 to 103 passing tests — a regression test for finding #9 (confirmed to fail
+against the pre-fix code with the exact observed symptom), and 4 for finding #12, including the
+*only* HTTP-level test in the entire suite (every other test, before and after this pass, calls a
+router function directly, bypassing the exact routing/dependency layer #12's bug lived in — direct
+calls could never have caught it).
 
 What's genuinely verified end-to-end, not just "the code looks right": the marketing
 contact/demo-request form all the way into the admin Messages panel; GitHub webhook signature
@@ -36,13 +42,16 @@ rate limiting on both login endpoints; the admin's error-observability pipeline 
 showing up correctly in the Errors panel, Mark Resolved working, the Compliance Audit trail
 capturing real privileged actions including Impersonate Session with a traceable JWT claim); and
 the Pricing Catalog change flowing live from the admin UI through to the public `/pricing-plans`
-endpoint.
+endpoint; password reset and team-invite (real token generated, used, and correctly invalidated
+after one use, with the real outgoing email mocked rather than actually sent through the live
+Resend API — no real email went to any address); and the Client Portal, now that it's fixed, driven
+with zero auth headers exactly as an external client would reach it.
 
-What's explicitly **not** covered in this pass (see TEST_PLAN.md's unchecked items): password
-reset/invite-token flows, GitHub OAuth callback, the Client Portal, Slack slash commands, SCIM
-provisioning, SSO config, and billing webhook signature validation. These weren't skipped by
-oversight — each needs either a real email round trip, a real GitHub OAuth app, or infrastructure
-beyond what's safe to fabricate in a shared dev environment. They're real gaps, not false coverage.
+What's explicitly **not** covered in this pass (see TEST_PLAN.md's unchecked items): GitHub OAuth
+callback, Slack slash commands, SCIM provisioning, SSO config, and billing webhook signature
+validation. These weren't skipped by oversight — each needs either a real GitHub OAuth app or
+infrastructure beyond what's safe to fabricate in a shared dev environment. They're real gaps, not
+false coverage.
 
 ## Bugs found and fixed
 
@@ -291,7 +300,35 @@ beyond what's safe to fabricate in a shared dev environment. They're real gaps, 
 - **Verified live**: cleared storage, reloaded `/dashboard` — now shows "Sign in to see your repos,"
   no misleading error.
 
-### 12. [VERIFIED, no fix needed] Rate limiting, and the MCP server's external-org integration surface
+### 12. [FIXED, significant] Client Proof-of-Work Portal was completely unreachable by its own target audience
+
+- **Where**: [`apps/api/app/routers/client_portal.py`](apps/api/app/routers/client_portal.py)
+- **Repro**: created a real `ReportDocument` + `ClientPortalLink` directly in the dev DB (the real
+  generation path is an LLM-backed async worker job I didn't want to trigger speculatively), then
+  hit `GET /portal/{token}` the way the module's own docstring says an external client would —
+  "the public, unauthenticated endpoint a client visits via an unguessable share link — no login
+  sharing needed." Got `401 {"detail":"Missing bearer token"}`.
+- **Root cause**: `router = APIRouter(prefix="/portal", ..., dependencies=[Depends(require_active_access)])`
+  — the exact same router-level dependency `teams.py`/`repos.py` use to gate paid customer features
+  behind a login. Router-level dependencies apply to *every* route on that router, including this
+  one explicitly-public one, so every request — even from a client with no VeriSprint account at
+  all, the entire documented point of this feature — demanded a customer Bearer token. This
+  endpoint was 100% unusable by anyone outside engineering since whenever that dependency was
+  added; there's only one route in this file, so this wasn't a case of one route needing it and
+  another not.
+- **Fix**: removed the dependency from the router entirely. `ClientPortalLink.token` (unguessable,
+  independently revocable, expirable) is the actual authorization mechanism here, by design — it
+  was never supposed to need a login dependency on top of that.
+- **Test added**: [`apps/api/tests/test_client_portal.py`](apps/api/tests/test_client_portal.py) —
+  4 tests, and notably the **only HTTP-level test in this entire suite** (every other test calls a
+  router function directly, bypassing FastAPI's routing/dependency layer — which is exactly where
+  this bug lived, so a direct-call test could never have caught it). Confirmed the key test fails
+  with `401 != 200` against the pre-fix router and passes after. Full suite: 103 passed (99 + 4 new).
+- **Verified live** via curl with zero auth headers: valid token → 200 with real report data and
+  white-labeled branding; garbage token → 404 (no existence leak); expired link → 404; revoked
+  link → 404 (DB-level toggle check, same code path as expired).
+
+### 13. [VERIFIED, no fix needed] Rate limiting, and the MCP server's external-org integration surface
 
 - **Rate limiting**: drove `POST /auth/login` and `POST /admin/auth/login` with repeated wrong
   credentials from a script (acting as an external attacker). Both correctly 401 for the first 10
@@ -311,6 +348,30 @@ beyond what's safe to fabricate in a shared dev environment. They're real gaps, 
     other tenant's data. ✅ A workspace token cannot be used to pivot into another workspace's
     data by guessing a repo name.
 
+### 14. [VERIFIED, no fix needed] Password reset and team-invite flows
+
+Tested the real business logic end to end — token generation, validation, and the password/role
+changes they authorize — by monkey-patching `send_email` to capture what would have been sent
+rather than actually calling the real Resend API with a real key (no real email was sent to any
+address over the course of this check):
+
+- **Anti-enumeration**: `POST /auth/request-password-reset` for a real account and a nonexistent
+  one returned byte-for-byte identical responses. ✅
+- **Real reset flow**: captured the real action token from the (mocked) outgoing email, used it to
+  reset `qadev@example.com`'s password, confirmed the password hash actually changed, the old
+  password stopped working, and the new one did. ✅ (Restored the test account's password
+  immediately afterward.)
+- **Token invalidation on use**: `token_version` incremented on reset, so reusing the same
+  link a second time correctly fails with "This reset link is no longer valid" rather than letting
+  a reset link be replayed. ✅
+- **Garbage token** → clean 400 rejection, not a crash or a 500. ✅
+- **Invite flow**: `POST /auth/invite` → captured token → `POST /auth/accept-invite` correctly
+  created the account with the invited role and logged them in; reusing the same invite token a
+  second time correctly rejected ("This invite link is no longer valid"). ✅ (Test account deleted
+  afterward — nothing left behind.)
+
+No bugs found in either flow — genuinely solid implementation.
+
 ## Built / created
 
 - [`apps/marketing/src/app/demo/page.tsx`](apps/marketing/src/app/demo/page.tsx) and
@@ -318,6 +379,8 @@ beyond what's safe to fabricate in a shared dev environment. They're real gaps, 
   (from the earlier marketing-redesign pass this session, listed here for completeness)
 - [`apps/api/tests/test_admin_revenue.py`](apps/api/tests/test_admin_revenue.py) — regression test
   for finding #9 (plan-tier tenant counts vs. dollar sums)
+- [`apps/api/tests/test_client_portal.py`](apps/api/tests/test_client_portal.py) — 4 regression
+  tests for finding #12, the suite's only HTTP-level test (see finding #12 for why that's necessary)
 
 ## Unresolved / needs a decision
 
