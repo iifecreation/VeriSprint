@@ -13,8 +13,8 @@ a team, not one pass — but every page was loaded and exercised per role, every
 produced a real, verified effect, and the surfaces most likely to hide real bugs (role-based access
 control, cross-tenant isolation, the external integration endpoints) got the deepest attention.
 
-**15 numbered findings**: 1 flagged for a product decision (not something I should silently resolve
-either way), 11 real bugs found and fixed with verification, 3 verified-working-as-designed (worth
+**16 numbered findings**: 1 flagged for a product decision (not something I should silently resolve
+either way), 11 real bugs found and fixed with verification, 4 verified-working-as-designed (worth
 documenting because I went looking for a bug and didn't find one). Of the 11 fixes, one is a genuine
 **security fix** (#4 — a hardcoded super-admin password shipping in the admin console's production
 bundle), two are **role-based-access-control bugs** in the web app's Settings page (#2, #3) that
@@ -52,16 +52,15 @@ with zero auth headers exactly as an external client would reach it; and SCIM pr
 with real curl requests matching an actual IdP's wire format, including Okta's specific
 deactivation payload (the thing that turned out to be broken).
 
-What's explicitly **not** covered in this pass (see TEST_PLAN.md's unchecked items): GitHub OAuth
-callback, Slack slash commands, SSO config end-to-end (the real OIDC redirect), and billing webhook
-signature validation. Checked each one's actual configuration rather than assuming:
-`SLACK_BOT_TOKEN`/`SLACK_SIGNING_SECRET`, `STRIPE_SECRET_KEY`/`STRIPE_WEBHOOK_SECRET`, and
-`OIDC_ISSUER`/`OIDC_CLIENT_ID`/`OIDC_CLIENT_SECRET` are all genuinely empty in this dev `.env` —
+What's explicitly **not** covered in this pass (see TEST_PLAN.md's unchecked items): Slack slash
+commands and SSO's real OIDC redirect. `SLACK_BOT_TOKEN`/`SLACK_SIGNING_SECRET` and
+`OIDC_ISSUER`/`OIDC_CLIENT_ID`/`OIDC_CLIENT_SECRET` are genuinely empty in this dev `.env` —
 confirmed via `GET /slack/events` returning the app's own correct `501 "Slack is not configured"`
-response. Unlike finding #7 (which turned out to be *my own* sandbox polluting a var that should
-have been empty), these are honest gaps: nothing to test against without real third-party app
-credentials, which I don't have and shouldn't fabricate. GitHub OAuth itself *is* fully configured,
-but the callback still needs an actual GitHub login round trip I can't drive headlessly.
+response, not just assumed. Unlike finding #7 (which turned out to be *my own* sandbox polluting a
+var that should have been empty), these are honest gaps: nothing to test against without real
+third-party app credentials, which I don't have and shouldn't fabricate. The GitHub OAuth callback
+and both billing webhook endpoints *are* covered as far as safely possible without a real browser
+login or real Stripe/Paystack money moving — see finding #16.
 
 ## Bugs found and fixed
 
@@ -424,6 +423,49 @@ No bugs found in either flow — genuinely solid implementation.
   test delete its own users by ID directly rather than relying on the fixture's workspace-scoped
   cleanup. Mentioning it since it's a real gap in the existing fixture pattern that any future test
   exercising deprovisioning would hit the same way.
+
+### 16. [VERIFIED, no fix needed] Billing webhook signature handling and the GitHub OAuth callback (backend + frontend)
+
+- **Billing webhooks fail safe when unconfigured**, which is the property that actually matters
+  (Stripe and Paystack secrets are both genuinely empty in this dev `.env`, confirmed in finding
+  #15's write-up above):
+  - `POST /billing/webhook` (Stripe) — no `stripe-signature` header → `400`; header present but
+    secret unconfigured → `503 "STRIPE_WEBHOOK_SECRET is not configured"`. The payload is never
+    processed as if verified. When a secret *is* configured, verification goes through Stripe's
+    own SDK (`stripe.Webhook.construct_event`), not a hand-rolled check.
+  - `POST /billing/webhook/paystack` — same shape, `503 "PAYSTACK_SECRET_KEY is not configured"`.
+    Read the real verification code (`paystack_client.verify_webhook_signature`): HMAC-SHA512 over
+    the raw body, compared with `hmac.compare_digest` (constant-time, correctly avoiding a timing
+    side-channel) — not a naive `==`.
+  - Worth noting as a deliberate, not accidental, design difference: GitHub's webhook handler
+    (finding #6) explicitly *allows* unsigned requests when its secret isn't configured ("Explicit
+    opt-out only in local dev," per its own comment) — lower stakes, a dev convenience. Stripe and
+    Paystack never allow that bypass under any configuration. Both are defensible; flagging the
+    asymmetry only so it reads as intentional rather than inconsistent.
+- **GitHub OAuth callback** (`GET /auth/github/callback`) — tested the two failure modes reachable
+  without a real browser-driven GitHub login:
+  - Missing `code` query param → clean `422` from FastAPI's own validation.
+  - Garbage/invalid `code` → a real call to GitHub's actual token-exchange endpoint (harmless;
+    GitHub itself rejects the bogus code, no VeriSprint credential or real account involved) →
+    clean `400 "GitHub OAuth exchange failed"`, not a crash. Worth noting why this doesn't 500:
+    GitHub's token endpoint responds `200 OK` with an error body for a bad code rather than a 4xx,
+    so a naive `response.raise_for_status()` wouldn't have caught it — this code correctly checks
+    for a missing `access_token` in the body instead, which does.
+- **web app's `/auth/callback` page** (`apps/web/src/app/auth/callback/page.tsx`) — the frontend
+  landing point the backend redirects to with a real token in the URL *fragment* (never a query
+  string, so it never reaches server logs). Verified both paths with a real token pair from a real
+  login: no `access_token` in the fragment → the page's own clean "Sign-in didn't come back with a
+  token" message, not a silent hang; a real fragment → token stored, correctly redirected to
+  `/dashboard`, correctly authenticated as that user. **A false alarm worth documenting**: my first
+  attempt navigated directly to a URL with the fragment pre-attached and got the error state even
+  though a real token was present — `window.location.hash` *did* contain it when inspected
+  afterward, and manually re-running the page's own parsing logic against it succeeded. A plain
+  `location.reload()` of the identical URL then worked correctly end-to-end. This points to a
+  timing quirk in how this session's browser-automation tool's `navigate` action delivers a URL
+  fragment on first load (not synchronously present before the page's mount-time effect runs),
+  not a VeriSprint bug — a real HTTP redirect delivers the fragment synchronously on first paint,
+  which `location.reload()` reproduces and a scripted `navigate` apparently didn't. Noting this
+  explicitly rather than silently dropping the finding, the same discipline as finding #7.
 
 ## Built / created
 

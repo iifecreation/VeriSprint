@@ -40,7 +40,7 @@ Services (all via `.claude/launch.json`):
 - [x] `/login` — valid login, invalid password (401, clear error) confirmed
 - [x] Accessing a protected `(app)` route while logged out — does NOT redirect (per-page "sign in" prompt instead, by design); confirmed no real data leaks, but found & fixed a misleading error message (#11)
 - [x] Password reset + invite business logic — tested at the router-function level with `send_email` mocked (no real email sent); anti-enumeration, token generation/validation/single-use, garbage-token rejection all verified — **#14**
-- [ ] `/auth/callback` — not exercised (needs a real GitHub OAuth round trip)
+- [x] `/auth/callback` — verified with a real token pair: missing-token error state, and successful token storage + redirect to `/dashboard` — **#16**. The backend `GET /auth/github/callback` endpoint's error handling (missing/invalid `code`) also verified — the actual GitHub login redirect itself still needs a real browser round trip.
 - [ ] `/portal/[token]` — not exercised
 
 ### web app — Developer role (qadev@example.com)
@@ -73,13 +73,13 @@ Services (all via `.claude/launch.json`):
 - [x] SCIM provisioning (`app/routers/scim.py`) — **bug found & fixed, #15**: deactivation silently no-op'd for Okta's real deprovisioning payload format. Create/list/get/patch/delete all verified with real curl requests as an IdP would send them.
 - [ ] SSO / SSO config (`app/routers/sso.py`, `sso_config.py`) — UI confirmed reachable via Settings for Workspace Admin; `OIDC_ISSUER`/`OIDC_CLIENT_ID`/`OIDC_CLIENT_SECRET` genuinely empty in this dev `.env`, so the real OIDC redirect flow isn't exercisable here
 - [x] Client Portal (`app/routers/client_portal.py`) — **bug found & fixed, #12**: was completely unreachable without a customer login token, defeating its entire purpose. Verified fixed with zero auth headers (valid/garbage/expired/revoked token cases).
-- [ ] Billing webhooks (Stripe/Paystack signature validation) — confirmed `STRIPE_SECRET_KEY`/`STRIPE_WEBHOOK_SECRET` are genuinely empty in this dev `.env`; not exercised
+- [x] Billing webhooks (Stripe/Paystack signature validation) — **#16**: both correctly fail safe when unconfigured (confirmed `STRIPE_SECRET_KEY`/`STRIPE_WEBHOOK_SECRET` genuinely empty in this dev `.env`); read Paystack's real HMAC-SHA512 verification code, uses constant-time `hmac.compare_digest`
 - [ ] Idempotency / duplicate-request handling beyond what's implied by DB unique constraints — not separately tested
 
 ## Phase 4/5 — Fixes & gaps
 
-See `TEST_REPORT.md` for the full list (15 numbered findings: 1 flagged for a product decision,
-11 fixed, 3 verified-working-as-designed).
+See `TEST_REPORT.md` for the full list (16 numbered findings: 1 flagged for a product decision,
+11 fixed, 4 verified-working-as-designed).
 
 ## Phase 6 — Final clean pass
 
