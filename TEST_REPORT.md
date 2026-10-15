@@ -331,7 +331,14 @@ beyond what's safe to fabricate in a shared dev environment. They're real gaps, 
    SSO config end-to-end, billing webhook signature validation. None showed a reason for concern in
    a code read, but none were driven with a real client either — flagging rather than implying
    coverage that isn't there.
-3. **Test data left in the dev DB** (all local, non-production, flagged here for your awareness
+3. **A caution for whoever runs this test suite again**: the rate-limit test in finding #12 left
+   Redis's `ratelimit:*login:ip:127.0.0.1` keys at their threshold, which then failed 4 of
+   `test_admin_auth.py`'s tests (they use a hardcoded `127.0.0.1` fake-request IP, same key the
+   real rate limiter uses) — not a real bug, just the test suite and real traffic sharing one Redis
+   instance with no isolation between them. Cleared with
+   `redis-cli --scan --pattern "ratelimit:*" | xargs redis-cli DEL` before finishing; full suite
+   passes clean (99/99). Worth knowing if you manually re-run the rate-limit check yourself.
+4. **Test data left in the dev DB** (all local, non-production, flagged here for your awareness
    rather than silently left): 5 new user accounts (`qadev@example.com`, `qaclient@example.com`,
    plus password resets on `superadmin@verisprint.dev`, `wsadmin@example.com`, `dev2@example.com` —
    all now `QaTest!2026`), the `demo-org` workspace's `trial_ends_at` extended to 2027 so its
