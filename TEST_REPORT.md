@@ -53,11 +53,15 @@ with real curl requests matching an actual IdP's wire format, including Okta's s
 deactivation payload (the thing that turned out to be broken).
 
 What's explicitly **not** covered in this pass (see TEST_PLAN.md's unchecked items): GitHub OAuth
-callback, Slack slash commands, SSO config end-to-end (confirmed reachable through the UI; the real
-OIDC redirect flow itself wasn't driven), and billing webhook signature validation. These weren't
-skipped by oversight — each needs either a real GitHub OAuth app, a real Slack app, or
-infrastructure beyond what's safe to fabricate in a shared dev environment. They're real gaps, not
-false coverage.
+callback, Slack slash commands, SSO config end-to-end (the real OIDC redirect), and billing webhook
+signature validation. Checked each one's actual configuration rather than assuming:
+`SLACK_BOT_TOKEN`/`SLACK_SIGNING_SECRET`, `STRIPE_SECRET_KEY`/`STRIPE_WEBHOOK_SECRET`, and
+`OIDC_ISSUER`/`OIDC_CLIENT_ID`/`OIDC_CLIENT_SECRET` are all genuinely empty in this dev `.env` —
+confirmed via `GET /slack/events` returning the app's own correct `501 "Slack is not configured"`
+response. Unlike finding #7 (which turned out to be *my own* sandbox polluting a var that should
+have been empty), these are honest gaps: nothing to test against without real third-party app
+credentials, which I don't have and shouldn't fabricate. GitHub OAuth itself *is* fully configured,
+but the callback still needs an actual GitHub login round trip I can't drive headlessly.
 
 ## Bugs found and fixed
 

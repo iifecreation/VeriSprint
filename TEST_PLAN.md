@@ -69,11 +69,11 @@ Services (all via `.claude/launch.json`):
 - [x] GitHub App webhook receiver — signature validation (valid/invalid/missing signature), malformed-payload job isolation — **#6**
 - [x] MCP server (`/mcp/mcp`) — the literal "external org queries data via API key" surface; driven with the real `mcp` client library, valid/invalid token, cross-tenant isolation — **#12**
 - [x] Rate limiting on `/auth/login` and `/admin/auth/login` — **#12**
-- [ ] Slack slash command endpoint (`app/routers/slack.py`) — not exercised
+- [ ] Slack slash command endpoint (`app/routers/slack.py`) — confirmed `SLACK_BOT_TOKEN`/`SLACK_SIGNING_SECRET` are genuinely empty in this dev `.env` (app correctly returns 501); not a code path I can exercise without real Slack app credentials
 - [x] SCIM provisioning (`app/routers/scim.py`) — **bug found & fixed, #15**: deactivation silently no-op'd for Okta's real deprovisioning payload format. Create/list/get/patch/delete all verified with real curl requests as an IdP would send them.
-- [ ] SSO / SSO config (`app/routers/sso.py`, `sso_config.py`) — not exercised (UI confirmed reachable via Settings for Workspace Admin)
+- [ ] SSO / SSO config (`app/routers/sso.py`, `sso_config.py`) — UI confirmed reachable via Settings for Workspace Admin; `OIDC_ISSUER`/`OIDC_CLIENT_ID`/`OIDC_CLIENT_SECRET` genuinely empty in this dev `.env`, so the real OIDC redirect flow isn't exercisable here
 - [x] Client Portal (`app/routers/client_portal.py`) — **bug found & fixed, #12**: was completely unreachable without a customer login token, defeating its entire purpose. Verified fixed with zero auth headers (valid/garbage/expired/revoked token cases).
-- [ ] Billing webhooks (Stripe/Paystack signature validation) — not exercised
+- [ ] Billing webhooks (Stripe/Paystack signature validation) — confirmed `STRIPE_SECRET_KEY`/`STRIPE_WEBHOOK_SECRET` are genuinely empty in this dev `.env`; not exercised
 - [ ] Idempotency / duplicate-request handling beyond what's implied by DB unique constraints — not separately tested
 
 ## Phase 4/5 — Fixes & gaps
