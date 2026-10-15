@@ -18,7 +18,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
   };
 
   useEffect(() => {
-    checkHealth();
+    queueMicrotask(() => checkHealth());
     const interval = setInterval(checkHealth, 20_000);
     return () => clearInterval(interval);
   }, []);

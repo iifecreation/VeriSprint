@@ -38,7 +38,7 @@ export default function FeatureFlagsControlPage() {
   }
 
   useEffect(() => {
-    load();
+    queueMicrotask(() => load());
   }, []);
 
   async function handleCreate(e: React.FormEvent) {

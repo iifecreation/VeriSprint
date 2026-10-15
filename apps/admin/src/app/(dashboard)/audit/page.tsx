@@ -35,7 +35,7 @@ export default function ComplianceAuditPage() {
   }
 
   useEffect(() => {
-    load();
+    queueMicrotask(() => load());
   }, [limit]);
 
   const filteredEntries = entries.filter((e) => {

@@ -61,7 +61,7 @@ export default function AdminOverviewDashboard() {
   }
 
   useEffect(() => {
-    loadAll();
+    queueMicrotask(() => loadAll());
   }, []);
 
   async function resolveError(id: string) {

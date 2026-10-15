@@ -35,7 +35,7 @@ export default function UsersDirectoryPage() {
   }
 
   useEffect(() => {
-    load();
+    queueMicrotask(() => load());
   }, [search]);
 
   const filteredUsers = users.filter((u) => {

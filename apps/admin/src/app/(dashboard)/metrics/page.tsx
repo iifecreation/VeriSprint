@@ -53,7 +53,7 @@ export default function SystemMetricsPage() {
   }
 
   useEffect(() => {
-    load();
+    queueMicrotask(() => load());
   }, [selectedMetric]);
 
   const byName = metrics.reduce<Record<string, AdminSystemMetric[]>>((acc, m) => {

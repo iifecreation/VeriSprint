@@ -306,7 +306,7 @@ function AIToolCostPanel({ repoId }: { repoId: string | null }) {
 
       {report.repo_ai_assisted_pct !== null && (
         <p className="mt-2 rounded-lg bg-[var(--background)] px-3 py-2 text-sm text-[var(--text-muted)]">
-          Selected repo's AI-disclosed adoption: <span className="font-semibold">{report.repo_ai_assisted_pct}%</span>
+          Selected repo&apos;s AI-disclosed adoption: <span className="font-semibold">{report.repo_ai_assisted_pct}%</span>
           {report.cost_per_adoption_point_usd !== null && (
             <> · ${report.cost_per_adoption_point_usd.toLocaleString()}/mo per adoption point</>
           )}

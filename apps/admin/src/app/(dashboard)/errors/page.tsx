@@ -38,7 +38,7 @@ export default function ErrorsObservabilityPage() {
   }
 
   useEffect(() => {
-    load();
+    queueMicrotask(() => load());
   }, [includeResolved]);
 
   async function resolveError(id: string) {

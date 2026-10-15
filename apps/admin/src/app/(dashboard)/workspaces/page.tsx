@@ -38,7 +38,7 @@ export default function WorkspacesDirectoryPage() {
   }
 
   useEffect(() => {
-    load();
+    queueMicrotask(() => load());
   }, [search]);
 
   async function toggleStatus(ws: AdminWorkspace) {

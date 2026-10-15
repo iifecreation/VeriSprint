@@ -32,7 +32,7 @@ export default function RevenueOperationsPage() {
   }
 
   useEffect(() => {
-    load();
+    queueMicrotask(() => load());
   }, []);
 
   const totalMRR = data?.total_mrr ?? 0;

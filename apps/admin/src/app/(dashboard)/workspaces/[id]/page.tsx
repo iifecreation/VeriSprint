@@ -74,7 +74,7 @@ export default function WorkspaceDetailPage({ params }: { params: Promise<{ id: 
   }
 
   useEffect(() => {
-    load();
+    queueMicrotask(() => load());
   }, [id]);
 
   async function handleSaveOverrides() {
