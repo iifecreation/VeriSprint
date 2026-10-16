@@ -437,7 +437,7 @@ export default function VerificationEnginePage() {
             See the Evidence Ledger on Your Own Commits
           </h2>
           <p className="mt-4 text-[var(--text-muted)] text-lg">
-            Connect a repo — the Free tier has no time limit and requires no credit card.
+            Connect a repo — the Free trial runs 2 days and requires no credit card.
           </p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
             <Link href={INSTALL_URL}>

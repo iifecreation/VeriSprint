@@ -213,7 +213,7 @@ export default function FeaturesPage() {
       <Section variant="default" className="bg-[var(--background)] border-t border-[var(--line)]">
         <Reveal className="mx-auto max-w-2xl text-center">
           <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight">See it against your own commits</h2>
-          <p className="mt-4 text-[var(--text-muted)] text-lg">Connect a repo — the Free tier has no time limit and no credit card.</p>
+          <p className="mt-4 text-[var(--text-muted)] text-lg">Connect a repo — the Free trial runs 2 days, no credit card required.</p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
             <Link href={INSTALL_URL} className="inline-block">
               <ShimmerButton background="#4fb8c4" className="text-lg px-8 py-2">Connect a GitHub repo</ShimmerButton>

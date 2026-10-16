@@ -416,7 +416,7 @@ export default function PlatformOverviewPage() {
               {
                 question: "Can we start with one repo and expand later?",
                 answer:
-                  "Yes. The Free tier includes the complete Verification Engine and Client Portal for one repository with no time limit. Multi-repo services, team segmentation, and advanced DORA metrics can be toggled on per-workspace whenever your team is ready.",
+                  "Yes. The Free trial includes the complete Verification Engine and Client Portal for one repository for 2 days, no credit card required. Multi-repo services, team segmentation, and advanced DORA metrics can be toggled on per-workspace whenever your team is ready.",
               },
             ]}
           />

@@ -519,7 +519,7 @@ export default function HomePage() {
             items={[
               "Read-only GitHub scopes — verify in the App's own permission screen",
               "Every score links back to its evidence — verify in your own dashboard",
-              "Free tier, no time limit, no card required — verify in 5 minutes",
+              "2-day free trial, no card required — verify in 5 minutes",
             ]}
           />
         </Reveal>
@@ -547,8 +547,8 @@ export default function HomePage() {
                 answer: "No. Diffs are sent to the configured LLM provider (Claude API by default) for that one analysis call and are not used to train any model. If your policy doesn't allow sending code to a third-party API at all, point VeriSprint at a self-hosted, OpenAI-compatible model instead — see Security.",
               },
               {
-                question: "What happens on the Free tier?",
-                answer: "One connected repo, the full Evidence Ledger and Confidence Score pipeline, claimed-vs-shipped reconciliation, auto-drafted standups, and the Client Proof-of-Work Portal — no time limit, no credit card. See Pricing for what each paid tier adds.",
+                question: "What happens on the Free trial?",
+                answer: "2 days with one connected repo, the full Evidence Ledger and Confidence Score pipeline, claimed-vs-shipped reconciliation, auto-drafted standups, and the Client Proof-of-Work Portal — no credit card to start. See Pricing for what each paid tier adds after the trial ends.",
               },
               {
                 question: "How is this different from Jellyfish, LinearB, GitClear, Swarmia, or Allstacks?",
