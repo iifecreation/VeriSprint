@@ -361,6 +361,20 @@ login or real Stripe/Paystack money moving — see finding #16.
 - **Verified live** via curl with zero auth headers: valid token → 200 with real report data and
   white-labeled branding; garbage token → 404 (no existence leak); expired link → 404; revoked
   link → 404 (DB-level toggle check, same code path as expired).
+- **Browser-tested the actual frontend page** (`apps/web/src/app/portal/[token]/page.tsx`) as a
+  fully logged-out visitor (cleared `localStorage` first, confirmed empty), all four states:
+  - Valid token → real report rendered (title, date range, summary, workspace's own
+    white-labeled branding), no VeriSprint nav/sidebar (correct — this page is deliberately
+    standalone). Network tab: `200` from the API, no stray 401s or redirects.
+  - Garbage, expired, and revoked tokens → each shows the page's own clean "This link is invalid
+    or has expired" message (the frontend intentionally collapses the backend's three distinct
+    404 reasons into one generic message — a reasonable choice, not a bug: it avoids telling an
+    outside party *why* their link stopped working, the same anti-enumeration instinct as the
+    login/password-reset flows).
+  - One console error appeared on every page (`Failed to execute 'getComputedStyle' on 'Window'`,
+    stack trace `<anonymous>:1:...`) — confirmed it's **not** a VeriSprint bug by reproducing it on
+    an unrelated page (`/login`) with identical text and stack; this is this session's own
+    browser-automation tooling, not application code.
 
 ### 13. [VERIFIED, no fix needed] Rate limiting, and the MCP server's external-org integration surface
 
