@@ -13,9 +13,10 @@ a team, not one pass — but every page was loaded and exercised per role, every
 produced a real, verified effect, and the surfaces most likely to hide real bugs (role-based access
 control, cross-tenant isolation, the external integration endpoints) got the deepest attention.
 
-**16 numbered findings**: 1 flagged for a product decision (not something I should silently resolve
-either way), 11 real bugs found and fixed with verification, 4 verified-working-as-designed (worth
-documenting because I went looking for a bug and didn't find one). Of the 11 fixes, one is a genuine
+**17 numbered findings**: 1 resolved per the decision above (marketing copy corrected to match the
+backend's real 2-day trial — resolved by this follow-up pass, so it's no longer "needs a decision"),
+11 real bugs found and fixed with verification, 5 verified-working-as-designed (worth documenting
+because I went looking for a bug and didn't find one). Of the 11 fixes, one is a genuine
 **security fix** (#4 — a hardcoded super-admin password shipping in the admin console's production
 bundle), two are **role-based-access-control bugs** in the web app's Settings page (#2, #3) that
 either crashed the page for non-admins or risked silently promoting a Client-role account, one is a
@@ -505,6 +506,39 @@ No bugs found in either flow — genuinely solid implementation.
   not a VeriSprint bug — a real HTTP redirect delivers the fragment synchronously on first paint,
   which `location.reload()` reproduces and a scripted `navigate` apparently didn't. Noting this
   explicitly rather than silently dropping the finding, the same discipline as finding #7.
+
+### 17. [VERIFIED, no fix needed] Duplicate-delivery / idempotency handling, beyond DB unique constraints
+
+Checked whether re-processing the same external event twice (a redelivered webhook, the most
+realistic duplicate-request scenario here) corrupts data or crashes, not just whether a DB
+constraint would reject an exact duplicate row:
+
+- **GitHub push ingestion** (`ingest_push`) — **empirically tested**, not just read: pre-inserted a
+  `Commit` row with a known SHA directly (the real path — a GitHub webhook redelivery — can't reach
+  this code in this environment, since it needs a real `fetch_commit_details` GitHub API call that
+  the fake test `installation_id` can't make; confirmed by watching all 3 identical webhook
+  deliveries fail identically upstream of the dedup check at the real GitHub API), then called
+  `ingest_push` directly with a payload containing that same SHA. Commit count before and after:
+  **1 → 1**. The existing `if existing.scalar_one_or_none() is not None: continue` check (already
+  in the code, not something I added) does its job correctly.
+- **GitHub PR ingestion** (`ingest_pull_request`) — reads as a genuine upsert keyed on
+  `(repo_id, number)`: looks up the existing `PullRequest` first, then either creates or updates it
+  in place. A redelivered `pull_request` event (or a second, different real event for the same PR —
+  `opened` then `synchronize` then `closed`) naturally converges to the same row rather than
+  creating duplicates, by construction, not by a special-cased dedup check.
+- **Billing webhooks** (Stripe `_handle_subscription_synced`/`_handle_subscription_deleted`,
+  Paystack `_handle_paystack_charge_success`) — code-reviewed rather than live-tested (no real
+  Stripe/Paystack secrets configured, per finding #16). Every handler does plain field
+  *assignment* (`sub.status = ...`, `sub.mrr = ...`), never accumulation (no `+=`, no appending to
+  a list, no incrementing a counter) — reprocessing the identical event twice sets the same values
+  twice, not double-counted ones. `_get_or_create_subscription` (shared by all of them) uses a real
+  `ON_CONFLICT DO NOTHING` upsert specifically because a plain select-then-insert had already been
+  found racy once (documented in its own docstring) — the one place in this code path that
+  genuinely needed it already has it. The only duplicate-delivery side effect across all of these
+  is an extra `record_audit` row logging the same real event a second time — benign, and arguably
+  accurate (the webhook really did fire again).
+- **No bugs found or fixed.** This is a genuinely well-considered part of the codebase; every
+  handler checked follows the same "upsert or pure field-assignment, never accumulate" discipline.
 
 ## Built / created
 

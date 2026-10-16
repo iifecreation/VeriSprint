@@ -74,7 +74,7 @@ Services (all via `.claude/launch.json`):
 - [ ] SSO / SSO config (`app/routers/sso.py`, `sso_config.py`) — UI confirmed reachable via Settings for Workspace Admin; `OIDC_ISSUER`/`OIDC_CLIENT_ID`/`OIDC_CLIENT_SECRET` genuinely empty in this dev `.env`, so the real OIDC redirect flow isn't exercisable here
 - [x] Client Portal (`app/routers/client_portal.py` + `apps/web`'s `/portal/[token]` page) — **bug found & fixed, #12**: was completely unreachable without a customer login token, defeating its entire purpose. Verified fixed via curl (zero auth headers) and browser-tested the real frontend page as a fully logged-out visitor — valid/garbage/expired/revoked token cases all render correctly, no console errors beyond a confirmed tooling artifact.
 - [x] Billing webhooks (Stripe/Paystack signature validation) — **#16**: both correctly fail safe when unconfigured (confirmed `STRIPE_SECRET_KEY`/`STRIPE_WEBHOOK_SECRET` genuinely empty in this dev `.env`); read Paystack's real HMAC-SHA512 verification code, uses constant-time `hmac.compare_digest`
-- [ ] Idempotency / duplicate-request handling beyond what's implied by DB unique constraints — not separately tested
+- [x] Idempotency / duplicate-request handling beyond DB unique constraints — **#17**: empirically tested `ingest_push`'s SHA-based dedup (1 commit in, 1 commit out after a duplicate call), code-reviewed `ingest_pull_request`'s upsert-by-number pattern and all billing webhook handlers (pure field-assignment, never accumulation). No bugs found.
 
 ## Phase 4/5 — Fixes & gaps
 
