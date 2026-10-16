@@ -225,8 +225,33 @@ login or real Stripe/Paystack money moving — see finding #16.
 - **Why this matters for the rest of this report**: any earlier step in this QA pass that touched
   an LLM-backed feature (standup generation, confidence scoring, etc.) was running against the same
   polluted environment and may have silently no-op'd rather than exercising the real code path. I
-  restarted the API server with a clean environment for the remainder of this pass and will re-check
-  LLM-dependent flows under it.
+  restarted the API server with a clean environment for the remainder of this pass and re-checked
+  the LLM-dependent flows under it (below).
+- **Re-verification, done**: restarted the API server and the `arq` worker with `ANTHROPIC_BASE_URL`
+  confirmed unset in the launching shell (checked `env | grep` before starting each process, and
+  `get_settings().anthropic_base_url == ""` from inside a fresh process). Then drove three real
+  LLM-backed flows end to end, not just re-confirmed `/chat`:
+  - **`analyze_commit`**: inserted a real commit with a realistic diff (a `retryRefund` helper +
+    one test) linked to the real `ENG-1` ticket, stored its diff via the real object-storage path,
+    and enqueued the job for the worker to pick up. It completed in ~10.5s (consistent with a real
+    model call, not a stub) and produced six genuinely substantive `EvidenceItem` rows — notably
+    catching that `retryRefund` is never actually called anywhere in the diff (dead code) *and*
+    that despite the commit message claiming "retry logic," the function contains no actual retry
+    mechanism. Neither of those were things I pointed out in my test diff; the model found them.
+  - **`compute_confidence`** (auto-triggered by the above, chained with `reconcile_ticket`):
+    produced a real score of `3/100` with a rationale correctly identifying that `ENG-1`'s own
+    title ("Add login flow") has nothing to do with the attached commit's actual content (refund
+    retry logic) — real claimed-vs-shipped reasoning, not a templated number.
+  - **`generate_standup`**: produced a real draft grounded in the actual evidence extracted above,
+    not a fabrication.
+  - Cleaned up all of this test data (the commit, its evidence, the confidence score, the
+    reconciliation flag, and the standup draft) immediately after confirming the results — `ENG-1`
+    is back to its original zero-evidence state.
+  - **Not adding a regression test for this**: finding #7 was never a code defect to begin with
+    (confirmed again here) — it was this sandbox's own environment variable. The existing suite has
+    no precedent for tests that make real, paid LLM calls (every other test is a fast, deterministic
+    direct function call with no external network dependency), and adding one now would introduce
+    cost and flakiness to the suite for a bug that doesn't exist in the codebase to regress.
 
 ### 8. [VERIFIED, no fix needed] Admin login's "server unreachable" error correctly surfaced a real DB outage
 
