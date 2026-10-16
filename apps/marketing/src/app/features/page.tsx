@@ -195,7 +195,7 @@ export default function FeaturesPage() {
               },
               {
                 question: "Which of these work without a paid plan?",
-                answer: "The Free tier includes the full Verification Engine (Evidence Ledger, Confidence Score, Claimed vs. Shipped), auto-drafted standups, and the Client Proof-of-Work Portal for one repo, indefinitely. See Pricing for what each paid tier unlocks.",
+                answer: "The Free trial includes the full Verification Engine (Evidence Ledger, Confidence Score, Claimed vs. Shipped), auto-drafted standups, and the Client Proof-of-Work Portal for one repo, for 2 days. See Pricing for what each paid tier unlocks.",
               },
               {
                 question: "Is the Delivery Forecast a trained ML model?",
