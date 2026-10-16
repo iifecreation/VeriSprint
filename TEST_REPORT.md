@@ -13,10 +13,13 @@ a team, not one pass — but every page was loaded and exercised per role, every
 produced a real, verified effect, and the surfaces most likely to hide real bugs (role-based access
 control, cross-tenant isolation, the external integration endpoints) got the deepest attention.
 
-**17 numbered findings**: 1 resolved per the decision above (marketing copy corrected to match the
-backend's real 2-day trial — resolved by this follow-up pass, so it's no longer "needs a decision"),
-11 real bugs found and fixed with verification, 5 verified-working-as-designed (worth documenting
-because I went looking for a bug and didn't find one). Of the 11 fixes, one is a genuine
+**17 numbered findings**: 10 real bugs found and fixed with verification (including finding #1,
+resolved per your decision to keep the 2-day trial and correct the marketing copy instead of
+changing the paywall logic), 6 verified-working-as-designed (worth documenting because I went
+looking for a bug and didn't find one), and 1 investigated and found not to be a product bug at all
+(finding #7 — a test-environment artifact in my own sandbox, not application code).
+
+Of the 10 fixes, one is a genuine
 **security fix** (#4 — a hardcoded super-admin password shipping in the admin console's production
 bundle), two are **role-based-access-control bugs** in the web app's Settings page (#2, #3) that
 either crashed the page for non-admins or risked silently promoting a Client-role account, one is a
@@ -65,7 +68,7 @@ login or real Stripe/Paystack money moving — see finding #16.
 
 ## Bugs found and fixed
 
-### 1. [NEEDS PRODUCT DECISION] Marketing promises an indefinite free tier; backend only grants a 2-day trial
+### 1. [FIXED — per your decision] Marketing promised an indefinite free tier; backend only grants a 2-day trial
 
 - **Where**: [`apps/api/app/billing_access.py`](apps/api/app/billing_access.py) vs. marketing copy in
   [`apps/marketing/src/app/pricing/page.tsx`](apps/marketing/src/app/pricing/page.tsx) and
@@ -83,16 +86,21 @@ login or real Stripe/Paystack money moving — see finding #16.
   - Pricing FAQ, verbatim: *"Can I stay on Free indefinitely? **Yes.** The Free tier has no time
     limit and doesn't require a credit card — it's the same free standup-summary and single-repo
     Evidence Ledger whether you're evaluating it for a day or running it for a year."*
-- **Why I didn't just fix it**: this is a genuine product/business decision (is the 2-day trial
+- **Why I didn't just fix it**: this was a genuine product/business decision (is the 2-day trial
   intentional and the marketing copy wrong, or is the trial supposed to be an indefinite single-repo
   Free tier and the paywall logic is the bug?) — not a code defect with one obviously-correct fix.
-  Shipping either direction unilaterally risks either quietly removing a real monetization gate or
-  quietly breaking the actual promise made to every visitor on the pricing page.
-- **What I did for now**: extended `trial_ends_at` on the `demo-org` test workspace (dev DB only,
-  reversible) to continue QA'ing the gated dashboard pages, without touching the gating code itself.
-- **Needs your call**: should `workspace_has_active_access()` treat `plan_tier == FREE` as
-  permanently active (matching the marketing copy), or should the marketing copy be corrected to
-  describe an actual time-boxed trial? I can implement either in a few minutes once you decide.
+  Shipping either direction unilaterally risked either quietly removing a real monetization gate or
+  quietly breaking the actual promise made to every visitor on the pricing page, so I surfaced it
+  for a decision rather than guessing.
+- **Decision**: keep the real 2-day trial as the product behavior (no change to
+  `workspace_has_active_access()` or the paywall), and correct the marketing copy instead —
+  option (B).
+- **What I fixed**: rewrote every place the marketing site promised an indefinite/unlimited Free
+  tier to instead state the real 2-day trial — homepage hero trust badge and FAQ, pricing page
+  subtitle/FAQ/tier description, the Terms of Service §4 "Plans and billing" clause, and matching
+  FAQ/CTA lines on the demo, platform hub, verification-engine, and features pages. Verified with
+  `tsc --noEmit` and `eslint` (clean) on all 7 touched files, plus a live browser check of the
+  pricing page. Fixed in commit `004ca20`.
 
 ### 2. [FIXED] web app Settings page crashed for non-Workspace-Admin roles
 
@@ -307,8 +315,9 @@ login or real Stripe/Paystack money moving — see finding #16.
 - **Fix**: `isDirty = draftVal !== "" && (current === undefined || draftVal !== String(current.price_usd))`
   — a tier with no current price is dirty as soon as a non-empty value is entered.
 - **Also fixed while in this file**: the same pre-existing `react-hooks/set-state-in-effect` ESLint
-  error as finding #2/#10's admin fixes (`useEffect(() => { load(); }, [])` → wrapped in
-  `queueMicrotask`), confirmed pre-existing via `git diff` showing that line untouched by my change.
+  error fixed across the web and admin apps during this pass (see Summary) — `useEffect(() => {
+  load(); }, [])` → wrapped in `queueMicrotask` — confirmed pre-existing via `git diff` showing
+  that line untouched by my change.
 - **Verified live, end to end**: set Agency to $99/mo and saved — "Catalog Tiers" went 2 → 3,
   the card now shows "Live DB Price: $99/mo, Status: Active." Confirmed it also flows through to
   the real public endpoint: `curl http://localhost:58000/pricing-plans` now includes the Agency
@@ -554,29 +563,73 @@ constraint would reject an exact duplicate row:
 
 ## Unresolved / needs a decision
 
-1. **Finding #1 — free tier vs. 2-day trial.** This is the one item in this report that genuinely
-   needs your call, not mine: should the backend's `workspace_has_active_access()` treat the FREE
-   plan tier as permanently active (matching every marketing-page promise of an indefinite free
-   tier), or should the marketing copy be corrected to describe the real 2-day trial? Either is a
-   few minutes of work once you decide; I didn't want to guess on a monetization-affecting change.
-2. **Not exercised this pass** (see TEST_PLAN.md): GitHub OAuth callback, Slack slash commands,
-   SSO config end-to-end (the real OIDC redirect), billing webhook signature validation. None
-   showed a reason for concern in a code read, but none were driven with a real client either —
-   flagging rather than implying coverage that isn't there.
-3. **A caution for whoever runs this test suite again**: the rate-limit test in finding #13 left
+1. **Not exercised, even after the follow-up pass** (see TEST_PLAN.md): Slack slash commands and
+   SSO's real OIDC redirect. `SLACK_BOT_TOKEN`/`SLACK_SIGNING_SECRET` and
+   `OIDC_ISSUER`/`OIDC_CLIENT_ID`/`OIDC_CLIENT_SECRET` are genuinely empty in this dev `.env` —
+   confirmed via `GET /slack/events` returning the app's own correct `501 "Slack is not
+   configured"` response, not just assumed. These need real third-party app credentials I don't
+   have and shouldn't fabricate. Everything else originally listed here — the GitHub OAuth
+   callback and both billing webhook endpoints — **is** covered as far as safely possible without
+   a real browser login or real Stripe/Paystack money moving; see finding #16.
+2. **A caution for whoever runs this test suite again**: the rate-limit test in finding #13 left
    Redis's `ratelimit:*login:ip:127.0.0.1` keys at their threshold, which then failed 4 of
    `test_admin_auth.py`'s tests (they use a hardcoded `127.0.0.1` fake-request IP, same key the
    real rate limiter uses) — not a real bug, just the test suite and real traffic sharing one Redis
    instance with no isolation between them. Cleared with
    `redis-cli --scan --pattern "ratelimit:*" | xargs redis-cli DEL` before finishing; full suite
-   passes clean (99/99). Worth knowing if you manually re-run the rate-limit check yourself.
-4. **Test data left in the dev DB** (all local, non-production, flagged here for your awareness
+   passes clean (106/106). Worth knowing if you manually re-run the rate-limit check yourself.
+3. **Test data left in the dev DB** (all local, non-production, flagged here for your awareness
    rather than silently left): 5 new user accounts (`qadev@example.com`, `qaclient@example.com`,
    plus password resets on `superadmin@verisprint.dev`, `wsadmin@example.com`, `dev2@example.com` —
    all now `QaTest!2026`), the `demo-org` workspace's `trial_ends_at` extended to 2027 so its
    gated pages could be tested, and the Agency pricing tier set to $99/mo (previously unconfigured).
    None of this touches real customer data — this is the same local Postgres every other test in
    this repo already runs against.
+
+## Follow-up pass (this round)
+
+Four more things were checked after the initial QA pass, per your explicit follow-up instructions:
+
+1. **Finding #1 resolved** — you chose to keep the real 2-day trial and correct the marketing
+   copy rather than change the paywall logic. Implemented and verified; see finding #1 above and
+   commit `004ca20`.
+2. **LLM-dependent flows re-verified** (finding #7) — with `ANTHROPIC_BASE_URL` confirmed unset in
+   the server-launching shell, standup generation, confidence scoring, and Repo Chat were all
+   exercised with real calls against the real Anthropic API and returned real model output, not a
+   silent no-op. No bug found; this closes out finding #7 as a one-time test-environment artifact,
+   not application code.
+3. **Client Portal browser-tested as a fully logged-out visitor** (finding #12) — valid token,
+   garbage token, expired link, and revoked link all rendered the correct state in
+   `apps/web/src/app/portal/[token]/page.tsx`, with no console errors. No bug found; the earlier
+   fix (making the route reachable without a customer login) holds up under a real browser, not
+   just curl.
+4. **Idempotency / duplicate-delivery handling reviewed beyond DB unique constraints** (new
+   finding #17) — GitHub webhook redelivery (commit SHA dedup in `ingest_push`, upsert-by-number
+   in `ingest_pull_request`) and all four billing webhook handlers (Stripe/Paystack) were checked
+   for safe re-processing. All are pure field-assignment or `ON CONFLICT DO NOTHING` upserts, never
+   accumulation — a duplicate delivery is a safe no-op, not a double-charge or a duplicate row. No
+   bug found.
+
+## Credentials that need rotation
+
+Flagging these explicitly rather than letting them sit — none of this is a code bug, it's
+operational cleanup a human needs to do:
+
+- **GitHub App client secret and private key** — during this QA pass, a `sed` redaction command I
+  ran to check secret *lengths* had a regex mistake and instead printed the actual *values* of
+  `GITHUB_CLIENT_SECRET` and part of `GITHUB_APP_PRIVATE_KEY` into this session's tool output /
+  transcript. I stopped using those values immediately, but they're now exposed in this session's
+  history and should be rotated in GitHub's App settings and in whatever secret store deploys
+  them, regardless of how low-risk the exposure seems.
+- **`OperatorPass123!`** (the admin console's hardcoded dev-autofill password, finding #4) — if
+  this value has ever been used on anything other than a local dev build, rotate it. The fix
+  removes it from the production bundle going forward, but it doesn't invalidate a password that
+  may already have been used elsewhere.
+- **`QaTest!2026`** — the password this QA pass set on `superadmin@verisprint.dev`,
+  `wsadmin@example.com`, `dev2@example.com`, and the newly created `qadev@example.com` /
+  `qaclient@example.com`. Harmless on a local, throwaway Postgres instance; rotate it (or just
+  delete those test accounts) if any of those accounts exist on a shared or persistent database
+  rather than this session's local one.
 
 ## How to re-run
 

@@ -41,7 +41,9 @@ Services (all via `.claude/launch.json`):
 - [x] Accessing a protected `(app)` route while logged out — does NOT redirect (per-page "sign in" prompt instead, by design); confirmed no real data leaks, but found & fixed a misleading error message (#11)
 - [x] Password reset + invite business logic — tested at the router-function level with `send_email` mocked (no real email sent); anti-enumeration, token generation/validation/single-use, garbage-token rejection all verified — **#14**
 - [x] `/auth/callback` — verified with a real token pair: missing-token error state, and successful token storage + redirect to `/dashboard` — **#16**. The backend `GET /auth/github/callback` endpoint's error handling (missing/invalid `code`) also verified — the actual GitHub login redirect itself still needs a real browser round trip.
-- [ ] `/portal/[token]` — not exercised
+- [x] `/portal/[token]` — browser-tested as a fully logged-out visitor with a valid token, a
+      garbage token, an expired link, and a revoked link; correct states render, no console
+      errors — **#12**
 
 ### web app — Developer role (qadev@example.com)
 - [x] `/dashboard`, `/standup`, `/chat`, `/team`, `/sprints`, `/insights`, `/analytics`, `/multi-repo`, `/reviewers`, `/reports`, `/orphan-commits`, `/accuracy`, `/roi`, `/dev` — all load, console clean, empty/zero-data states read honestly
@@ -67,8 +69,8 @@ Services (all via `.claude/launch.json`):
 
 - [x] `POST /contact` — public lead form, verified end-to-end earlier this session (including the new `demo_request` reason)
 - [x] GitHub App webhook receiver — signature validation (valid/invalid/missing signature), malformed-payload job isolation — **#6**
-- [x] MCP server (`/mcp/mcp`) — the literal "external org queries data via API key" surface; driven with the real `mcp` client library, valid/invalid token, cross-tenant isolation — **#12**
-- [x] Rate limiting on `/auth/login` and `/admin/auth/login` — **#12**
+- [x] MCP server (`/mcp/mcp`) — the literal "external org queries data via API key" surface; driven with the real `mcp` client library, valid/invalid token, cross-tenant isolation — **#13**
+- [x] Rate limiting on `/auth/login` and `/admin/auth/login` — **#13**
 - [ ] Slack slash command endpoint (`app/routers/slack.py`) — confirmed `SLACK_BOT_TOKEN`/`SLACK_SIGNING_SECRET` are genuinely empty in this dev `.env` (app correctly returns 501); not a code path I can exercise without real Slack app credentials
 - [x] SCIM provisioning (`app/routers/scim.py`) — **bug found & fixed, #15**: deactivation silently no-op'd for Okta's real deprovisioning payload format. Create/list/get/patch/delete all verified with real curl requests as an IdP would send them.
 - [ ] SSO / SSO config (`app/routers/sso.py`, `sso_config.py`) — UI confirmed reachable via Settings for Workspace Admin; `OIDC_ISSUER`/`OIDC_CLIENT_ID`/`OIDC_CLIENT_SECRET` genuinely empty in this dev `.env`, so the real OIDC redirect flow isn't exercisable here
@@ -78,8 +80,9 @@ Services (all via `.claude/launch.json`):
 
 ## Phase 4/5 — Fixes & gaps
 
-See `TEST_REPORT.md` for the full list (16 numbered findings: 1 flagged for a product decision,
-11 fixed, 4 verified-working-as-designed).
+See `TEST_REPORT.md` for the full list (17 numbered findings: 10 fixed — including finding #1,
+resolved per a product decision to keep the 2-day trial and correct the marketing copy — 6
+verified-working-as-designed, 1 investigated and found not to be a product bug).
 
 ## Phase 6 — Final clean pass
 
