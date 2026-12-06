@@ -103,7 +103,7 @@ export default function ClaimedVsShippedPage() {
           <div className="bg-[var(--background)] border-b border-[var(--line)] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <span className="rounded-md bg-brand/15 px-2.5 py-1 text-xs font-mono font-bold text-brand">ENG-123</span>
-              <span className="rounded-full bg-amber-500/10 text-amber-700 border border-amber-500/20 px-2 py-0.5 text-[11px] font-semibold">
+              <span className="rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 px-2 py-0.5 text-[11px] font-semibold">
                 Marked Done in Linear
               </span>
             </div>
@@ -111,7 +111,7 @@ export default function ClaimedVsShippedPage() {
           </div>
           <div className="p-6 md:p-8 space-y-5">
             <div className="flex items-start gap-3">
-              <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-500/10 text-amber-600">
+              <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-500/15 text-amber-300">
                 <MessageCircleQuestion className="h-4 w-4" strokeWidth={2} />
               </div>
               <div>
@@ -126,7 +126,7 @@ export default function ClaimedVsShippedPage() {
               <p className="text-[var(--text-dim)] uppercase tracking-wider text-[10px] font-bold mb-2">Evidence checked</p>
               <p>commit 8a3f41e — refund handler updated, no test file touched</p>
               <p>acceptance criteria — &ldquo;retries covered by test&rdquo; (from ticket description)</p>
-              <p className="text-amber-700">gap — no matching test file in diff</p>
+              <p className="text-amber-300">gap — no matching test file in diff</p>
             </div>
             <div className="flex items-center gap-2">
               <span className="rounded bg-[var(--surface)] px-3 py-1.5 text-xs text-brand border border-[var(--line)] font-semibold">

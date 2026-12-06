@@ -25,8 +25,8 @@ function Dot({ state }: { state: CheckState }) {
 
 function Label({ state }: { state: CheckState }) {
   if (state === "checking") return <span className="text-[var(--text-dim)]">Checking…</span>;
-  if (state === "up") return <span className="text-emerald-600 font-semibold">Operational</span>;
-  return <span className="text-rose-600 font-semibold">Unavailable</span>;
+  if (state === "up") return <span className="text-emerald-400 font-semibold">Operational</span>;
+  return <span className="text-rose-400 font-semibold">Unavailable</span>;
 }
 
 /**

@@ -1,23 +1,14 @@
 /**
- * A small rotating accent palette for feature/product cards — icon chip
- * background + text color, keyed by index so a grid of cards reads as
- * colorful and distinct instead of the same single brand tone repeated on
- * every card. Colors chosen to stay legible on a light card background and
- * to sit comfortably alongside the brand teal (#004B55) and neon-blue accent
- * without either of the two currently-brand tones being reused here.
- *
- * Every class name below is a full, literal string — Tailwind's build-time
- * scanner only picks up classes it can find as exact substrings in source,
- * so these can never be assembled at runtime (e.g. `text-${color}-700` or
- * `.replace("text-", "border-t-")`); each variant has to be spelled out.
+ * Dark-canvas card icon chip accents — translucent tint + luminous foreground text
+ * + specular border accent so each feature/persona card reads distinctly on #0c1518 surfaces.
  */
 export const CARD_ACCENTS = [
-  { bg: "bg-teal-50", text: "text-teal-700", border: "border-t-teal-600" },
-  { bg: "bg-violet-50", text: "text-violet-700", border: "border-t-violet-600" },
-  { bg: "bg-amber-50", text: "text-amber-700", border: "border-t-amber-600" },
-  { bg: "bg-rose-50", text: "text-rose-700", border: "border-t-rose-600" },
-  { bg: "bg-blue-50", text: "text-blue-700", border: "border-t-blue-600" },
-  { bg: "bg-emerald-50", text: "text-emerald-700", border: "border-t-emerald-600" },
+  { bg: "bg-teal-500/15 ring-1 ring-teal-400/25", text: "text-teal-300", border: "border-t-teal-400" },
+  { bg: "bg-violet-500/15 ring-1 ring-violet-400/25", text: "text-violet-300", border: "border-t-violet-400" },
+  { bg: "bg-amber-500/15 ring-1 ring-amber-400/25", text: "text-amber-300", border: "border-t-amber-400" },
+  { bg: "bg-rose-500/15 ring-1 ring-rose-400/25", text: "text-rose-300", border: "border-t-rose-400" },
+  { bg: "bg-sky-500/15 ring-1 ring-sky-400/25", text: "text-sky-300", border: "border-t-sky-400" },
+  { bg: "bg-emerald-500/15 ring-1 ring-emerald-400/25", text: "text-emerald-300", border: "border-t-emerald-400" },
 ] as const;
 
 export function cardAccent(index: number) {

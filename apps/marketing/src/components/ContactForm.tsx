@@ -53,14 +53,14 @@ export function ContactForm({ defaultReason = "other" }: { defaultReason?: (type
 
   if (status === "sent") {
     return (
-      <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-8 text-center">
-        <p className="text-lg font-bold text-emerald-900">Message sent.</p>
-        <p className="mt-2 text-sm text-emerald-700">
+      <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/15 p-8 text-center">
+        <p className="text-lg font-bold text-emerald-300">Message sent.</p>
+        <p className="mt-2 text-sm text-emerald-200/90">
           We read every one of these ourselves — expect a reply at the email you gave us, usually within a day.
         </p>
         <button
           onClick={() => setStatus("idle")}
-          className="mt-4 text-sm font-semibold text-emerald-700 underline hover:text-emerald-900"
+          className="mt-4 text-sm font-semibold text-emerald-300 underline hover:text-emerald-200"
         >
           Send another message
         </button>
@@ -116,7 +116,7 @@ export function ContactForm({ defaultReason = "other" }: { defaultReason?: (type
           placeholder="What can we help with?"
         />
       </div>
-      {error && <p className="text-sm text-rose-600">{error}</p>}
+      {error && <p className="text-sm text-rose-400">{error}</p>}
       <button
         type="submit"
         disabled={status === "sending"}

@@ -1,53 +1,33 @@
 @import "tailwindcss";
 
 /*
- * Light theme, one accent-color system. #ffffff (page background), #f6f9f9
- * (alternate-section tint), #4fb8c4 (accent — buttons, links, active
- * states, same brand teal as before). Everything else here is derived from
- * those, except the semantic status colors used in FAQ/pricing badges etc.,
- * which stay their conventional green/rose/amber since they encode
- * meaning, not brand.
- *
- * Variable *names* are kept identical to the previous dark theme
- * (--background, --accent-neon, --surface, .glass-card, .bg-sky-gradient,
- * .bg-dark-section, etc.) even though some no longer describe themselves
- * literally ("neon" on a light theme) — renaming would mean touching every
- * component that references them for no functional gain. Only the values
- * changed.
- *
- * `--accent-neon` stays the bright brand teal for large/decorative use
- * (buttons, icons, borders); `--accent-text-safe` is a separately verified
- * darker teal for small text on a light background, where the bright teal
- * alone doesn't clear WCAG AA (4.5:1) at body-text sizes — see the
- * accessibility note on `.text-accent-readable` below.
+ * Dark Obsidian Developer SaaS Theme (#060b0d canvas, #0c1518 layered surfaces,
+ * #4fb8c4 luminous teal brand accent, translucent specular borders).
+ * Motion respects `prefers-reduced-motion: no-preference` per WCAG / Modern Web Guidance.
  */
 :root {
-  --background: #ffffff;
-  --background-alt: #f6f9f9;
-  --foreground: #0c1615;
+  --background: #060b0d;
+  --background-alt: #0b1316;
+  --foreground: #eef5f5;
 
-  --surface: #f3f6f6;
-  --surface-raised: #e9eeed;
-  --text-muted: #44605c;
-  --text-dim: #577470;
-  --line: #e2e8e7;
-  --line-strong: #cfdad8;
+  --surface: #0c1518;
+  --surface-raised: #122025;
+  --text-muted: #9eb7b3;
+  --text-dim: #73908c;
+  --line: rgba(255, 255, 255, 0.09);
+  --line-strong: rgba(79, 184, 196, 0.28);
 
   --accent-neon: #4fb8c4;
-  --accent-neon-hover: #3aa3af;
-  --accent-text-safe: #1f7a84;
-  --card-glass-bg: rgba(255, 255, 255, 0.78);
-  --card-glass-border: rgba(79, 184, 196, 0.18);
+  --accent-neon-hover: #6ad0db;
+  --accent-text-safe: #5ed0dc;
+  --card-glass-bg: rgba(12, 21, 24, 0.74);
+  --card-glass-border: rgba(79, 184, 196, 0.22);
 
-  /* Kept as an intentional, occasional dark contrast band (Section
-     variant="dark") — not the site's dominant theme, used sparingly for a
-     CTA/stat section that needs to visually punctuate an otherwise
-     all-white page. */
-  --dark-bg: #0c1615;
-  --dark-card: #16302f;
-  --dark-foreground: #eef4f3;
-  --dark-text-muted: #8ba39f;
-  --dark-line: #24403d;
+  --dark-bg: #040809;
+  --dark-card: #0d181b;
+  --dark-foreground: #eef5f5;
+  --dark-text-muted: #98b2ae;
+  --dark-line: rgba(255, 255, 255, 0.1);
 }
 
 @theme inline {
@@ -65,52 +45,65 @@
   --animate-spin-around: spin-around calc(var(--speed) * 2) infinite linear;
 }
 
+html {
+  scroll-padding-top: 5.5rem;
+}
+
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans), Arial, Helvetica, sans-serif;
   overflow-x: hidden;
+  color-scheme: dark;
 }
 
-/* Custom Utilities */
+/* Subtle engineering grid background */
+.bg-grid-mesh {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+/* Translucent multi-layered glass cards with subtle top edge specular highlight */
 .glass-card {
-  background: var(--card-glass-bg);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: linear-gradient(180deg, rgba(18, 32, 37, 0.78) 0%, rgba(10, 18, 21, 0.86) 100%);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   border: 1px solid var(--card-glass-border);
-  box-shadow: 0 4px 24px rgba(12, 22, 21, 0.06);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 12px 40px -12px rgba(0, 0, 0, 0.65);
 }
 
 .glass-nav {
-  background: rgba(255, 255, 255, 0.85);
+  background: rgba(6, 11, 13, 0.72);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
   border-bottom: 1px solid var(--line);
 }
 
 .bg-sky-gradient {
-  background: linear-gradient(135deg, #ffffff 0%, #eef6f6 100%);
+  background:
+    radial-gradient(ellipse 80% 50% at 50% 0%, rgba(79, 184, 196, 0.1) 0%, transparent 70%),
+    linear-gradient(180deg, #091114 0%, #060b0d 100%);
 }
 
 .bg-dark-section {
-  background-color: var(--dark-bg);
+  background:
+    radial-gradient(ellipse 70% 50% at 50% 100%, rgba(79, 184, 196, 0.09) 0%, transparent 70%),
+    var(--dark-bg);
   color: var(--dark-foreground);
 }
 
-/* A readable-on-light-background accent text color, for small text that
-   would otherwise fail WCAG AA against white using the bright brand teal
-   directly (#4fb8c4 on #ffffff is ~2.3:1 — well short of the 4.5:1 body-text
-   minimum). Large decorative/button use can keep text-brand/text-[var(--accent-neon)]. */
 .text-accent-readable {
   color: var(--accent-text-safe);
 }
 
-/* Visible keyboard focus ring — every interactive element gets this via the
-   browser's own :focus-visible (mouse clicks don't trigger it, only
-   keyboard/programmatic focus), so there's no risk of adding a ring around
-   every mouse click the way a bare :focus selector would. */
 :focus-visible {
   outline: 2px solid var(--accent-neon);
   outline-offset: 2px;
-  border-radius: 2px;
+  border-radius: 4px;
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -166,54 +159,68 @@ body {
   }
 }
 
-/* Hero background — three soft, blurred color blobs drifting slowly on
-   independent loops. Always-on (no scroll trigger to depend on) so the very
-   first thing a visitor sees has real motion, not a static gradient. Cheap
-   to run: transform-only, no layout/paint thrash. */
 @keyframes blob-drift-a {
   0%, 100% { transform: translate(0, 0) scale(1); }
   33% { transform: translate(4%, 6%) scale(1.08); }
   66% { transform: translate(-3%, 3%) scale(0.96); }
 }
+
 @keyframes blob-drift-b {
   0%, 100% { transform: translate(0, 0) scale(1); }
   40% { transform: translate(-5%, -4%) scale(1.1); }
   70% { transform: translate(3%, -2%) scale(0.94); }
 }
+
 @keyframes blob-drift-c {
   0%, 100% { transform: translate(0, 0) scale(1); }
   50% { transform: translate(2%, -5%) scale(1.05); }
 }
-.animate-blob-a { animation: blob-drift-a 18s ease-in-out infinite; }
-.animate-blob-b { animation: blob-drift-b 22s ease-in-out infinite; }
-.animate-blob-c { animation: blob-drift-c 26s ease-in-out infinite; }
 
-/* ConstellationHero's node graph — a slow opacity/scale pulse per node,
-   staggered via each node's own animation-delay so the graph reads as
-   "quietly alive" rather than a synchronized blink. */
 @keyframes node-pulse {
-  0%, 100% { opacity: 0.5; transform: scale(1); }
-  50% { opacity: 1; transform: scale(1.3); }
-}
-.animate-node-pulse {
-  animation: node-pulse 4s ease-in-out infinite;
-  transform-origin: center;
-  transform-box: fill-box;
+  0%, 100% { opacity: 0.45; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.35); }
 }
 
-/* Marquee — an infinite horizontal scroll of duplicated content; the two
-   copies are laid edge to edge and the whole track shifts left by exactly
-   one copy's width, so the loop point is invisible. */
+@keyframes signal-flow {
+  to {
+    stroke-dashoffset: -48;
+  }
+}
+
 @keyframes marquee-scroll {
   from { transform: translateX(0); }
   to { transform: translateX(-50%); }
 }
-.animate-marquee-scroll {
-  animation: marquee-scroll var(--marquee-duration, 30s) linear infinite;
+
+@keyframes scroll-progress-scale {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .animate-blob-a, .animate-blob-b, .animate-blob-c, .animate-node-pulse, .animate-marquee-scroll {
-    animation: none;
+/* Opt-in continuous motion only when reduced motion is not requested */
+@media (prefers-reduced-motion: no-preference) {
+  .animate-blob-a { animation: blob-drift-a 18s ease-in-out infinite; }
+  .animate-blob-b { animation: blob-drift-b 22s ease-in-out infinite; }
+  .animate-blob-c { animation: blob-drift-c 26s ease-in-out infinite; }
+  .animate-node-pulse {
+    animation: node-pulse 4s ease-in-out infinite;
+    transform-origin: center;
+    transform-box: fill-box;
+  }
+  .animate-signal-flow {
+    stroke-dasharray: 6 10;
+    animation: signal-flow 3.2s linear infinite;
+  }
+  .animate-marquee-scroll {
+    animation: marquee-scroll var(--marquee-duration, 30s) linear infinite;
+  }
+
+  @supports ((animation-timeline: scroll()) and (animation-range: 0% 100%)) {
+    .scroll-progress-bar {
+      transform-origin: left center;
+      animation: scroll-progress-scale auto linear both;
+      animation-timeline: scroll(block root);
+      animation-range: 0% 100%;
+    }
   }
 }

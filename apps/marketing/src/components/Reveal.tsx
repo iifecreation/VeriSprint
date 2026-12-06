@@ -1,18 +1,18 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { motion, type Variants } from "framer-motion";
+import { motion, useReducedMotion, type Variants } from "framer-motion";
+
+const EASE_OUT_EXPO: [number, number, number, number] = [0.21, 0.47, 0.32, 0.98];
 
 /**
- * Fade-and-rise-into-view on scroll, built on Framer Motion's `whileInView`
- * (IntersectionObserver under the hood — no manual scroll listeners). Runs
- * once per element (`viewport={{ once: true }}`) so re-scrolling past a
- * section doesn't replay the animation and feel gimmicky.
+ * Scroll reveal using compositor-only transform/opacity and `useReducedMotion`
+ * so content settles cleanly without hiding text when reduced motion is enabled.
  */
 export function Reveal({
   children,
   delay = 0,
-  y = 24,
+  y = 22,
   className = "",
   as: Component = "div",
 }: {
@@ -22,14 +22,20 @@ export function Reveal({
   className?: string;
   as?: "div" | "li";
 }) {
+  const prefersReduced = useReducedMotion();
   const MotionComponent = Component === "li" ? motion.li : motion.div;
+
+  if (prefersReduced) {
+    return <Component className={className}>{children}</Component>;
+  }
+
   return (
     <MotionComponent
       className={className}
       initial={{ opacity: 0, y }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-80px" }}
-      transition={{ duration: 0.6, delay, ease: [0.21, 0.47, 0.32, 0.98] }}
+      viewport={{ once: true, margin: "-60px" }}
+      transition={{ duration: 0.55, delay, ease: EASE_OUT_EXPO }}
     >
       {children}
     </MotionComponent>
@@ -38,24 +44,25 @@ export function Reveal({
 
 const staggerContainer: Variants = {
   hidden: {},
-  visible: { transition: { staggerChildren: 0.09 } },
+  visible: { transition: { staggerChildren: 0.08 } },
 };
 
 const staggerItem: Variants = {
-  hidden: { opacity: 0, y: 20 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.5, ease: [0.21, 0.47, 0.32, 0.98] } },
+  hidden: { opacity: 0, y: 18 },
+  visible: { opacity: 1, y: 0, transition: { duration: 0.5, ease: EASE_OUT_EXPO } },
 };
 
-/** Wrap a grid/list with `<RevealGroup>` and each child with
- * `<RevealItem>` for a staggered cascade instead of everything fading in
- * at once — reads as more deliberate for a row of feature cards or steps. */
 export function RevealGroup({ children, className = "" }: { children: ReactNode; className?: string }) {
+  const prefersReduced = useReducedMotion();
+  if (prefersReduced) {
+    return <div className={className}>{children}</div>;
+  }
   return (
     <motion.div
       className={className}
       initial="hidden"
       whileInView="visible"
-      viewport={{ once: true, margin: "-80px" }}
+      viewport={{ once: true, margin: "-60px" }}
       variants={staggerContainer}
     >
       {children}
@@ -64,6 +71,10 @@ export function RevealGroup({ children, className = "" }: { children: ReactNode;
 }
 
 export function RevealItem({ children, className = "" }: { children: ReactNode; className?: string }) {
+  const prefersReduced = useReducedMotion();
+  if (prefersReduced) {
+    return <div className={className}>{children}</div>;
+  }
   return (
     <motion.div className={className} variants={staggerItem}>
       {children}
@@ -71,14 +82,10 @@ export function RevealItem({ children, className = "" }: { children: ReactNode; 
   );
 }
 
-/** Fires immediately on mount instead of on scroll-into-view — for
- * above-the-fold content (the hero) where there's no scroll to trigger off
- * yet, but the first thing a visitor sees should still visibly move in
- * rather than just appear. */
 export function FadeInOnLoad({
   children,
   delay = 0,
-  y = 16,
+  y = 14,
   className = "",
 }: {
   children: ReactNode;
@@ -86,12 +93,16 @@ export function FadeInOnLoad({
   y?: number;
   className?: string;
 }) {
+  const prefersReduced = useReducedMotion();
+  if (prefersReduced) {
+    return <div className={className}>{children}</div>;
+  }
   return (
     <motion.div
       className={className}
       initial={{ opacity: 0, y }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.7, delay, ease: [0.21, 0.47, 0.32, 0.98] }}
+      transition={{ duration: 0.65, delay, ease: EASE_OUT_EXPO }}
     >
       {children}
     </motion.div>

@@ -40,17 +40,27 @@ const COLUMNS: { title: string; links: { href: string; label: string }[] }[] = [
 
 export function Footer() {
   return (
-    <footer className="border-t border-[var(--line)] bg-[var(--surface)] text-[var(--text-muted)]">
+    <footer className="relative border-t border-[var(--line)] bg-[#05090b] text-[var(--text-muted)]">
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[var(--accent-neon)]/40 to-transparent" aria-hidden />
       <div className="mx-auto max-w-7xl px-6 py-16">
         <div className="grid grid-cols-2 gap-8 sm:grid-cols-4 lg:grid-cols-6">
           <div className="col-span-2 lg:col-span-2">
-            <Link href="/" className="flex items-center gap-2 text-xl font-bold text-[var(--foreground)] tracking-tight">
-              <img src="/verisprint-color-logo.svg" alt="VeriSprint Logo" className="h-8 w-8" />
+            <Link href="/" className="flex items-center gap-2.5 text-xl font-bold text-[var(--foreground)] tracking-tight">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--accent-neon)]/15 ring-1 ring-[var(--accent-neon)]/30">
+                <img src="/verisprint-color-logo.svg" alt="VeriSprint Logo" className="h-5 w-5" />
+              </div>
               VeriSprint
             </Link>
             <p className="mt-4 max-w-xs text-sm text-[var(--text-dim)] leading-relaxed">
-              What actually shipped — backed by commits, not status updates.
+              What actually shipped — backed by commits, deterministic Evidence Ledgers, and inspectable diffs.
             </p>
+            <Link
+              href="/status"
+              className="mt-5 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3 py-1 font-mono text-[11px] text-[var(--text-muted)] transition-colors hover:border-[var(--accent-neon)]/35 hover:text-[var(--foreground)]"
+            >
+              <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
+              <span>System Status &amp; Health</span>
+            </Link>
           </div>
           {COLUMNS.map((col) => (
             <div key={col.title}>
@@ -58,7 +68,7 @@ export function Footer() {
               <ul className="mt-4 space-y-3 text-sm">
                 {col.links.map((link) => (
                   <li key={link.href}>
-                    <Link href={link.href} className="text-[var(--text-dim)] transition-colors hover:text-[var(--foreground)]">
+                    <Link href={link.href} className="text-[var(--text-muted)] transition-colors hover:text-[var(--accent-text-safe)]">
                       {link.label}
                     </Link>
                   </li>
