@@ -1,5 +1,6 @@
 """Team Goals & Targets (Phase 2 competitor-parity, OKR cascade + breach flagging in Phase 3): CRUD for a target on a real metric, with progress always read live — see app/goals.py."""
 from datetime import datetime, timezone
+from typing import Literal, cast
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -7,11 +8,18 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.audit import record_audit_for_user
-from app.auth.dependencies import ensure_workspace_access, get_internal_user, require_feature_flag
+from app.auth import rbac_matrix
+from app.auth.dependencies import ensure_workspace_access, get_internal_user, require_feature_flag, require_role
 from app.db.session import get_db
 from app.db.models import Repo, TeamGoal, User
 from app.goals import GOAL_METRIC_COMPUTERS, GOAL_METRIC_DIRECTIONS, compute_progress_pct, is_goal_breaching
 from app.schemas import TeamGoalCreate, TeamGoalOut
+
+# Goals are workspace-level OKR structure (rbac_matrix "goals"): only
+# WORKSPACE_ADMIN may create/delete. Deliberate decision — PHASE_2_3_FEATURES
+# .md describes goals purely as a read/computed feature, and the MANAGER
+# role docstring excludes workspace management, so no manager authorship.
+_admin = require_role(*rbac_matrix.write_roles("goals"))
 
 router = APIRouter(prefix="/goals", tags=["goals"], dependencies=[Depends(require_feature_flag("team_goals"))])
 
@@ -24,7 +32,10 @@ async def _to_goal_out(db: AsyncSession, goal: TeamGoal) -> TeamGoalOut:
     return TeamGoalOut(
         id=goal.id, workspace_id=goal.workspace_id, repo_id=goal.repo_id, parent_goal_id=goal.parent_goal_id,
         name=goal.name, metric_key=goal.metric_key,
-        direction=GOAL_METRIC_DIRECTIONS.get(goal.metric_key, "higher_is_better"),
+        direction=cast(
+            Literal["higher_is_better", "lower_is_better", "target_seeking"],
+            GOAL_METRIC_DIRECTIONS.get(goal.metric_key, "higher_is_better"),
+        ),
         target_value=goal.target_value, period_start=goal.period_start, period_end=goal.period_end,
         current_value=current_value, progress_pct=progress_pct,
         is_breaching=is_goal_breaching(progress_pct, goal.period_start, goal.period_end, now),
@@ -43,7 +54,7 @@ async def list_goals(
 
 @router.post("", response_model=TeamGoalOut)
 async def create_goal(
-    payload: TeamGoalCreate, user: User = Depends(get_internal_user), db: AsyncSession = Depends(get_db)
+    payload: TeamGoalCreate, user: User = Depends(_admin), db: AsyncSession = Depends(get_db)
 ) -> TeamGoalOut:
     if user.workspace_id is None:
         raise HTTPException(status_code=400, detail="Your account isn't attached to a workspace")
@@ -75,7 +86,7 @@ async def create_goal(
 
 
 @router.delete("/{goal_id}")
-async def delete_goal(goal_id: UUID, user: User = Depends(get_internal_user), db: AsyncSession = Depends(get_db)) -> dict:
+async def delete_goal(goal_id: UUID, user: User = Depends(_admin), db: AsyncSession = Depends(get_db)) -> dict:
     goal = await db.get(TeamGoal, goal_id)
     if goal is None:
         raise HTTPException(status_code=404, detail="Goal not found")

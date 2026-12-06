@@ -8,9 +8,9 @@ from uuid import UUID
 from sqlalchemy import func, select
 
 from app.audit import record_audit
+from app.db.evidence_queries import count_evidence_for_ticket
 from app.db.models import (
     ConfidenceScore,
-    EvidenceItem,
     ReconciliationFlag,
     ReconciliationFlagType,
     Ticket,
@@ -27,9 +27,10 @@ async def reconcile_ticket(ctx, ticket_id: str) -> None:
         if ticket is None:
             return
 
-        evidence_count = await db.scalar(
-            select(func.count()).select_from(EvidenceItem).where(EvidenceItem.ticket_key == ticket.key)
-        )
+        # Tenancy: ticket keys collide across workspaces (unique only per
+        # repo), so counting by bare ticket_key would credit another tenant's
+        # evidence to this ticket. Scope through the commit/PR snapshot's repo.
+        evidence_count = await db.scalar(count_evidence_for_ticket(ticket.repo_id, ticket.key))
         latest_score_result = await db.execute(
             select(ConfidenceScore)
             .where(ConfidenceScore.ticket_id == ticket.id)

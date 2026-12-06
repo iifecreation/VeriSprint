@@ -88,8 +88,8 @@ const PERSONAS = [
 const STEPS = [
   {
     title: "Connect a repo",
-    body: "Install the read-only GitHub App — Contents, Metadata, and Pull Requests only. VeriSprint can never push code, merge a PR, or touch a repo setting.",
-    metric: "Read-only",
+    body: "Install the GitHub App — ingestion uses read-only scopes (Contents, Metadata, Pull requests). Its optional PR workflow automation also requests Pull requests and Issues write, for auto-labeling and doc-review comments only; analysis never needs write access.",
+    metric: "Read-by-default",
     metricLabel: "GitHub App scopes",
   },
   {
@@ -517,7 +517,7 @@ export default function HomePage() {
         <Reveal delay={0.15} className="mx-auto mt-12 max-w-4xl">
           <TrustBadgeRow
             items={[
-              "Read-only GitHub scopes — verify in the App's own permission screen",
+              "Read-only ingestion — write scopes only for optional PR automation; verify in GitHub's own permission screen",
               "Every score links back to its evidence — verify in your own dashboard",
               "2-day free trial, no card required — verify in 5 minutes",
             ]}

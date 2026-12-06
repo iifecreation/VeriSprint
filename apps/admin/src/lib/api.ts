@@ -1,5 +1,5 @@
 import { API_BASE_URL } from "./config";
-import { clearTokens, getAccessToken, getRefreshToken, refreshAccessToken } from "./auth";
+import { clearTokens, getAccessToken, refreshAccessToken } from "./auth";
 
 // --- Operator Console auth (app/routers/admin_auth.py) --------------------------
 // Deliberately NOT the customer-facing /auth/* surface — this hits
@@ -14,7 +14,9 @@ export type CurrentAdmin = {
 
 export type TokenPair = {
   access_token: string;
-  refresh_token: string;
+  /** The API no longer returns the refresh token in the body (httpOnly
+   * cookie only) — kept optional for older response shapes. */
+  refresh_token?: string;
   token_type: string;
   expires_in: number;
   admin: CurrentAdmin;
@@ -170,6 +172,9 @@ export type ServerHealth = {
 async function doFetch(path: string, init: RequestInit | undefined, accessToken: string | null): Promise<Response> {
   return fetch(`${API_BASE_URL}${path}`, {
     ...init,
+    // The httpOnly `verisprint_admin_refresh` cookie is the session now —
+    // every request (login, refresh, data) must be allowed to carry it.
+    credentials: "include",
     headers: {
       "Content-Type": "application/json",
       ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
@@ -201,7 +206,7 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   } catch (err: unknown) {
     throw new Error(`Server unreachable at ${API_BASE_URL} (${(err as Error).message})`);
   }
-  if (res.status === 401 && getRefreshToken()) {
+  if (res.status === 401) {
     try {
       const newToken = await refreshAccessToken();
       if (newToken) {
@@ -227,7 +232,7 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
 export const api = {
   checkServerHealth: async (): Promise<ServerHealth> => {
     try {
-      const res = await fetch(`${API_BASE_URL}/health`, { cache: "no-store" });
+      const res = await fetch(`${API_BASE_URL}/health`, { cache: "no-store", credentials: "include" });
       if (res.ok) {
         const data = await res.json().catch(() => ({ status: "ok" }));
         return { ok: true, status: data.status || "ok", url: API_BASE_URL, database: "ok" };

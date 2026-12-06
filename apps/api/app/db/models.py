@@ -62,6 +62,9 @@ class User(Base):
     """A person with real login access — auth fields live here (see app/auth/)."""
 
     __tablename__ = "users"
+    __table_args__ = (
+        UniqueConstraint("sso_provider", "sso_subject", name="uq_users_sso_provider_subject"),
+    )
 
     id: Mapped[uuid.UUID] = _uuid_pk()
     email: Mapped[str | None] = mapped_column(String(255), unique=True, index=True)
@@ -84,9 +87,11 @@ class User(Base):
     token_version: Mapped[int] = mapped_column(default=0)
     last_login_at: Mapped[datetime | None]
     # SSO (Enterprise tier): populated on first login via an OIDC identity
-    # provider instead of (or alongside) GitHub OAuth / password.
-    sso_subject: Mapped[str | None] = mapped_column(String(255), unique=True, index=True)
-    sso_provider: Mapped[str | None] = mapped_column(String(64))
+    # provider instead of (or alongside) GitHub OAuth / password. Identity is
+    # composite (sso_provider, sso_subject) because OIDC `sub` is only unique
+    # within a given issuer.
+    sso_subject: Mapped[str | None] = mapped_column(String(255), index=True)
+    sso_provider: Mapped[str | None] = mapped_column(String(512))
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
     workspace: Mapped["Workspace | None"] = relationship(back_populates="users", foreign_keys=[workspace_id])
@@ -262,6 +267,7 @@ class PullRequest(Base):
 
     repo: Mapped[Repo] = relationship(back_populates="pull_requests")
     commits: Mapped[list["Commit"]] = relationship(back_populates="pull_request")
+    snapshots: Mapped[list["PullRequestSnapshot"]] = relationship(back_populates="pull_request")
     reviews: Mapped[list["PullRequestReview"]] = relationship(back_populates="pull_request", order_by="PullRequestReview.submitted_at")
 
 
@@ -309,6 +315,33 @@ class Commit(Base):
     repo: Mapped[Repo] = relationship(back_populates="commits")
     pull_request: Mapped[PullRequest | None] = relationship(back_populates="commits")
     evidence_items: Mapped[list["EvidenceItem"]] = relationship(back_populates="commit")
+
+
+class PullRequestSnapshot(Base):
+    """
+    A PR-level diff snapshot captured on `pull_request` opened/synchronize events.
+    Kept separate from `Commit` so cumulative PR diffs never collide with
+    real push-ingested commits on `(repo_id, sha)` or pollute commit metrics.
+    """
+
+    __tablename__ = "pull_request_snapshots"
+    __table_args__ = (UniqueConstraint("pull_request_id", "head_sha", name="uq_pr_snapshots_pr_head_sha"),)
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    repo_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("repos.id"), index=True)
+    pull_request_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("pull_requests.id"), index=True)
+    head_sha: Mapped[str] = mapped_column(String(40), index=True)
+    author_github_login: Mapped[str] = mapped_column(String(255))
+    title: Mapped[str] = mapped_column(Text)
+    body: Mapped[str | None] = mapped_column(Text)
+    raw_diff_object_key: Mapped[str] = mapped_column(String(1024))
+    linked_ticket_key: Mapped[str | None] = mapped_column(String(64), index=True)
+    status: Mapped[str] = mapped_column(String(32), default="ingested")
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+    repo: Mapped[Repo] = relationship()
+    pull_request: Mapped[PullRequest] = relationship(back_populates="snapshots")
+    evidence_items: Mapped[list["EvidenceItem"]] = relationship(back_populates="pull_request_snapshot")
 
 
 class CodeLineFingerprint(Base):
@@ -408,7 +441,10 @@ class EvidenceItem(Base):
     __tablename__ = "evidence_items"
 
     id: Mapped[uuid.UUID] = _uuid_pk()
-    commit_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("commits.id"), index=True)
+    commit_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("commits.id"), nullable=True, index=True)
+    pull_request_snapshot_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("pull_request_snapshots.id"), nullable=True, index=True
+    )
     ticket_key: Mapped[str | None] = mapped_column(String(64), index=True)
     kind: Mapped[EvidenceKind] = mapped_column(Enum(EvidenceKind))
     description: Mapped[str] = mapped_column(Text)
@@ -420,7 +456,8 @@ class EvidenceItem(Base):
     embedding: Mapped[list[float] | None] = mapped_column(Vector(1536), nullable=True)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
-    commit: Mapped[Commit] = relationship(back_populates="evidence_items")
+    commit: Mapped[Commit | None] = relationship(back_populates="evidence_items")
+    pull_request_snapshot: Mapped[PullRequestSnapshot | None] = relationship(back_populates="evidence_items")
 
 
 class Ticket(Base):
@@ -1012,3 +1049,66 @@ class Team(Base):
     name: Mapped[str] = mapped_column(String(255))
     member_github_logins: Mapped[list[str]] = mapped_column(JSON, default=list)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class RefreshToken(Base):
+    """
+    Issued refresh token tracking for single-use rotation with family-level
+    reuse detection. Replaying an already-used `jti` immediately revokes the
+    entire `family_id`.
+    """
+
+    __tablename__ = "refresh_tokens"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    jti: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    family_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), index=True)
+    subject_type: Mapped[str] = mapped_column(String(16), index=True)  # user | admin
+    subject_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), index=True)
+    expires_at: Mapped[datetime]
+    used_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    replaced_by_jti: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class WebhookEvent(Base):
+    """
+    Idempotent webhook inbox for Stripe, Paystack, and GitHub deliveries.
+    Stores payload + delivery state so duplicate deliveries short-circuit and
+    failed events can be retried or replayed by operators.
+    """
+
+    __tablename__ = "webhook_events"
+    __table_args__ = (
+        UniqueConstraint("provider", "event_id", name="uq_webhook_events_provider_event_id"),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    provider: Mapped[str] = mapped_column(String(32), index=True)  # stripe | paystack | github
+    event_id: Mapped[str] = mapped_column(String(255))
+    event_type: Mapped[str] = mapped_column(String(128))
+    payload: Mapped[dict] = mapped_column(JSON, default=dict)
+    status: Mapped[str] = mapped_column(String(32), default="received", index=True)  # received | processed | failed
+    attempts: Mapped[int] = mapped_column(default=1)
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    received_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    processed_at: Mapped[datetime | None] = mapped_column(nullable=True)
+
+
+class OutboxEvent(Base):
+    """
+    Transactional outbox for background worker jobs. Inserted in the same DB
+    transaction as domain writes and dispatched to Redis/arq only after commit.
+    """
+
+    __tablename__ = "outbox_events"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    job_name: Mapped[str] = mapped_column(String(128), index=True)
+    payload_json: Mapped[dict] = mapped_column(JSON, default=dict)
+    status: Mapped[str] = mapped_column(String(32), default="pending", index=True)  # pending | dispatched | failed
+    attempts: Mapped[int] = mapped_column(default=0)
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    dispatched_at: Mapped[datetime | None] = mapped_column(nullable=True)

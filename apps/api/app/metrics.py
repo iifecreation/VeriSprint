@@ -220,11 +220,20 @@ async def _compute_cfr_mttr(
 
     restore_hours: list[float] = []
     for failure in failures:
+        if failure.resolved_at_gh is None:
+            continue
         candidates = by_repo_env[(failure.repo_id, failure.environment)]
         next_success = next(
-            (d for d in candidates if d.state == "success" and d.resolved_at_gh > failure.resolved_at_gh), None
+            (
+                d
+                for d in candidates
+                if d.state == "success"
+                and d.resolved_at_gh is not None
+                and d.resolved_at_gh > failure.resolved_at_gh
+            ),
+            None,
         )
-        if next_success is not None:
+        if next_success is not None and next_success.resolved_at_gh is not None:
             restore_hours.append((next_success.resolved_at_gh - failure.resolved_at_gh).total_seconds() / 3600)
 
     return cfr, _avg(restore_hours)

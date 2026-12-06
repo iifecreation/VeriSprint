@@ -49,16 +49,26 @@ async def db() -> AsyncIterator[AsyncSession]:
 _CLEANUP_TABLES_BY_REPO = [
     "deployments", "audit_log_entries", "team_goals", "tickets",
     "code_line_fingerprints",  # FK to commits.id — must clear before "commits" below
-    "commits", "pull_requests", "sprints",
+    "commits", "pull_request_snapshots", "pull_requests", "sprints",
 ]
 _CLEANUP_TABLES_BY_WORKSPACE = ["team_goals", "teams", "services", "audit_log_entries", "subscriptions", "users"]
 # Tables one join away from repo_id — cleaned up before _CLEANUP_TABLES_BY_REPO
 # deletes their parent row.
 _CLEANUP_JOINED_DELETES = [
+    "DELETE FROM confidence_scores WHERE ticket_id IN ("
+    "SELECT id FROM tickets WHERE repo_id IN (SELECT id FROM repos WHERE workspace_id = :w))",
+    "DELETE FROM reconciliation_flags WHERE repo_id IN (SELECT id FROM repos WHERE workspace_id = :w) "
+    "OR ticket_id IN (SELECT id FROM tickets WHERE repo_id IN (SELECT id FROM repos WHERE workspace_id = :w))",
+    "DELETE FROM evidence_items WHERE commit_id IN ("
+    "SELECT id FROM commits WHERE repo_id IN (SELECT id FROM repos WHERE workspace_id = :w)) "
+    "OR pull_request_snapshot_id IN ("
+    "SELECT id FROM pull_request_snapshots WHERE repo_id IN (SELECT id FROM repos WHERE workspace_id = :w))",
     "DELETE FROM pull_request_reviews WHERE pull_request_id IN ("
     "SELECT id FROM pull_requests WHERE repo_id IN (SELECT id FROM repos WHERE workspace_id = :w))",
     "DELETE FROM ticket_status_changes WHERE ticket_id IN ("
     "SELECT id FROM tickets WHERE repo_id IN (SELECT id FROM repos WHERE workspace_id = :w))",
+    "DELETE FROM refresh_tokens WHERE subject_type = 'user' AND subject_id IN ("
+    "SELECT id FROM users WHERE workspace_id = :w)",
 ]
 
 
@@ -67,24 +77,25 @@ async def workspace(db) -> AsyncIterator[Workspace]:
     ws = Workspace(name="test-workspace", github_installation_id=unique_int(), account_login=f"test-{unique_int()}")
     db.add(ws)
     await db.flush()
+    ws_id = ws.id
     await db.commit()
 
     yield ws
 
     for stmt in _CLEANUP_JOINED_DELETES:
-        await db.execute(text(stmt), {"w": ws.id})
+        await db.execute(text(stmt), {"w": ws_id})
     for table in _CLEANUP_TABLES_BY_REPO:
         await db.execute(
             text(f"DELETE FROM {table} WHERE repo_id IN (SELECT id FROM repos WHERE workspace_id = :w)"),  # table name from a fixed internal list, never user input
-            {"w": ws.id},
+            {"w": ws_id},
         )
     # Unset repos.service_id (Phase 7) before deleting `services` below — the
     # FK the other direction would otherwise block it.
-    await db.execute(text("UPDATE repos SET service_id = NULL WHERE workspace_id = :w"), {"w": ws.id})
+    await db.execute(text("UPDATE repos SET service_id = NULL WHERE workspace_id = :w"), {"w": ws_id})
     for table in _CLEANUP_TABLES_BY_WORKSPACE:
-        await db.execute(text(f"DELETE FROM {table} WHERE workspace_id = :w"), {"w": ws.id})
-    await db.execute(text("DELETE FROM repos WHERE workspace_id = :w"), {"w": ws.id})
-    await db.execute(text("DELETE FROM workspaces WHERE id = :w"), {"w": ws.id})
+        await db.execute(text(f"DELETE FROM {table} WHERE workspace_id = :w"), {"w": ws_id})
+    await db.execute(text("DELETE FROM repos WHERE workspace_id = :w"), {"w": ws_id})
+    await db.execute(text("DELETE FROM workspaces WHERE id = :w"), {"w": ws_id})
     await db.commit()
 
 
@@ -95,22 +106,23 @@ async def other_workspace(db) -> AsyncIterator[Workspace]:
     ws = Workspace(name="other-test-workspace", github_installation_id=unique_int(), account_login=f"test-{unique_int()}")
     db.add(ws)
     await db.flush()
+    ws_id = ws.id
     await db.commit()
 
     yield ws
 
     for stmt in _CLEANUP_JOINED_DELETES:
-        await db.execute(text(stmt), {"w": ws.id})
+        await db.execute(text(stmt), {"w": ws_id})
     for table in _CLEANUP_TABLES_BY_REPO:
         await db.execute(
             text(f"DELETE FROM {table} WHERE repo_id IN (SELECT id FROM repos WHERE workspace_id = :w)"),  # table name from a fixed internal list, never user input
-            {"w": ws.id},
+            {"w": ws_id},
         )
-    await db.execute(text("UPDATE repos SET service_id = NULL WHERE workspace_id = :w"), {"w": ws.id})
+    await db.execute(text("UPDATE repos SET service_id = NULL WHERE workspace_id = :w"), {"w": ws_id})
     for table in _CLEANUP_TABLES_BY_WORKSPACE:
-        await db.execute(text(f"DELETE FROM {table} WHERE workspace_id = :w"), {"w": ws.id})
-    await db.execute(text("DELETE FROM repos WHERE workspace_id = :w"), {"w": ws.id})
-    await db.execute(text("DELETE FROM workspaces WHERE id = :w"), {"w": ws.id})
+        await db.execute(text(f"DELETE FROM {table} WHERE workspace_id = :w"), {"w": ws_id})
+    await db.execute(text("DELETE FROM repos WHERE workspace_id = :w"), {"w": ws_id})
+    await db.execute(text("DELETE FROM workspaces WHERE id = :w"), {"w": ws_id})
     await db.commit()
 
 

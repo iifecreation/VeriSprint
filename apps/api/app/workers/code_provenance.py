@@ -5,6 +5,7 @@ runs without ANTHROPIC_API_KEY configured, same "degrade gracefully, never
 fabricate" discipline the rest of this codebase already follows for optional
 external services.
 """
+import asyncio
 from uuid import UUID
 
 from sqlalchemy import select
@@ -23,7 +24,7 @@ async def classify_code_provenance(ctx, commit_id: str) -> None:
         if commit is None:
             return
 
-        diff = get_raw_diff(commit.raw_diff_object_key)
+        diff = await asyncio.to_thread(get_raw_diff, commit.raw_diff_object_key)
 
         candidates = candidate_line_hashes(diff)
         known_hashes: set[str] = set()

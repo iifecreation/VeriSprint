@@ -8,8 +8,47 @@ JIRA_API_TOKEN (optional), OBJECT_STORAGE_BUCKET.
 """
 from functools import lru_cache
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_NON_PRODUCTION_ENVS = frozenset({"development", "dev", "test", "testing", "local"})
+_INSECURE_SECRET_DEFAULTS = frozenset({
+    "",
+    "dev-secret-change-me",
+    "dev-jwt-secret-change-me",
+    "change-me",
+    "secret",
+})
+_MIN_HMAC_SECRET_BYTES = 32
+
+
+def is_production_like(env: str) -> bool:
+    return env.strip().lower() not in _NON_PRODUCTION_ENVS
+
+
+def validate_production_settings(settings: "Settings") -> None:
+    """Fail closed when running outside dev/test with default, short, or empty secrets."""
+    if not is_production_like(settings.env):
+        return
+
+    errors: list[str] = []
+    if (
+        settings.jwt_secret.strip() in _INSECURE_SECRET_DEFAULTS
+        or len(settings.jwt_secret.encode("utf-8")) < _MIN_HMAC_SECRET_BYTES
+    ):
+        errors.append("JWT_SECRET must be set to a strong non-default secret (>= 32 bytes)")
+
+    if (
+        settings.session_secret.strip() in _INSECURE_SECRET_DEFAULTS
+        or len(settings.session_secret.encode("utf-8")) < _MIN_HMAC_SECRET_BYTES
+    ):
+        errors.append("SESSION_SECRET must be set to a strong non-default secret (>= 32 bytes)")
+
+    if not settings.github_webhook_secret.strip():
+        errors.append("GITHUB_WEBHOOK_SECRET must be set in non-development environments")
+
+    if errors:
+        raise ValueError("Invalid production configuration: " + "; ".join(errors))
 
 
 class Settings(BaseSettings):
@@ -107,6 +146,7 @@ class Settings(BaseSettings):
 
     # Auth (spec Section 6: JWT access + refresh, workspace_id embedded, RBAC)
     session_secret: str = Field(default="dev-secret-change-me", alias="SESSION_SECRET")
+    encryption_key: str = Field(default="", alias="ENCRYPTION_KEY")
     jwt_secret: str = Field(default="dev-jwt-secret-change-me", alias="JWT_SECRET")
     jwt_issuer: str = Field(default="verisprint", alias="JWT_ISSUER")
     jwt_access_ttl_minutes: int = Field(default=15, alias="JWT_ACCESS_TTL_MINUTES")
@@ -146,6 +186,11 @@ class Settings(BaseSettings):
     # auto-created/rotated by app/routers/pricing.py.
     paystack_secret_key: str = Field(default="", alias="PAYSTACK_SECRET_KEY")
     paystack_public_key: str = Field(default="", alias="PAYSTACK_PUBLIC_KEY")
+
+    @model_validator(mode="after")
+    def _validate_production_secrets(self) -> "Settings":
+        validate_production_settings(self)
+        return self
 
 
 @lru_cache

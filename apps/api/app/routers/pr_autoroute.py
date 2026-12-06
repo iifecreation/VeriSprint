@@ -7,11 +7,12 @@ guess at expertise; a real "who else has worked in these files" lookup.
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.dependencies import ensure_workspace_access, get_internal_user, get_repo_for_user, require_feature_flag
-from app.db.models import Commit, EvidenceItem, PullRequest, Repo, User
+from app.db.evidence_queries import join_evidence_parents
+from app.db.models import Commit, EvidenceItem, PullRequest, PullRequestSnapshot, Repo, User
 from app.db.session import get_db
 from app.schemas import PRAutoRouteResult, PullRequestOut, ReviewerSuggestion
 from app.billing_access import require_active_access
@@ -50,11 +51,13 @@ async def suggest_reviewers(
     if repo is not None:
         ensure_workspace_access(user, repo.workspace_id)
 
-    # Real files this PR's own commits touched, via their EvidenceItems.
+    # Real files this PR's commits or PR-level snapshot touched, via EvidenceItems.
     files_result = await db.execute(
-        select(EvidenceItem.file_path)
-        .join(Commit, Commit.id == EvidenceItem.commit_id)
-        .where(Commit.pull_request_id == pr.id, EvidenceItem.file_path.is_not(None))
+        join_evidence_parents(select(EvidenceItem.file_path))
+        .where(
+            or_(Commit.pull_request_id == pr.id, PullRequestSnapshot.pull_request_id == pr.id),
+            EvidenceItem.file_path.is_not(None),
+        )
         .distinct()
     )
     file_paths = [f for (f,) in files_result.all()]

@@ -14,8 +14,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.audit import record_audit_for_user
+from app.auth import rbac_matrix
 from app.auth.dependencies import ensure_workspace_access, get_internal_user, require_feature_flag, require_role
-from app.db.models import Integration, IntegrationStatus, User, UserRole
+from app.auth.secrets_crypto import encrypt_config_secrets
+from app.db.models import Integration, IntegrationStatus, User
 from app.db.session import get_db
 from app.schemas import IntegrationConnectRequest, IntegrationOut
 
@@ -53,7 +55,7 @@ async def list_integrations(
 @router.post("/connect", response_model=IntegrationOut)
 async def connect_integration(
     payload: IntegrationConnectRequest,
-    admin: User = Depends(require_role(UserRole.WORKSPACE_ADMIN)),
+    admin: User = Depends(require_role(*rbac_matrix.write_roles("integrations"))),
     db: AsyncSession = Depends(get_db),
 ) -> IntegrationOut:
     if admin.workspace_id is None:
@@ -69,7 +71,7 @@ async def connect_integration(
     if integration is None:
         integration = Integration(workspace_id=admin.workspace_id, provider=payload.provider)
         db.add(integration)
-    integration.config_json = payload.config
+    integration.config_json = encrypt_config_secrets(payload.config)
     integration.status = IntegrationStatus.CONNECTED
     integration.connected_at = datetime.now(timezone.utc)
     await db.flush()
@@ -84,7 +86,7 @@ async def connect_integration(
 
 @router.post("/{integration_id}/disconnect", response_model=IntegrationOut)
 async def disconnect_integration(
-    integration_id: UUID, admin: User = Depends(require_role(UserRole.WORKSPACE_ADMIN)), db: AsyncSession = Depends(get_db)
+    integration_id: UUID, admin: User = Depends(require_role(*rbac_matrix.write_roles("integrations"))), db: AsyncSession = Depends(get_db)
 ) -> IntegrationOut:
     integration = await db.get(Integration, integration_id)
     if integration is None:

@@ -25,7 +25,7 @@ import {
 export const metadata: Metadata = {
   title: "Enterprise & Compliance — VeriSprint Platform",
   description:
-    "Enterprise SSO/SCIM, immutable audit logging, 5-role RBAC, SOC 2 compliance, and private on-premise LLM execution on your own VPC infrastructure.",
+    "Enterprise SSO/SCIM, exportable audit logging, 5-role RBAC, and private on-premise LLM execution on your own VPC infrastructure. SOC 2 certification is a roadmap item, not yet held.",
 };
 
 const AUDIT_LOG_SAMPLES = [
@@ -35,7 +35,6 @@ const AUDIT_LOG_SAMPLES = [
     role: "OrgAdmin",
     action: "export.cost_capitalization_q3",
     ip: "198.51.100.42",
-    hash: "sha256:7f8a3c...b912",
   },
   {
     timestamp: "2026-10-11 06:42:01 UTC",
@@ -43,7 +42,6 @@ const AUDIT_LOG_SAMPLES = [
     role: "SCIM Daemon",
     action: "user.provision_squad_membership",
     ip: "okta.internal.gateway",
-    hash: "sha256:e41d8a...119c",
   },
   {
     timestamp: "2026-10-11 05:12:18 UTC",
@@ -51,7 +49,6 @@ const AUDIT_LOG_SAMPLES = [
     role: "EngManager",
     action: "feature_flag.enable_dora_panel",
     ip: "198.51.100.88",
-    hash: "sha256:88921a...43da",
   },
 ];
 
@@ -79,7 +76,7 @@ const RBAC_ROLES = [
   {
     role: "Auditor",
     scope: "Read-only external auditor",
-    permissions: "Export timestamped R&D capitalization summaries and immutable audit trails; zero source access.",
+    permissions: "Export timestamped R&D capitalization summaries and audit logs; zero source access.",
   },
 ];
 
@@ -105,7 +102,7 @@ export default function EnterpriseCompliancePage() {
           </p>
           <PageHeader
             title="Enterprise & Compliance"
-            subtitle="What security reviews, SOC 2 auditors, and regulated enterprise customers demand — SSO, SCIM 2.0 provisioning, immutable audit trails, and private on-premise LLMs on infrastructure you control."
+            subtitle="What security reviews and regulated enterprise customers demand — SSO, SCIM 2.0 provisioning, exportable audit trails, and private on-premise LLMs on infrastructure you control."
           />
 
           <div className="mx-auto mt-8 max-w-md rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 shadow-sm text-center">
@@ -169,7 +166,7 @@ export default function EnterpriseCompliancePage() {
               </div>
               <h4 className="text-sm font-bold text-[var(--foreground)]">Azure OpenAI Private Link</h4>
               <p className="text-xs text-[var(--text-muted)] mt-1.5 leading-relaxed">
-                Connect via internal VNet / VPC peering with zero public internet routing and HIPAA/FedRAMP compliant tenancy.
+                Connect via internal VNet / VPC peering with zero public internet routing.
               </p>
             </div>
 
@@ -177,37 +174,37 @@ export default function EnterpriseCompliancePage() {
               <div className="h-9 w-9 rounded-lg bg-purple-500/10 text-purple-400 flex items-center justify-center mb-3">
                 <Cpu className="h-5 w-5" />
               </div>
-              <h4 className="text-sm font-bold text-[var(--foreground)]">Local AST &amp; Vector Embeddings</h4>
+              <h4 className="text-sm font-bold text-[var(--foreground)]">Private Inference, Local Data</h4>
               <p className="text-xs text-[var(--text-muted)] mt-1.5 leading-relaxed">
-                Syntax parsing and pgvector embeddings execute locally in your Postgres cluster with zero third-party calls.
+                Diffs, evidence, and embeddings stay in your Postgres cluster; analysis can run against your self-hosted models with zero third-party calls.
               </p>
             </div>
           </div>
         </div>
       </Section>
 
-      {/* Immutable Audit Log */}
+      {/* Exportable Audit Log */}
       <Section variant="default" className="border-b border-[var(--line)]">
         <Reveal className="mx-auto max-w-3xl text-center mb-16">
           <p className="text-xs font-mono font-bold uppercase tracking-wider text-brand mb-3">Regulatory Audit Trail</p>
           <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
-            Cryptographically Verifiable Audit Logs
+            Exportable Audit Logs
           </h2>
           <p className="mt-4 text-base text-[var(--text-muted)] leading-relaxed">
-            Every privileged action — report exports, feature flag toggles, role assignments, and SCIM synchronization — is immutably recorded with actor identity and SHA-256 integrity hashes.
+            Every privileged action — report exports, feature flag toggles, role assignments, and SCIM synchronization — is recorded with actor identity and timestamp, and exportable on demand.
           </p>
         </Reveal>
 
         <div className="mx-auto max-w-5xl rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 md:p-8">
           <div className="flex items-center justify-between pb-4 border-b border-[var(--line)] text-xs font-mono text-[var(--text-dim)]">
             <span>Live Security Audit Feed</span>
-            <span className="text-brand">SOC 2 Type II Compliant Schema</span>
+            <span className="text-brand">SOC 2: roadmap item — not yet certified</span>
           </div>
 
           <div className="mt-4 space-y-3 font-mono text-xs">
             {AUDIT_LOG_SAMPLES.map((log) => (
               <div
-                key={log.hash}
+                key={log.timestamp}
                 className="rounded-xl border border-[var(--line)] bg-[var(--background)]/70 p-4 hover:border-brand/30 transition-all flex flex-col md:flex-row md:items-center justify-between gap-3"
               >
                 <div>
@@ -224,7 +221,6 @@ export default function EnterpriseCompliancePage() {
 
                 <div className="text-right text-[11px] text-[var(--text-dim)] shrink-0">
                   <div>{log.timestamp}</div>
-                  <div className="text-[10px] font-mono text-brand/80">{log.hash}</div>
                 </div>
               </div>
             ))}
@@ -232,7 +228,7 @@ export default function EnterpriseCompliancePage() {
 
           <div className="mt-6 pt-4 border-t border-[var(--line)] flex items-center justify-between text-xs text-[var(--text-dim)]">
             <span>Exportable on demand via REST API or one-click CSV download for compliance reviews.</span>
-            <span className="text-brand font-mono font-semibold">Retention: 365 Days</span>
+            <span className="text-brand font-mono font-semibold">Deleted on request; automated retention controls rolling out</span>
           </div>
         </div>
       </Section>
@@ -338,12 +334,12 @@ export default function EnterpriseCompliancePage() {
               {
                 question: "Do you offer custom BAA or DPA agreements?",
                 answer:
-                  "Yes. Enterprise plans include custom Data Processing Agreements (DPAs) with Standard Contractual Clauses (SCCs) and Business Associate Agreements (BAAs) for HIPAA compliance.",
+                  "Enterprise plans include custom Data Processing Agreements (DPAs) with Standard Contractual Clauses (SCCs). We don't yet hold formal certifications like SOC 2 — it's a roadmap item — so instead of certification claims we document plainly what the architecture does today.",
               },
               {
-                question: "Can we deploy VeriSprint fully air-gapped?",
+                question: "Can we keep code from ever leaving our infrastructure?",
                 answer:
-                  "Yes. Our enterprise tier supports air-gapped on-premise deployment via self-contained Kubernetes Helm charts or Docker Compose with local Postgres, Redis, and internal vLLM inference gateways.",
+                  "Yes. You can point the entire analysis pipeline at self-hosted, OpenAI-compatible models (vLLM, Ollama, LM Studio) so diffs and evidence stay on infrastructure you control, and we'll walk through hosting and data-flow options for your environment in a security review.",
               },
             ]}
           />

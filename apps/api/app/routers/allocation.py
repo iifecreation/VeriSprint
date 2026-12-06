@@ -10,6 +10,7 @@ classification and aggregation lives in app/investment.py so app/goals.py can
 target a category's share as a goal metric without importing this router.
 """
 from datetime import datetime
+from typing import Literal, cast
 from uuid import UUID
 
 from fastapi import APIRouter, Depends
@@ -89,7 +90,10 @@ async def get_investment_profile(
 
     categories = [
         InvestmentCategoryEntry(
-            category=cat,
+            category=cast(
+                Literal["new_value", "feature_enhancements", "developer_experience", "keeping_the_lights_on"],
+                cat,
+            ),
             ticket_count=len(profile.tickets_by_category[cat]),
             code_change_lines=profile.lines_by_category[cat],
             pct_of_categorized_lines=profile.pct_of_categorized(cat) or 0.0,

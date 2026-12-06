@@ -45,24 +45,24 @@ const ARCHITECTURE_STEPS = [
     step: "01",
     name: "Source Ingestion",
     icon: GitBranch,
-    tag: "Read-Only Scopes",
+    tag: "Read-Only Ingestion",
     desc: "Ingests commit diffs, pull request threads, and Jira/Linear ticket transitions via webhooks within milliseconds of push.",
     metrics: "< 450ms webhook response",
   },
   {
     step: "02",
-    name: "AST & Semantic Analysis",
+    name: "AI Diff Analysis",
     icon: Cpu,
     tag: "Zero Model Training",
-    desc: "Parses abstract syntax trees to detect tests added or deleted, call-graph integration, dead code, open TODOs, and AI authorship trailers.",
-    metrics: "12 languages supported",
+    desc: "Sends each diff to an LLM with full file context to detect tests added or deleted, call-graph integration, dead code, open TODOs, and AI authorship trailers — every judgment traceable to stored evidence.",
+    metrics: "Any language in your repo",
   },
   {
     step: "03",
     name: "The Evidence Ledger",
     icon: Database,
-    tag: "Immutable Records",
-    desc: "Every finding is logged as an immutable Evidence Item tied to a file, line range, and ticket key. Every score is mathematically auditable.",
+    tag: "Fully Cited",
+    desc: "Every finding is logged as a stored Evidence Item tied to a file, line range, and ticket key. Every score comes with a full evidence trail you can audit.",
     metrics: "100% cited rationale",
   },
   {
@@ -78,14 +78,14 @@ const ARCHITECTURE_STEPS = [
 const COMPARISON_ROWS = [
   {
     feature: "Data Source Grounding",
-    verisprint: "Real git commits & AST diffs",
+    verisprint: "Real git commits & full diffs",
     legacyAnalytics: "Ticket timestamps & self-reports",
     swarmia: "PR review timestamps only",
     jira: "Manual drag-and-drop status",
   },
   {
     feature: "Confidence Scoring",
-    verisprint: "0–100 with inspectable math & citations",
+    verisprint: "0–100, LLM-scored with a full evidence trail you can audit",
     legacyAnalytics: "Black-box proprietary metric",
     swarmia: "None (heuristic alerts only)",
     jira: "None (binary To Do / Done)",
@@ -372,7 +372,7 @@ export default function PlatformOverviewPage() {
             <ul className="mt-4 space-y-3 text-sm text-[var(--text-muted)]">
               <li className="flex items-start gap-2.5">
                 <Check className="h-4 w-4 text-brand mt-0.5 shrink-0" />
-                <span><strong>Audit-ready R&D capitalization:</strong> Tax credit categorization directly backed by commit ASTs.</span>
+                <span><strong>Audit-ready R&D capitalization:</strong> Tax credit categorization directly backed by cited commit evidence.</span>
               </li>
               <li className="flex items-start gap-2.5">
                 <Check className="h-4 w-4 text-brand mt-0.5 shrink-0" />
@@ -406,7 +406,7 @@ export default function PlatformOverviewPage() {
               {
                 question: "What permissions does the VeriSprint GitHub App require?",
                 answer:
-                  "VeriSprint installs as a read-only GitHub App (Contents: Read-only, Metadata: Read-only, Pull requests: Read-only). If and only if your Workspace Admin explicitly enables PR Workflow Automation, a scoped Pull Requests write permission is requested for auto-labeling and safe documentation reviews.",
+                  "Core ingestion is read-only: Contents, Metadata, and Pull requests read. The App also requests Pull requests and Issues write scopes, which are used only for its PR workflow automation (auto-labeling, documentation review comments) — write access is never needed for ingestion or analysis itself.",
               },
               {
                 question: "How does VeriSprint avoid weaponizing metrics against engineers?",

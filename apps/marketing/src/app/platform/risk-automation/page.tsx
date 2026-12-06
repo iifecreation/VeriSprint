@@ -183,7 +183,7 @@ export default function RiskAutomationPage() {
               <h3 className="text-xl font-bold text-[var(--foreground)] mt-1">Refactor Redis Distributed Lock Pipeline</h3>
             </div>
             <span className="rounded-full bg-brand/10 border border-brand/20 px-3 py-1 text-xs font-mono text-brand font-bold">
-              Suggested Reviewers (AST Context Match)
+              Suggested Reviewers (Evidence Context Match)
             </span>
           </div>
 

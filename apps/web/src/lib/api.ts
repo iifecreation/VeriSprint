@@ -1,5 +1,5 @@
 import { API_BASE_URL } from "./config";
-import { clearTokens, getAccessToken, getRefreshToken, refreshAccessToken } from "./auth";
+import { clearTokens, getAccessToken, refreshAccessToken } from "./auth";
 
 export type Repo = {
   id: string;
@@ -238,7 +238,9 @@ export type CurrentUser = {
 
 export type TokenPair = {
   access_token: string;
-  refresh_token: string;
+  /** The API no longer returns the refresh token in the body (httpOnly
+   * cookie only) — kept optional for older/impersonation responses. */
+  refresh_token?: string;
   token_type: string;
   expires_in: number;
   user: CurrentUser;
@@ -665,6 +667,9 @@ export type AIToolCostReport = {
 async function doFetch(path: string, init: RequestInit | undefined, accessToken: string | null): Promise<Response> {
   return fetch(`${API_BASE_URL}${path}`, {
     ...init,
+    // The httpOnly `verisprint_refresh` cookie is the session now — every
+    // request (login, refresh, data) must be allowed to send/receive it.
+    credentials: "include",
     headers: {
       "Content-Type": "application/json",
       ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
@@ -687,7 +692,11 @@ async function apiFetchNoAuth<T>(path: string, init?: RequestInit): Promise<T> {
 
 async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   let res = await doFetch(path, init, getAccessToken());
-  if (res.status === 401 && getRefreshToken()) {
+  if (res.status === 401) {
+    // Impersonation sessions (admin "view as workspace") get an access
+    // token only, never a refresh cookie — for those this refresh 401s
+    // too and the session simply ends at token expiry. A normal session
+    // rotates the cookie and gets a fresh token to retry with.
     const newToken = await refreshAccessToken();
     if (newToken) {
       res = await doFetch(path, init, newToken);

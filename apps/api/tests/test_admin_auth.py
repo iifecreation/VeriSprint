@@ -6,7 +6,7 @@ The key property under test: an admin token and a customer token are never
 interchangeable, even though both are signed with the same JWT secret.
 """
 import pytest
-from fastapi import HTTPException, Request
+from fastapi import HTTPException, Request, Response
 from sqlalchemy import text
 
 from app.auth.dependencies import get_current_admin, get_current_user
@@ -33,13 +33,17 @@ async def admin_account(db):
 
     yield a
 
+    await db.execute(
+        text("DELETE FROM refresh_tokens WHERE subject_type = 'admin' AND subject_id = :id"),
+        {"id": a.id},
+    )
     await db.execute(text("DELETE FROM audit_log_entries WHERE actor = :actor"), {"actor": a.email})
     await db.execute(text("DELETE FROM admin_accounts WHERE email = :e"), {"e": a.email})
     await db.commit()
 
 
 async def test_login_succeeds_with_correct_password(db, admin_account):
-    pair = await admin_login(LoginRequest(email=admin_account.email, password=PASSWORD), _fake_request(), db)
+    pair = await admin_login(LoginRequest(email=admin_account.email, password=PASSWORD), _fake_request(), Response(), db)
     assert pair.admin.email == admin_account.email
     claims = decode_token(pair.access_token, expected_type="admin_access")
     assert claims["sub"] == str(admin_account.id)
@@ -47,24 +51,24 @@ async def test_login_succeeds_with_correct_password(db, admin_account):
 
 async def test_login_rejects_wrong_password(db, admin_account):
     with pytest.raises(HTTPException) as exc_info:
-        await admin_login(LoginRequest(email=admin_account.email, password="wrong"), _fake_request(), db)
+        await admin_login(LoginRequest(email=admin_account.email, password="wrong"), _fake_request(), Response(), db)
     assert exc_info.value.status_code == 401
 
 
 async def test_login_rejects_unknown_email(db):
     with pytest.raises(HTTPException) as exc_info:
-        await admin_login(LoginRequest(email="nobody@example.com", password=PASSWORD), _fake_request(), db)
+        await admin_login(LoginRequest(email="nobody@example.com", password=PASSWORD), _fake_request(), Response(), db)
     assert exc_info.value.status_code == 401
 
 
 async def test_refresh_issues_a_new_pair_and_logout_revokes_it(db, admin_account):
-    pair = await admin_login(LoginRequest(email=admin_account.email, password=PASSWORD), _fake_request(), db)
-    refreshed = await admin_refresh(RefreshRequest(refresh_token=pair.refresh_token), db)
+    pair = await admin_login(LoginRequest(email=admin_account.email, password=PASSWORD), _fake_request(), Response(), db)
+    refreshed = await admin_refresh(RefreshRequest(refresh_token=pair.refresh_token), Response(), db)
     assert refreshed.admin.id == admin_account.id
 
-    await admin_logout(admin=admin_account, db=db)
+    await admin_logout(request=_fake_request(), response=Response(), admin=admin_account, db=db)
     with pytest.raises(HTTPException) as exc_info:
-        await admin_refresh(RefreshRequest(refresh_token=pair.refresh_token), db)
+        await admin_refresh(RefreshRequest(refresh_token=pair.refresh_token), Response(), db)
     assert exc_info.value.status_code == 401
 
 

@@ -34,9 +34,10 @@ export default function PrivacyPage() {
           and workspace membership.
         </li>
         <li>
-          <strong>Repository data, via the GitHub App&apos;s read-only scopes:</strong> commit metadata and diffs,
-          pull request metadata, and file paths for repositories you explicitly connect. We never request write
-          access — see{" "}
+          <strong>Repository data, via the GitHub App&apos;s read permissions (Contents, Metadata, Pull requests read):</strong> commit metadata and diffs,
+          pull request metadata, and file paths for repositories you explicitly connect. The App also requests
+          Pull requests and Issues write scopes, used only for its optional PR workflow automation (auto-labeling
+          and documentation review comments) — see{" "}
           <a href="/security" className="text-brand underline">
             Security
           </a>
@@ -123,10 +124,12 @@ export default function PrivacyPage() {
       <h2>7. Data retention</h2>
       <p>
         Repository and workspace data is retained for as long as your workspace stays connected. If you disconnect
-        a repo or delete your workspace, we delete the associated Evidence Items, diffs, and derived scores within
-        30 days, except where we&apos;re required to retain audit-log or billing records for legal or accounting
-        purposes (typically 7 years for financial records). Contact form submissions are retained for 24 months
-        after resolution, or until you ask us to delete them sooner.
+        a repo or delete your workspace, the associated Evidence Items, diffs, and derived scores are removed on
+        request — email us and we&apos;ll erase them immediately — and a scheduled retention worker that automates
+        this cleanup is rolling out now. Until it is fully in place, treat deletion as on-request rather than
+        automatic. Where we&apos;re required to retain audit-log or billing records for legal or accounting
+        purposes (typically 7 years for financial records), those are kept to the minimum required. Contact form
+        submissions are retained for 24 months after resolution, or until you ask us to delete them sooner.
       </p>
 
       <h2>8. Your rights</h2>

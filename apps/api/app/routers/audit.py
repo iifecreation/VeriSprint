@@ -10,15 +10,16 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.audit import record_audit_for_user
+from app.auth import rbac_matrix
 from app.auth.dependencies import ensure_workspace_access, require_role
-from app.db.models import AuditLogEntry, User, UserRole
+from app.db.models import AuditLogEntry, User
 from app.db.session import get_db
 from app.schemas import AuditLogEntryOut
 
 router = APIRouter(prefix="/audit", tags=["audit"])
 
 # Full audit trail visibility is a workspace-admin/manager concern, not every role.
-_can_view_audit = require_role(UserRole.WORKSPACE_ADMIN, UserRole.MANAGER)
+_can_view_audit = require_role(*rbac_matrix.ADMIN_AND_MANAGER)
 
 
 def _filtered_query(workspace_id: UUID, repo_id: UUID | None, start: datetime | None, end: datetime | None):

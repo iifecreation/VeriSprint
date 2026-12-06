@@ -3,12 +3,14 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { API_BASE_URL, api } from "@/lib/api";
-import { storeTokens } from "@/lib/auth";
+import { setAccessToken } from "@/lib/auth";
 import { Input, PrimaryButton } from "@/components/ui";
 
 /** Email/password login (spec Section 6's fallback path). GitHub OAuth is the
  * primary path — see the "Continue with GitHub" link below, which redirects
- * to the API and comes back to /auth/callback with a token pair. */
+ * to the API and comes back to /auth/callback with an access token. The
+ * API's Set-Cookie (`verisprint_refresh`, httpOnly) rides along on this
+ * fetch; the response body's access_token goes to memory, nothing to disk. */
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -22,7 +24,7 @@ export default function LoginPage() {
     setLoading(true);
     try {
       const pair = await api.login(email, password);
-      storeTokens(pair);
+      setAccessToken(pair.access_token);
       router.push("/dashboard");
     } catch {
       setError("Invalid email or password.");

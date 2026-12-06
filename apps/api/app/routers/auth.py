@@ -16,12 +16,15 @@ Redirect-based flows (OAuth/SSO) hand the token pair to the SPA via a URL
 *fragment* (`#access_token=...`) rather than a query string — fragments never
 reach the server or access logs.
 """
+import asyncio
+import hmac
 import logging
+import secrets
 import uuid
 from datetime import datetime, timezone
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -29,16 +32,26 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.audit import record_audit, record_audit_for_user
 from app.auth.dependencies import ensure_workspace_access, get_current_user, require_role
 from app.auth.rate_limit import client_ip, enforce_rate_limit
+from app.auth.refresh import (
+    USER_REFRESH_COOKIE,
+    clear_refresh_cookie,
+    issue_user_token_pair,
+    revoke_subject_refresh_tokens,
+    rotate_user_refresh_token,
+    set_refresh_cookie,
+)
 from app.auth.security import (
     TokenError,
     create_action_token,
-    create_token_pair,
+    create_oauth_state_token,
     decode_action_token,
+    decode_oauth_state_token,
     decode_token,
+    generate_pkce_pair,
     hash_password,
     verify_password,
 )
-from app.config import get_settings
+from app.config import get_settings, is_production_like
 from app.db.models import User, UserRole, Workspace
 from app.db.session import get_db
 from app.integrations.email_client import send_email
@@ -61,17 +74,16 @@ GITHUB_AUTHORIZE_URL = "https://github.com/login/oauth/authorize"
 GITHUB_TOKEN_URL = "https://github.com/login/oauth/access_token"
 GITHUB_USER_URL = "https://api.github.com/user"
 GITHUB_ORGS_URL = "https://api.github.com/user/orgs"
-
-
-def _token_pair_for(user: User) -> dict:
-    return create_token_pair(
-        user_id=user.id, workspace_id=user.workspace_id, role=user.role.value, token_version=user.token_version
-    )
+GITHUB_OAUTH_STATE_COOKIE = "verisprint_gh_oauth_state"
 
 
 def _redirect_with_tokens(pair: dict) -> RedirectResponse:
-    fragment = f"access_token={pair['access_token']}&refresh_token={pair['refresh_token']}&expires_in={pair['expires_in']}"
-    return RedirectResponse(f"{settings.web_base_url}{settings.frontend_auth_callback_path}#{fragment}")
+    # Only the short-lived access token goes into the URL fragment; the refresh
+    # token is set as an httpOnly cookie on the redirect response.
+    fragment = f"access_token={pair['access_token']}&expires_in={pair['expires_in']}"
+    response = RedirectResponse(f"{settings.web_base_url}{settings.frontend_auth_callback_path}#{fragment}")
+    set_refresh_cookie(response, name=USER_REFRESH_COOKIE, token=pair["refresh_token"], path="/auth")
+    return response
 
 
 async def _link_workspace_if_possible(db: AsyncSession, user: User, github_access_token: str) -> None:
@@ -110,16 +122,43 @@ async def _link_workspace_if_possible(db: AsyncSession, user: User, github_acces
 
 @router.get("/github/login")
 async def github_login() -> RedirectResponse:
-    params = (
-        f"client_id={settings.github_client_id}"
-        f"&redirect_uri={settings.api_base_url}/auth/github/callback"
-        f"&scope=read:user%20read:org"
+    state = secrets.token_urlsafe(24)
+    code_verifier, code_challenge = generate_pkce_pair()
+    params = httpx.QueryParams({
+        "client_id": settings.github_client_id,
+        "redirect_uri": f"{settings.api_base_url}/auth/github/callback",
+        "scope": "read:user read:org",
+        "state": state,
+        "code_challenge": code_challenge,
+        "code_challenge_method": "S256",
+    })
+    response = RedirectResponse(f"{GITHUB_AUTHORIZE_URL}?{params}")
+    response.set_cookie(
+        GITHUB_OAUTH_STATE_COOKIE,
+        create_oauth_state_token({"state": state, "code_verifier": code_verifier}),
+        httponly=True,
+        secure=is_production_like(settings.env),
+        samesite="lax",
+        max_age=600,
     )
-    return RedirectResponse(f"{GITHUB_AUTHORIZE_URL}?{params}")
+    return response
 
 
 @router.get("/github/callback")
-async def github_callback(code: str, db: AsyncSession = Depends(get_db)) -> RedirectResponse:
+async def github_callback(
+    request: Request, code: str, state: str, db: AsyncSession = Depends(get_db)
+) -> RedirectResponse:
+    cookie = request.cookies.get(GITHUB_OAUTH_STATE_COOKIE)
+    if not cookie:
+        raise HTTPException(status_code=400, detail="Missing OAuth state cookie — restart the login flow")
+    try:
+        unpacked = decode_oauth_state_token(cookie)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail="Invalid or expired OAuth state") from exc
+
+    if not hmac.compare_digest(unpacked.get("state", ""), state):
+        raise HTTPException(status_code=400, detail="OAuth state mismatch — possible CSRF, restart the login flow")
+
     async with httpx.AsyncClient() as client:
         token_resp = await client.post(
             GITHUB_TOKEN_URL,
@@ -128,6 +167,8 @@ async def github_callback(code: str, db: AsyncSession = Depends(get_db)) -> Redi
                 "client_id": settings.github_client_id,
                 "client_secret": settings.github_client_secret,
                 "code": code,
+                "redirect_uri": f"{settings.api_base_url}/auth/github/callback",
+                "code_verifier": unpacked["code_verifier"],
             },
         )
         token_resp.raise_for_status()
@@ -166,13 +207,18 @@ async def github_callback(code: str, db: AsyncSession = Depends(get_db)) -> Redi
         db, actor=user.github_login or str(user.id), actor_user_id=user.id, workspace_id=user.workspace_id,
         action="user.signed_up" if is_new else "user.logged_in", entity_type="user", entity_id=str(user.id),
     )
+    pair = await issue_user_token_pair(db, user)
     await db.commit()
 
-    return _redirect_with_tokens(_token_pair_for(user))
+    response = _redirect_with_tokens(pair)
+    response.delete_cookie(GITHUB_OAUTH_STATE_COOKIE)
+    return response
 
 
 @router.post("/login", response_model=TokenPair)
-async def login(payload: LoginRequest, request: Request, db: AsyncSession = Depends(get_db)) -> TokenPair:
+async def login(
+    payload: LoginRequest, request: Request, response: Response, db: AsyncSession = Depends(get_db)
+) -> TokenPair:
     # Two windows: by IP (catches one attacker spraying many emails) and by
     # email (catches distributed brute force against one account) — either
     # one tripping is enough to block this attempt.
@@ -186,31 +232,70 @@ async def login(payload: LoginRequest, request: Request, db: AsyncSession = Depe
 
     user.last_login_at = datetime.now(timezone.utc)
     await record_audit_for_user(db, user=user, action="user.logged_in", entity_type="user", entity_id=str(user.id))
+    pair = await issue_user_token_pair(db, user)
     await db.commit()
     await db.refresh(user)
-    return TokenPair(**_token_pair_for(user), user=UserOut.model_validate(user))
+    set_refresh_cookie(response, name=USER_REFRESH_COOKIE, token=pair["refresh_token"], path="/auth")
+    return TokenPair(**pair, user=UserOut.model_validate(user))
+
+
+@router.post("/session", response_model=TokenPair)
+async def session_refresh(request: Request, response: Response, db: AsyncSession = Depends(get_db)) -> TokenPair:
+    """Browser session bootstrap/refresh using only the httpOnly `verisprint_refresh` cookie."""
+    refresh_token = request.cookies.get(USER_REFRESH_COOKIE)
+    if not refresh_token:
+        raise HTTPException(status_code=401, detail="No refresh session cookie")
+    user, pair = await rotate_user_refresh_token(db, refresh_token)
+    set_refresh_cookie(response, name=USER_REFRESH_COOKIE, token=pair["refresh_token"], path="/auth")
+    return TokenPair(**pair, user=UserOut.model_validate(user))
 
 
 @router.post("/refresh", response_model=TokenPair)
-async def refresh(payload: RefreshRequest, db: AsyncSession = Depends(get_db)) -> TokenPair:
-    try:
-        claims = decode_token(payload.refresh_token, expected_type="refresh")
-    except TokenError as exc:
-        raise HTTPException(status_code=401, detail=str(exc)) from exc
-
-    user = await db.get(User, uuid.UUID(claims["sub"]))
-    if user is None or claims.get("tv") != user.token_version:
-        raise HTTPException(status_code=401, detail="Refresh token has been revoked")
-
-    # Rotate on every use — mitigates replay of a stolen refresh token.
-    return TokenPair(**_token_pair_for(user), user=UserOut.model_validate(user))
+async def refresh(
+    payload: RefreshRequest, response: Response, db: AsyncSession = Depends(get_db)
+) -> TokenPair:
+    user, pair = await rotate_user_refresh_token(db, payload.refresh_token)
+    set_refresh_cookie(response, name=USER_REFRESH_COOKIE, token=pair["refresh_token"], path="/auth")
+    return TokenPair(**pair, user=UserOut.model_validate(user))
 
 
 @router.post("/logout")
-async def logout(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)) -> dict:
-    user.token_version += 1  # instantly revokes this and every other outstanding token
-    await record_audit_for_user(db, user=user, action="user.logged_out", entity_type="user", entity_id=str(user.id))
-    await db.commit()
+async def logout(
+    request: Request,
+    response: Response,
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Revoke session via either Bearer access token or `verisprint_refresh` cookie."""
+    user: User | None = None
+    auth_header = request.headers.get("authorization", "")
+    if auth_header.lower().startswith("bearer "):
+        token = auth_header.split(" ", 1)[1].strip()
+        try:
+            claims = decode_token(token, expected_type="access")
+            candidate = await db.get(User, uuid.UUID(claims["sub"]))
+            if candidate is not None and claims.get("tv") == candidate.token_version:
+                user = candidate
+        except (TokenError, ValueError):
+            pass
+
+    if user is None:
+        cookie_token = request.cookies.get(USER_REFRESH_COOKIE)
+        if cookie_token:
+            try:
+                claims = decode_token(cookie_token, expected_type="refresh")
+                candidate = await db.get(User, uuid.UUID(claims["sub"]))
+                if candidate is not None and claims.get("tv") == candidate.token_version:
+                    user = candidate
+            except (TokenError, ValueError):
+                pass
+
+    if user is not None:
+        user.token_version += 1  # instantly revokes this and every other outstanding token
+        await revoke_subject_refresh_tokens(db, subject_type="user", subject_id=user.id)
+        await record_audit_for_user(db, user=user, action="user.logged_out", entity_type="user", entity_id=str(user.id))
+        await db.commit()
+
+    clear_refresh_cookie(response, name=USER_REFRESH_COOKIE, path="/auth")
     return {"ok": True}
 
 
@@ -250,7 +335,8 @@ async def invite_user(
     action_token = create_action_token(user_id=invitee.id, purpose="invite", token_version=invitee.token_version)
     invite_url = f"{settings.web_base_url}/accept-invite?token={action_token}"
     try:
-        send_email(
+        await asyncio.to_thread(
+            send_email,
             to=payload.email,
             subject="You've been invited to VeriSprint",
             text=f"{inviter.name or inviter.github_login or inviter.email} invited you to their VeriSprint workspace.\n\nAccept: {invite_url}\n\nThis link expires in 7 days.",
@@ -299,6 +385,7 @@ async def change_user_role(
     before = {"role": target.role.value}
     target.role = new_role
     target.token_version += 1  # force re-login so the new role takes effect immediately, not after 15 min
+    await revoke_subject_refresh_tokens(db, subject_type="user", subject_id=target.id)
     await record_audit_for_user(
         db, user=admin, action="user.role_changed", entity_type="user", entity_id=str(target.id),
         before=before, after={"role": new_role.value},
@@ -324,6 +411,7 @@ async def remove_user_from_workspace(
     before = {"workspace_id": str(target.workspace_id), "role": target.role.value}
     target.workspace_id = None
     target.token_version += 1  # instantly ends any of their active sessions
+    await revoke_subject_refresh_tokens(db, subject_type="user", subject_id=target.id)
     await record_audit_for_user(
         db, user=admin, action="user.removed_from_workspace", entity_type="user", entity_id=str(target.id), before=before,
     )
@@ -332,7 +420,9 @@ async def remove_user_from_workspace(
 
 
 @router.post("/accept-invite", response_model=TokenPair)
-async def accept_invite(payload: SetPasswordRequest, db: AsyncSession = Depends(get_db)) -> TokenPair:
+async def accept_invite(
+    payload: SetPasswordRequest, response: Response, db: AsyncSession = Depends(get_db)
+) -> TokenPair:
     try:
         claims = decode_action_token(payload.token, expected_purpose="invite")
     except TokenError as exc:
@@ -345,10 +435,13 @@ async def accept_invite(payload: SetPasswordRequest, db: AsyncSession = Depends(
     user.password_hash = hash_password(payload.password)
     user.token_version += 1
     user.last_login_at = datetime.now(timezone.utc)
+    await revoke_subject_refresh_tokens(db, subject_type="user", subject_id=user.id)
     await record_audit_for_user(db, user=user, action="user.accepted_invite", entity_type="user", entity_id=str(user.id))
+    pair = await issue_user_token_pair(db, user)
     await db.commit()
     await db.refresh(user)
-    return TokenPair(**_token_pair_for(user), user=UserOut.model_validate(user))
+    set_refresh_cookie(response, name=USER_REFRESH_COOKIE, token=pair["refresh_token"], path="/auth")
+    return TokenPair(**pair, user=UserOut.model_validate(user))
 
 
 @router.post("/request-password-reset")
@@ -365,7 +458,8 @@ async def request_password_reset(payload: RequestPasswordResetRequest, request: 
         action_token = create_action_token(user_id=user.id, purpose="password_reset", token_version=user.token_version)
         reset_url = f"{settings.web_base_url}/reset-password?token={action_token}"
         try:
-            send_email(
+            await asyncio.to_thread(
+                send_email,
                 to=payload.email,
                 subject="Reset your VeriSprint password",
                 text=f"Reset your password: {reset_url}\n\nThis link expires in 1 hour. If you didn't request this, ignore this email.",
@@ -379,7 +473,9 @@ async def request_password_reset(payload: RequestPasswordResetRequest, request: 
 
 
 @router.post("/reset-password", response_model=TokenPair)
-async def reset_password(payload: SetPasswordRequest, db: AsyncSession = Depends(get_db)) -> TokenPair:
+async def reset_password(
+    payload: SetPasswordRequest, response: Response, db: AsyncSession = Depends(get_db)
+) -> TokenPair:
     try:
         claims = decode_action_token(payload.token, expected_purpose="password_reset")
     except TokenError as exc:
@@ -391,7 +487,10 @@ async def reset_password(payload: SetPasswordRequest, db: AsyncSession = Depends
 
     user.password_hash = hash_password(payload.password)
     user.token_version += 1
+    await revoke_subject_refresh_tokens(db, subject_type="user", subject_id=user.id)
     await record_audit_for_user(db, user=user, action="user.reset_password", entity_type="user", entity_id=str(user.id))
+    pair = await issue_user_token_pair(db, user)
     await db.commit()
     await db.refresh(user)
-    return TokenPair(**_token_pair_for(user), user=UserOut.model_validate(user))
+    set_refresh_cookie(response, name=USER_REFRESH_COOKIE, token=pair["refresh_token"], path="/auth")
+    return TokenPair(**pair, user=UserOut.model_validate(user))

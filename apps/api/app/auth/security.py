@@ -12,7 +12,9 @@ Token design (spec Section 6):
     invalidates every outstanding refresh token instantly without a
     denylist table.
 """
+import base64
 import hashlib
+import secrets
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Literal
@@ -85,13 +87,20 @@ def create_access_token(
     return _encode(claims)
 
 
-def create_refresh_token(*, user_id: uuid.UUID, token_version: int) -> str:
+def create_refresh_token(
+    *,
+    user_id: uuid.UUID,
+    token_version: int,
+    jti: str | None = None,
+    family_id: uuid.UUID | None = None,
+) -> str:
     now = datetime.now(timezone.utc)
     claims = {
         "sub": str(user_id),
         "tv": token_version,
         "type": "refresh",
-        "jti": str(uuid.uuid4()),
+        "jti": jti or str(uuid.uuid4()),
+        "fid": str(family_id or uuid.uuid4()),
         "iss": settings.jwt_issuer,
         "iat": now,
         "exp": now + timedelta(days=settings.jwt_refresh_ttl_days),
@@ -99,10 +108,20 @@ def create_refresh_token(*, user_id: uuid.UUID, token_version: int) -> str:
     return _encode(claims)
 
 
-def create_token_pair(*, user_id: uuid.UUID, workspace_id: uuid.UUID | None, role: str, token_version: int) -> dict[str, Any]:
+def create_token_pair(
+    *,
+    user_id: uuid.UUID,
+    workspace_id: uuid.UUID | None,
+    role: str,
+    token_version: int,
+    refresh_jti: str | None = None,
+    family_id: uuid.UUID | None = None,
+) -> dict[str, Any]:
     return {
         "access_token": create_access_token(user_id=user_id, workspace_id=workspace_id, role=role, token_version=token_version),
-        "refresh_token": create_refresh_token(user_id=user_id, token_version=token_version),
+        "refresh_token": create_refresh_token(
+            user_id=user_id, token_version=token_version, jti=refresh_jti, family_id=family_id
+        ),
         "token_type": "bearer",
         "expires_in": settings.jwt_access_ttl_minutes * 60,
     }
@@ -129,13 +148,20 @@ def create_admin_access_token(*, admin_id: uuid.UUID, token_version: int) -> str
     return _encode(claims)
 
 
-def create_admin_refresh_token(*, admin_id: uuid.UUID, token_version: int) -> str:
+def create_admin_refresh_token(
+    *,
+    admin_id: uuid.UUID,
+    token_version: int,
+    jti: str | None = None,
+    family_id: uuid.UUID | None = None,
+) -> str:
     now = datetime.now(timezone.utc)
     claims = {
         "sub": str(admin_id),
         "tv": token_version,
         "type": "admin_refresh",
-        "jti": str(uuid.uuid4()),
+        "jti": jti or str(uuid.uuid4()),
+        "fid": str(family_id or uuid.uuid4()),
         "iss": settings.jwt_issuer,
         "iat": now,
         "exp": now + timedelta(days=settings.jwt_refresh_ttl_days),
@@ -143,10 +169,18 @@ def create_admin_refresh_token(*, admin_id: uuid.UUID, token_version: int) -> st
     return _encode(claims)
 
 
-def create_admin_token_pair(*, admin_id: uuid.UUID, token_version: int) -> dict[str, Any]:
+def create_admin_token_pair(
+    *,
+    admin_id: uuid.UUID,
+    token_version: int,
+    refresh_jti: str | None = None,
+    family_id: uuid.UUID | None = None,
+) -> dict[str, Any]:
     return {
         "access_token": create_admin_access_token(admin_id=admin_id, token_version=token_version),
-        "refresh_token": create_admin_refresh_token(admin_id=admin_id, token_version=token_version),
+        "refresh_token": create_admin_refresh_token(
+            admin_id=admin_id, token_version=token_version, jti=refresh_jti, family_id=family_id
+        ),
         "token_type": "bearer",
         "expires_in": settings.jwt_access_ttl_minutes * 60,
     }
@@ -198,4 +232,30 @@ def decode_action_token(token: str, *, expected_purpose: ActionPurpose) -> dict[
 
     if claims.get("type") != "action" or claims.get("purpose") != expected_purpose:
         raise TokenError("Invalid link")
+    return claims
+
+
+def generate_pkce_pair() -> tuple[str, str]:
+    """Return (code_verifier, code_challenge) per RFC 7636 (S256)."""
+    verifier = base64.urlsafe_b64encode(secrets.token_bytes(40)).rstrip(b"=").decode()
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+    return verifier, challenge
+
+
+def create_oauth_state_token(payload: dict[str, Any], *, ttl_seconds: int = 600) -> str:
+    """Sign an ephemeral OAuth/OIDC state + PKCE verifier payload for an HttpOnly cookie."""
+    now = datetime.now(timezone.utc)
+    claims = {
+        **payload,
+        "type": "oauth_state",
+        "iat": now,
+        "exp": now + timedelta(seconds=ttl_seconds),
+    }
+    return jwt.encode(claims, settings.session_secret, algorithm="HS256")
+
+
+def decode_oauth_state_token(token: str) -> dict[str, Any]:
+    claims = jwt.decode(token, settings.session_secret, algorithms=["HS256"])
+    if claims.get("type") != "oauth_state":
+        raise TokenError("Invalid OAuth state token")
     return claims

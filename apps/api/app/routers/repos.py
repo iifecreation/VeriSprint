@@ -6,12 +6,19 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.audit import record_audit_for_user
-from app.auth.dependencies import ensure_workspace_access, get_internal_user, get_repo_for_user
+from app.auth import rbac_matrix
+from app.auth.dependencies import ensure_workspace_access, get_internal_user, get_repo_for_user, require_role
 from app.db.models import Repo, Service, User
 from app.db.session import get_db
 from app.queue.client import enqueue
 from app.schemas import RepoOut, RepoUpdate
 from app.billing_access import require_active_access
+
+# A repo's Slack channel / service grouping is workspace structure
+# (rbac_matrix "workspace_structure") — PATCH is WORKSPACE_ADMIN-only.
+# send-digest below is a delivery trigger ("job_triggers"), open to all
+# internal roles.
+_admin = require_role(*rbac_matrix.write_roles("workspace_structure"))
 
 router = APIRouter(prefix="/repos", tags=["repos"], dependencies=[Depends(require_active_access)])
 
@@ -43,7 +50,7 @@ async def get_repo(repo: Repo = Depends(get_repo_for_user)) -> Repo:
 async def update_repo(
     payload: RepoUpdate,
     repo: Repo = Depends(get_repo_for_user),
-    user: User = Depends(get_internal_user),
+    user: User = Depends(_admin),
     db: AsyncSession = Depends(get_db),
 ) -> Repo:
     before = {"slack_channel_id": repo.slack_channel_id}

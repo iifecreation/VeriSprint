@@ -1,9 +1,46 @@
 import type { NextConfig } from "next";
 
+// The marketing site talks to the backend API (contact form, status page,
+// pricing plans). The API origin is configurable via NEXT_PUBLIC_API_BASE_URL
+// so the CSP's connect-src must include it.
+const apiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:58000";
+let apiOrigin: string;
+try {
+  apiOrigin = new URL(apiBaseUrl).origin;
+} catch {
+  apiOrigin = "http://localhost:58000";
+}
+
+const csp = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: https://avatars.githubusercontent.com https://*.githubusercontent.com",
+  `connect-src 'self' ${apiOrigin}`,
+  "font-src 'self' data:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join("; ");
+
 const nextConfig: NextConfig = {
   // Needed to preview the dev server through a proxied browser during
   // verification. Harmless in prod (Next only consults this in dev mode).
   allowedDevOrigins: ["127.0.0.1"],
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "Content-Security-Policy", value: csp },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        ],
+      },
+    ];
+  },
 };
 
 export default nextConfig;

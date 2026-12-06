@@ -26,7 +26,8 @@ class EvidenceItemOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
-    commit_id: uuid.UUID
+    commit_id: uuid.UUID | None = None
+    pull_request_snapshot_id: uuid.UUID | None = None
     ticket_key: str | None
     kind: str
     description: str
@@ -93,6 +94,13 @@ class StandupUpdateOut(BaseModel):
     date: datetime
     draft_text: str
     posted_to_slack: bool
+
+
+class StandupDraftUpdate(BaseModel):
+    """Editable fields of an auto-drafted standup — just the text. The
+    author polishes the auto-draft into what they actually post; commit
+    provenance and date are facts, not edits."""
+    draft_text: str
 
 
 class RepoChatQuery(BaseModel):
@@ -1064,3 +1072,17 @@ class TeamCreate(BaseModel):
 class TeamUpdate(BaseModel):
     name: str | None = None
     member_github_logins: list[str] | None = None
+
+
+class WebhookEventOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    provider: str
+    event_id: str
+    event_type: str
+    status: str
+    attempts: int
+    last_error: str | None
+    received_at: datetime
+    processed_at: datetime | None

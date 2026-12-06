@@ -3,15 +3,17 @@ Ingestion worker jobs (Step 2): triggered by GitHub webhooks. Fetches the
 commit/PR diff + surrounding context, stores the raw diff in object storage,
 persists Commit/PullRequest rows, then hands off to the analysis job.
 """
+import asyncio
 import re
 from datetime import datetime, timezone
 
 from sqlalchemy import select
 
-from app.db.models import Commit, Deployment, PullRequest, PullRequestReview, Repo
+from app.db.models import Commit, Deployment, PullRequest, PullRequestReview, PullRequestSnapshot, Repo
 from app.db.session import AsyncSessionLocal
 from app.integrations.github_client import fetch_commit_details, fetch_pull_request_diff
 from app.integrations.object_storage import put_raw_diff
+from app.queue.outbox import flush_outbox_events, queue_job
 
 TICKET_KEY_RE = re.compile(r"\b([A-Z][A-Z0-9]+-\d+)\b")
 
@@ -32,6 +34,7 @@ async def ingest_push(ctx, payload: dict) -> None:
         if repo is None:
             return  # repo not yet registered (installation webhook lagging)
 
+        outbox_events = []
         for commit_payload in payload.get("commits", []):
             existing = await db.execute(
                 select(Commit).where(Commit.repo_id == repo.id, Commit.sha == commit_payload["id"])
@@ -39,9 +42,11 @@ async def ingest_push(ctx, payload: dict) -> None:
             if existing.scalar_one_or_none() is not None:
                 continue
 
-            details = fetch_commit_details(installation_id, repo_full_name, commit_payload["id"])
+            details = await asyncio.to_thread(
+                fetch_commit_details, installation_id, repo_full_name, commit_payload["id"]
+            )
             object_key = f"{repo.id}/{commit_payload['id']}.diff"
-            put_raw_diff(object_key, details["diff"])
+            await asyncio.to_thread(put_raw_diff, object_key, details["diff"])
 
             # The push payload's own added/modified/removed lists are the
             # commit's *tree-diff* paths; GitHub's Commit API `files` list
@@ -69,12 +74,11 @@ async def ingest_push(ctx, payload: dict) -> None:
             db.add(commit)
             await db.flush()
 
-            from app.queue.client import enqueue
-
-            await enqueue("analyze_commit", str(commit.id))
-            await enqueue("classify_code_provenance", str(commit.id))
+            outbox_events.append(queue_job(db, "analyze_commit", str(commit.id)))
+            outbox_events.append(queue_job(db, "classify_code_provenance", str(commit.id)))
 
         await db.commit()
+        await flush_outbox_events(db, outbox_events)
 
 
 async def ingest_pull_request(ctx, payload: dict) -> None:
@@ -150,32 +154,43 @@ async def ingest_pull_request(ctx, payload: dict) -> None:
 
         await db.flush()
 
+        outbox_events = []
         if action in ("opened", "synchronize"):
-            diff = fetch_pull_request_diff(installation_id, repo_full_name, pr_payload["number"])
-            object_key = f"{repo.id}/pr-{pr_payload['number']}-{pr_payload['head']['sha']}.diff"
-            put_raw_diff(object_key, diff)
-            # PR-level diffs are analyzed as a synthetic "commit" so they flow
-            # through the same EvidenceItem pipeline as push-triggered commits.
-            commit = Commit(
-                repo_id=repo.id,
-                pull_request_id=pr.id,
-                sha=pr_payload["head"]["sha"],
-                author_github_login=pr_payload["user"]["login"],
-                message=f"{title}\n\n{body}",
-                committed_at=datetime.now(timezone.utc),
-                raw_diff_object_key=object_key,
-                linked_ticket_key=ticket_key,
-                status="ingested",
-            )
-            db.add(commit)
-            await db.flush()
-
-            from app.queue.client import enqueue
-
-            await enqueue("analyze_commit", str(commit.id))
-            await enqueue("classify_code_provenance", str(commit.id))
+            head_sha = pr_payload["head"]["sha"]
+            existing_snapshot = (
+                await db.execute(
+                    select(PullRequestSnapshot).where(
+                        PullRequestSnapshot.pull_request_id == pr.id,
+                        PullRequestSnapshot.head_sha == head_sha,
+                    )
+                )
+            ).scalar_one_or_none()
+            if existing_snapshot is None:
+                diff = await asyncio.to_thread(
+                    fetch_pull_request_diff, installation_id, repo_full_name, pr_payload["number"]
+                )
+                object_key = f"{repo.id}/pr-{pr_payload['number']}-{head_sha}.diff"
+                await asyncio.to_thread(put_raw_diff, object_key, diff)
+                # PR-level diffs live in PullRequestSnapshot rather than Commit so
+                # cumulative PR diffs never collide with push-ingested commits on
+                # (repo_id, sha) or pollute commit metrics and provenance.
+                snapshot = PullRequestSnapshot(
+                    repo_id=repo.id,
+                    pull_request_id=pr.id,
+                    head_sha=head_sha,
+                    author_github_login=pr_payload["user"]["login"],
+                    title=title,
+                    body=body,
+                    raw_diff_object_key=object_key,
+                    linked_ticket_key=ticket_key,
+                    status="ingested",
+                )
+                db.add(snapshot)
+                await db.flush()
+                outbox_events.append(queue_job(db, "analyze_pull_request_snapshot", str(snapshot.id)))
 
         await db.commit()
+        await flush_outbox_events(db, outbox_events)
 
 
 async def ingest_pull_request_review(ctx, payload: dict) -> None:

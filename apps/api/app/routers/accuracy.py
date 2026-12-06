@@ -36,13 +36,14 @@ async def get_historical_accuracy(
         .join(Ticket, ConfidenceScore.ticket_id == Ticket.id)
         .where(Ticket.repo_id == repo.id, Ticket.assignee_github_login.is_not(None))
     )
-    rows = result.all()
-    if person:
-        rows = [(s, t) for s, t in rows if t.assignee_github_login == person]
+    raw_rows = result.all()
+    rows = [(s, t) for s, t in raw_rows if not person or t.assignee_github_login == person]
 
     # (month, assignee) -> set of ticket_ids that had a score computed that month
     buckets: dict[tuple[str, str], set[UUID]] = defaultdict(set)
     for score, ticket in rows:
+        if not ticket.assignee_github_login:
+            continue
         month = score.computed_at.strftime("%Y-%m")
         buckets[(month, ticket.assignee_github_login)].add(ticket.id)
 

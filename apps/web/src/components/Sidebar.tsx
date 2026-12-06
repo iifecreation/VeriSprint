@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { decodeAccessTokenClaims, isLoggedIn, logout } from "@/lib/auth";
+import { bootstrapSession, decodeAccessTokenClaims, getAccessToken, logout } from "@/lib/auth";
 
 type NavLink = { href: string; label: string; roles?: string[] };
 type NavGroup = { label: string; links: NavLink[] };
@@ -100,8 +100,9 @@ function NavContent({ visibleGroups, pathname, onNavigate }: { visibleGroups: Na
 export function Sidebar() {
   const router = useRouter();
   const pathname = usePathname();
-  // Read client-side only (localStorage) — avoids a server/client render
-  // mismatch on first paint, since the server has no way to know the token.
+  // Read client-side only (in-memory session token) — avoids a server/client
+  // render mismatch on first paint, since the server has no way to know the
+  // session state.
   const [loggedIn, setLoggedIn] = useState(false);
   const [role, setRole] = useState<string | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -110,14 +111,23 @@ export function Sidebar() {
     // Re-checked on every route change, not just on mount — the sidebar
     // lives in the shared layout and doesn't remount on client-side
     // navigation, so without this a login/logout wouldn't be reflected
-    // until a full reload. Deferred to a microtask so this reads as an
-    // async sync with the browser's localStorage (an external store), not
-    // a synchronous render-triggering setState call.
-    queueMicrotask(() => {
-      setLoggedIn(isLoggedIn());
+    // until a full reload. The token is in-memory only, so on a hard
+    // reload this first asks the backend (via the httpOnly refresh
+    // cookie) before it can answer; bootstrapSession caches the "no
+    // session" result so a logged-out visitor doesn't re-POST on every
+    // route change.
+    let cancelled = false;
+    queueMicrotask(async () => {
+      let token = getAccessToken();
+      if (!token) token = await bootstrapSession();
+      if (cancelled) return;
+      setLoggedIn(!!token);
       setRole(decodeAccessTokenClaims()?.role ?? null);
       setMobileOpen(false);
     });
+    return () => {
+      cancelled = true;
+    };
   }, [pathname]);
 
   const visibleGroups = GROUPS.map((group) => ({

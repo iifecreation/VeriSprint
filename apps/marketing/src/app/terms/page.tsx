@@ -20,9 +20,10 @@ export default function TermsPage() {
         VeriSprint connects to GitHub repositories you explicitly authorize, analyzes commit and pull request
         activity, and produces the Evidence Ledger, Confidence Scores, reconciliation flags, and related features
         described on our{" "}
-        <a href="/features" className="text-brand underline">Features</a> page. The GitHub App only ever requests
-        read-only scopes (Contents, Metadata, Pull Requests) — it cannot push code, merge PRs, or modify repo
-        settings.
+        <a href="/features" className="text-brand underline">Features</a> page. The GitHub App requests
+        read-only scopes for ingestion (Contents, Metadata, Pull requests), plus Pull requests and Issues write
+        scopes used only by its optional PR workflow automation (auto-labeling, documentation review comments) —
+        it never pushes code or modifies repo settings.
       </p>
 
       <h2>2. Accounts and roles</h2>

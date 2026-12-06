@@ -23,3 +23,4 @@ async def run_daily_maintenance(ctx) -> None:
 
     # Workspace/goal-scoped, not per-repo — evaluates every active TeamGoal once.
     await enqueue("check_goal_breaches")
+    await enqueue("run_retention_cleanup")

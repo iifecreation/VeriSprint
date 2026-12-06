@@ -84,7 +84,7 @@ export default function CommunicationReportingPage() {
             <span className="text-xs font-mono uppercase tracking-wider text-[var(--text-dim)]">Synthesized Outputs</span>
             <p className="text-5xl font-bold font-mono text-[var(--foreground)] mt-2">7 Formats</p>
             <p className="mt-2 text-sm text-[var(--text-dim)] leading-snug">
-              Report and digest types generated from one underlying Evidence Ledger — no LLM hallucinations.
+              Report and digest types generated from one underlying Evidence Ledger — every claim traced to stored evidence.
             </p>
           </div>
 
@@ -157,7 +157,7 @@ export default function CommunicationReportingPage() {
 
             <div className="mt-6 pt-4 border-t border-[var(--line)] flex items-center gap-2 text-xs text-[var(--text-dim)]">
               <span className="h-2 w-2 rounded-full bg-emerald-400" />
-              <span>Grounded in pgvector semantic search over immutable Evidence Ledger</span>
+              <span>Grounded in recent evidence rows from the stored Evidence Ledger — semantic retrieval is in development</span>
             </div>
           </div>
 

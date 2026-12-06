@@ -7,6 +7,7 @@ it's breaching. See app/goals.py's is_goal_breaching for exactly what
 "breaching" means — never a prediction, just "still short at the halfway
 mark of the goal's own period."
 """
+import asyncio
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import select
@@ -59,7 +60,8 @@ async def check_goal_breaches(ctx) -> None:
                 repos_result = await db.execute(
                     select(Repo).where(Repo.workspace_id == goal.workspace_id, Repo.slack_channel_id.is_not(None))
                 )
-                channels = list({r.slack_channel_id for r in repos_result.scalars().all()})
+                channels = [r.slack_channel_id for r in repos_result.scalars().all() if r.slack_channel_id]
+                channels = list(dict.fromkeys(channels))
 
             sent_via: list[str] = []
             for channel in channels:
@@ -69,7 +71,7 @@ async def check_goal_breaches(ctx) -> None:
             if goal.created_by_user_id:
                 owner = await db.get(User, goal.created_by_user_id)
                 if owner and owner.email:
-                    send_email(owner.email, f"VeriSprint: goal off track — {goal.name}", text)
+                    await asyncio.to_thread(send_email, owner.email, f"VeriSprint: goal off track — {goal.name}", text)
                     sent_via.append(f"email:{owner.email}")
 
             # The audit trail + throttle both record the attempt, not just a

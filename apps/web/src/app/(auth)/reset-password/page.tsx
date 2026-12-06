@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
-import { storeTokens } from "@/lib/auth";
+import { setAccessToken } from "@/lib/auth";
 import { Input, PrimaryButton } from "@/components/ui";
 
 /** Where a password-reset email's link lands (`{web_base_url}/reset-password
@@ -47,7 +47,7 @@ export default function ResetPasswordPage() {
     setLoading(true);
     try {
       const pair = await api.resetPassword(token, password);
-      storeTokens(pair);
+      setAccessToken(pair.access_token); // cookie arrived via Set-Cookie; body token to memory only
       router.push("/dashboard");
     } catch {
       setError("This reset link is invalid or has expired — request a new one from the sign-in page.");

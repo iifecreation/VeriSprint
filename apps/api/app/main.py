@@ -10,7 +10,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
-from app.config import get_settings
+from app.config import get_settings, validate_production_settings
 from app.db.session import AsyncSessionLocal
 from app.mcp_server import mcp_app
 from app.observability import record_error
@@ -64,6 +64,7 @@ from app.routers import (
 )
 
 settings = get_settings()
+validate_production_settings(settings)
 
 # One-line-per-record format with a timestamp — not full structured JSON, but
 # enough for any log aggregator (CloudWatch, Datadog, etc.) to parse a level

@@ -3,94 +3,116 @@
 import { API_BASE_URL } from "./config";
 
 /**
- * Token storage + refresh — same JWT-pair scheme as apps/web, kept as a
- * separate copy rather than a shared package since this is a standalone
- * deploy with its own login (POST /admin/auth/login) against a separate
- * AdminAccount table (see apps/api/app/db/models.py). The two are mutually
- * unusable by design: an admin_access token is rejected by apps/web's auth
- * and vice versa, independent of the distinct localStorage keys below —
- * see app/auth/security.py's create_admin_access_token docstring.
+ * Session auth — same cookie-based scheme as apps/web, against the
+ * operator-only /admin/auth/* surface (separate AdminAccount table, see
+ * apps/api/app/db/models.py). The backend sets an httpOnly
+ * `verisprint_admin_refresh` cookie (Path=/admin/auth, SameSite=Strict) on
+ * admin login and every refresh, so the client keeps ONLY the short-lived
+ * access token in a module-level variable — never localStorage, where any
+ * XSS would read it. POST /admin/auth/session (no body, cookie only) returns
+ * 200 {access_token, expires_in, admin} | 401.
  */
 
-const ACCESS_TOKEN_KEY = "verisprint_admin_access_token";
-const REFRESH_TOKEN_KEY = "verisprint_admin_refresh_token";
+let accessToken: string | null = null;
 
-export type TokenPair = { access_token: string; refresh_token: string; expires_in: number };
+// One-time scrub of the pre-migration keys — any browser that still holds
+// the old localStorage tokens gets them removed on first load (best effort,
+// client only, nothing ever reads them again).
+if (typeof window !== "undefined") {
+  for (const legacyKey of ["verisprint_admin_access_token", "verisprint_admin_refresh_token"]) {
+    window.localStorage.removeItem(legacyKey);
+  }
+}
+
+export type SessionToken = { access_token: string; expires_in: number; admin: unknown };
 
 export function getAccessToken(): string | null {
-  if (typeof window === "undefined") return null;
-  return window.localStorage.getItem(ACCESS_TOKEN_KEY);
+  return accessToken;
 }
 
-export function getRefreshToken(): string | null {
-  if (typeof window === "undefined") return null;
-  return window.localStorage.getItem(REFRESH_TOKEN_KEY);
-}
-
-export function storeTokens(pair: { access_token: string; refresh_token: string }): void {
-  window.localStorage.setItem(ACCESS_TOKEN_KEY, pair.access_token);
-  window.localStorage.setItem(REFRESH_TOKEN_KEY, pair.refresh_token);
+/** Called by the login page — the API's Set-Cookie carries the refresh
+ * session, the response body's access_token goes to memory, nothing to disk. */
+export function setAccessToken(token: string): void {
+  accessToken = token;
+  bootstrapPromise = null;
 }
 
 export function clearTokens(): void {
-  window.localStorage.removeItem(ACCESS_TOKEN_KEY);
-  window.localStorage.removeItem(REFRESH_TOKEN_KEY);
+  accessToken = null;
+  bootstrapPromise = null;
 }
 
 export function isLoggedIn(): boolean {
-  return getAccessToken() !== null;
+  return accessToken !== null;
 }
 
 export function decodeAccessTokenClaims(): { role: string; workspace_id: string | null; sub: string } | null {
-  const token = getAccessToken();
-  if (!token) return null;
+  if (!accessToken) return null;
   try {
-    const payload = token.split(".")[1];
+    const payload = accessToken.split(".")[1];
     return JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/")));
   } catch {
     return null;
   }
 }
 
-let refreshInFlight: Promise<string | null> | null = null;
+/** One POST /admin/auth/session in flight at a time — several `apiFetch`
+ * callers hitting 401 together (and AdminShell's bootstrap) must collapse
+ * into a single request, since each call rotates the refresh cookie. */
+let sessionInFlight: Promise<string | null> | null = null;
 
-export async function refreshAccessToken(): Promise<string | null> {
-  const refreshToken = getRefreshToken();
-  if (!refreshToken) return null;
-
-  if (!refreshInFlight) {
-    refreshInFlight = (async () => {
+async function requestSession(): Promise<string | null> {
+  if (!sessionInFlight) {
+    sessionInFlight = (async () => {
       try {
-        const res = await fetch(`${API_BASE_URL}/admin/auth/refresh`, {
+        const res = await fetch(`${API_BASE_URL}/admin/auth/session`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ refresh_token: refreshToken }),
+          credentials: "include",
         });
-        if (!res.ok) {
-          clearTokens();
-          return null;
-        }
-        const pair: TokenPair = await res.json();
-        storeTokens(pair);
-        return pair.access_token;
+        if (!res.ok) return null;
+        const session: SessionToken = await res.json();
+        accessToken = session.access_token;
+        return session.access_token;
       } catch {
         return null;
       } finally {
-        refreshInFlight = null;
+        sessionInFlight = null;
       }
     })();
   }
-  return refreshInFlight;
+  return sessionInFlight;
+}
+
+/** Cached so the "is there a cookie?" question is asked once per
+ * logged-out load, not on every route change. */
+let bootstrapPromise: Promise<string | null> | null = null;
+
+/** App-load entry point: asks the backend for a session using only the
+ * httpOnly refresh cookie. Returns the access token (now in memory) or
+ * null when there's no valid session. */
+export async function bootstrapSession(): Promise<string | null> {
+  if (accessToken) return accessToken;
+  if (!bootstrapPromise) {
+    bootstrapPromise = requestSession();
+  }
+  return bootstrapPromise;
+}
+
+/** Called by `apiFetch` on a 401 — POST /admin/auth/session and retry.
+ * Returns the new access token, or null when the refresh cookie is
+ * gone/expired (the caller treats that as "logged out"). */
+export async function refreshAccessToken(): Promise<string | null> {
+  const token = await requestSession();
+  if (!token) clearTokens();
+  return token;
 }
 
 export async function logout(): Promise<void> {
-  const token = getAccessToken();
   clearTokens();
-  if (token) {
-    try {
-      await fetch(`${API_BASE_URL}/admin/auth/logout`, { method: "POST", headers: { Authorization: `Bearer ${token}` } });
-    } catch {
-      // Token's cleared client-side either way.
-    }
+  try {
+    // The httpOnly cookie identifies the session — no bearer token needed.
+    await fetch(`${API_BASE_URL}/admin/auth/logout`, { method: "POST", credentials: "include" });
+  } catch {
+    // Token's cleared client-side either way.
   }
 }

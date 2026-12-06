@@ -4,6 +4,7 @@ onboarding docs. Every report is drafted by Claude strictly from real rows
 already in Postgres (or, for onboarding docs, the real repo tree fetched live
 from GitHub) — the worker never invents activity that isn't in the database.
 """
+import asyncio
 import secrets
 from datetime import datetime, timezone
 from uuid import UUID
@@ -103,7 +104,9 @@ async def generate_sprint_rollup(ctx, repo_id: str, sprint_id: str, report_id: s
                 f"Real shipped activity in this window ({commit_count} commits, {contributor_count} contributors):\n{context_text}"
             )
 
-            report.summary_text = draft_report("sprint_rollup", f"Sprint Rollup: {sprint.name}", context)
+            report.summary_text = await asyncio.to_thread(
+                draft_report, "sprint_rollup", f"Sprint Rollup: {sprint.name}", context
+            )
             report.status = "ready"
             await db.flush()
             await record_audit(
@@ -123,6 +126,10 @@ async def generate_investor_update(ctx, repo_id: str, report_id: str) -> None:
         report = await db.get(ReportDocument, UUID(report_id))
         if report is None:
             return
+        if report.period_start is None or report.period_end is None:
+            report.status = "failed"
+            await db.commit()
+            raise ValueError("Investor update report missing period_start or period_end")
         try:
             context_text, commit_count, contributor_count = await _gather_period_context(
                 db, UUID(repo_id), report.period_start, report.period_end
@@ -132,7 +139,7 @@ async def generate_investor_update(ctx, repo_id: str, report_id: str) -> None:
                 f"{commit_count} verified commits from {contributor_count} contributor(s).\n\n"
                 f"What was actually shipped:\n{context_text}"
             )
-            report.summary_text = draft_report("investor_update", report.title, context)
+            report.summary_text = await asyncio.to_thread(draft_report, "investor_update", report.title, context)
             report.status = "ready"
             await db.flush()
             await record_audit(
@@ -151,6 +158,10 @@ async def generate_client_portal_report(ctx, repo_id: str, report_id: str) -> No
         report = await db.get(ReportDocument, UUID(report_id))
         if report is None:
             return
+        if report.period_start is None or report.period_end is None:
+            report.status = "failed"
+            await db.commit()
+            raise ValueError("Client portal report missing period_start or period_end")
         try:
             context_text, commit_count, contributor_count = await _gather_period_context(
                 db, UUID(repo_id), report.period_start, report.period_end
@@ -160,7 +171,7 @@ async def generate_client_portal_report(ctx, repo_id: str, report_id: str) -> No
                 f"{commit_count} verified pieces of work delivered.\n\n"
                 f"What was delivered:\n{context_text}"
             )
-            report.summary_text = draft_report("client_portal", report.title, context)
+            report.summary_text = await asyncio.to_thread(draft_report, "client_portal", report.title, context)
             report.status = "ready"
             if not report.share_token:
                 report.share_token = secrets.token_urlsafe(24)
@@ -186,7 +197,11 @@ async def generate_onboarding_doc(ctx, repo_id: str, report_id: str) -> None:
             from app.db.models import Workspace
 
             workspace = await db.get(Workspace, repo.workspace_id)
-            tree = fetch_repo_tree(workspace.github_installation_id, repo.full_name, repo.default_branch)
+            if workspace is None:
+                raise ValueError(f"Workspace {repo.workspace_id} not found for repo {repo.id}")
+            tree = await asyncio.to_thread(
+                fetch_repo_tree, workspace.github_installation_id, repo.full_name, repo.default_branch
+            )
 
             recent_start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
             recent_start = recent_start.replace(day=max(1, recent_start.day - 30))
@@ -200,7 +215,9 @@ async def generate_onboarding_doc(ctx, repo_id: str, report_id: str) -> None:
                 f"Recent activity, last 30 days ({commit_count} commits, {contributor_count} contributors):\n{context_text}"
             )
 
-            report.summary_text = draft_report("onboarding_doc", f"Onboarding Guide: {repo.full_name}", context)
+            report.summary_text = await asyncio.to_thread(
+                draft_report, "onboarding_doc", f"Onboarding Guide: {repo.full_name}", context
+            )
             report.status = "ready"
             await db.flush()
             await record_audit(
@@ -426,6 +443,8 @@ async def generate_custom_report(ctx, repo_id: str, report_id: str) -> None:
         if report is None:
             return
         try:
+            if report.period_start is None or report.period_end is None:
+                raise ValueError("Custom report missing period_start or period_end")
             sections = report.custom_sections or []
             blocks = []
             for key in sections:

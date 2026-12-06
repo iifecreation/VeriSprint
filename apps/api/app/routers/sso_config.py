@@ -6,8 +6,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.audit import record_audit_for_user
+from app.auth import rbac_matrix
 from app.auth.dependencies import require_feature_flag, require_role
-from app.db.models import User, UserRole, WorkspaceSSOConfig
+from app.auth.secrets_crypto import encrypt_secret
+from app.db.models import User, WorkspaceSSOConfig
 from app.db.session import get_db
 from app.schemas import WorkspaceSSOConfigOut, WorkspaceSSOConfigUpsert
 
@@ -23,7 +25,7 @@ def _to_out(config: WorkspaceSSOConfig) -> WorkspaceSSOConfigOut:
 
 @router.get("", response_model=WorkspaceSSOConfigOut | None)
 async def get_sso_config(
-    admin: User = Depends(require_role(UserRole.WORKSPACE_ADMIN)), db: AsyncSession = Depends(get_db)
+    admin: User = Depends(require_role(*rbac_matrix.write_roles("sso_scim_config"))), db: AsyncSession = Depends(get_db)
 ) -> WorkspaceSSOConfigOut | None:
     if admin.workspace_id is None:
         return None
@@ -35,7 +37,7 @@ async def get_sso_config(
 @router.put("", response_model=WorkspaceSSOConfigOut)
 async def upsert_sso_config(
     payload: WorkspaceSSOConfigUpsert,
-    admin: User = Depends(require_role(UserRole.WORKSPACE_ADMIN)),
+    admin: User = Depends(require_role(*rbac_matrix.write_roles("sso_scim_config"))),
     db: AsyncSession = Depends(get_db),
 ) -> WorkspaceSSOConfigOut:
     if admin.workspace_id is None:
@@ -44,12 +46,18 @@ async def upsert_sso_config(
     config = result.scalar_one_or_none()
     before = {"issuer": config.issuer, "enabled": config.enabled} if config else None
     if config is None:
-        config = WorkspaceSSOConfig(workspace_id=admin.workspace_id, issuer=payload.issuer, client_id=payload.client_id, client_secret=payload.client_secret, enabled=payload.enabled)
+        config = WorkspaceSSOConfig(
+            workspace_id=admin.workspace_id,
+            issuer=payload.issuer,
+            client_id=payload.client_id,
+            client_secret=encrypt_secret(payload.client_secret),
+            enabled=payload.enabled,
+        )
         db.add(config)
     else:
         config.issuer = payload.issuer
         config.client_id = payload.client_id
-        config.client_secret = payload.client_secret
+        config.client_secret = encrypt_secret(payload.client_secret)
         config.enabled = payload.enabled
     await db.flush()
     await record_audit_for_user(
@@ -63,7 +71,7 @@ async def upsert_sso_config(
 
 @router.post("/rotate-scim-token")
 async def rotate_scim_token(
-    admin: User = Depends(require_role(UserRole.WORKSPACE_ADMIN)), db: AsyncSession = Depends(get_db)
+    admin: User = Depends(require_role(*rbac_matrix.write_roles("sso_scim_config"))), db: AsyncSession = Depends(get_db)
 ) -> dict:
     """Returns the new token in the response body exactly once — it's never
     readable again after this, only rotatable (same discipline as an API key)."""

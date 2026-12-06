@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
-import { storeTokens } from "@/lib/auth";
+import { setAccessToken } from "@/lib/auth";
 import { Input, PrimaryButton } from "@/components/ui";
 
 /** Where an invite email's link lands (`{web_base_url}/accept-invite?token=...`
@@ -48,7 +48,7 @@ export default function AcceptInvitePage() {
     setLoading(true);
     try {
       const pair = await api.acceptInvite(token, password);
-      storeTokens(pair);
+      setAccessToken(pair.access_token); // cookie arrived via Set-Cookie; body token to memory only
       router.push("/dashboard");
     } catch {
       setError("This invite link is invalid or has expired — ask whoever invited you to send a new one.");

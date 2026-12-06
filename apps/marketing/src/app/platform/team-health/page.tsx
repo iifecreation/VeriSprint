@@ -56,7 +56,7 @@ const WORKING_AGREEMENTS = [
   {
     name: "Integration Test Requirement",
     target: "All new public routes",
-    actual: "92% verified in AST",
+    actual: "92% verified by diff analysis",
     status: "Good",
     statusColor: "text-brand bg-brand/10 border-brand/30",
     desc: "Enforced via the Evidence Ledger; highlights uncovered API routes automatically.",
@@ -112,10 +112,10 @@ export default function TeamHealthPage() {
         <Reveal className="mx-auto max-w-3xl text-center mb-16">
           <p className="text-xs font-mono font-bold uppercase tracking-wider text-brand mb-3">Psychological Safety</p>
           <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
-            Cryptographically Anonymous Pulse Surveys
+            Anonymous Pulse Surveys
           </h2>
           <p className="mt-4 text-base text-[var(--text-muted)] leading-relaxed">
-            Engineers only give honest feedback when they know it cannot be weaponized. VeriSprint enforces mathematical k-anonymity across all developer experience surveys.
+            Engineers only give honest feedback when they know it cannot be weaponized. VeriSprint keeps survey responses anonymous and reports results only in aggregate across the squad.
           </p>
         </Reveal>
 
@@ -315,7 +315,7 @@ export default function TeamHealthPage() {
               {
                 question: "Can an admin see who submitted a specific survey answer?",
                 answer:
-                  "No. VeriSprint enforces strict anonymity at the database schema level. The survey submission table does not contain a user ID, email address, or IP. Results are only displayed if a minimum cohort of 5 engineers have responded.",
+                  "No. Survey answers are anonymous: they are reported only in aggregate, aren't stored with identifying details, and aren't linked to individual performance or review data.",
               },
               {
                 question: "Can teams define custom working agreements?",

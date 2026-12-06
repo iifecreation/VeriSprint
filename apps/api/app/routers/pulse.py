@@ -12,8 +12,9 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.audit import record_audit_for_user
+from app.auth import rbac_matrix
 from app.auth.dependencies import ensure_workspace_access, get_internal_user, require_feature_flag, require_role
-from app.db.models import PulseSurvey, PulseSurveyResponse, User, UserRole
+from app.db.models import PulseSurvey, PulseSurveyResponse, User
 from app.db.session import get_db
 from app.schemas import PulseSurveyCreate, PulseSurveyOut, PulseSurveyResponseCreate
 
@@ -41,7 +42,7 @@ async def list_pulse_surveys(
 @router.post("", response_model=PulseSurveyOut)
 async def create_pulse_survey(
     payload: PulseSurveyCreate,
-    manager: User = Depends(require_role(UserRole.WORKSPACE_ADMIN, UserRole.MANAGER)),
+    manager: User = Depends(require_role(*rbac_matrix.write_roles("pulse_surveys"))),
     db: AsyncSession = Depends(get_db),
 ) -> PulseSurveyOut:
     if manager.workspace_id is None:

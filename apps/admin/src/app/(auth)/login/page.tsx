@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { api } from "@/lib/api";
-import { storeTokens } from "@/lib/auth";
+import { setAccessToken } from "@/lib/auth";
 import { Input, PrimaryButton, Spinner } from "@/components/ui";
 import {
   ShieldAlert,
@@ -32,7 +32,7 @@ export default function AdminLoginPage() {
     setLoading(true);
     try {
       const pair = await api.login(email.trim(), password);
-      storeTokens(pair);
+      setAccessToken(pair.access_token); // refresh session arrived via Set-Cookie
       router.push("/");
     } catch (err: unknown) {
       if (err instanceof Error) {

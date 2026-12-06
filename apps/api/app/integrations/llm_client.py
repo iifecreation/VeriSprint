@@ -21,6 +21,7 @@ Providers:
 Neither branch ever fabricates a result on failure — a malformed or
 unparseable model response raises, it does not fall back to a canned answer.
 """
+import asyncio
 import json
 from functools import lru_cache
 from uuid import UUID
@@ -30,7 +31,8 @@ import httpx
 from sqlalchemy import select
 
 from app.config import get_settings
-from app.db.models import Commit, EvidenceItem
+from app.db.evidence_queries import select_evidence_for_repo
+from app.db.models import EvidenceItem
 from app.db.session import AsyncSessionLocal
 from app.schemas import EvidenceItemOut, RepoChatAnswer
 
@@ -329,9 +331,7 @@ async def answer_repo_chat_question(repo_id: UUID, question: str, asked_by: str 
     """
     async with AsyncSessionLocal() as db:
         result = await db.execute(
-            select(EvidenceItem)
-            .join(Commit, EvidenceItem.commit_id == Commit.id)
-            .where(Commit.repo_id == repo_id)
+            select_evidence_for_repo(repo_id)
             .order_by(EvidenceItem.created_at.desc())
             .limit(40)
         )
@@ -339,7 +339,8 @@ async def answer_repo_chat_question(repo_id: UUID, question: str, asked_by: str 
 
     context = "\n".join(f"- ({item.id}) [{item.kind.value}] {item.description}" for item in items) or "(no evidence available for this repo yet)"
 
-    answer_text = _complete_text(
+    answer_text = await asyncio.to_thread(
+        _complete_text,
         system=(
             "You answer questions about a codebase's recent activity using only the "
             "evidence items provided. Cite the evidence IDs you relied on in square "

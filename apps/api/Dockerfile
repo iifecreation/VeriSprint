@@ -1,7 +1,7 @@
 # Production image for both the API (uvicorn) and the worker (arq) — the
 # same image, two different CMDs, so there's one build/deploy artifact
 # instead of two images drifting out of sync with each other's dependencies.
-FROM python:3.11-slim AS base
+FROM python:3.12-slim AS base
 
 # libpq for psycopg, build-essential for anything that needs to compile a
 # wheel (bcrypt/pgvector historically have on some platforms) — removed

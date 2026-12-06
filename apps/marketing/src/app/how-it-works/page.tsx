@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 const PIPELINE = [
   {
     title: "1. Install the GitHub App",
-    body: "Read-only scopes only: Contents, Metadata, and Pull Requests. VeriSprint never requests write access to your repos — there's no scope in the app manifest that could push code, merge a PR, or change a setting even if something went wrong.",
+    body: "Ingestion runs on read-only scopes: Contents, Metadata, and Pull requests read. The App also carries Pull requests and Issues write scopes for its optional PR workflow automation (auto-labeling and documentation review comments) — those can't push code or change repo settings, and analysis itself never needs write access.",
   },
   {
     title: "2. Push and pull-request events are ingested",

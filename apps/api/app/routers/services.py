@@ -12,11 +12,16 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.audit import record_audit_for_user
-from app.auth.dependencies import ensure_workspace_access, get_internal_user
+from app.auth import rbac_matrix
+from app.auth.dependencies import ensure_workspace_access, get_internal_user, require_role
 from app.db.models import Repo, Service, User
 from app.db.session import get_db
 from app.schemas import ServiceCreate, ServiceOut
 from app.billing_access import require_active_access
+
+# Services are workspace structure (rbac_matrix "workspace_structure"):
+# mutations are WORKSPACE_ADMIN-only; reads stay open to all internal roles.
+_admin = require_role(*rbac_matrix.write_roles("workspace_structure"))
 
 router = APIRouter(prefix="/services", tags=["services"], dependencies=[Depends(require_active_access)])
 
@@ -51,7 +56,7 @@ async def list_services(user: User = Depends(get_internal_user), db: AsyncSessio
 
 @router.post("", response_model=ServiceOut)
 async def create_service(
-    payload: ServiceCreate, user: User = Depends(get_internal_user), db: AsyncSession = Depends(get_db)
+    payload: ServiceCreate, user: User = Depends(_admin), db: AsyncSession = Depends(get_db)
 ) -> ServiceOut:
     if user.workspace_id is None:
         raise HTTPException(status_code=400, detail="Your account isn't attached to a workspace")
@@ -69,7 +74,7 @@ async def create_service(
 
 @router.delete("/{service_id}")
 async def delete_service(
-    service: Service = Depends(_service_for_user), user: User = Depends(get_internal_user), db: AsyncSession = Depends(get_db)
+    service: Service = Depends(_service_for_user), user: User = Depends(_admin), db: AsyncSession = Depends(get_db)
 ) -> dict:
     # Member repos aren't deleted — just ungrouped, same as unsetting
     # slack_channel_id would never delete the repo.

@@ -14,7 +14,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.audit import record_audit_for_user
-from app.auth.dependencies import ensure_workspace_access, get_internal_user, get_repo_for_user
+from app.auth import rbac_matrix
+from app.auth.dependencies import ensure_workspace_access, get_internal_user, get_repo_for_user, require_role
+from app.db.evidence_queries import select_evidence_for_ticket
 from app.db.models import ConfidenceScore, EvidenceItem, Repo, ReconciliationFlag, Ticket, TicketStatusChange, User
 from app.db.session import get_db
 from app.queue.client import enqueue
@@ -39,8 +41,8 @@ async def _ticket_for_user(
 @router.get("", response_model=list[TicketOut])
 async def list_tickets(repo: Repo = Depends(get_repo_for_user), db: AsyncSession = Depends(get_db)) -> list[dict]:
     result = await db.execute(select(Ticket).where(Ticket.repo_id == repo.id).order_by(Ticket.key).limit(1000))
-    tickets = result.scalars().all()
-    return [await _to_ticket_out(db, t) for t in tickets]
+    tickets = list(result.scalars().all())
+    return await _tickets_to_out(db, tickets)
 
 
 @router.get("/{ticket_id}", response_model=TicketOut)
@@ -50,7 +52,9 @@ async def get_ticket(ticket: Ticket = Depends(_ticket_for_user), db: AsyncSessio
 
 @router.post("", response_model=TicketOut)
 async def create_ticket(
-    payload: TicketCreate, user: User = Depends(get_internal_user), db: AsyncSession = Depends(get_db)
+    payload: TicketCreate,
+    user: User = Depends(require_role(*rbac_matrix.write_roles("tickets"))),
+    db: AsyncSession = Depends(get_db),
 ) -> dict:
     repo = await db.get(Repo, payload.repo_id)
     if repo is None:
@@ -73,7 +77,7 @@ async def create_ticket(
 async def update_ticket(
     payload: TicketUpdate,
     ticket: Ticket = Depends(_ticket_for_user),
-    user: User = Depends(get_internal_user),
+    user: User = Depends(require_role(*rbac_matrix.write_roles("tickets"))),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     before = {
@@ -133,8 +137,11 @@ async def get_impact_map(
     evidence touches — a simple, honest aggregation of EvidenceItem.file_path,
     not a guessed dependency graph.
     """
+    # Tenancy: ticket keys are unique only per repo, so a bare ticket_key
+    # lookup would fold another workspace's same-key evidence into this
+    # ticket's impact map. Scope through the owning commit or PR snapshot's repo.
     result = await db.execute(
-        select(EvidenceItem).where(EvidenceItem.ticket_key == ticket.key, EvidenceItem.file_path.is_not(None))
+        select_evidence_for_ticket(ticket.repo_id, ticket.key).where(EvidenceItem.file_path.is_not(None))
     )
     by_file: dict[str, list[str]] = defaultdict(list)
     for item in result.scalars().all():
@@ -148,25 +155,43 @@ async def get_impact_map(
     return entries
 
 
-async def _to_ticket_out(db: AsyncSession, ticket: Ticket) -> dict:
-    score_result = await db.execute(
+async def _tickets_to_out(db: AsyncSession, tickets: list[Ticket]) -> list[dict]:
+    """Batch-load latest confidence score + open flags in 2 queries (not 2N)."""
+    if not tickets:
+        return []
+    ticket_ids = [t.id for t in tickets]
+    scores_result = await db.execute(
         select(ConfidenceScore)
-        .where(ConfidenceScore.ticket_id == ticket.id)
-        .order_by(ConfidenceScore.computed_at.desc())
-        .limit(1)
+        .where(ConfidenceScore.ticket_id.in_(ticket_ids))
+        .order_by(ConfidenceScore.ticket_id, ConfidenceScore.computed_at.desc())
+        .distinct(ConfidenceScore.ticket_id)
     )
+    latest_scores = {s.ticket_id: s for s in scores_result.scalars().all()}
+
     flags_result = await db.execute(
         select(ReconciliationFlag).where(
-            ReconciliationFlag.ticket_id == ticket.id,
+            ReconciliationFlag.ticket_id.in_(ticket_ids),
             ReconciliationFlag.is_resolved.is_(False),
         )
     )
-    return {
-        "id": ticket.id,
-        "key": ticket.key,
-        "title": ticket.title,
-        "status": ticket.status,
-        "assignee_github_login": ticket.assignee_github_login,
-        "confidence": score_result.scalar_one_or_none(),
-        "flags": list(flags_result.scalars().all()),
-    }
+    flags_by_ticket: dict[UUID, list[ReconciliationFlag]] = defaultdict(list)
+    for flag in flags_result.scalars().all():
+        if flag.ticket_id is not None:
+            flags_by_ticket[flag.ticket_id].append(flag)
+
+    return [
+        {
+            "id": t.id,
+            "key": t.key,
+            "title": t.title,
+            "status": t.status,
+            "assignee_github_login": t.assignee_github_login,
+            "confidence": latest_scores.get(t.id),
+            "flags": flags_by_ticket.get(t.id, []),
+        }
+        for t in tickets
+    ]
+
+
+async def _to_ticket_out(db: AsyncSession, ticket: Ticket) -> dict:
+    return (await _tickets_to_out(db, [ticket]))[0]

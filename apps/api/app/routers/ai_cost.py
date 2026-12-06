@@ -15,8 +15,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai_signals import is_ai_assisted
+from app.auth import rbac_matrix
 from app.auth.dependencies import get_internal_user, get_repo_for_user, require_feature_flag, require_role
-from app.db.models import AIToolSubscription, Commit, User, UserRole
+from app.db.models import AIToolSubscription, Commit, User
 from app.db.session import get_db
 from app.schemas import (
     AIToolCostReport,
@@ -65,7 +66,7 @@ async def list_subscriptions(user: User = Depends(get_internal_user), db: AsyncS
 @router.post("", response_model=AIToolSubscriptionOut)
 async def create_subscription(
     payload: AIToolSubscriptionCreate,
-    admin: User = Depends(require_role(UserRole.WORKSPACE_ADMIN)),
+    admin: User = Depends(require_role(*rbac_matrix.write_roles("ai_tool_costs"))),
     db: AsyncSession = Depends(get_db),
 ) -> AIToolSubscriptionOut:
     if admin.workspace_id is None:
@@ -88,7 +89,7 @@ async def create_subscription(
 async def update_subscription(
     subscription_id: UUID,
     payload: AIToolSubscriptionUpdate,
-    admin: User = Depends(require_role(UserRole.WORKSPACE_ADMIN)),
+    admin: User = Depends(require_role(*rbac_matrix.write_roles("ai_tool_costs"))),
     db: AsyncSession = Depends(get_db),
 ) -> AIToolSubscriptionOut:
     sub = await db.get(AIToolSubscription, subscription_id)
@@ -108,7 +109,7 @@ async def update_subscription(
 
 @router.delete("/{subscription_id}")
 async def delete_subscription(
-    subscription_id: UUID, admin: User = Depends(require_role(UserRole.WORKSPACE_ADMIN)), db: AsyncSession = Depends(get_db)
+    subscription_id: UUID, admin: User = Depends(require_role(*rbac_matrix.write_roles("ai_tool_costs"))), db: AsyncSession = Depends(get_db)
 ) -> dict:
     sub = await db.get(AIToolSubscription, subscription_id)
     if sub is None or sub.workspace_id != admin.workspace_id:

@@ -233,7 +233,7 @@ export default function TeamIntelligencePage() {
             </div>
             <h3 className="text-xl font-bold text-[var(--foreground)]">Engineering Investment Profile</h3>
             <p className="mt-2 text-xs text-[var(--text-muted)] leading-relaxed">
-              Calculated from semantic commit classifications and ticket initiatives, never subjective quarterly surveys.
+              Calculated from AI-assisted commit classifications grounded in the Evidence Ledger, plus ticket initiatives — never subjective quarterly surveys.
             </p>
 
             <div className="mt-6 space-y-4">
@@ -456,7 +456,7 @@ export default function TeamIntelligencePage() {
               {
                 question: "Can we export R&D Capitalization reports for auditors?",
                 answer:
-                  "Yes. All Cost Capitalization reports can be exported as timestamped PDFs or CSVs with full commit hashes and file references, complying with GAAP ASC 350-40 documentation requirements.",
+                  "Yes. All Cost Capitalization reports can be exported as timestamped PDFs or CSVs with full commit hashes and file references, so your finance team can support ASC 350-40 documentation requirements.",
               },
               {
                 question: "Are individual engineers stack-ranked against each other?",

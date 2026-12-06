@@ -9,6 +9,7 @@ FeatureFlag, default off: pr_policy_labeling, pr_policy_reviewer_assignment,
 pr_policy_auto_approve. Every write actually made is recorded in the audit
 trail — this never silently touches a customer's repo.
 """
+import asyncio
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import func, select
@@ -67,7 +68,9 @@ async def apply_pr_policy(ctx, payload: dict) -> None:
             # PR's next synchronize event (or this one, retried) catches up.
             return
 
-        touched_file_paths = fetch_pull_request_files(installation_id, repo_full_name, pr_number)
+        touched_file_paths = await asyncio.to_thread(
+            fetch_pull_request_files, installation_id, repo_full_name, pr_number
+        )
         total_changed_lines = pr.additions + pr.deletions
 
         prior_merged_count = await db.scalar(
@@ -89,7 +92,7 @@ async def apply_pr_policy(ctx, payload: dict) -> None:
             already = pr.policy_labels_applied or []
             new_labels = [label for label in decision.labels if label not in already]
             if new_labels:
-                add_labels(installation_id, repo_full_name, pr_number, new_labels)
+                await asyncio.to_thread(add_labels, installation_id, repo_full_name, pr_number, new_labels)
                 pr.policy_labels_applied = already + new_labels
                 actions_taken["labels_added"] = new_labels
 
@@ -98,13 +101,16 @@ async def apply_pr_policy(ctx, payload: dict) -> None:
             already = pr.policy_reviewers_requested or []
             new_reviewers = [r for r in suggested if r not in already]
             if new_reviewers:
-                request_reviewers(installation_id, repo_full_name, pr_number, new_reviewers)
+                await asyncio.to_thread(request_reviewers, installation_id, repo_full_name, pr_number, new_reviewers)
                 pr.policy_reviewers_requested = already + new_reviewers
                 actions_taken["reviewers_requested"] = new_reviewers
 
         if approve_on and decision.is_safe_to_auto_approve and pr.policy_auto_approved_sha != head_sha:
-            approve_pull_request(
-                installation_id, repo_full_name, pr_number,
+            await asyncio.to_thread(
+                approve_pull_request,
+                installation_id,
+                repo_full_name,
+                pr_number,
                 "Auto-approved by VeriSprint: this PR only touches non-functional files "
                 f"within {total_changed_lines} changed lines. This adds one approving review — "
                 "it doesn't bypass this repo's required-review count or branch protection rules.",

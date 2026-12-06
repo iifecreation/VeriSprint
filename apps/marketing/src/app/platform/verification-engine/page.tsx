@@ -47,7 +47,7 @@ const EVIDENCE_ITEMS = [
     badgeColor: "bg-blue-500/10 text-blue-400 border-blue-500/30",
     file: "internal/billing/dispatcher.go:88",
     title: "Call-Graph Integration Confirmed",
-    desc: "Verified that WebhookProcessor.DispatchEvent() calls RecordEventIdempotency() in persistent Postgres store.",
+    desc: "Analysis confirmed that WebhookProcessor.DispatchEvent() calls RecordEventIdempotency() in persistent Postgres store.",
     code: "err := s.db.WithTransaction(ctx, func(tx *sql.Tx) error {\n  return tx.RecordEventIdempotency(event.ID, event.Timestamp)\n})",
   },
   {
@@ -56,7 +56,7 @@ const EVIDENCE_ITEMS = [
     badgeColor: "bg-teal-500/10 text-teal-400 border-teal-500/30",
     file: "internal/billing/models.go:12-40",
     title: "Clean Structural Health (No Dead Code)",
-    desc: "AST traversal confirmed all declared struct fields, channels, and error branches are active and consumed.",
+    desc: "Analysis with full file context confirmed all declared struct fields, channels, and error branches are active and consumed.",
     code: "type WebhookEvent struct {\n  ID        string    `json:\"id\"`\n  Attempts  int       `json:\"attempts\"`\n  // Zero orphaned attributes detected\n}",
   },
   {
@@ -73,22 +73,22 @@ const EVIDENCE_ITEMS = [
 const FORMULA_PILLARS = [
   {
     title: "Test Coverage & Resilience",
-    weight: "35% of score",
-    desc: "Weighs tests added against missing test cases across new execution branches. Tests touching error handling and boundary conditions receive higher confidence weight.",
+    weight: "Evidence signal",
+    desc: "Assesses tests added against missing test cases across new execution branches. Tests touching error handling and boundary conditions raise confidence.",
   },
   {
     title: "Integration & Call Graph",
-    weight: "25% of score",
-    desc: "Verifies that newly written functions are actually invoked by callers in the application's runtime graph, preventing isolated 'orphan' code that never executes.",
+    weight: "Evidence signal",
+    desc: "The model reads the diff with full file context to assess whether newly written functions are actually invoked by their callers, flagging isolated 'orphan' code that never executes.",
   },
   {
     title: "Code Health & Debt Penalties",
-    weight: "20% of score",
+    weight: "Evidence signal",
     desc: "Evaluates dead code, unreachable branches, and unresolved TODO markers left in new files. Keeps confidence grounded in operational readiness.",
   },
   {
     title: "Acceptance Criteria Alignment",
-    weight: "20% of score",
+    weight: "Evidence signal",
     desc: "Compares file changes, endpoint signatures, and database schemas with the ticket's stated acceptance criteria to ensure the PR delivered what was requested.",
   },
 ];
@@ -122,7 +122,7 @@ export default function VerificationEnginePage() {
             <span className="text-xs font-mono uppercase tracking-wider text-[var(--text-dim)]">Confidence Score Metric</span>
             <p className="text-5xl font-bold font-mono text-[var(--foreground)] mt-2">0–100</p>
             <p className="mt-2 text-sm text-[var(--text-dim)] leading-snug">
-              Every ticket gets a score computed from its real Evidence Ledger, with the rationale always visible next to the number.
+              Every ticket gets an LLM-judged score grounded in its real Evidence Ledger, with the rationale always visible next to the number.
             </p>
           </div>
 
@@ -145,7 +145,7 @@ export default function VerificationEnginePage() {
             Inside the Evidence Ledger
           </h2>
           <p className="mt-4 text-base text-[var(--text-muted)] leading-relaxed">
-            Click through a real ticket’s Evidence Ledger. Every judgment is linked to a file, line range, and AST rationale. No black-box estimations.
+            Click through a real ticket’s Evidence Ledger. Every judgment is linked to a file, line range, and cited rationale. No black-box estimations.
           </p>
         </Reveal>
 
@@ -219,12 +219,12 @@ export default function VerificationEnginePage() {
       {/* The Confidence Formula */}
       <Section variant="default" className="border-b border-[var(--line)]">
         <Reveal className="mx-auto max-w-3xl text-center mb-16">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-brand mb-3">Transparent Math</p>
+          <p className="text-xs font-mono font-bold uppercase tracking-wider text-brand mb-3">Transparent Rationale</p>
           <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
-            The Confidence Formula Explained
+            How the Confidence Score Is Judged
           </h2>
           <p className="mt-4 text-base text-[var(--text-muted)] leading-relaxed">
-            Other tools display an arbitrary &ldquo;health score&rdquo; without showing the arithmetic. VeriSprint publishes the exact weightings behind every calculation.
+            Other tools display an arbitrary &ldquo;health score&rdquo; and refuse to explain it. Every VeriSprint score is judged against the stored evidence below it, and the plain-English reasoning behind each judgment is always visible next to the number.
           </p>
         </Reveal>
 
@@ -256,7 +256,7 @@ export default function VerificationEnginePage() {
             <div>
               <h4 className="text-base font-bold text-[var(--foreground)]">Our Honest Stance on &ldquo;Durable Change&rdquo; Scoring</h4>
               <p className="mt-2 text-sm text-[var(--text-muted)] leading-relaxed">
-                Many legacy tools claim to calculate &ldquo;durable change&rdquo; by tracking whether lines of code survive in git blame over 2 years. We don&apos;t make that claim: line-survival across history is mathematically flawed without semantic AST diffs (simple renames or lint formatters wipe it out), and it perversely penalizes engineers who refactor dead code. VeriSprint evaluates structural tests, call-graph integration, and debt markers in the real diff today.
+                Many legacy tools claim to calculate &ldquo;durable change&rdquo; by tracking whether lines of code survive in git blame over 2 years. We don&apos;t make that claim: line-survival across history is a flawed signal (simple renames or lint formatters wipe it out), and it perversely penalizes engineers who refactor dead code. VeriSprint has its model evaluate structural tests, call-graph integration, and debt markers in the real diff today — with every judgment stored as evidence.
               </p>
             </div>
           </div>
@@ -362,7 +362,7 @@ export default function VerificationEnginePage() {
               <h4 className="text-base font-bold text-[var(--foreground)]">Confidence Score</h4>
             </div>
             <p className="text-sm text-[var(--text-muted)] leading-relaxed">
-              A 0–100 score per ticket, computed from its real Evidence Ledger, with the plain-English rationale always visible next to the number.
+              A 0–100 score per ticket, judged from its real Evidence Ledger, with the plain-English rationale always visible next to the number.
             </p>
           </div>
 
@@ -409,9 +409,9 @@ export default function VerificationEnginePage() {
                   "Yes. The Verification Engine is the foundational layer of VeriSprint. When you install the GitHub App, every connected repo gets automated Evidence Ledgers, Confidence Scoring, and Claimed vs. Shipped reconciliation immediately on the Free tier.",
               },
               {
-                question: "What languages does the AST parser support?",
+                question: "Which languages and file types does the analysis work on?",
                 answer:
-                  "VeriSprint includes native AST parsers for TypeScript, JavaScript, Python, Go, Rust, Java, C#, Ruby, PHP, Swift, and Kotlin, with fallback universal diff parsers for all other file types.",
+                  "Analysis runs on the real diff with full file context, so it works on any language in your repo — TypeScript, Python, Go, Rust, and beyond — as well as docs and config file changes. No language-specific setup or parser configuration is required.",
               },
               {
                 question: "Can an engineer contest a confidence score?",
@@ -419,9 +419,9 @@ export default function VerificationEnginePage() {
                   "Yes. In the standup digest or dashboard, an engineer can click 'Link Additional Evidence' to associate a separate test PR, an external CI run link, or an architectural RFC, instantly recalculating the score.",
               },
               {
-                question: "Does this require write access to our GitHub repositories?",
+                question: "Does analysis require write access to our GitHub repositories?",
                 answer:
-                  "No. The Verification Engine operates entirely on read-only permissions (Contents: Read-only, Metadata: Read-only, Pull requests: Read-only). It cannot push code, modify branches, or delete files.",
+                  "No. Evidence collection and analysis operate entirely on read permissions (Contents, Metadata, Pull requests). The App manifest also includes Pull requests and Issues write scopes, but those are used solely by the optional PR workflow automation (auto-labeling, documentation review comments) — never for analysis, and the engine cannot push code, modify branches, or delete files.",
               },
             ]}
           />

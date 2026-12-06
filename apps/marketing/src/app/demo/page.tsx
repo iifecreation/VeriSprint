@@ -33,7 +33,7 @@ const WALKTHROUGH = [
     icon: GitCommit,
     step: "1",
     title: "A commit lands on main",
-    body: "The read-only GitHub App's webhook fires the instant a push or PR event happens — no polling, no delay waiting for a scheduled sync.",
+    body: "The GitHub App's webhook fires the instant a push or PR event happens — no polling, no delay waiting for a scheduled sync.",
     mock: {
       label: "webhook received",
       lines: ["event: push", "repo: acme/billing-service", "commit: c3f9a1b · 4 files changed"],

@@ -21,7 +21,8 @@ a separate mock surface.
 from mcp.server.mcpserver import MCPServer
 from sqlalchemy import select
 
-from app.db.models import ConfidenceScore, EvidenceItem, Repo, Ticket, Workspace
+from app.db.evidence_queries import select_evidence_for_ticket
+from app.db.models import ConfidenceScore, Repo, Ticket, Workspace
 from app.db.session import AsyncSessionLocal
 from app.integrations.llm_client import answer_repo_chat_question
 
@@ -125,8 +126,12 @@ async def get_ticket_evidence(workspace_token: str, repo_full_name: str, ticket_
                 .limit(1)
             )
         ).scalar_one_or_none()
+        # Tenancy: the ticket is already resolved within this workspace's
+        # repo, but ticket keys are only unique per repo — another workspace
+        # can run the same "ENG-123". Scope the evidence through the commit or
+        # PR snapshot's repo so a token-authenticated call never sees foreign evidence.
         evidence_rows = (
-            await db.execute(select(EvidenceItem).where(EvidenceItem.ticket_key == ticket_key))
+            await db.execute(select_evidence_for_ticket(repo.id, ticket_key))
         ).scalars().all()
 
         return {

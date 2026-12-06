@@ -30,6 +30,7 @@ from app.db.models import (
     SystemMetric,
     User,
     UserRole,
+    WebhookEvent,
     Workspace,
     WorkspacePlanTier,
     WorkspaceStatus,
@@ -51,6 +52,7 @@ from app.schemas import (
     RepoOut,
     RevenueSummary,
     SystemMetricOut,
+    WebhookEventOut,
 )
 
 settings = get_settings()
@@ -285,7 +287,7 @@ async def list_all_users(
     names_by_id: dict[UUID, str] = {}
     if workspace_ids:
         ws_result = await db.execute(select(Workspace.id, Workspace.name).where(Workspace.id.in_(workspace_ids)))
-        names_by_id = dict(ws_result.all())
+        names_by_id = {wid: wname for wid, wname in ws_result.all()}
 
     return [
         AdminUserOut(
@@ -503,3 +505,83 @@ async def list_all_audit_entries(
         stmt = stmt.where(AuditLogEntry.created_at <= end)
     result = await db.execute(stmt.limit(min(limit, 2000)))
     return list(result.scalars().all())
+
+
+@router.get("/webhooks", response_model=list[WebhookEventOut])
+async def list_webhook_events(
+    provider: str | None = None,
+    status: str | None = None,
+    limit: int = 200,
+    admin: AdminAccount = Depends(get_current_admin),
+    db: AsyncSession = Depends(get_db),
+) -> list[WebhookEvent]:
+    stmt = select(WebhookEvent).order_by(WebhookEvent.received_at.desc())
+    if provider:
+        stmt = stmt.where(WebhookEvent.provider == provider)
+    if status:
+        stmt = stmt.where(WebhookEvent.status == status)
+    result = await db.execute(stmt.limit(min(limit, 1000)))
+    return list(result.scalars().all())
+
+
+@router.post("/webhooks/{webhook_event_id}/replay", response_model=WebhookEventOut)
+async def replay_webhook_event(
+    webhook_event_id: UUID,
+    admin: AdminAccount = Depends(get_current_admin),
+    db: AsyncSession = Depends(get_db),
+) -> WebhookEvent:
+    from app.routers.billing import dispatch_paystack_event, dispatch_stripe_event
+
+    event = await db.get(WebhookEvent, webhook_event_id)
+    if event is None:
+        raise HTTPException(status_code=404, detail="Webhook event not found")
+    if event.provider not in ("stripe", "paystack"):
+        raise HTTPException(status_code=400, detail=f"Replay is not supported for provider {event.provider!r}")
+
+    event.attempts += 1
+    try:
+        if event.provider == "stripe":
+            event_object = (event.payload or {}).get("data", {}).get("object", {})
+            await dispatch_stripe_event(db, event_type=event.event_type, event_object=event_object)
+        else:
+            data = (event.payload or {}).get("data", {})
+            await dispatch_paystack_event(db, event_type=event.event_type, data=data)
+    except Exception as exc:
+        await db.rollback()
+        event = await db.get(WebhookEvent, webhook_event_id)
+        if event is not None:
+            event.status = "failed"
+            event.last_error = str(exc)
+            await db.commit()
+            await db.refresh(event)
+        raise HTTPException(status_code=500, detail=f"Webhook replay failed: {exc}") from exc
+
+    event.status = "processed"
+    event.processed_at = datetime.now(timezone.utc)
+    event.last_error = None
+    await record_audit(
+        db,
+        actor=admin.email,
+        action="admin.webhook_replayed",
+        entity_type="webhook_event",
+        entity_id=str(event.id),
+        after={"provider": event.provider, "event_id": event.event_id},
+    )
+    await db.commit()
+    await db.refresh(event)
+    return event
+
+
+@router.post("/workspaces/{workspace_id}/erase")
+async def admin_erase_workspace(
+    workspace_id: UUID,
+    admin: AdminAccount = Depends(get_current_admin),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    from app.workers.retention import erase_workspace_data
+
+    try:
+        summary = await erase_workspace_data(db, workspace_id=workspace_id, actor=admin.email)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return {"erased": True, "workspace_id": str(workspace_id), **summary}

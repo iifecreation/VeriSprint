@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { isLoggedIn } from "@/lib/auth";
+import { bootstrapSession } from "@/lib/auth";
 
 /**
  * The product app's own root is just a redirect now — apps/marketing is the
@@ -14,8 +14,12 @@ export default function HomePage() {
   const router = useRouter();
 
   useEffect(() => {
-    queueMicrotask(() => {
-      router.replace(isLoggedIn() ? "/dashboard" : "/login");
+    queueMicrotask(async () => {
+      // The in-memory token is empty on a hard reload, so the redirect has
+      // to ask the backend (httpOnly refresh cookie) which way to send the
+      // visitor.
+      const token = await bootstrapSession();
+      router.replace(token ? "/dashboard" : "/login");
     });
   }, [router]);
 

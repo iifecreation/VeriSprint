@@ -8,12 +8,15 @@ failure lands a real `ErrorEvent` for the Super-Admin Dashboard without any
 individual job needing to remember to do that itself — arq's own
 retry/max_tries behavior is unaffected since the exception still propagates.
 """
+from typing import Any, cast
+
 from arq import cron
 from arq.connections import RedisSettings
 
-from app.config import get_settings
+from app.config import get_settings, validate_production_settings
 from app.observability import capture_worker_errors
-from app.workers.analysis import analyze_commit
+from app.queue.outbox import sweep_pending_outbox
+from app.workers.analysis import analyze_commit, analyze_pull_request_snapshot
 from app.workers.anomaly import detect_activity_anomalies
 from app.workers.blockers import detect_blockers
 from app.workers.code_provenance import classify_code_provenance
@@ -38,10 +41,12 @@ from app.workers.reports import (
     generate_onboarding_doc,
     generate_sprint_rollup,
 )
+from app.workers.retention import run_retention_cleanup
 from app.workers.scheduler import run_daily_maintenance
 from app.workers.standup import generate_standup
 
 settings = get_settings()
+validate_production_settings(settings)
 
 if settings.sentry_dsn:
     import sentry_sdk
@@ -57,6 +62,7 @@ class WorkerSettings:
         capture_worker_errors("ingestion")(ingest_deployment_status),
         capture_worker_errors("github_write")(apply_pr_policy),
         capture_worker_errors("llm")(analyze_commit),
+        capture_worker_errors("llm")(analyze_pull_request_snapshot),
         capture_worker_errors("ingestion")(classify_code_provenance),
         capture_worker_errors("llm")(compute_confidence),
         capture_worker_errors("reconciliation")(reconcile_ticket),
@@ -72,16 +78,18 @@ class WorkerSettings:
         capture_worker_errors("llm")(generate_onboarding_doc),
         capture_worker_errors("analytics")(generate_custom_report),
         capture_worker_errors("email")(send_daily_digest),
+        capture_worker_errors("scheduler")(run_retention_cleanup),
     ]
     # Runs once a day (07:00 UTC) and fans out orphan-detection, anomaly
     # nudges, and the previous day's digest to every active repo. See
     # app/workers/scheduler.py — nothing here fabricates a schedule per repo,
     # it just dispatches the same real per-repo jobs the API can also trigger manually.
     cron_jobs = [
-        cron(capture_worker_errors("scheduler")(run_daily_maintenance), hour=7, minute=0),
+        cron(cast(Any, capture_worker_errors("scheduler")(run_daily_maintenance)), hour=7, minute=0),
         # Every 5 minutes — frequent enough for the Super-Admin system-health
         # panel to show a real trend line, not just a daily point.
-        cron(capture_worker_errors("metrics")(collect_system_metrics), minute={0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55}),
+        cron(cast(Any, capture_worker_errors("metrics")(collect_system_metrics)), minute={0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55}),
+        cron(cast(Any, capture_worker_errors("scheduler")(sweep_pending_outbox)), second=0),
     ]
     redis_settings = RedisSettings.from_dsn(settings.redis_url)
     max_jobs = 10

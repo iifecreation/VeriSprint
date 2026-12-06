@@ -78,7 +78,7 @@ async def compute_investment_profile(
         lines = (additions or 0) + (deletions or 0)
         ticket = ticket_by_key.get(key) if key else None
         category = classify(ticket) if ticket else None
-        if category is None:
+        if category is None or ticket is None:
             profile.uncategorized_lines += lines
             continue
         profile.lines_by_category[category] += lines

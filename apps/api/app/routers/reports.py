@@ -12,7 +12,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.audit import record_audit_for_user
-from app.auth.dependencies import ensure_workspace_access, get_internal_user, get_repo_for_user
+from app.auth import rbac_matrix
+from app.auth.dependencies import ensure_workspace_access, get_internal_user, get_repo_for_user, require_role
 from app.db.models import ClientPortalLink, Repo, ReportDocument, ReportType, Sprint, User
 from app.db.session import get_db
 from app.queue.client import enqueue
@@ -25,6 +26,13 @@ from app.schemas import (
 )
 from app.workers.reports import REPORT_TEMPLATES
 from app.billing_access import require_active_access
+
+# Report *generation* is a read/derivation open to every internal role
+# (rbac_matrix "reports_dashboards" — MANAGER's documented job is reports).
+# The client-portal variant is the one exception: it mints a public share
+# link, a security-relevant configuration action ("client_portal"), so
+# it's admin-only like the rest of the structure column.
+_admin = require_role(*rbac_matrix.write_roles("client_portal"))
 
 router = APIRouter(prefix="/reports", tags=["reports"], dependencies=[Depends(require_active_access)])
 
@@ -211,7 +219,7 @@ async def generate_investor_update(
 
 @router.post("/client-portal", response_model=ReportDocumentOut)
 async def generate_client_portal_report(
-    payload: GenerateReportRequest, user: User = Depends(get_internal_user), db: AsyncSession = Depends(get_db)
+    payload: GenerateReportRequest, user: User = Depends(_admin), db: AsyncSession = Depends(get_db)
 ) -> ReportDocument:
     repo = await _repo_for_payload(payload, user, db)
     if payload.period_start is None or payload.period_end is None:

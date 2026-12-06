@@ -15,13 +15,20 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth.dependencies import ensure_workspace_access, get_internal_user, get_repo_for_user, require_feature_flag
+from app.auth import rbac_matrix
+from app.auth.dependencies import ensure_workspace_access, get_internal_user, get_repo_for_user, require_feature_flag, require_role
 from app.benchmarks import classify, classify_capacity_accuracy, classify_delivery_risk_quadrant
 from app.db.models import ConfidenceScore, Repo, Sprint, Ticket, User
 from app.db.session import get_db
 from app.delivery_risk import compute_delivery_accuracy
 from app.schemas import BenchmarkedValue, BurndownOut, BurndownPoint, DeliveryAccuracyReport, SprintCreate, SprintOut
 from app.billing_access import require_active_access
+
+# Sprint windows are workspace planning structure (rbac_matrix "sprints"):
+# creation is WORKSPACE_ADMIN-only — same conservative default as goals,
+# since the docs give no manager-authorship evidence. Burndown/accuracy
+# reads below stay open to every internal role.
+_admin = require_role(*rbac_matrix.write_roles("sprints"))
 
 router = APIRouter(prefix="/sprints", tags=["sprints"], dependencies=[Depends(require_active_access)])
 
@@ -46,7 +53,7 @@ async def list_sprints(repo: Repo = Depends(get_repo_for_user), db: AsyncSession
 
 @router.post("", response_model=SprintOut)
 async def create_sprint(
-    payload: SprintCreate, user: User = Depends(get_internal_user), db: AsyncSession = Depends(get_db)
+    payload: SprintCreate, user: User = Depends(_admin), db: AsyncSession = Depends(get_db)
 ) -> Sprint:
     repo = await db.get(Repo, payload.repo_id)
     if repo is None:

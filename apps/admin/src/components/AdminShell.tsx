@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { api, type CurrentAdmin, type AdminOverview, type ServerHealth } from "@/lib/api";
-import { isLoggedIn, logout } from "@/lib/auth";
+import { bootstrapSession, logout } from "@/lib/auth";
 import { APP_URL, API_BASE_URL } from "@/lib/config";
 import {
   LayoutDashboard,
@@ -120,13 +120,18 @@ export function AdminShell({ children, title, description, actions }: AdminShell
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   useEffect(() => {
-    if (!isLoggedIn()) {
-      router.replace("/login");
-      return;
-    }
-    api.me()
-      .then(setMe)
-      .catch(() => setMe("unauthorized"));
+    // The access token is in-memory only, so on a hard reload there's
+    // nothing to check until the httpOnly refresh cookie has been exchanged
+    // for a fresh token — bootstrap first, then guard.
+    bootstrapSession().then((token) => {
+      if (!token) {
+        router.replace("/login");
+        return;
+      }
+      api.me()
+        .then(setMe)
+        .catch(() => setMe("unauthorized"));
+    });
   }, [router]);
 
   const checkHealth = () => {

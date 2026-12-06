@@ -37,7 +37,7 @@ const GETTING_STARTED = [
   {
     icon: PlugZap,
     title: "2. Install the GitHub App & pick repos",
-    body: "Click \"Connect a repo\" and you're sent straight to GitHub's own install screen — VeriSprint never sees your GitHub password. Approve read-only access (Contents, Metadata, Pull Requests) and choose which repos to connect; you can add more later.",
+    body: "Click \"Connect a repo\" and you're sent straight to GitHub's own install screen — VeriSprint never sees your GitHub password. Approve the requested access (read for ingestion; PR/Issues write is used only by the optional PR workflow automation) and choose which repos to connect; you can add more later.",
   },
   {
     icon: GitCommitHorizontal,

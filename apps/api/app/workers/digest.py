@@ -5,6 +5,7 @@ and newly raised flags, then posts it to Slack (if the repo has a configured
 channel) and emails it to contributors who have an email on file. Never sends
 if there's genuinely nothing to report — no filler content.
 """
+import asyncio
 from datetime import date, datetime, time, timezone
 from uuid import UUID
 
@@ -101,8 +102,14 @@ async def send_daily_digest(ctx, repo_id: str, day_iso: str) -> None:
                 select(User).where(User.github_login.in_(authors), User.email.is_not(None))
             )
             for user in users_result.scalars().all():
-                send_email(user.email, f"VeriSprint digest — {repo.full_name} — {target_day.isoformat()}", text)
-                sent_via.append(f"email:{user.email}")
+                if user.email:
+                    await asyncio.to_thread(
+                        send_email,
+                        user.email,
+                        f"VeriSprint digest — {repo.full_name} — {target_day.isoformat()}",
+                        text,
+                    )
+                    sent_via.append(f"email:{user.email}")
 
         if sent_via:
             await record_audit(

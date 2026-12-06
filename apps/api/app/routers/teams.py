@@ -12,11 +12,17 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.audit import record_audit_for_user
-from app.auth.dependencies import ensure_workspace_access, get_internal_user
+from app.auth import rbac_matrix
+from app.auth.dependencies import ensure_workspace_access, get_internal_user, require_role
 from app.db.models import Team, User
 from app.db.session import get_db
 from app.schemas import TeamCreate, TeamOut, TeamUpdate
 from app.billing_access import require_active_access
+
+# Teams are workspace structure (rbac_matrix "workspace_structure"): every
+# mutation is WORKSPACE_ADMIN-only — the read endpoints below stay open to
+# all internal roles.
+_admin = require_role(*rbac_matrix.write_roles("workspace_structure"))
 
 router = APIRouter(prefix="/teams", tags=["teams"], dependencies=[Depends(require_active_access)])
 
@@ -39,7 +45,7 @@ async def list_teams(user: User = Depends(get_internal_user), db: AsyncSession =
 
 @router.post("", response_model=TeamOut)
 async def create_team(
-    payload: TeamCreate, user: User = Depends(get_internal_user), db: AsyncSession = Depends(get_db)
+    payload: TeamCreate, user: User = Depends(_admin), db: AsyncSession = Depends(get_db)
 ) -> Team:
     if user.workspace_id is None:
         raise HTTPException(status_code=400, detail="Your account isn't attached to a workspace")
@@ -58,7 +64,7 @@ async def create_team(
 @router.patch("/{team_id}", response_model=TeamOut)
 async def update_team(
     payload: TeamUpdate, team: Team = Depends(_team_for_user),
-    user: User = Depends(get_internal_user), db: AsyncSession = Depends(get_db),
+    user: User = Depends(_admin), db: AsyncSession = Depends(get_db),
 ) -> Team:
     before = {"name": team.name, "member_github_logins": team.member_github_logins}
     updates = payload.model_dump(exclude_unset=True)
@@ -75,7 +81,7 @@ async def update_team(
 
 @router.delete("/{team_id}")
 async def delete_team(
-    team: Team = Depends(_team_for_user), user: User = Depends(get_internal_user), db: AsyncSession = Depends(get_db)
+    team: Team = Depends(_team_for_user), user: User = Depends(_admin), db: AsyncSession = Depends(get_db)
 ) -> dict:
     await record_audit_for_user(
         db, user=user, action="team.deleted", entity_type="team", entity_id=str(team.id),

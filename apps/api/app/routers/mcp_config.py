@@ -5,8 +5,9 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.audit import record_audit_for_user
+from app.auth import rbac_matrix
 from app.auth.dependencies import require_role
-from app.db.models import User, UserRole, Workspace
+from app.db.models import User, Workspace
 from app.db.session import get_db
 from app.schemas import MCPConfigOut
 
@@ -15,7 +16,7 @@ router = APIRouter(prefix="/mcp-config", tags=["mcp"])
 
 @router.get("", response_model=MCPConfigOut)
 async def get_mcp_config(
-    admin: User = Depends(require_role(UserRole.WORKSPACE_ADMIN)), db: AsyncSession = Depends(get_db)
+    admin: User = Depends(require_role(*rbac_matrix.write_roles("integrations"))), db: AsyncSession = Depends(get_db)
 ) -> MCPConfigOut:
     if admin.workspace_id is None:
         return MCPConfigOut(has_token=False)
@@ -25,7 +26,7 @@ async def get_mcp_config(
 
 @router.post("/rotate-token")
 async def rotate_mcp_token(
-    admin: User = Depends(require_role(UserRole.WORKSPACE_ADMIN)), db: AsyncSession = Depends(get_db)
+    admin: User = Depends(require_role(*rbac_matrix.write_roles("integrations"))), db: AsyncSession = Depends(get_db)
 ) -> dict:
     """Returns the new token in the response body exactly once — same
     discipline as an API key or the SCIM token: rotatable, never re-readable."""

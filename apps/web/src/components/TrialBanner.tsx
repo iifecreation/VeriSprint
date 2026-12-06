@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api, type Subscription } from "@/lib/api";
-import { isLoggedIn } from "@/lib/auth";
+import { bootstrapSession, getAccessToken } from "@/lib/auth";
 
 function formatRemaining(endsAt: string): string {
   const ms = new Date(endsAt).getTime() - Date.now();
@@ -31,9 +31,12 @@ export function TrialBanner() {
   const [sub, setSub] = useState<Subscription | null>(null);
 
   useEffect(() => {
-    if (!isLoggedIn()) return;
-    // Deferred to a microtask — see dashboard/page.tsx for why.
-    queueMicrotask(() => {
+    // Deferred to a microtask — see dashboard/page.tsx for why. The token
+    // is in-memory only, so on a hard reload ask the backend first (the
+    // shared/cached bootstrap keeps this to one POST per page load).
+    queueMicrotask(async () => {
+      const token = getAccessToken() ?? (await bootstrapSession());
+      if (!token) return;
       api.getSubscription().then(setSub).catch(() => {});
     });
   }, []);

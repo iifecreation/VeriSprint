@@ -6,8 +6,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.audit import record_audit_for_user
+from app.auth import rbac_matrix
 from app.auth.dependencies import ensure_workspace_access, get_internal_user, require_feature_flag, require_role
-from app.db.models import User, UserRole, WorkingAgreement
+from app.db.models import User, WorkingAgreement
 from app.db.session import get_db
 from app.schemas import WorkingAgreementOut, WorkingAgreementUpsert
 
@@ -27,7 +28,7 @@ async def list_working_agreements(
 async def upsert_working_agreement(
     title: str,
     payload: WorkingAgreementUpsert,
-    manager: User = Depends(require_role(UserRole.WORKSPACE_ADMIN, UserRole.MANAGER)),
+    manager: User = Depends(require_role(*rbac_matrix.write_roles("working_agreements"))),
     db: AsyncSession = Depends(get_db),
 ) -> WorkingAgreement:
     if manager.workspace_id is None:

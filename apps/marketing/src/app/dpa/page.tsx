@@ -31,7 +31,7 @@ export default function DPAPage() {
       <p>
         Processing covers the categories of data described in our{" "}
         <a href="/privacy" className="text-brand underline">Privacy Policy</a> (account data, repository data via
-        the GitHub App&apos;s read-only scopes, ticket data, usage data, billing data), for the duration of the
+        the GitHub App&apos;s read permissions, ticket data, usage data, billing data), for the duration of the
         workspace&apos;s active subscription plus the data-retention window described there.
       </p>
 
@@ -89,8 +89,8 @@ export default function DPAPage() {
 
       <h2>8. Security measures</h2>
       <p>
-        Read-only GitHub scopes, server-enforced multi-tenant isolation, role-based access control, and an
-        append-only audit trail for every privileged action — see{" "}
+        Read-protected ingestion (write scopes only for optional PR automation), server-enforced multi-tenant isolation, role-based access control, and an
+        exportable audit trail for every privileged action — see{" "}
         <a href="/security" className="text-brand underline">Security &amp; Trust</a> for the full detail. We do
         not yet hold formal certifications like SOC 2; that page states plainly what the architecture does today
         rather than claiming a certification we don&apos;t have.

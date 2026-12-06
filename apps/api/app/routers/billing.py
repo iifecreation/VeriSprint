@@ -8,6 +8,8 @@ everywhere else) in sync with what Stripe actually charged.
 Every workspace-mutating action here is audited; `checkout`/`portal` require
 WORKSPACE_ADMIN (spec: billing is explicitly out of MANAGER's scope).
 """
+import asyncio
+import hashlib
 import json
 import logging
 from datetime import datetime, timezone
@@ -28,6 +30,7 @@ from app.db.models import (
     SubscriptionStatus,
     User,
     UserRole,
+    WebhookEvent,
     Workspace,
     WorkspacePlanTier,
 )
@@ -113,6 +116,8 @@ async def checkout(
     sub = await _get_or_create_subscription(db, admin.workspace_id)
 
     if payload.provider == "paystack":
+        if not admin.email:
+            raise HTTPException(status_code=400, detail="An email address on your account is required for Paystack checkout")
         result = await db.execute(select(PricingPlan).where(PricingPlan.tier == plan_tier, PricingPlan.is_active.is_(True)))
         plan = result.scalar_one_or_none()
         if plan is None or not plan.paystack_plan_code:
@@ -121,9 +126,13 @@ async def checkout(
                 detail=f"No Paystack plan configured for {plan_tier.value} — set one from the Operator Console's Pricing panel",
             )
         try:
-            authorization_url = paystack_client.initialize_transaction(
-                plan_code=plan.paystack_plan_code, workspace_id=str(admin.workspace_id), plan_tier=plan_tier,
-                customer_email=admin.email, callback_url=payload.success_url,
+            authorization_url = await asyncio.to_thread(
+                paystack_client.initialize_transaction,
+                plan_code=plan.paystack_plan_code,
+                workspace_id=str(admin.workspace_id),
+                plan_tier=plan_tier,
+                customer_email=admin.email,
+                callback_url=payload.success_url,
             )
         except PaystackNotConfigured as exc:
             raise HTTPException(status_code=503, detail=str(exc)) from exc
@@ -140,7 +149,8 @@ async def checkout(
 
     try:
         price_id = await price_id_for_plan_tier(db, plan_tier)
-        session = create_checkout_session(
+        session = await asyncio.to_thread(
+            create_checkout_session,
             price_id=price_id,
             plan_tier=plan_tier,
             workspace_id=str(admin.workspace_id),
@@ -189,7 +199,9 @@ async def billing_portal(
         raise HTTPException(status_code=400, detail="No billing account yet — subscribe to a plan first")
 
     try:
-        session = create_billing_portal_session(customer_id=sub.stripe_customer_id, return_url=payload.return_url)
+        session = await asyncio.to_thread(
+            create_billing_portal_session, customer_id=sub.stripe_customer_id, return_url=payload.return_url
+        )
     except StripeNotConfigured as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except stripe.StripeError as exc:
@@ -227,6 +239,95 @@ async def get_resolved_feature_flags(
     return ResolvedFeatureFlags(flags=resolved)
 
 
+async def _acquire_webhook_event(
+    db: AsyncSession, *, provider: str, event_id: str, event_type: str, payload: dict
+) -> tuple[WebhookEvent, bool]:
+    """
+    Record an incoming webhook delivery in `webhook_events` and indicate whether
+    it is already processed (duplicate delivery).
+    """
+    result = await db.execute(
+        select(WebhookEvent)
+        .where(WebhookEvent.provider == provider, WebhookEvent.event_id == event_id)
+        .with_for_update()
+    )
+    record = result.scalar_one_or_none()
+    if record is not None:
+        if record.status == "processed":
+            return record, True
+        record.attempts += 1
+        record.status = "received"
+        record.payload = payload
+        return record, False
+
+    await db.execute(
+        pg_insert(WebhookEvent)
+        .values(
+            provider=provider,
+            event_id=event_id,
+            event_type=event_type,
+            payload=payload,
+            status="received",
+            attempts=1,
+        )
+        .on_conflict_do_nothing(index_elements=["provider", "event_id"])
+    )
+    result = await db.execute(
+        select(WebhookEvent)
+        .where(WebhookEvent.provider == provider, WebhookEvent.event_id == event_id)
+        .with_for_update()
+    )
+    record = result.scalar_one()
+    if record.status == "processed":
+        return record, True
+    return record, False
+
+
+async def dispatch_stripe_event(db: AsyncSession, *, event_type: str, event_object: dict) -> None:
+    if event_type == "checkout.session.completed":
+        await _handle_checkout_completed(db, event_object)
+    elif event_type in ("customer.subscription.created", "customer.subscription.updated"):
+        await _handle_subscription_synced(db, event_object)
+    elif event_type == "customer.subscription.deleted":
+        await _handle_subscription_deleted(db, event_object)
+    elif event_type == "invoice.payment_failed":
+        await _handle_payment_failed(db, event_object)
+
+
+async def dispatch_paystack_event(db: AsyncSession, *, event_type: str, data: dict) -> None:
+    if event_type == "charge.success":
+        await _handle_paystack_charge_success(db, data)
+    elif event_type == "subscription.disable":
+        await _handle_paystack_subscription_disabled(db, data)
+    elif event_type == "invoice.payment_failed":
+        await _handle_paystack_payment_failed(db, data)
+
+
+async def _record_webhook_failure(
+    *, provider: str, event_id: str, event_type: str, payload: dict, error_message: str
+) -> None:
+    """Persist failed webhook state in a clean session even if the business transaction rolled back."""
+    async with AsyncSessionLocal() as err_db:
+        stmt = (
+            pg_insert(WebhookEvent)
+            .values(
+                provider=provider,
+                event_id=event_id,
+                event_type=event_type,
+                payload=payload,
+                status="failed",
+                attempts=1,
+                last_error=error_message,
+            )
+            .on_conflict_do_update(
+                index_elements=["provider", "event_id"],
+                set_={"status": "failed", "last_error": error_message},
+            )
+        )
+        await err_db.execute(stmt)
+        await err_db.commit()
+
+
 @router.post("/webhook")
 async def stripe_webhook(request: Request) -> dict:
     payload = await request.body()
@@ -241,22 +342,42 @@ async def stripe_webhook(request: Request) -> dict:
     except stripe.SignatureVerificationError as exc:
         raise HTTPException(status_code=400, detail=f"Invalid webhook signature: {exc}") from exc
 
+    raw_body = json.loads(payload)
+    event_object = raw_body.get("data", {}).get("object", {}) if isinstance(raw_body, dict) else {}
+    if not event_object:
+        event_object = dict(event.data.object)
+    stored_payload = raw_body if isinstance(raw_body, dict) else {"id": event.id, "type": event.type}
+
     async with AsyncSessionLocal() as db:
+        inbox_row, is_duplicate = await _acquire_webhook_event(
+            db,
+            provider="stripe",
+            event_id=event.id,
+            event_type=event.type,
+            payload=stored_payload,
+        )
+        if is_duplicate:
+            await db.commit()
+            return {"received": True, "duplicate": True}
+
         try:
-            if event.type == "checkout.session.completed":
-                await _handle_checkout_completed(db, event.data.object)
-            elif event.type in ("customer.subscription.created", "customer.subscription.updated"):
-                await _handle_subscription_synced(db, event.data.object)
-            elif event.type == "customer.subscription.deleted":
-                await _handle_subscription_deleted(db, event.data.object)
-            elif event.type == "invoice.payment_failed":
-                await _handle_payment_failed(db, event.data.object)
+            await dispatch_stripe_event(db, event_type=event.type, event_object=event_object)
+            inbox_row.status = "processed"
+            inbox_row.processed_at = datetime.now(timezone.utc)
+            inbox_row.last_error = None
+            await db.commit()
         except Exception as exc:
+            await db.rollback()
             logger.exception("Stripe webhook handler failed for event %s (%s)", event.id, event.type)
+            await _record_webhook_failure(
+                provider="stripe",
+                event_id=event.id,
+                event_type=event.type,
+                payload=stored_payload,
+                error_message=str(exc),
+            )
             await record_error(source="billing", message=f"Webhook {event.type} ({event.id}) failed: {exc}")
-            # 200 anyway — a 5xx here makes Stripe retry indefinitely for what's
-            # often a data problem on our side, not a transient one. The error
-            # is captured for an operator to see on the Super-Admin Dashboard.
+            raise HTTPException(status_code=500, detail="Webhook processing failed") from exc
 
     return {"received": True}
 
@@ -392,21 +513,36 @@ async def paystack_webhook(request: Request) -> dict:
     body = json.loads(payload)
     event_type = body.get("event", "")
     data = body.get("data", {})
+    event_key = (
+        f"{event_type}:{data.get('id') or data.get('reference') or hashlib.sha256(payload).hexdigest()}"
+    )
 
     async with AsyncSessionLocal() as db:
+        inbox_row, is_duplicate = await _acquire_webhook_event(
+            db, provider="paystack", event_id=event_key, event_type=event_type, payload=body
+        )
+        if is_duplicate:
+            await db.commit()
+            return {"received": True, "duplicate": True}
+
         try:
-            if event_type == "charge.success":
-                await _handle_paystack_charge_success(db, data)
-            elif event_type == "subscription.disable":
-                await _handle_paystack_subscription_disabled(db, data)
-            elif event_type == "invoice.payment_failed":
-                await _handle_paystack_payment_failed(db, data)
+            await dispatch_paystack_event(db, event_type=event_type, data=data)
+            inbox_row.status = "processed"
+            inbox_row.processed_at = datetime.now(timezone.utc)
+            inbox_row.last_error = None
+            await db.commit()
         except Exception as exc:
+            await db.rollback()
             logger.exception("Paystack webhook handler failed for event %s", event_type)
+            await _record_webhook_failure(
+                provider="paystack",
+                event_id=event_key,
+                event_type=event_type,
+                payload=body,
+                error_message=str(exc),
+            )
             await record_error(source="billing", message=f"Paystack webhook {event_type} failed: {exc}")
-            # 200 anyway — same reasoning as the Stripe handler above: a 5xx
-            # here makes Paystack retry indefinitely for what's usually a
-            # data problem on our side, not a transient one.
+            raise HTTPException(status_code=500, detail="Webhook processing failed") from exc
 
     return {"received": True}
 
