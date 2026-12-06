@@ -1,7 +1,6 @@
 "use client";
 
 import { use, useEffect, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   api,
@@ -20,9 +19,6 @@ import {
   Users,
   CreditCard,
   History,
-  ExternalLink,
-  ShieldCheck,
-  CheckCircle2,
   KeyRound,
   AlertTriangle,
   RefreshCw,
@@ -44,6 +40,7 @@ export default function WorkspaceDetailPage({ params }: { params: Promise<{ id: 
   const [saving, setSaving] = useState(false);
   const [savedJustNow, setSavedJustNow] = useState(false);
   const [impersonating, setImpersonating] = useState(false);
+  const [erasing, setErasing] = useState(false);
   const [impersonateError, setImpersonateError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -107,6 +104,21 @@ export default function WorkspaceDetailPage({ params }: { params: Promise<{ id: 
       );
     } finally {
       setImpersonating(false);
+    }
+  }
+
+  async function handleEraseWorkspace() {
+    if (!ws) return;
+    if (!window.confirm(`Permanently erase all repositories, diffs, commits, tickets, and user accounts for "${ws.name}"?`)) {
+      return;
+    }
+    setErasing(true);
+    try {
+      await api.adminEraseWorkspace(id);
+      router.push("/workspaces");
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : "Failed to erase workspace data");
+      setErasing(false);
     }
   }
 
@@ -369,6 +381,26 @@ export default function WorkspaceDetailPage({ params }: { params: Promise<{ id: 
           )}
         </Card>
       </div>
+
+      {/* Danger Zone — Erasure */}
+      <Card className="border-rose-500/30 bg-rose-500/5 p-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <h3 className="text-sm font-bold text-rose-400">Workspace Erasure (GDPR / Termination)</h3>
+            <p className="text-xs text-[var(--text-dim)]">
+              Permanently purges raw diff blobs, repositories, commits, evidence items, tickets, reports, and tenant accounts
+              while preserving anonymized audit/billing records.
+            </p>
+          </div>
+          <GhostButton
+            onClick={handleEraseWorkspace}
+            disabled={erasing || !ws}
+            className="shrink-0 border-rose-500/40 text-rose-400 hover:bg-rose-500/15 text-xs py-2 px-4"
+          >
+            {erasing ? "Erasing Workspace…" : "Erase Workspace Data"}
+          </GhostButton>
+        </div>
+      </Card>
     </div>
   );
 }

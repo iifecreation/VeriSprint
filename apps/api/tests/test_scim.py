@@ -63,7 +63,7 @@ async def _delete_user(db, user_id: str) -> None:
 
 
 async def test_missing_and_invalid_scim_token_are_rejected(scim_config):
-    _config, token = scim_config
+    _config, _token = scim_config
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         res_no_auth = await client.get("/scim/v2/Users")
         res_bad_auth = await client.get("/scim/v2/Users", headers=_auth("not-a-real-token"))

@@ -161,6 +161,18 @@ export type AuditLogEntry = {
   created_at: string;
 };
 
+export type AdminWebhookEvent = {
+  id: string;
+  provider: string;
+  event_id: string;
+  event_type: string;
+  status: string;
+  attempts: number;
+  last_error: string | null;
+  received_at: string;
+  processed_at: string | null;
+};
+
 export type ServerHealth = {
   ok: boolean;
   status: string;
@@ -280,6 +292,12 @@ export const api = {
     apiFetch<AdminFeatureFlag>(`/admin/flags/${flagId}`, { method: "PATCH", body: JSON.stringify(payload) }),
   adminAuditLog: (limit = 100, workspaceId?: string) =>
     apiFetch<AuditLogEntry[]>(`/admin/audit?limit=${limit}${workspaceId ? `&workspace_id=${workspaceId}` : ""}`),
+  adminListWebhooks: (status?: string) =>
+    apiFetch<AdminWebhookEvent[]>(`/admin/webhooks${status ? `?status=${encodeURIComponent(status)}` : ""}`),
+  adminReplayWebhook: (webhookEventId: string) =>
+    apiFetch<AdminWebhookEvent>(`/admin/webhooks/${webhookEventId}/replay`, { method: "POST" }),
+  adminEraseWorkspace: (workspaceId: string) =>
+    apiFetch<{ erased: boolean; workspace_id: string }>(`/admin/workspaces/${workspaceId}/erase`, { method: "POST" }),
 };
 
 export { API_BASE_URL };

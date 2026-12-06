@@ -32,9 +32,7 @@ async def is_feature_enabled(db: AsyncSession, *, key: str, workspace: Workspace
         return False
     if str(workspace.id) in flag.enabled_workspace_ids:
         return True
-    if flag.min_plan_tier is not None and _PLAN_TIER_RANK[workspace.plan_tier] >= _PLAN_TIER_RANK[flag.min_plan_tier]:
-        return True
-    return False
+    return flag.min_plan_tier is not None and _PLAN_TIER_RANK[workspace.plan_tier] >= _PLAN_TIER_RANK[flag.min_plan_tier]
 
 
 async def is_feature_enabled_for_user(db: AsyncSession, *, key: str, user: User) -> bool:

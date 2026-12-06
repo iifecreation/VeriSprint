@@ -16,7 +16,6 @@ a real customer IdP, only been reviewed for correctness against the OIDC
 spec. Activating it for a given customer means pointing one of the above at
 their IdP and registering the redirect URL as an allowed callback there.
 """
-import secrets
 from dataclasses import dataclass
 from functools import lru_cache
 from uuid import UUID
@@ -31,7 +30,6 @@ from app.auth.secrets_crypto import decrypt_secret
 from app.auth.security import (
     create_oauth_state_token,
     decode_oauth_state_token,
-    generate_pkce_pair,
 )
 from app.config import get_settings
 from app.db.models import Workspace, WorkspaceSSOConfig

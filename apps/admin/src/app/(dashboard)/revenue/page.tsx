@@ -4,14 +4,12 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api, type AdminRevenue } from "@/lib/api";
 import { AdminPageHeader, ServerConnectionAlert } from "@/components/AdminShell";
-import { Card, StatCard, Badge, PrimaryButton } from "@/components/ui";
+import { Card, StatCard, PrimaryButton } from "@/components/ui";
 import {
   DollarSign,
   TrendingUp,
   CreditCard,
   Building2,
-  CheckCircle2,
-  ArrowRight,
   RefreshCw,
 } from "lucide-react";
 

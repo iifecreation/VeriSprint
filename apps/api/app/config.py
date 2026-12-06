@@ -110,6 +110,9 @@ class Settings(BaseSettings):
     on_prem_llm_base_url: str = Field(default="", alias="ON_PREM_LLM_BASE_URL")
     on_prem_llm_model: str = Field(default="", alias="ON_PREM_LLM_MODEL")
     on_prem_llm_api_key: str = Field(default="", alias="ON_PREM_LLM_API_KEY")
+    embedding_api_key: str = Field(default="", alias="EMBEDDING_API_KEY")
+    embedding_base_url: str = Field(default="", alias="EMBEDDING_BASE_URL")
+    embedding_model: str = Field(default="text-embedding-3-small", alias="EMBEDDING_MODEL")
 
     # Slack
     slack_bot_token: str = Field(default="", alias="SLACK_BOT_TOKEN")

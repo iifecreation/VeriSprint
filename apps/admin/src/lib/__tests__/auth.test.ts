@@ -9,6 +9,7 @@ import {
   refreshAccessToken,
   setAccessToken,
 } from "../auth";
+import { api } from "../api";
 
 function fakeToken(claims: Record<string, unknown>): string {
   const base64url = (obj: Record<string, unknown>) =>
@@ -79,5 +80,26 @@ describe("admin session bootstrap and refresh", () => {
     expect(getAccessToken()).toBeNull();
     expect(logoutFetch.mock.calls[0][0]).toMatch(/\/admin\/auth\/logout$/);
     expect(logoutFetch.mock.calls[0][1].credentials).toBe("include");
+  });
+
+  it("calls admin webhook list/replay and workspace erasure endpoints with credentials", async () => {
+    setAccessToken("adm-tok");
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify([]), { status: 200 }))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ id: "wh-1", provider: "stripe", status: "processed" }), { status: 200 }),
+      )
+      .mockResolvedValueOnce(new Response(JSON.stringify({ erased: true, workspace_id: "ws-1" }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await api.adminListWebhooks("failed");
+    await api.adminReplayWebhook("wh-1");
+    await api.adminEraseWorkspace("ws-1");
+
+    expect(fetchMock.mock.calls[0][0]).toMatch(/\/admin\/webhooks\?status=failed$/);
+    expect(fetchMock.mock.calls[1][0]).toMatch(/\/admin\/webhooks\/wh-1\/replay$/);
+    expect(fetchMock.mock.calls[1][1].method).toBe("POST");
+    expect(fetchMock.mock.calls[2][0]).toMatch(/\/admin\/workspaces\/ws-1\/erase$/);
+    expect(fetchMock.mock.calls[2][1].method).toBe("POST");
   });
 });

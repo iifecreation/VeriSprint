@@ -44,6 +44,7 @@ from app.workers.reports import (
 from app.workers.retention import run_retention_cleanup
 from app.workers.scheduler import run_daily_maintenance
 from app.workers.standup import generate_standup
+from app.workers.ticket_sync import sync_jira_tickets, sync_linear_tickets
 
 settings = get_settings()
 validate_production_settings(settings)
@@ -79,6 +80,8 @@ class WorkerSettings:
         capture_worker_errors("analytics")(generate_custom_report),
         capture_worker_errors("email")(send_daily_digest),
         capture_worker_errors("scheduler")(run_retention_cleanup),
+        capture_worker_errors("ingestion")(sync_jira_tickets),
+        capture_worker_errors("ingestion")(sync_linear_tickets),
     ]
     # Runs once a day (07:00 UTC) and fans out orphan-detection, anomaly
     # nudges, and the previous day's digest to every active repo. See

@@ -22,7 +22,7 @@ from mcp.server.mcpserver import MCPServer
 from sqlalchemy import select
 
 from app.db.evidence_queries import select_evidence_for_ticket
-from app.db.models import ConfidenceScore, Repo, Ticket, Workspace
+from app.db.models import ConfidenceScore, Repo, Ticket, Workspace, WorkspaceStatus
 from app.db.session import AsyncSessionLocal
 from app.integrations.llm_client import answer_repo_chat_question
 
@@ -39,11 +39,14 @@ mcp = MCPServer(
 
 
 async def _workspace_for_token(token: str) -> Workspace:
+    clean_token = (token or "").strip()
+    if not clean_token:
+        raise ValueError("Invalid or revoked workspace_token — generate one from Settings → MCP.")
     async with AsyncSessionLocal() as db:
-        result = await db.execute(select(Workspace).where(Workspace.mcp_token == token))
+        result = await db.execute(select(Workspace).where(Workspace.mcp_token == clean_token))
         workspace = result.scalar_one_or_none()
-        if workspace is None:
-            raise ValueError("Invalid or revoked workspace_token — generate one from Settings → MCP.")
+        if workspace is None or workspace.status != WorkspaceStatus.ACTIVE:
+            raise ValueError("Invalid, revoked, or inactive workspace_token — check Settings → MCP.")
         return workspace
 
 
@@ -70,16 +73,22 @@ async def list_tickets(workspace_token: str, repo_full_name: str, status: str | 
             stmt = stmt.where(Ticket.status == status)
         tickets = (await db.execute(stmt.order_by(Ticket.key).limit(200))).scalars().all()
 
-        out = []
-        for ticket in tickets:
-            score_row = (
+        ticket_ids = [t.id for t in tickets]
+        latest_scores: dict = {}
+        if ticket_ids:
+            scores = (
                 await db.execute(
                     select(ConfidenceScore)
-                    .where(ConfidenceScore.ticket_id == ticket.id)
-                    .order_by(ConfidenceScore.computed_at.desc())
-                    .limit(1)
+                    .where(ConfidenceScore.ticket_id.in_(ticket_ids))
+                    .distinct(ConfidenceScore.ticket_id)
+                    .order_by(ConfidenceScore.ticket_id, ConfidenceScore.computed_at.desc())
                 )
-            ).scalar_one_or_none()
+            ).scalars().all()
+            latest_scores = {s.ticket_id: s for s in scores}
+
+        out = []
+        for ticket in tickets:
+            score_row = latest_scores.get(ticket.id)
             out.append(
                 {
                     "key": ticket.key,

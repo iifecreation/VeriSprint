@@ -15,15 +15,18 @@ import pytest
 from fastapi import HTTPException, Request, Response
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select, text
+from sqlalchemy.exc import DBAPIError
 
 from app.auth.secrets_crypto import decrypt_config_secrets, decrypt_secret, is_encrypted
 from app.auth.security import hash_password
 from app.config import Settings
 from app.db.models import (
     AdminAccount,
+    AuditLogEntry,
     Commit,
     ConfidenceScore,
     EvidenceItem,
+    EvidenceKind,
     Integration,
     PullRequest,
     PullRequestSnapshot,
@@ -777,3 +780,84 @@ async def test_list_tickets_batches_latest_score_and_open_flags(db, repo):
     assert by_key["ENG-1"]["flags"][0].question == "open?"
     assert by_key["ENG-2"]["confidence"] is None
     assert by_key["ENG-2"]["flags"] == []
+
+
+# ---------------------------------------------------------------------------
+# 10. Database-level append-only triggers protect evidence & audit logs
+# ---------------------------------------------------------------------------
+
+
+async def test_db_append_only_triggers_block_raw_sql_updates(db, workspace, repo):
+    suffix = uuid.uuid4().hex[:8]
+    actor = User(
+        workspace_id=workspace.id,
+        github_id=int.from_bytes(uuid.uuid4().bytes[:4], "big") & 0x7FFFFFFF,
+        github_login=f"trig-admin-{suffix}",
+        email=f"trig-{suffix}@example.com",
+        role=UserRole.WORKSPACE_ADMIN,
+    )
+    commit = Commit(
+        repo_id=repo.id,
+        sha="d" * 40,
+        author_github_login="dev",
+        message="feat: append-only trigger check",
+        committed_at=datetime.now(timezone.utc),
+        raw_diff_object_key="diffs/trigger.diff",
+        linked_ticket_key="ENG-90",
+        status="analyzed",
+    )
+    db.add_all([actor, commit])
+    await db.flush()
+
+    item = EvidenceItem(
+        commit_id=commit.id,
+        ticket_key="ENG-90",
+        kind=EvidenceKind.SUMMARY,
+        description="Original evidence description",
+        metadata_json={},
+    )
+    entry = AuditLogEntry(
+        workspace_id=workspace.id,
+        repo_id=repo.id,
+        actor_user_id=actor.id,
+        actor=actor.email or "admin",
+        action="ticket.created",
+        entity_type="ticket",
+        entity_id="ENG-90",
+        after_json={"status": "todo"},
+    )
+    db.add_all([item, entry])
+    await db.flush()
+    item_id, entry_id, commit_id, actor_id = item.id, entry.id, commit.id, actor.id
+    await db.commit()
+
+    try:
+        # Raw SQL UPDATE against evidence_items must fail at the PostgreSQL trigger level.
+        with pytest.raises(DBAPIError, match="append-only"):
+            await db.execute(
+                text("UPDATE evidence_items SET description = 'tampered' WHERE id = :id"),
+                {"id": item_id},
+            )
+        await db.rollback()
+
+        # Raw SQL UPDATE against audit_log_entries content must fail at the PostgreSQL trigger level.
+        with pytest.raises(DBAPIError, match="append-only"):
+            await db.execute(
+                text("UPDATE audit_log_entries SET action = 'tampered' WHERE id = :id"),
+                {"id": entry_id},
+            )
+        await db.rollback()
+
+        # Setting FK references to NULL (used by workspace erasure) must still be permitted.
+        await db.execute(
+            text("UPDATE audit_log_entries SET repo_id = NULL, actor_user_id = NULL WHERE id = :id"),
+            {"id": entry_id},
+        )
+        await db.commit()
+    finally:
+        await db.rollback()
+        await db.execute(text("DELETE FROM evidence_items WHERE id = :id"), {"id": item_id})
+        await db.execute(text("DELETE FROM commits WHERE id = :id"), {"id": commit_id})
+        await db.execute(text("DELETE FROM audit_log_entries WHERE id = :id"), {"id": entry_id})
+        await db.execute(text("DELETE FROM users WHERE id = :id"), {"id": actor_id})
+        await db.commit()

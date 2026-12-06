@@ -61,7 +61,7 @@ ALL_INTERNAL: tuple[UserRole, ...] = (UserRole.WORKSPACE_ADMIN, UserRole.MANAGER
 class CapabilityRule:
     """One row of the matrix: who may read and who may write a capability area."""
 
-    __slots__ = ("read", "write", "notes")
+    __slots__ = ("notes", "read", "write")
 
     def __init__(self, *, read: tuple[UserRole, ...], write: tuple[UserRole, ...], notes: str = ""):
         self.read = read

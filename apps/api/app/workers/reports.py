@@ -163,7 +163,7 @@ async def generate_client_portal_report(ctx, repo_id: str, report_id: str) -> No
             await db.commit()
             raise ValueError("Client portal report missing period_start or period_end")
         try:
-            context_text, commit_count, contributor_count = await _gather_period_context(
+            context_text, commit_count, _contributor_count = await _gather_period_context(
                 db, UUID(repo_id), report.period_start, report.period_end
             )
             context = (

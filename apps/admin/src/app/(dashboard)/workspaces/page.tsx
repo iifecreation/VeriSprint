@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api, type AdminWorkspace } from "@/lib/api";
 import { AdminPageHeader, ServerConnectionAlert } from "@/components/AdminShell";
-import { Card, Badge, Input, GhostButton, PrimaryButton, StatCard, Select } from "@/components/ui";
+import { Card, Badge, Input, StatCard, Select } from "@/components/ui";
 import { APP_URL } from "@/lib/config";
 import {
   Building2,

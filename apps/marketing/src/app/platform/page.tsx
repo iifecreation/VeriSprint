@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Section, PageHeader, FAQSection, PrimaryButton, SecondaryButton } from "@/components/ui";
+import { Section, PageHeader, FAQSection, SecondaryButton } from "@/components/ui";
 import { DotPattern } from "@/components/magicui/dot-pattern";
 import { HeroBackground } from "@/components/HeroBackground";
 import { ShimmerButton } from "@/components/magicui/shimmer-button";
@@ -22,16 +22,7 @@ import {
   Cpu,
   Layers,
   Database,
-  Terminal,
-  Activity,
-  Zap,
-  Lock,
-  Workflow,
-  Sparkles,
-  GitPullRequest,
   Check,
-  X,
-  Minus,
 } from "lucide-react";
 
 export const metadata: Metadata = {

@@ -24,6 +24,7 @@ import pytest_asyncio
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.auth.rate_limit import _client as _rate_limit_redis
 from app.db.models import PullRequest, Repo, Ticket, Workspace
 from app.db.session import AsyncSessionLocal
 
@@ -34,6 +35,19 @@ def unique_int() -> int:
     """A fresh int per call, unique within this test process — for columns
     like github_installation_id/github_repo_id that carry a unique index."""
     return next(_id_counter)
+
+
+@pytest_asyncio.fixture(scope="session", autouse=True)
+async def _clear_rate_limit_keys() -> AsyncIterator[None]:
+    """Reset Redis auth rate-limit buckets before/after each test session so repeated runs never flake."""
+    client = _rate_limit_redis()
+    keys = [k async for k in client.scan_iter("ratelimit:*")]
+    if keys:
+        await client.delete(*keys)
+    yield
+    keys = [k async for k in client.scan_iter("ratelimit:*")]
+    if keys:
+        await client.delete(*keys)
 
 
 @pytest_asyncio.fixture

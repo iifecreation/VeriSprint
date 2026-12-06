@@ -7,6 +7,7 @@ price list, not a per-workspace setting) and is what actually creates/
 rotates the Stripe Price and Paystack Plan objects — see PricingPlan's
 docstring in app/db/models.py for why that's a create-new, not an edit-in-place.
 """
+import asyncio
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -99,15 +100,22 @@ async def set_pricing_plan(
     # Stripe Price for no reason.
     if price_changed:
         try:
-            plan.stripe_price_id = stripe_client.create_stripe_price(
-                name=plan.name, amount_usd=plan.price_usd, interval=plan.billing_interval,
+            plan.stripe_price_id = await asyncio.to_thread(
+                stripe_client.create_stripe_price,
+                name=plan.name,
+                amount_usd=plan.price_usd,
+                interval=plan.billing_interval,
             )
         except StripeNotConfigured:
             logger.info("Stripe not configured — pricing_plans.%s saved without a Stripe price", plan_tier.value)
         try:
-            plan.paystack_plan_code = paystack_client.create_or_update_plan(
-                plan_tier=plan_tier, name=plan.name, amount_usd=plan.price_usd,
-                interval=plan.billing_interval, existing_plan_code=plan.paystack_plan_code,
+            plan.paystack_plan_code = await asyncio.to_thread(
+                paystack_client.create_or_update_plan,
+                plan_tier=plan_tier,
+                name=plan.name,
+                amount_usd=plan.price_usd,
+                interval=plan.billing_interval,
+                existing_plan_code=plan.paystack_plan_code,
             )
         except PaystackNotConfigured:
             logger.info("Paystack not configured — pricing_plans.%s saved without a Paystack plan", plan_tier.value)

@@ -5,12 +5,7 @@ import { api, type AdminFeatureFlag } from "@/lib/api";
 import { AdminPageHeader, ServerConnectionAlert } from "@/components/AdminShell";
 import { Card, Badge, Input, PrimaryButton, Select } from "@/components/ui";
 import {
-  Flag,
   Plus,
-  CheckCircle2,
-  Lock,
-  Layers,
-  Sparkles,
   ToggleLeft,
   ToggleRight,
   RefreshCw,

@@ -1086,3 +1086,16 @@ class WebhookEventOut(BaseModel):
     last_error: str | None
     received_at: datetime
     processed_at: datetime | None
+
+
+class TicketSyncRequest(BaseModel):
+    repo_id: uuid.UUID
+    provider: Literal["jira", "linear"]
+    project_key: str | None = None
+
+
+class TicketSyncResult(BaseModel):
+    provider: Literal["jira", "linear"]
+    created: int
+    updated: int
+    total: int

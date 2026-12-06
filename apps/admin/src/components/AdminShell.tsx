@@ -22,11 +22,8 @@ import {
   ChevronRight,
   Menu,
   X,
-  Radio,
   RefreshCw,
   Server,
-  CheckCircle2,
-  Wifi,
   WifiOff,
 } from "lucide-react";
 

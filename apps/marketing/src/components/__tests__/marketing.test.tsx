@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import SecurityPage from "@/app/security/page";
 import PlatformPage from "@/app/platform/page";
+import EnterpriseCompliancePage from "@/app/platform/enterprise/page";
 import { PageHeader, Section } from "@/components/ui";
 
 vi.mock("next/navigation", () => ({
@@ -32,5 +33,11 @@ describe("marketing product & security claim accuracy", () => {
     expect(container.textContent).toMatch(/AI Diff Analysis/);
     expect(container.textContent).not.toMatch(/AST & Semantic Analysis/);
     expect(container.textContent).not.toMatch(/12 languages supported/i);
+  });
+
+  it("accurately states OIDC/SCIM support and SAML non-implementation on the Enterprise page", () => {
+    const { container } = render(<EnterpriseCompliancePage />);
+    expect(container.textContent).toMatch(/OIDC single sign-on/i);
+    expect(container.textContent).toMatch(/SAML 2\.0 is not yet implemented/i);
   });
 });

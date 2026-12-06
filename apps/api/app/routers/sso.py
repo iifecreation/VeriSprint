@@ -20,6 +20,7 @@ from app.auth.refresh import (
     issue_user_token_pair,
     set_refresh_cookie,
 )
+from app.auth.security import generate_pkce_pair
 from app.config import get_settings, is_production_like
 from app.db.models import User
 from app.db.session import AsyncSessionLocal
@@ -27,7 +28,6 @@ from app.integrations.sso_client import (
     OIDCNotConfigured,
     build_authorize_url,
     exchange_code_for_claims,
-    generate_pkce_pair,
     resolve_oidc_config,
     sign_state,
     unsign_state,

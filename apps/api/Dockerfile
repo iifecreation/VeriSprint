@@ -16,8 +16,8 @@ FROM base AS builder
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential libpq-dev \
     && rm -rf /var/lib/apt/lists/*
-COPY pyproject.toml ./
-RUN pip install --no-cache-dir --prefix=/install .
+COPY pyproject.toml requirements.lock ./
+RUN pip install --no-cache-dir --prefix=/install -c requirements.lock .
 
 FROM base
 COPY --from=builder /install /usr/local

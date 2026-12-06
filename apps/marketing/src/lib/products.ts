@@ -145,7 +145,7 @@ export const PRODUCTS: Product[] = [
     features: [
       { icon: KeyRound, title: "SSO / SCIM", body: "Enterprise single sign-on plus SCIM user provisioning for identity providers like Okta and Azure AD." },
       { icon: FileCheck2, title: "Compliance & Audit Trail", body: "An exportable, timestamped record tying every privileged action to its actor — for regulated industries that need to prove process." },
-      { icon: Cable, title: "Open Integration Framework", body: "A consistent connect/disconnect/status lifecycle for integrations beyond GitHub and Slack — Linear, Jira, PagerDuty, Datadog, Opsgenie." },
+      { icon: Cable, title: "Open Integration Framework", body: "Live ticket sync for Linear and Jira alongside GitHub and Slack, plus configuration storage scaffolding for PagerDuty, Datadog, and Opsgenie." },
       { icon: ServerCog, title: "Private / On-Prem LLM", body: "Point analysis at a self-hosted, OpenAI-compatible model instead of a third-party API — the same pipeline, on infrastructure you control." },
     ],
   },

@@ -123,13 +123,14 @@ export default function PrivacyPage() {
 
       <h2>7. Data retention</h2>
       <p>
-        Repository and workspace data is retained for as long as your workspace stays connected. If you disconnect
-        a repo or delete your workspace, the associated Evidence Items, diffs, and derived scores are removed on
-        request — email us and we&apos;ll erase them immediately — and a scheduled retention worker that automates
-        this cleanup is rolling out now. Until it is fully in place, treat deletion as on-request rather than
-        automatic. Where we&apos;re required to retain audit-log or billing records for legal or accounting
-        purposes (typically 7 years for financial records), those are kept to the minimum required. Contact form
-        submissions are retained for 24 months after resolution, or until you ask us to delete them sooner.
+        Repository and workspace data is retained for as long as your workspace stays connected. If you
+        erase your workspace (self-serve via workspace settings or by emailing us), the associated Evidence
+        Items, raw diffs, repositories, and derived scores are deleted immediately (see our{" "}
+        <a href="/dpa" className="text-brand underline">DPA</a>). Where we&apos;re required to retain
+        audit-log or billing records for legal or accounting purposes (typically 7 years for financial
+        records), those are kept to the minimum required with user and repository identifiers decoupled.
+        Resolved contact form submissions are automatically purged after 24 months by our scheduled
+        retention cleanup job, or earlier on request.
       </p>
 
       <h2>8. Your rights</h2>

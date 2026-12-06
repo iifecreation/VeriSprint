@@ -68,6 +68,13 @@ export type Ticket = {
   flags: ReconciliationFlag[];
 };
 
+export type TicketSyncResult = {
+  provider: "jira" | "linear";
+  created: number;
+  updated: number;
+  total: number;
+};
+
 export type StandupUpdate = {
   id: string;
   repo_id: string;
@@ -938,6 +945,10 @@ export const api = {
     apiFetch<Integration>("/integrations/connect", { method: "POST", body: JSON.stringify({ provider, config }) }),
   disconnectIntegration: (integrationId: string) =>
     apiFetch<Integration>(`/integrations/${integrationId}/disconnect`, { method: "POST" }),
+  syncTickets: (payload: { repo_id: string; provider: "jira" | "linear"; project_key?: string | null }) =>
+    apiFetch<TicketSyncResult>("/tickets/sync", { method: "POST", body: JSON.stringify(payload) }),
+  eraseWorkspace: () =>
+    apiFetch<{ erased: boolean; workspace_id: string }>("/settings/workspace?confirm=true", { method: "DELETE" }),
 
   // --- Workspace SSO / SCIM config ---
   getSSOConfig: () => apiFetch<WorkspaceSSOConfig | null>("/sso-config"),

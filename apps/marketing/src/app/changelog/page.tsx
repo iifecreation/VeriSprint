@@ -37,7 +37,7 @@ const RELEASES = [
       "Blocker Nudge Bot and cross-file impact maps",
       "Code Health Signals and AI Contribution Tracker",
       "Investment Allocation and Team Allocation Dashboards",
-      "Open Integration Framework (Linear, Jira, PagerDuty, Datadog, Opsgenie)",
+      "Ticket sync (Linear and Jira) plus integration configuration scaffolding (PagerDuty, Datadog, Opsgenie)",
     ],
   },
   {

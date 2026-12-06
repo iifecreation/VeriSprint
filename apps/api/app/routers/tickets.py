@@ -20,8 +20,16 @@ from app.db.evidence_queries import select_evidence_for_ticket
 from app.db.models import ConfidenceScore, EvidenceItem, Repo, ReconciliationFlag, Ticket, TicketStatusChange, User
 from app.db.session import get_db
 from app.queue.client import enqueue
-from app.schemas import ImpactMapEntry, TicketCreate, TicketOut, TicketUpdate
+from app.schemas import (
+    ImpactMapEntry,
+    TicketCreate,
+    TicketOut,
+    TicketSyncRequest,
+    TicketSyncResult,
+    TicketUpdate,
+)
 from app.billing_access import require_active_access
+from app.workers.ticket_sync import sync_repo_tickets
 
 router = APIRouter(prefix="/tickets", tags=["tickets"], dependencies=[Depends(require_active_access)])
 
@@ -71,6 +79,31 @@ async def create_ticket(
     await db.commit()
     await db.refresh(ticket)
     return await _to_ticket_out(db, ticket)
+
+
+@router.post("/sync", response_model=TicketSyncResult)
+async def sync_tickets(
+    payload: TicketSyncRequest,
+    user: User = Depends(require_role(*rbac_matrix.write_roles("tickets"))),
+    db: AsyncSession = Depends(get_db),
+) -> TicketSyncResult:
+    repo = await db.get(Repo, payload.repo_id)
+    if repo is None:
+        raise HTTPException(status_code=404, detail="Repo not found")
+    ensure_workspace_access(user, repo.workspace_id)
+    try:
+        counts = await sync_repo_tickets(
+            db,
+            repo_id=repo.id,
+            provider=payload.provider,
+            project_key=payload.project_key,
+            actor=user.email or user.github_login or str(user.id),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return TicketSyncResult(provider=payload.provider, **counts)
 
 
 @router.patch("/{ticket_id}", response_model=TicketOut)

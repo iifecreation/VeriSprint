@@ -4,22 +4,15 @@ import { Section, PageHeader, FAQSection, SecondaryButton } from "@/components/u
 import { DotPattern } from "@/components/magicui/dot-pattern";
 import { HeroBackground } from "@/components/HeroBackground";
 import { ShimmerButton } from "@/components/magicui/shimmer-button";
-import { Reveal, RevealGroup, RevealItem } from "@/components/Reveal";
+import { Reveal } from "@/components/Reveal";
 import { PlatformSubNav, PlatformPagination } from "@/components/PlatformNav";
-import { INSTALL_URL } from "@/lib/config";
 import {
   KeyRound,
   FileCheck2,
   Cable,
   ServerCog,
-  ShieldCheck,
-  Lock,
   Database,
-  CheckCircle2,
   Cpu,
-  FileText,
-  Building,
-  Check,
 } from "lucide-react";
 
 export const metadata: Metadata = {
@@ -299,7 +292,7 @@ export default function EnterpriseCompliancePage() {
             </div>
             <h4 className="text-base font-bold text-[var(--foreground)]">Open Integration Framework</h4>
             <p className="mt-2 text-xs text-[var(--text-muted)] leading-relaxed">
-              A consistent lifecycle for integrations beyond GitHub: Linear, Jira, Slack, PagerDuty, Datadog.
+              Live sync for GitHub, Linear, Jira, and Slack, plus configuration storage scaffolding for PagerDuty and Datadog.
             </p>
           </div>
 
@@ -329,7 +322,7 @@ export default function EnterpriseCompliancePage() {
               {
                 question: "Which identity providers are supported for SSO and SCIM?",
                 answer:
-                  "VeriSprint supports SAML 2.0 and OIDC single sign-on with Okta, Microsoft Entra ID (Azure AD), Google Workspace, OneLogin, and PingIdentity, with automated user provisioning via SCIM 2.0.",
+                  "VeriSprint supports OIDC single sign-on with Okta, Microsoft Entra ID (Azure AD), Google Workspace, OneLogin, and PingIdentity, with automated user provisioning via SCIM 2.0. SAML 2.0 is not yet implemented.",
               },
               {
                 question: "Do you offer custom BAA or DPA agreements?",

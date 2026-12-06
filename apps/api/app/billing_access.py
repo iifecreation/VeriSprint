@@ -42,9 +42,7 @@ def workspace_has_active_access(workspace: Workspace) -> bool:
     """
     if workspace.plan_tier != WorkspacePlanTier.FREE:
         return True
-    if workspace.trial_ends_at is not None and workspace.trial_ends_at > datetime.now(timezone.utc):
-        return True
-    return False
+    return workspace.trial_ends_at is not None and workspace.trial_ends_at > datetime.now(timezone.utc)
 
 
 async def require_active_access(

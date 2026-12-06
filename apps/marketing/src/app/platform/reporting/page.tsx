@@ -4,7 +4,7 @@ import { Section, PageHeader, FAQSection, SecondaryButton } from "@/components/u
 import { DotPattern } from "@/components/magicui/dot-pattern";
 import { HeroBackground } from "@/components/HeroBackground";
 import { ShimmerButton } from "@/components/magicui/shimmer-button";
-import { Reveal, RevealGroup, RevealItem } from "@/components/Reveal";
+import { Reveal } from "@/components/Reveal";
 import { PlatformSubNav, PlatformPagination } from "@/components/PlatformNav";
 import { INSTALL_URL } from "@/lib/config";
 import {
@@ -12,18 +12,10 @@ import {
   Plug,
   FileSliders,
   ClipboardList,
-  Mail,
   FileClock,
   PieChart,
   FileText,
   ChartNoAxesGantt,
-  Terminal,
-  Send,
-  Building,
-  CheckCircle2,
-  Share2,
-  ExternalLink,
-  Check,
 } from "lucide-react";
 
 export const metadata: Metadata = {

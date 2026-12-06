@@ -3,8 +3,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { api, type ServerHealth } from "@/lib/api";
-import { APP_URL, API_BASE_URL } from "@/lib/config";
-import { ExternalLink, Server, RefreshCw, WifiOff } from "lucide-react";
+import { APP_URL } from "@/lib/config";
+import { ExternalLink, RefreshCw } from "lucide-react";
 
 export default function AuthLayout({ children }: { children: ReactNode }) {
   const [serverHealth, setServerHealth] = useState<ServerHealth | null>(null);

@@ -5,7 +5,7 @@ phrased as a question — never an accusation.
 """
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 
 from app.audit import record_audit
 from app.db.evidence_queries import count_evidence_for_ticket

@@ -23,20 +23,23 @@ unparseable model response raises, it does not fall back to a canned answer.
 """
 import asyncio
 import json
+import logging
 from functools import lru_cache
 from uuid import UUID
 
 import anthropic
 import httpx
-from sqlalchemy import select
+from sqlalchemy import func
 
 from app.config import get_settings
 from app.db.evidence_queries import select_evidence_for_repo
 from app.db.models import EvidenceItem
-from app.db.session import AsyncSessionLocal
+from app.db.session import AsyncSessionLocal, VectorSessionLocal
 from app.schemas import EvidenceItemOut, RepoChatAnswer
 
 settings = get_settings()
+logger = logging.getLogger(__name__)
+EMBEDDING_DIMENSIONS = 1536
 
 
 @lru_cache
@@ -318,24 +321,98 @@ def draft_report(report_type: str, title: str, context: str) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Repo Chat
+# Embeddings & Repo Chat
 # ---------------------------------------------------------------------------
+
+
+def embed_text(text: str) -> list[float] | None:
+    """
+    Generate a 1536-dim embedding vector using an OpenAI-compatible `/embeddings`
+    endpoint when configured, or return None so callers degrade cleanly.
+    """
+    api_key = settings.embedding_api_key or settings.on_prem_llm_api_key
+    base_url = settings.embedding_base_url or (
+        "https://api.openai.com/v1" if settings.embedding_api_key else settings.on_prem_llm_base_url
+    )
+    if not base_url or (base_url.startswith("https://api.openai.com") and not api_key):
+        return None
+
+    headers = {"Content-Type": "application/json"}
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
+
+    try:
+        resp = httpx.post(
+            f"{base_url.rstrip('/')}/embeddings",
+            headers=headers,
+            json={"model": settings.embedding_model, "input": text[:8000]},
+            timeout=15,
+        )
+        resp.raise_for_status()
+        data = resp.json().get("data") or []
+        if not data:
+            return None
+        vector = data[0].get("embedding")
+        if not isinstance(vector, list) or len(vector) != EMBEDDING_DIMENSIONS:
+            return None
+        return [float(x) for x in vector]
+    except Exception:
+        logger.warning("Embedding generation failed; falling back to lexical retrieval", exc_info=True)
+        return None
+
+
+async def retrieve_repo_chat_evidence(repo_id: UUID, question: str, *, limit: int = 40) -> list[EvidenceItem]:
+    """
+    Retrieve relevant EvidenceItems for Repo Chat:
+      1. If an embedding for `question` is available and stored vectors exist,
+         use pgvector cosine similarity (`<=>`).
+      2. Otherwise rank by PostgreSQL full-text search (`ts_rank` +
+         `websearch_to_tsquery`) and top up with recent evidence if needed.
+    """
+    query_vec = await asyncio.to_thread(embed_text, question)
+    async with VectorSessionLocal() as db:
+        if query_vec is not None:
+            vec_res = await db.execute(
+                select_evidence_for_repo(repo_id)
+                .where(EvidenceItem.embedding.is_not(None))
+                .order_by(EvidenceItem.embedding.cosine_distance(query_vec))
+                .limit(limit)
+            )
+            vec_items = list(vec_res.scalars().all())
+            if vec_items:
+                return vec_items
+
+        ts_query = func.websearch_to_tsquery("english", question)
+        ts_vector = func.to_tsvector("english", EvidenceItem.description)
+        fts_res = await db.execute(
+            select_evidence_for_repo(repo_id)
+            .where(ts_vector.op("@@")(ts_query))
+            .order_by(func.ts_rank(ts_vector, ts_query).desc(), EvidenceItem.created_at.desc())
+            .limit(limit)
+        )
+        items = list(fts_res.scalars().all())
+        if len(items) >= limit:
+            return items
+
+        seen_ids = {item.id for item in items}
+        recent_stmt = select_evidence_for_repo(repo_id).order_by(EvidenceItem.created_at.desc()).limit(limit)
+        if seen_ids:
+            recent_stmt = recent_stmt.where(EvidenceItem.id.not_in(seen_ids))
+        recent_res = await db.execute(recent_stmt)
+        for item in recent_res.scalars().all():
+            items.append(item)
+            if len(items) >= limit:
+                break
+        return items
 
 
 async def answer_repo_chat_question(repo_id: UUID, question: str, asked_by: str | None = None) -> RepoChatAnswer:
     """
     Repo Chat: answer a natural-language question about a repo's history using its
-    EvidenceItems as context. Retrieval is a recency-ordered pull rather than
-    pgvector similarity search — swap in an embedding search once an embedding
-    model is configured; the `embedding` column on EvidenceItem is already there.
+    EvidenceItems retrieved via pgvector cosine search (when embeddings are
+    configured) or PostgreSQL full-text search + recency backfill.
     """
-    async with AsyncSessionLocal() as db:
-        result = await db.execute(
-            select_evidence_for_repo(repo_id)
-            .order_by(EvidenceItem.created_at.desc())
-            .limit(40)
-        )
-        items = list(result.scalars().all())
+    items = await retrieve_repo_chat_evidence(repo_id, question, limit=40)
 
     context = "\n".join(f"- ({item.id}) [{item.kind.value}] {item.description}" for item in items) or "(no evidence available for this repo yet)"
 

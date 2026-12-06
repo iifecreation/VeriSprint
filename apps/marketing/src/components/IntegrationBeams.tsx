@@ -21,10 +21,10 @@ const Node = forwardRef<HTMLDivElement, { children: React.ReactNode; className?:
 /**
  * A real Animated Beam diagram (Magic UI) — GitHub feeding VeriSprint's
  * analysis engine, which fans out to where the results actually go: Slack
- * digests, ticket sync (Jira/Linear), the Blocker Nudge Bot's PagerDuty/
- * Datadog alerts, and Stripe billing. Generic icons + text labels rather
- * than recreated brand marks — this shows the real data flow honestly
- * without implying an official partnership with any of them.
+ * digests, ticket sync (Jira/Linear), drift & risk alerts, and Stripe
+ * billing. Generic icons + text labels rather than recreated brand marks —
+ * this shows the real data flow honestly without implying an official
+ * partnership with any of them.
  */
 export function IntegrationBeams() {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -70,7 +70,7 @@ export function IntegrationBeams() {
           <Node ref={alertRef} className="h-12 w-12 border-[var(--line)] text-[var(--accent-neon)]">
             <Siren className="h-5 w-5" strokeWidth={1.75} />
           </Node>
-          <span className="text-xs font-semibold text-[var(--text-dim)]">PagerDuty / Datadog</span>
+          <span className="text-xs font-semibold text-[var(--text-dim)]">Drift &amp; risk alerts</span>
         </div>
         <div className="flex items-center gap-2">
           <Node ref={billingRef} className="h-12 w-12 border-[var(--line)] text-[var(--accent-neon)]">

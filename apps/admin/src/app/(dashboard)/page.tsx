@@ -19,12 +19,8 @@ import {
   Mail,
   Flag,
   ArrowRight,
-  TrendingUp,
-  Activity,
   CheckCircle2,
-  ExternalLink,
   ShieldAlert,
-  Server,
   Zap,
   RefreshCw,
 } from "lucide-react";

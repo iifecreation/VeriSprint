@@ -64,7 +64,7 @@ def _parse_added_lines(diff: str) -> list[tuple[str, str]]:
     for raw_line in diff.splitlines():
         if raw_line.startswith("+++ "):
             path = raw_line[4:].strip()
-            current_file = path[2:] if path.startswith("b/") else path
+            current_file = path.removeprefix("b/")
             continue
         if raw_line.startswith("+") and not raw_line.startswith("+++"):
             results.append((current_file, raw_line[1:]))
@@ -77,9 +77,7 @@ def _is_low_signal_file(path: str) -> bool:
         return True
     if any(lower.name.endswith(suffix) for suffix in _LOW_SIGNAL_SUFFIXES):
         return True
-    if any(part in _LOW_SIGNAL_DIR_SEGMENTS for part in lower.parts):
-        return True
-    return False
+    return any(part in _LOW_SIGNAL_DIR_SEGMENTS for part in lower.parts)
 
 
 def _is_boilerplate_line(line: str) -> bool:
@@ -88,9 +86,7 @@ def _is_boilerplate_line(line: str) -> bool:
         return True
     if len(stripped) < _MIN_MEANINGFUL_LENGTH:
         return True
-    if _PUNCTUATION_ONLY.match(stripped):
-        return True
-    return False
+    return bool(_PUNCTUATION_ONLY.match(stripped))
 
 
 def line_hash(line: str) -> str:

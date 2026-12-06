@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   api,
   type CurrentUser,
@@ -11,10 +12,11 @@ import {
   type Service,
   type Subscription,
   type Team,
+  type TicketSyncResult,
   type WorkspaceSSOConfig,
   type WorkspaceSettings,
 } from "@/lib/api";
-import { useAccessTokenClaims } from "@/lib/auth";
+import { clearTokens, useAccessTokenClaims } from "@/lib/auth";
 import { API_BASE_URL } from "@/lib/config";
 import { Badge, Card, Input, PageHeader, PrimaryButton, SecondaryButton } from "@/components/ui";
 
@@ -105,6 +107,7 @@ export default function SettingsPage() {
       {isWorkspaceAdmin && <TeamSection />}
       {isWorkspaceAdmin && <SSOConfigSection />}
       {isWorkspaceAdmin && <MCPConfigSection />}
+      {isWorkspaceAdmin && <DangerZoneSection />}
     </div>
   );
 }
@@ -496,16 +499,29 @@ function SegmentationSection() {
 
 function IntegrationsSection({ workspaceId, isWorkspaceAdmin }: { workspaceId: string; isWorkspaceAdmin: boolean }) {
   const [integrations, setIntegrations] = useState<Integration[]>([]);
+  const [repos, setRepos] = useState<Repo[]>([]);
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [provider, setProvider] = useState<(typeof KNOWN_PROVIDERS)[number]>("linear");
   const [apiKey, setApiKey] = useState("");
+  const [jiraBaseUrl, setJiraBaseUrl] = useState("");
+  const [jiraEmail, setJiraEmail] = useState("");
+  const [syncRepoId, setSyncRepoId] = useState("");
+  const [syncProjectKey, setSyncProjectKey] = useState("");
+  const [syncing, setSyncing] = useState(false);
+  const [syncResult, setSyncResult] = useState<TicketSyncResult | null>(null);
+  const [syncError, setSyncError] = useState<string | null>(null);
 
   useEffect(() => {
     api.resolvedFeatureFlags(["open_integration_framework"]).then((r) => setEnabled(r.flags.open_integration_framework ?? false));
   }, []);
 
   async function refresh() {
-    setIntegrations(await api.listIntegrations(workspaceId));
+    const [list, repoList] = await Promise.all([api.listIntegrations(workspaceId), api.listRepos()]);
+    setIntegrations(list);
+    setRepos(repoList);
+    if (repoList.length > 0 && !syncRepoId) {
+      setSyncRepoId(repoList[0].id);
+    }
   }
 
   useEffect(() => {
@@ -517,8 +533,16 @@ function IntegrationsSection({ workspaceId, isWorkspaceAdmin }: { workspaceId: s
   }, [enabled]);
 
   async function handleConnect() {
-    await api.connectIntegration(provider, apiKey ? { api_key: apiKey } : {});
+    const config: Record<string, string> = {};
+    if (apiKey.trim()) config.api_key = apiKey.trim();
+    if (provider === "jira") {
+      if (jiraBaseUrl.trim()) config.base_url = jiraBaseUrl.trim();
+      if (jiraEmail.trim()) config.email = jiraEmail.trim();
+    }
+    await api.connectIntegration(provider, config);
     setApiKey("");
+    setJiraBaseUrl("");
+    setJiraEmail("");
     await refresh();
   }
 
@@ -527,6 +551,29 @@ function IntegrationsSection({ workspaceId, isWorkspaceAdmin }: { workspaceId: s
     await refresh();
   }
 
+  async function handleSyncTickets(syncProvider: "jira" | "linear") {
+    if (!syncRepoId) return;
+    setSyncing(true);
+    setSyncError(null);
+    setSyncResult(null);
+    try {
+      const res = await api.syncTickets({
+        repo_id: syncRepoId,
+        provider: syncProvider,
+        project_key: syncProjectKey.trim() || undefined,
+      });
+      setSyncResult(res);
+    } catch (e) {
+      setSyncError(e instanceof Error ? e.message : "Ticket sync failed");
+    } finally {
+      setSyncing(false);
+    }
+  }
+
+  const connectedTicketProviders = integrations.filter(
+    (i) => i.status === "connected" && (i.provider === "jira" || i.provider === "linear")
+  );
+
   if (enabled === false) return null;
 
   return (
@@ -534,8 +581,8 @@ function IntegrationsSection({ workspaceId, isWorkspaceAdmin }: { workspaceId: s
       <div>
         <h2 className="font-semibold text-[var(--foreground)]">Integrations</h2>
         <p className="mt-1 text-xs text-[var(--text-dim)]">
-          Scaffolding for integrations beyond GitHub/Slack — connecting one stores its config for a future job to act on; it doesn&apos;t
-          perform a live OAuth handshake.
+          Live ticket sync for Linear and Jira into reconciliation, plus configuration storage scaffolding for PagerDuty,
+          Datadog, and Opsgenie.
         </p>
       </div>
 
@@ -562,9 +609,31 @@ function IntegrationsSection({ workspaceId, isWorkspaceAdmin }: { workspaceId: s
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[var(--text-dim)]">API key (optional)</label>
+                <label className="block text-xs font-semibold text-[var(--text-dim)]">API key / token (optional)</label>
                 <Input className="mt-1.5" value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder="••••••" />
               </div>
+              {provider === "jira" && (
+                <>
+                  <div>
+                    <label className="block text-xs font-semibold text-[var(--text-dim)]">Jira Base URL</label>
+                    <Input
+                      className="mt-1.5"
+                      value={jiraBaseUrl}
+                      onChange={(e) => setJiraBaseUrl(e.target.value)}
+                      placeholder="https://org.atlassian.net"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[var(--text-dim)]">Atlassian Email (optional)</label>
+                    <Input
+                      className="mt-1.5"
+                      value={jiraEmail}
+                      onChange={(e) => setJiraEmail(e.target.value)}
+                      placeholder="eng@company.com"
+                    />
+                  </div>
+                </>
+              )}
               <PrimaryButton onClick={handleConnect}>Connect</PrimaryButton>
             </div>
           )}
@@ -583,6 +652,50 @@ function IntegrationsSection({ workspaceId, isWorkspaceAdmin }: { workspaceId: s
               </div>
             ))}
           </div>
+
+          {isWorkspaceAdmin && connectedTicketProviders.length > 0 && repos.length > 0 && (
+            <div className="border-t border-[var(--line)] pt-4 space-y-3">
+              <p className="text-xs font-semibold text-[var(--text-dim)]">Sync Tickets into Repository</p>
+              <div className="flex flex-wrap items-end gap-3">
+                <div>
+                  <label className="block text-xs text-[var(--text-dim)]">Repository</label>
+                  <select
+                    className="mt-1 rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] px-3 py-1.5 text-sm text-[var(--foreground)]"
+                    value={syncRepoId}
+                    onChange={(e) => setSyncRepoId(e.target.value)}
+                  >
+                    {repos.map((r) => (
+                      <option key={r.id} value={r.id}>{r.full_name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs text-[var(--text-dim)]">Project / Team key (optional)</label>
+                  <Input
+                    className="mt-1"
+                    value={syncProjectKey}
+                    onChange={(e) => setSyncProjectKey(e.target.value)}
+                    placeholder="ENG"
+                  />
+                </div>
+                {connectedTicketProviders.map((cp) => (
+                  <SecondaryButton
+                    key={cp.id}
+                    disabled={syncing || !syncRepoId}
+                    onClick={() => handleSyncTickets(cp.provider as "jira" | "linear")}
+                  >
+                    {syncing ? "Syncing…" : `Sync ${cp.provider}`}
+                  </SecondaryButton>
+                ))}
+              </div>
+              {syncResult && (
+                <p className="text-xs text-emerald-500">
+                  Synced {syncResult.provider}: {syncResult.created} created, {syncResult.updated} updated ({syncResult.total} fetched).
+                </p>
+              )}
+              {syncError && <p className="text-xs text-rose-400">{syncError}</p>}
+            </div>
+          )}
         </>
       )}
     </Card>
@@ -740,6 +853,55 @@ function MCPConfigSection() {
           </div>
         </>
       )}
+    </Card>
+  );
+}
+
+function DangerZoneSection() {
+  const router = useRouter();
+  const [confirmText, setConfirmText] = useState("");
+  const [erasing, setErasing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleErase() {
+    if (confirmText !== "DELETE") return;
+    setErasing(true);
+    setError(null);
+    try {
+      await api.eraseWorkspace();
+      clearTokens();
+      router.push("/login");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Workspace erasure failed");
+      setErasing(false);
+    }
+  }
+
+  return (
+    <Card className="mt-8 space-y-4 border-rose-500/30 bg-rose-500/5">
+      <div>
+        <h2 className="font-semibold text-rose-400">Danger Zone — Erase Workspace Data</h2>
+        <p className="mt-1 text-xs text-[var(--text-dim)]">
+          Permanently deletes repositories, raw diff blobs, commits, evidence items, tickets, reports, SSO/integration secrets,
+          and workspace user accounts. Type <code className="font-mono">DELETE</code> to confirm.
+        </p>
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <Input
+          value={confirmText}
+          onChange={(e) => setConfirmText(e.target.value)}
+          placeholder="Type DELETE to confirm"
+          className="max-w-xs"
+        />
+        <SecondaryButton
+          disabled={confirmText !== "DELETE" || erasing}
+          onClick={handleErase}
+          className="border-rose-500/40 text-rose-400 hover:bg-rose-500/15"
+        >
+          {erasing ? "Erasing Workspace…" : "Permanently Erase Workspace"}
+        </SecondaryButton>
+      </div>
+      {error && <p className="text-xs text-rose-400">{error}</p>}
     </Card>
   );
 }

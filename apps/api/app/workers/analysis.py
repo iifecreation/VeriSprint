@@ -10,9 +10,10 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.db.evidence_queries import compute_evidence_hash
 from app.db.models import Commit, EvidenceItem, PullRequestSnapshot, Ticket
 from app.db.session import AsyncSessionLocal
-from app.integrations.llm_client import analyze_commit_diff
+from app.integrations.llm_client import analyze_commit_diff, embed_text
 from app.integrations.object_storage import get_raw_diff
 from app.queue.outbox import flush_outbox_events, queue_job
 
@@ -40,17 +41,28 @@ async def _record_diff_analysis(
     if ticket_key and not target.linked_ticket_key:
         target.linked_ticket_key = ticket_key
 
-    db.add(
+    items_to_add = [
         EvidenceItem(
             commit_id=commit_id,
             pull_request_snapshot_id=pull_request_snapshot_id,
             ticket_key=ticket_key,
             kind="summary",
             description=result["summary"],
+            metadata_json={
+                "integrity_sha256": compute_evidence_hash(
+                    commit_id=commit_id,
+                    pull_request_snapshot_id=pull_request_snapshot_id,
+                    ticket_key=ticket_key,
+                    kind="summary",
+                    description=result["summary"],
+                    file_path=None,
+                    line_range=None,
+                )
+            },
         )
-    )
+    ]
     for item in result.get("evidence_items", []):
-        db.add(
+        items_to_add.append(
             EvidenceItem(
                 commit_id=commit_id,
                 pull_request_snapshot_id=pull_request_snapshot_id,
@@ -59,8 +71,25 @@ async def _record_diff_analysis(
                 description=item["description"],
                 file_path=item.get("file_path"),
                 line_range=item.get("line_range"),
+                metadata_json={
+                    "integrity_sha256": compute_evidence_hash(
+                        commit_id=commit_id,
+                        pull_request_snapshot_id=pull_request_snapshot_id,
+                        ticket_key=ticket_key,
+                        kind=item["kind"],
+                        description=item["description"],
+                        file_path=item.get("file_path"),
+                        line_range=item.get("line_range"),
+                    )
+                },
             )
         )
+
+    for ev in items_to_add:
+        vec = await asyncio.to_thread(embed_text, f"[{ev.kind}] {ev.description}")
+        if vec is not None:
+            ev.embedding = vec
+        db.add(ev)
 
     target.status = "analyzed"
     outbox_events = []

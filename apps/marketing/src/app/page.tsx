@@ -43,9 +43,9 @@ const INTEGRATIONS = [
   { icon: GitBranch, label: "GitHub" },
   { icon: MessageCircle, label: "Slack" },
   { icon: Ticket, label: "Jira / Linear" },
-  { icon: Siren, label: "PagerDuty" },
-  { icon: Database, label: "Datadog" },
-  { icon: FileCheck2, label: "Stripe" },
+  { icon: Database, label: "pgvector + S3" },
+  { icon: Siren, label: "Risk & Drift Alerts" },
+  { icon: FileCheck2, label: "Stripe / Paystack" },
 ];
 
 // The real problem, framed honestly — not a fabricated pain-point survey,

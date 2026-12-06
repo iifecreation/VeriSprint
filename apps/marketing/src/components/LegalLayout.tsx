@@ -4,12 +4,11 @@ import { CONTACT_EMAIL } from "@/lib/config";
 import { HeroBackground } from "@/components/HeroBackground";
 
 export function LegalLayout({
-  eyebrow,
   title,
   effectiveDate,
   children,
 }: {
-  eyebrow: string;
+  eyebrow?: string;
   title: string;
   effectiveDate: string;
   children: ReactNode;

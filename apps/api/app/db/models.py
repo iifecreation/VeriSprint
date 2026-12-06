@@ -29,6 +29,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    event,
 )
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -1112,3 +1113,13 @@ class OutboxEvent(Base):
     last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     dispatched_at: Mapped[datetime | None] = mapped_column(nullable=True)
+
+
+@event.listens_for(EvidenceItem, "before_update")
+def _prevent_evidence_item_mutation(mapper, connection, target) -> None:
+    raise ValueError("EvidenceItem records are append-only and cannot be mutated")
+
+
+@event.listens_for(AuditLogEntry, "before_update")
+def _prevent_audit_log_mutation(mapper, connection, target) -> None:
+    raise ValueError("AuditLogEntry records are append-only and cannot be mutated")

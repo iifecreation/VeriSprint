@@ -24,12 +24,13 @@ from app.db.models import (
     ReconciliationFlagType,
     Repo,
     Ticket,
+    WorkspaceStatus,
 )
 from app.routers.tickets import get_impact_map
 from app.workers.confidence import compute_confidence
 from app.workers.drift import detect_ticket_drift
 from app.workers.reconciliation import reconcile_ticket
-from app.mcp_server import get_ticket_evidence
+from app.mcp_server import get_ticket_evidence, list_tickets as mcp_list_tickets
 
 from conftest import unique_int
 
@@ -139,7 +140,7 @@ async def _seed_two_tenants(db, workspace, other_workspace):
 async def test_confidence_uses_only_own_workspace_evidence(
     db, workspace, other_workspace, pipeline_cleanup, monkeypatch
 ):
-    (repo_a, ticket_a, commit_a, evidence_a), (repo_b, ticket_b, commit_b, evidence_b) = (
+    (_repo_a, ticket_a, _commit_a, evidence_a), (_repo_b, _ticket_b, _commit_b, evidence_b) = (
         await _seed_two_tenants(db, workspace, other_workspace)
     )
 
@@ -171,7 +172,7 @@ async def test_confidence_uses_only_own_workspace_evidence(
 async def test_drift_analyzes_only_own_workspace_evidence(
     db, workspace, other_workspace, pipeline_cleanup, monkeypatch
 ):
-    (repo_a, ticket_a, commit_a, evidence_a), (repo_b, ticket_b, commit_b, evidence_b) = (
+    (_repo_a, ticket_a, _commit_a, _evidence_a), (_repo_b, _ticket_b, _commit_b, _evidence_b) = (
         await _seed_two_tenants(db, workspace, other_workspace)
     )
     ticket_a.acceptance_criteria = "Implement the checkout flow"
@@ -207,7 +208,7 @@ async def test_reconciliation_counts_only_own_workspace_evidence(
     """Ticket A is 'done' with no evidence in its own repo — the only
     same-key evidence lives in workspace B. The foreign rows must NOT
     suppress the CLAIMED_NOT_SHIPPED flag (which the unscoped count did)."""
-    (repo_a, ticket_a, commit_a, evidence_a), (repo_b, ticket_b, commit_b, evidence_b) = (
+    (_repo_a, ticket_a, _commit_a, evidence_a), (_repo_b, _ticket_b, _commit_b, _evidence_b) = (
         await _seed_two_tenants(db, workspace, other_workspace)
     )
     ticket_a.status = "done"
@@ -232,7 +233,7 @@ async def test_reconciliation_foreign_evidence_does_not_flag_ticket(
 ):
     """Inverse: workspace B's evidence under the same key must not make
     workspace A's 'todo' ticket look shipped."""
-    (repo_a, ticket_a, commit_a, evidence_a), (repo_b, ticket_b, commit_b, evidence_b) = (
+    (_repo_a, ticket_a, _commit_a, evidence_a), (_repo_b, _ticket_b, _commit_b, _evidence_b) = (
         await _seed_two_tenants(db, workspace, other_workspace)
     )
     ticket_a.status = "todo"
@@ -251,7 +252,7 @@ async def test_reconciliation_foreign_evidence_does_not_flag_ticket(
 async def test_mcp_evidence_tool_does_not_leak_cross_workspace(
     db, workspace, other_workspace, pipeline_cleanup
 ):
-    (repo_a, ticket_a, commit_a, evidence_a), (repo_b, ticket_b, commit_b, evidence_b) = (
+    (repo_a, _ticket_a, _commit_a, evidence_a), (repo_b, _ticket_b, _commit_b, evidence_b) = (
         await _seed_two_tenants(db, workspace, other_workspace)
     )
     workspace.mcp_token = f"tok-{unique_int()}"
@@ -272,7 +273,7 @@ async def test_mcp_evidence_tool_does_not_leak_cross_workspace(
 async def test_impact_map_excludes_foreign_evidence(
     db, workspace, other_workspace, pipeline_cleanup
 ):
-    (repo_a, ticket_a, commit_a, evidence_a), (repo_b, ticket_b, commit_b, evidence_b) = (
+    (_repo_a, ticket_a, _commit_a, _evidence_a), (_repo_b, _ticket_b, _commit_b, _evidence_b) = (
         await _seed_two_tenants(db, workspace, other_workspace)
     )
 
@@ -280,3 +281,27 @@ async def test_impact_map_excludes_foreign_evidence(
     paths = [e.file_path for e in entries]
     assert "src/a.py" in paths
     assert "src/b.py" not in paths
+
+
+async def test_mcp_rejects_inactive_workspace_and_batches_ticket_scores(
+    db, workspace, other_workspace, pipeline_cleanup
+):
+    (repo_a, ticket_a, _, _), _ = await _seed_two_tenants(db, workspace, other_workspace)
+    workspace.mcp_token = f"tok-{unique_int()}"
+    db.add(ConfidenceScore(ticket_id=ticket_a.id, score=85, rationale="verified"))
+    await db.commit()
+
+    rows = await mcp_list_tickets(workspace.mcp_token, repo_a.full_name)
+    assert len(rows) == 1
+    assert rows[0]["confidence_score"] == 85
+
+    workspace.status = WorkspaceStatus.SUSPENDED
+    await db.commit()
+    try:
+        with pytest.raises(ValueError, match="inactive"):
+            await get_ticket_evidence(workspace.mcp_token, repo_a.full_name, KEY)
+        with pytest.raises(ValueError, match="Invalid or revoked"):
+            await mcp_list_tickets("", repo_a.full_name)
+    finally:
+        workspace.status = WorkspaceStatus.ACTIVE
+        await db.commit()

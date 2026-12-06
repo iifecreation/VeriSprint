@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { api, type AdminErrorEvent } from "@/lib/api";
+import { api, type AdminErrorEvent, type AdminWebhookEvent } from "@/lib/api";
 import { AdminPageHeader, ServerConnectionAlert } from "@/components/AdminShell";
 import { Card, Badge, Input, GhostButton, StatCard, Select } from "@/components/ui";
 import {
@@ -19,6 +19,8 @@ import {
 
 export default function ErrorsObservabilityPage() {
   const [errors, setErrors] = useState<AdminErrorEvent[]>([]);
+  const [webhooks, setWebhooks] = useState<AdminWebhookEvent[]>([]);
+  const [replayingId, setReplayingId] = useState<string | null>(null);
   const [includeResolved, setIncludeResolved] = useState(false);
   const [severityFilter, setSeverityFilter] = useState("all");
   const [search, setSearch] = useState("");
@@ -29,12 +31,27 @@ export default function ErrorsObservabilityPage() {
   function load() {
     setLoading(true);
     setError(null);
-    api.adminListErrors(includeResolved)
-      .then(setErrors)
+    Promise.all([api.adminListErrors(includeResolved), api.adminListWebhooks().catch(() => [])])
+      .then(([errList, webhookList]) => {
+        setErrors(errList);
+        setWebhooks(webhookList);
+      })
       .catch((err: unknown) => {
         setError(err instanceof Error ? err.message : "Failed to load error events from server");
       })
       .finally(() => setLoading(false));
+  }
+
+  async function replayWebhook(id: string) {
+    setReplayingId(id);
+    try {
+      await api.adminReplayWebhook(id);
+      load();
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : "Webhook replay failed");
+    } finally {
+      setReplayingId(null);
+    }
   }
 
   useEffect(() => {
@@ -232,6 +249,52 @@ export default function ErrorsObservabilityPage() {
           })
         )}
       </div>
+
+      {/* Billing Webhook Inbox & Replay */}
+      <Card className="p-6 space-y-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="font-bold text-sm text-[var(--foreground)]">Webhook Inbox &amp; Replay</h2>
+            <p className="text-xs text-[var(--text-dim)]">
+              Idempotent webhook deliveries received across billing providers. Failed Stripe/Paystack deliveries can be replayed here.
+            </p>
+          </div>
+          <Badge variant={webhooks.some((w) => w.status === "failed") ? "danger" : "success"}>
+            {webhooks.filter((w) => w.status === "failed").length} FAILED
+          </Badge>
+        </div>
+
+        {webhooks.length === 0 ? (
+          <p className="text-xs text-[var(--text-dim)] py-4">No webhook events recorded yet.</p>
+        ) : (
+          <div className="divide-y divide-[var(--line)]">
+            {webhooks.slice(0, 25).map((w) => (
+              <div key={w.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant={w.status === "processed" ? "success" : w.status === "failed" ? "danger" : "warning"}>
+                      {w.status.toUpperCase()}
+                    </Badge>
+                    <span className="font-mono font-bold text-brand uppercase">{w.provider}</span>
+                    <span className="font-mono text-[var(--foreground)]">{w.event_type}</span>
+                    <span className="font-mono text-[var(--text-dim)]">attempts:{w.attempts}</span>
+                  </div>
+                  {w.last_error && <p className="font-mono text-[11px] text-rose-400 break-all">{w.last_error}</p>}
+                </div>
+                {(w.provider === "stripe" || w.provider === "paystack") && (
+                  <GhostButton
+                    onClick={() => replayWebhook(w.id)}
+                    disabled={replayingId === w.id}
+                    className="shrink-0 text-xs py-1.5 px-3"
+                  >
+                    {replayingId === w.id ? "Replaying…" : "Replay"}
+                  </GhostButton>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
     </div>
   );
 }

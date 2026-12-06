@@ -12,7 +12,7 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 
 from app.auth.security import create_access_token
-from app.db.models import Repo, StandupUpdate, Ticket, User, UserRole
+from app.db.models import StandupUpdate, Ticket, User, UserRole
 from app.main import app
 
 from conftest import unique_int

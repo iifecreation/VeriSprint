@@ -1,10 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { api, type AuditLogEntry } from "@/lib/api";
 import { AdminPageHeader, ServerConnectionAlert } from "@/components/AdminShell";
-import { Card, Badge, Input, StatCard, Select } from "@/components/ui";
+import { Card, Input, StatCard, Select } from "@/components/ui";
 import {
   ShieldCheck,
   Search,
