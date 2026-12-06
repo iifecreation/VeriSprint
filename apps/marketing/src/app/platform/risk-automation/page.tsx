@@ -91,7 +91,7 @@ export default function RiskAutomationPage() {
         }
       >
         <div className="mx-auto max-w-4xl text-center relative z-20">
-          <p className="inline-flex items-center rounded-full bg-brand/15 px-4 py-1.5 text-xs font-mono font-bold uppercase tracking-wider text-[var(--accent-neon)] ring-1 ring-[var(--accent-neon)]/30 mb-6">
+          <p className="inline-flex items-center rounded-full border border-[var(--line-strong)] bg-white px-4 py-1.5 text-xs font-mono font-semibold uppercase tracking-wider text-[#014251] shadow-xs mb-6">
             Product 3 of 6 — Early Warning & Safe Automation
           </p>
           <PageHeader
@@ -148,7 +148,7 @@ export default function RiskAutomationPage() {
 
                 <div className="mt-5 rounded-xl border border-[var(--line)] bg-[var(--background)]/70 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                   <span className="text-[#014251] font-mono font-semibold">{alert.action}</span>
-                  <button className="shrink-0 rounded-lg bg-brand/10 border border-brand/20 px-3 py-1.5 text-xs font-semibold text-[#014251] hover:bg-brand hover:text-white transition-all">
+                  <button className="shrink-0 rounded-lg bg-[#eef5f6] border border-[#cde0e4] px-3 py-1.5 text-xs font-semibold text-[#014251] hover:bg-brand hover:text-white transition-all">
                     Resolve in 1-Click
                   </button>
                 </div>
@@ -176,7 +176,7 @@ export default function RiskAutomationPage() {
               <span className="text-xs font-mono text-[var(--text-dim)] uppercase">Pull Request #412</span>
               <h3 className="text-xl font-bold text-[var(--foreground)] mt-1">Refactor Redis Distributed Lock Pipeline</h3>
             </div>
-            <span className="rounded-full bg-brand/10 border border-brand/20 px-3 py-1 text-xs font-mono text-[#014251] font-bold">
+            <span className="rounded-full bg-[#eef5f6] border border-[#cde0e4] px-3 py-1 text-xs font-mono text-[#014251] font-bold">
               Suggested Reviewers (Evidence Context Match)
             </span>
           </div>

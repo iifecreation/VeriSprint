@@ -63,7 +63,7 @@ export default function ClaimedVsShippedPage() {
         }
       >
         <div className="mx-auto max-w-4xl text-center relative z-20">
-          <p className="inline-flex items-center rounded-full bg-brand/15 px-4 py-1.5 text-xs font-mono font-bold uppercase tracking-wider text-[var(--accent-neon)] ring-1 ring-[var(--accent-neon)]/30 mb-6">
+          <p className="inline-flex items-center rounded-full border border-[var(--line-strong)] bg-white px-4 py-1.5 text-xs font-mono font-semibold uppercase tracking-wider text-[#014251] shadow-xs mb-6">
             Flagship Feature — Built on the Verification Engine
           </p>
           <PageHeader
@@ -131,10 +131,10 @@ export default function ClaimedVsShippedPage() {
               <p className="text-amber-800 font-semibold">gap — no matching test file in diff</p>
             </div>
             <div className="flex items-center gap-2">
-              <span className="rounded bg-[var(--surface)] px-3 py-1.5 text-xs text-brand border border-[var(--line)] font-semibold">
+              <span className="rounded bg-[#fafafc] px-3 py-1.5 text-xs text-brand border border-[var(--line)] font-semibold">
                 One-click answer: &ldquo;Yes — landed in PR #314&rdquo;
               </span>
-              <span className="rounded bg-[var(--surface)] px-3 py-1.5 text-xs text-[var(--text-muted)] border border-[var(--line)]">
+              <span className="rounded bg-[#fafafc] px-3 py-1.5 text-xs text-[var(--text-muted)] border border-[var(--line)]">
                 or: &ldquo;Good catch, reopening&rdquo;
               </span>
             </div>

@@ -102,7 +102,7 @@ export default function VerificationEnginePage() {
         }
       >
         <div className="mx-auto max-w-4xl text-center relative z-20">
-          <p className="inline-flex items-center rounded-full bg-brand/15 px-4 py-1.5 text-xs font-mono font-bold uppercase tracking-wider text-[var(--accent-neon)] ring-1 ring-[var(--accent-neon)]/30 mb-6">
+          <p className="inline-flex items-center rounded-full border border-[var(--line-strong)] bg-white px-4 py-1.5 text-xs font-mono font-semibold uppercase tracking-wider text-[#014251] shadow-xs mb-6">
             Product 1 of 6 — The Core Foundation
           </p>
           <PageHeader
@@ -198,7 +198,7 @@ export default function VerificationEnginePage() {
                     </div>
                   </div>
                   <p className="text-xs text-[var(--text-muted)] leading-relaxed mb-3">{item.desc}</p>
-                  <pre className="rounded-lg bg-[var(--surface)]/90 p-3 font-mono text-xs text-[var(--foreground)]/80 overflow-x-auto border border-[var(--line)]/50">
+                  <pre className="rounded-lg bg-[#fafafc] p-3 font-mono text-xs text-[var(--foreground)]/80 overflow-x-auto border border-[var(--line)]/50">
                     <code>{item.code}</code>
                   </pre>
                 </div>
@@ -227,7 +227,7 @@ export default function VerificationEnginePage() {
                 <div>
                   <div className="flex items-center justify-between mb-3">
                     <span className="text-xs font-mono uppercase tracking-wider text-[#014251] font-bold">Pillar 0{idx + 1}</span>
-                    <span className="rounded-full bg-brand/10 border border-brand/20 px-2.5 py-0.5 text-xs font-mono font-bold text-brand">
+                    <span className="rounded-full bg-[#eef5f6] border border-[#cde0e4] px-2.5 py-0.5 text-xs font-mono font-bold text-brand">
                       {col.weight}
                     </span>
                   </div>
@@ -285,7 +285,7 @@ export default function VerificationEnginePage() {
                 &ldquo;ENG-123 is marked Done by @alex — but I don&apos;t see test assertions in commit a8f41e. Did those tests land under a separate pull request?&rdquo;
               </p>
               <div className="pt-2 flex gap-2">
-                <span className="rounded bg-[var(--surface)] px-2 py-1 text-[11px] text-[#014251] border border-[var(--line)]">
+                <span className="rounded bg-[#fafafc] px-2 py-1 text-[11px] text-[#014251] border border-[var(--line)]">
                   1-Click Answer: &ldquo;Yes, landed in PR #314&rdquo;
                 </span>
               </div>

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Section, Card, SecondaryButton, FAQSection, TrustBadgeRow, KineticArrow } from "@/components/ui";
 import { Reveal, RevealGroup, RevealItem, FadeInOnLoad } from "@/components/Reveal";
 import { KineticHeading, AnimatedMetric } from "@/components/KineticText";
-import { AnimatedProgressBar } from "@/components/AnimatedProgressBar";
+import { StickyShowcaseStack, type ShowcaseFeatureItem } from "@/components/StickyShowcaseStack";
 import { ProblemGraphic } from "@/components/ProblemIllustrations";
 import { HeroParallax } from "@/components/HeroParallax";
 import { IntegrationBeams } from "@/components/IntegrationBeams";
@@ -15,9 +15,6 @@ import { cardAccent } from "@/lib/palette";
 import { INSTALL_URL } from "@/lib/config";
 import {
   ShieldCheck,
-  Radar,
-  MessagesSquare,
-  TrendingUp,
   Code2,
   Rocket,
   Sparkles,
@@ -100,9 +97,9 @@ const STEPS = [
   },
 ];
 
-const FEATURES = [
+const FEATURES: ShowcaseFeatureItem[] = [
   {
-    icon: ShieldCheck,
+    iconKey: "shield",
     title: "Confidence Score",
     eyebrow: "01 — Deterministic Audit",
     body: "A transparent 0–100 score per ticket computed from that ticket's own Evidence Ledger — with the evidence and formula breakdown always one click away.",
@@ -110,7 +107,7 @@ const FEATURES = [
     href: undefined,
   },
   {
-    icon: Radar,
+    iconKey: "radar",
     title: "Claimed vs. Shipped",
     eyebrow: "02 — Constructive Reconciliation",
     body: "Flags mismatches as questions, never accusations — 'ENG-123 is marked Done — I don't see tests added yet, did those land under a different commit?'",
@@ -118,7 +115,7 @@ const FEATURES = [
     href: "/features/claimed-vs-shipped",
   },
   {
-    icon: MessagesSquare,
+    iconKey: "chat",
     title: "AI Repo Chat",
     eyebrow: "03 — Grounded Retrieval",
     body: "Ask your codebase a plain question — 'did we ship the checkout redesign this week?' — answered with pgvector semantic retrieval and real diff citations.",
@@ -126,7 +123,7 @@ const FEATURES = [
     href: undefined,
   },
   {
-    icon: TrendingUp,
+    iconKey: "trend",
     title: "Confidence-Weighted Burndown",
     eyebrow: "04 — Real Velocity",
     body: "A sprint burndown built from real Confidence Score history instead of self-reported percentages — a materially more honest read on sprint reality.",
@@ -318,50 +315,7 @@ export default function HomePage() {
           />
         </Reveal>
 
-        <div className="mx-auto max-w-5xl space-y-8">
-          {FEATURES.map((f, i) => (
-            <div
-              key={f.title}
-              style={{ top: `${88 + i * 16}px` }}
-              className="lg:sticky rounded-[32px] border border-white/10 bg-[#22252e] p-8 sm:p-11 shadow-[0_28px_70px_-16px_rgba(0,0,0,0.65)] transition-transform"
-            >
-              <div className="grid gap-8 lg:grid-cols-12 lg:items-center">
-                <div className="lg:col-span-6">
-                  <p className="font-mono text-xs font-semibold uppercase tracking-widest text-[#5ed0dc] mb-3">
-                    {f.eyebrow}
-                  </p>
-                  <div className="mb-4 inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-white/10 text-[#5ed0dc]">
-                    <f.icon className="h-5 w-5" strokeWidth={2} />
-                  </div>
-                  <h3 className="text-2xl sm:text-3xl font-semibold tracking-tight text-white mb-3">{f.title}</h3>
-                  <p className="text-[#b3b9ca] leading-relaxed">{f.body}</p>
-                  {f.href && (
-                    <Link href={f.href} className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-[#5ed0dc] hover:underline">
-                      <span>Learn more</span>
-                      <KineticArrow className="h-3.5 w-3.5" />
-                    </Link>
-                  )}
-                </div>
-
-                <div className="lg:col-span-6">
-                  <div className="rounded-2xl border border-white/10 bg-[#15171c] p-6 font-mono text-xs">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[#8e95aa] uppercase tracking-wider">{f.mock.label}</span>
-                      <span className="rounded-full bg-[#0d9488]/20 px-3 py-1 font-bold text-[#5ed0dc]">
-                        {f.mock.value}
-                      </span>
-                    </div>
-                    <AnimatedProgressBar progress={f.mock.progress} />
-                    <div className="mt-4 flex items-start gap-2.5 text-[#c7cddc]">
-                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#5ed0dc]" />
-                      <span>{f.mock.note}</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
+        <StickyShowcaseStack items={FEATURES} />
       </Section>
 
       {/* Three Steps Back on Light Paper */}

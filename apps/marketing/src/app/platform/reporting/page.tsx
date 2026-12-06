@@ -64,7 +64,7 @@ export default function CommunicationReportingPage() {
         }
       >
         <div className="mx-auto max-w-4xl text-center relative z-20">
-          <p className="inline-flex items-center rounded-full bg-brand/15 px-4 py-1.5 text-xs font-mono font-bold uppercase tracking-wider text-[var(--accent-neon)] ring-1 ring-[var(--accent-neon)]/30 mb-6">
+          <p className="inline-flex items-center rounded-full border border-[var(--line-strong)] bg-white px-4 py-1.5 text-xs font-mono font-semibold uppercase tracking-wider text-[#014251] shadow-xs mb-6">
             Product 4 of 6 — Multi-Audience Translation
           </p>
           <PageHeader
@@ -135,10 +135,10 @@ export default function CommunicationReportingPage() {
                       Merged by @sarah yesterday at 3:42 PM. 4 unit tests added in <span className="text-[var(--foreground)]">webhook_handler_test.go</span> with verified call-graph integration into Postgres.
                     </p>
                     <div className="pt-2 flex flex-wrap gap-2 text-[10px]">
-                      <span className="rounded bg-[var(--surface)] px-2 py-0.5 border border-[var(--line)] text-brand">
+                      <span className="rounded bg-[#fafafc] px-2 py-0.5 border border-[var(--line)] text-brand">
                         Confidence Score: 88/100
                       </span>
-                      <span className="rounded bg-[var(--surface)] px-2 py-0.5 border border-[var(--line)] text-[var(--text-dim)]">
+                      <span className="rounded bg-[#fafafc] px-2 py-0.5 border border-[var(--line)] text-[var(--text-dim)]">
                         Diff: +184 / -22 LOC
                       </span>
                     </div>
@@ -244,7 +244,7 @@ export default function CommunicationReportingPage() {
               <h3 className="text-xl font-bold text-[var(--foreground)] mt-1">Acme Corp — Milestone Delivery Rollup</h3>
             </div>
             <div className="flex items-center gap-2">
-              <span className="rounded-full bg-brand/10 border border-brand/20 px-3 py-1 text-xs font-mono text-[#014251] font-bold">
+              <span className="rounded-full bg-[#eef5f6] border border-[#cde0e4] px-3 py-1 text-xs font-mono text-[#014251] font-bold">
                 Tokenized Read-Only Link
               </span>
             </div>

@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { PageHeader, Section } from "@/components/ui";
 import { CONTACT_EMAIL } from "@/lib/config";
-import { DotPattern } from "@/components/magicui/dot-pattern";
 import { HeroBackground } from "@/components/HeroBackground";
 import { MagicCard } from "@/components/magicui/magic-card";
 import { Reveal } from "@/components/Reveal";
@@ -13,21 +12,16 @@ export default function AboutPage() {
     <>
       <Section
         variant="default"
-        className="bg-[var(--background)] pb-16 min-h-[50vh] flex items-center border-b border-[var(--line)] relative overflow-hidden"
-        background={
-          <>
-            <HeroBackground />
-            <DotPattern className="opacity-40" />
-          </>
-        }
+        className="bg-[var(--background)] pb-14 border-b border-[var(--line)] relative overflow-hidden"
+        background={<HeroBackground />}
       >
         <div className="w-full relative z-10">
           <PageHeader title="Why VeriSprint exists" subtitle="The story behind building a new way to measure engineering work without the overhead." />
         </div>
       </Section>
-      <Section className="pt-0 -mt-24 z-20 relative bg-transparent">
+      <Section>
         <Reveal>
-          <MagicCard className="mx-auto max-w-3xl flex flex-col h-full text-lg leading-relaxed text-[var(--text-muted)] shadow-[0_0_50px_rgba(79,184,196,0.24)] mb-16">
+          <MagicCard className="mx-auto max-w-3xl flex flex-col h-full text-lg leading-relaxed text-[var(--text-muted)]">
             <h3 className="text-2xl font-bold text-[var(--foreground)] mb-4">The Trust Gap</h3>
             <p>
               Status meetings ask engineers to reconstruct, from memory, what they did — and ask managers to take that
@@ -50,9 +44,9 @@ export default function AboutPage() {
               and Phase 3 features on our roadmap. If a page here ever claims a capability that doesn&apos;t
               work as described, we&apos;d genuinely like to hear about it.
             </p>
-            <div className="mt-10 rounded-2xl bg-[var(--background)] p-6 border border-[var(--line)] text-center">
+            <div className="mt-10 rounded-2xl bg-[#fafafc] p-6 border border-[var(--line)] text-center">
               <p className="text-sm font-semibold text-[var(--text-dim)] uppercase tracking-wider font-mono">Get in touch</p>
-              <a href={`mailto:${CONTACT_EMAIL}`} className="mt-2 block text-xl font-bold text-[var(--accent-neon-hover)] hover:text-brand transition-colors">
+              <a href={`mailto:${CONTACT_EMAIL}`} className="mt-2 block text-xl font-bold text-[#014251] hover:underline">
                 {CONTACT_EMAIL}
               </a>
             </div>

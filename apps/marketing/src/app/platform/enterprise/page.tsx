@@ -90,7 +90,7 @@ export default function EnterpriseCompliancePage() {
         }
       >
         <div className="mx-auto max-w-4xl text-center relative z-20">
-          <p className="inline-flex items-center rounded-full bg-brand/15 px-4 py-1.5 text-xs font-mono font-bold uppercase tracking-wider text-[var(--accent-neon)] ring-1 ring-[var(--accent-neon)]/30 mb-6">
+          <p className="inline-flex items-center rounded-full border border-[var(--line-strong)] bg-white px-4 py-1.5 text-xs font-mono font-semibold uppercase tracking-wider text-[#014251] shadow-xs mb-6">
             Product 6 of 6 — Enterprise Security & Compliance
           </p>
           <PageHeader
@@ -203,7 +203,7 @@ export default function EnterpriseCompliancePage() {
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="text-[#014251] font-bold">{log.action}</span>
-                    <span className="rounded bg-[var(--surface)] px-1.5 py-0.5 text-[10px] text-[var(--text-dim)]">
+                    <span className="rounded bg-[#fafafc] px-1.5 py-0.5 text-[10px] text-[var(--text-dim)]">
                       {log.role}
                     </span>
                   </div>

@@ -25,7 +25,7 @@ export function DotPattern({
   return (
     <svg
       className={cn(
-        "pointer-events-none absolute inset-0 h-full w-full fill-[#014251]/12",
+        "pointer-events-none absolute inset-0 h-full w-full fill-[#014251]/[0.06]",
         className
       )}
       {...props}
