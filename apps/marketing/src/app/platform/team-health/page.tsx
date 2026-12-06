@@ -82,7 +82,7 @@ export default function TeamHealthPage() {
             subtitle="Developer experience signals correlated with real delivery data, and team norms that track themselves instead of living in a dusty wiki nobody reads."
           />
 
-          <div className="mx-auto mt-8 max-w-md rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 shadow-sm text-center">
+          <div className="mx-auto mt-8 max-w-md obsidian-panel rounded-2xl p-6 shadow-sm text-center">
             <span className="text-xs font-mono uppercase tracking-wider text-[var(--text-dim)]">Survey Privacy Guarantee</span>
             <p className="text-5xl font-bold font-mono text-[var(--foreground)] mt-2">100%</p>
             <p className="mt-2 text-sm text-[var(--text-dim)] leading-snug">
@@ -92,7 +92,7 @@ export default function TeamHealthPage() {
 
           <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
             <Link href={INSTALL_URL}>
-              <ShimmerButton background="#4fb8c4" className="text-base px-8 py-3">
+              <ShimmerButton className="text-base px-8 py-3">
                 Setup Working Agreements
               </ShimmerButton>
             </Link>
@@ -113,7 +113,7 @@ export default function TeamHealthPage() {
           </p>
         </Reveal>
 
-        <div className="mx-auto max-w-5xl rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-8">
+        <div className="mx-auto max-w-5xl obsidian-panel rounded-2xl p-8">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-6 border-b border-[var(--line)] gap-4">
             <div>
               <span className="text-xs font-mono text-[var(--text-dim)] uppercase">Bi-Weekly Developer Pulse</span>
@@ -196,7 +196,7 @@ export default function TeamHealthPage() {
           {WORKING_AGREEMENTS.map((wa) => (
             <div
               key={wa.name}
-              className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 flex flex-col justify-between"
+              className="obsidian-panel rounded-2xl p-6 flex flex-col justify-between"
             >
               <div>
                 <div className="flex items-center justify-between mb-3">
@@ -231,7 +231,7 @@ export default function TeamHealthPage() {
         </Reveal>
 
         <div className="mx-auto max-w-5xl grid gap-8 md:grid-cols-3">
-          <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 text-center">
+          <div className="obsidian-panel rounded-2xl p-6 text-center">
             <div className="h-10 w-10 rounded-xl bg-purple-500/10 text-purple-400 flex items-center justify-center mx-auto mb-4">
               <Moon className="h-5 w-5" />
             </div>
@@ -241,7 +241,7 @@ export default function TeamHealthPage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 text-center">
+          <div className="obsidian-panel rounded-2xl p-6 text-center">
             <div className="h-10 w-10 rounded-xl bg-blue-500/10 text-blue-400 flex items-center justify-center mx-auto mb-4">
               <Clock className="h-5 w-5" />
             </div>
@@ -251,7 +251,7 @@ export default function TeamHealthPage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 text-center">
+          <div className="obsidian-panel rounded-2xl p-6 text-center">
             <div className="h-10 w-10 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center mx-auto mb-4">
               <Activity className="h-5 w-5" />
             </div>
@@ -273,7 +273,7 @@ export default function TeamHealthPage() {
         </Reveal>
 
         <div className="mx-auto max-w-5xl grid gap-6 sm:grid-cols-2">
-          <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6">
+          <div className="obsidian-panel rounded-2xl p-6">
             <div className="h-9 w-9 rounded-lg bg-brand/10 text-brand flex items-center justify-center mb-3">
               <HeartHandshake className="h-5 w-5" />
             </div>
@@ -283,7 +283,7 @@ export default function TeamHealthPage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6">
+          <div className="obsidian-panel rounded-2xl p-6">
             <div className="h-9 w-9 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center mb-3">
               <ScrollText className="h-5 w-5" />
             </div>
@@ -339,7 +339,7 @@ export default function TeamHealthPage() {
           </p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
             <Link href={INSTALL_URL}>
-              <ShimmerButton background="#4fb8c4" className="text-lg px-8 py-2">
+              <ShimmerButton className="text-lg px-8 py-2">
                 Get Started Free
               </ShimmerButton>
             </Link>

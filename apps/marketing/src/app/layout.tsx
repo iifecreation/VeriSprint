@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Nav } from "@/components/Nav";
 import { Footer } from "@/components/Footer";
+import { SmoothScrollProvider } from "@/components/SmoothScrollProvider";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -31,9 +32,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           Skip to main content
         </a>
         <Nav />
-        <main id="main-content" className="flex-1">
-          {children}
-        </main>
+        <SmoothScrollProvider>
+          <main id="main-content" className="flex-1">
+            {children}
+          </main>
+        </SmoothScrollProvider>
         <Footer />
       </body>
     </html>

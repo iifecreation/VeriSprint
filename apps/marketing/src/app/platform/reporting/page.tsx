@@ -72,7 +72,7 @@ export default function CommunicationReportingPage() {
             subtitle="The same verification engine translated for every audience that needs to hear it: developers who hate typing standups, PMs tracking sprint progress, investors needing one summary paragraph, and AI agents querying codebase context."
           />
 
-          <div className="mx-auto mt-8 max-w-md rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 shadow-sm text-center">
+          <div className="mx-auto mt-8 max-w-md obsidian-panel rounded-2xl p-6 shadow-sm text-center">
             <span className="text-xs font-mono uppercase tracking-wider text-[var(--text-dim)]">Synthesized Outputs</span>
             <p className="text-5xl font-bold font-mono text-[var(--foreground)] mt-2">7 Formats</p>
             <p className="mt-2 text-sm text-[var(--text-dim)] leading-snug">
@@ -82,7 +82,7 @@ export default function CommunicationReportingPage() {
 
           <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
             <Link href={INSTALL_URL}>
-              <ShimmerButton background="#4fb8c4" className="text-base px-8 py-3">
+              <ShimmerButton className="text-base px-8 py-3">
                 Try Auto-Drafted Standups
               </ShimmerButton>
             </Link>
@@ -105,7 +105,7 @@ export default function CommunicationReportingPage() {
 
         <div className="mx-auto max-w-5xl grid gap-8 lg:grid-cols-2 items-stretch">
           {/* Repo Chat Demo */}
-          <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 flex flex-col justify-between">
+          <div className="obsidian-panel rounded-2xl p-6 flex flex-col justify-between">
             <div>
               <div className="flex items-center gap-2 pb-4 border-b border-[var(--line)] text-xs font-mono text-[var(--text-dim)]">
                 <MessagesSquare className="h-4 w-4 text-brand" />
@@ -154,7 +154,7 @@ export default function CommunicationReportingPage() {
           </div>
 
           {/* MCP Server Integration */}
-          <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 flex flex-col justify-between">
+          <div className="obsidian-panel rounded-2xl p-6 flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between pb-4 border-b border-[var(--line)] text-xs font-mono">
                 <div className="flex items-center gap-2 text-[var(--text-dim)]">
@@ -213,7 +213,7 @@ export default function CommunicationReportingPage() {
         <div className="mx-auto max-w-6xl grid gap-6 sm:grid-cols-2">
           {AUDIENCES.map((aud, i) => (
             <Reveal key={aud.role} delay={0.06 * i}>
-              <div className="h-full rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-7 flex flex-col justify-between">
+              <div className="h-full obsidian-panel rounded-2xl p-7 flex flex-col justify-between">
                 <div>
                   <span className="text-xs font-mono uppercase tracking-wider text-brand font-bold">{aud.role}</span>
                   <h3 className="text-xl font-bold text-[var(--foreground)] mt-2">{aud.format}</h3>
@@ -237,7 +237,7 @@ export default function CommunicationReportingPage() {
           </p>
         </Reveal>
 
-        <div className="mx-auto max-w-4xl rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-8 shadow-xl">
+        <div className="mx-auto max-w-4xl obsidian-panel rounded-2xl p-8 shadow-xl">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-6 border-b border-[var(--line)] gap-4">
             <div>
               <span className="text-xs font-mono text-[var(--text-dim)] uppercase">Client Verification Portal</span>
@@ -282,7 +282,7 @@ export default function CommunicationReportingPage() {
         </Reveal>
 
         <div className="mx-auto max-w-6xl grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6">
+          <div className="obsidian-panel rounded-2xl p-6">
             <div className="h-9 w-9 rounded-lg bg-brand/10 text-brand flex items-center justify-center mb-3">
               <MessagesSquare className="h-5 w-5" />
             </div>
@@ -292,7 +292,7 @@ export default function CommunicationReportingPage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6">
+          <div className="obsidian-panel rounded-2xl p-6">
             <div className="h-9 w-9 rounded-lg bg-blue-500/10 text-blue-400 flex items-center justify-center mb-3">
               <Plug className="h-5 w-5" />
             </div>
@@ -302,7 +302,7 @@ export default function CommunicationReportingPage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6">
+          <div className="obsidian-panel rounded-2xl p-6">
             <div className="h-9 w-9 rounded-lg bg-purple-500/10 text-purple-400 flex items-center justify-center mb-3">
               <ClipboardList className="h-5 w-5" />
             </div>
@@ -312,7 +312,7 @@ export default function CommunicationReportingPage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6">
+          <div className="obsidian-panel rounded-2xl p-6">
             <div className="h-9 w-9 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center mb-3">
               <FileClock className="h-5 w-5" />
             </div>
@@ -322,7 +322,7 @@ export default function CommunicationReportingPage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6">
+          <div className="obsidian-panel rounded-2xl p-6">
             <div className="h-9 w-9 rounded-lg bg-amber-500/10 text-amber-400 flex items-center justify-center mb-3">
               <PieChart className="h-5 w-5" />
             </div>
@@ -332,7 +332,7 @@ export default function CommunicationReportingPage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6">
+          <div className="obsidian-panel rounded-2xl p-6">
             <div className="h-9 w-9 rounded-lg bg-teal-500/10 text-teal-400 flex items-center justify-center mb-3">
               <FileText className="h-5 w-5" />
             </div>
@@ -342,7 +342,7 @@ export default function CommunicationReportingPage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6">
+          <div className="obsidian-panel rounded-2xl p-6">
             <div className="h-9 w-9 rounded-lg bg-rose-500/10 text-rose-400 flex items-center justify-center mb-3">
               <ChartNoAxesGantt className="h-5 w-5" />
             </div>
@@ -352,7 +352,7 @@ export default function CommunicationReportingPage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6">
+          <div className="obsidian-panel rounded-2xl p-6">
             <div className="h-9 w-9 rounded-lg bg-blue-400/10 text-blue-300 flex items-center justify-center mb-3">
               <FileSliders className="h-5 w-5" />
             </div>
@@ -408,7 +408,7 @@ export default function CommunicationReportingPage() {
           </p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
             <Link href={INSTALL_URL}>
-              <ShimmerButton background="#4fb8c4" className="text-lg px-8 py-2">
+              <ShimmerButton className="text-lg px-8 py-2">
                 Get Started Free
               </ShimmerButton>
             </Link>

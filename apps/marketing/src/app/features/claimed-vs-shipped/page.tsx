@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Section, PageHeader, FAQSection, SecondaryButton } from "@/components/ui";
+import { Section, PageHeader, FAQSection, SecondaryButton, KineticArrow } from "@/components/ui";
+import { MagicCard } from "@/components/magicui/magic-card";
 import { DotPattern } from "@/components/magicui/dot-pattern";
 import { HeroBackground } from "@/components/HeroBackground";
 import { ShimmerButton } from "@/components/magicui/shimmer-button";
@@ -70,18 +71,19 @@ export default function ClaimedVsShippedPage() {
             subtitle="When a ticket says Done and the Evidence Ledger disagrees, VeriSprint raises a specific, answerable question — never a silent score penalty, never an accusation."
           />
 
-          <div className="mx-auto mt-8 max-w-md rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 shadow-sm text-center">
+          <div className="obsidian-panel mx-auto mt-8 max-w-md rounded-2xl p-6 text-center">
             <span className="text-xs font-mono uppercase tracking-wider text-[var(--text-dim)]">Every flag, phrased as</span>
-            <p className="text-3xl font-bold font-mono text-[var(--foreground)] mt-2">a question</p>
+            <p className="text-3xl font-bold font-mono text-[var(--accent-text-safe)] mt-2">a question</p>
             <p className="mt-2 text-sm text-[var(--text-dim)] leading-snug">
               Never a downgrade the developer finds out about later, and never shown to a PM without the same context the developer sees.
             </p>
           </div>
 
           <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
-            <Link href={INSTALL_URL}>
-              <ShimmerButton background="#4fb8c4" className="text-base px-8 py-3">
-                Connect a repo, free
+            <Link href={INSTALL_URL} className="group">
+              <ShimmerButton className="text-base px-8 py-3">
+                <span>Connect a repo, free</span>
+                <KineticArrow />
               </ShimmerButton>
             </Link>
             <SecondaryButton href="#example">See a real flag ↓</SecondaryButton>
@@ -99,7 +101,7 @@ export default function ClaimedVsShippedPage() {
           </p>
         </Reveal>
 
-        <div className="mx-auto max-w-3xl rounded-2xl border border-[var(--line)] bg-[var(--surface)] shadow-xl overflow-hidden">
+        <div className="obsidian-panel mx-auto max-w-3xl rounded-2xl overflow-hidden">
           <div className="bg-[var(--background)] border-b border-[var(--line)] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <span className="rounded-md bg-brand/15 px-2.5 py-1 text-xs font-mono font-bold text-brand">ENG-123</span>
@@ -152,13 +154,13 @@ export default function ClaimedVsShippedPage() {
         <RevealGroup className="mx-auto grid max-w-5xl gap-6 sm:grid-cols-2">
           {MISMATCH_TYPES.map((m) => (
             <RevealItem key={m.title}>
-              <div className="h-full rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-7">
-                <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--accent-neon)]/10 text-brand">
+              <MagicCard className="h-full">
+                <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--accent-neon)]/15 text-[var(--accent-text-safe)]">
                   <m.icon className="h-5 w-5" strokeWidth={2} />
                 </div>
                 <h3 className="text-lg font-bold text-[var(--foreground)] mb-2">{m.title}</h3>
                 <p className="text-sm leading-relaxed text-[var(--text-muted)]">{m.body}</p>
-              </div>
+              </MagicCard>
             </RevealItem>
           ))}
         </RevealGroup>
@@ -172,8 +174,8 @@ export default function ClaimedVsShippedPage() {
           <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">Not a performance tool</h2>
         </Reveal>
         <div className="mx-auto max-w-4xl grid gap-6 sm:grid-cols-2">
-          <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-7">
-            <div className="mb-3 flex items-center gap-2 text-brand">
+          <div className="obsidian-panel rounded-2xl p-7">
+            <div className="mb-3 flex items-center gap-2 text-[var(--accent-text-safe)]">
               <Eye className="h-5 w-5" strokeWidth={2} />
               <span className="text-xs font-mono font-bold uppercase tracking-wider">Two-way, by default</span>
             </div>
@@ -182,8 +184,8 @@ export default function ClaimedVsShippedPage() {
               that the person whose ticket it is can&apos;t also see, and nothing is held back until a 1:1.
             </p>
           </div>
-          <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-7">
-            <div className="mb-3 flex items-center gap-2 text-brand">
+          <div className="obsidian-panel rounded-2xl p-7">
+            <div className="mb-3 flex items-center gap-2 text-[var(--accent-text-safe)]">
               <Scale className="h-5 w-5" strokeWidth={2} />
               <span className="text-xs font-mono font-bold uppercase tracking-wider">No hidden scoring penalty</span>
             </div>
@@ -233,9 +235,10 @@ export default function ClaimedVsShippedPage() {
             Connect a repo — reconciliation runs on every ticket from the first push, no setup beyond that.
           </p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
-            <Link href={INSTALL_URL}>
-              <ShimmerButton background="#4fb8c4" className="text-lg px-8 py-2">
-                Connect a GitHub Repo
+            <Link href={INSTALL_URL} className="group">
+              <ShimmerButton className="text-lg px-8 py-2.5">
+                <span>Connect a GitHub Repo</span>
+                <KineticArrow />
               </ShimmerButton>
             </Link>
             <Link href="/features" className="text-sm font-semibold text-[var(--text-muted)] hover:text-[var(--foreground)] transition-colors">

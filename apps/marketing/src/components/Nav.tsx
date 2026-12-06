@@ -139,14 +139,14 @@ export function Nav() {
       </div>
 
       <div
-        className={`mx-auto transition-all duration-300 ${
+        className={`mx-auto transition-all duration-300 ease-out ${
           scrolled ? "max-w-5xl px-3 pt-3 sm:px-4" : "max-w-full px-0 pt-0"
         }`}
       >
         <div
-          className={`mx-auto flex items-center justify-between transition-all duration-300 ${
+          className={`mx-auto flex items-center justify-between transition-all duration-300 ease-out ${
             scrolled
-              ? "rounded-2xl border border-white/15 bg-[#091215]/88 px-4 py-2.5 shadow-[0_20px_50px_-12px_rgba(0,0,0,0.8),0_0_0_1px_rgba(79,184,196,0.14)] backdrop-blur-xl sm:px-6"
+              ? "rounded-full border border-white/15 bg-[#081114]/90 px-4 py-2 shadow-[0_20px_50px_-12px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.09),0_0_0_1px_rgba(79,184,196,0.16)] backdrop-blur-2xl sm:px-6"
               : "max-w-7xl border-b border-[var(--line)] bg-[#060b0d]/75 px-6 py-3.5 backdrop-blur-lg"
           }`}
         >
@@ -425,10 +425,13 @@ export function Nav() {
             </a>
             <Link
               href="/demo"
-              className="group hidden items-center gap-1.5 rounded-full bg-brand px-5 py-2 text-sm font-bold text-[#04201f] shadow-[0_0_24px_rgba(79,184,196,0.3)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--accent-neon-hover)] sm:inline-flex"
+              className="group hidden items-center gap-1.5 rounded-full bg-gradient-to-br from-[#6ad0db] to-[#2f8b95] px-5 py-2 text-sm font-bold text-[#04201f] shadow-[0_0_26px_rgba(79,184,196,0.34),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_0_36px_rgba(79,184,196,0.5)] sm:inline-flex"
             >
               <span>Get a demo</span>
-              <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
+              <span className="kinetic-arrow-wrap h-3.5 w-3.5" aria-hidden="true">
+                <ArrowRight className="kinetic-arrow-primary h-3.5 w-3.5" strokeWidth={2.3} />
+                <ArrowRight className="kinetic-arrow-clone h-3.5 w-3.5" strokeWidth={2.3} />
+              </span>
             </Link>
             <button
               ref={menuToggleRef}

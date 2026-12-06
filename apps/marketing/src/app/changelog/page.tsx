@@ -75,7 +75,7 @@ export default function ChangelogPage() {
         <RevealGroup className="mx-auto max-w-3xl space-y-12">
           {RELEASES.map((release) => (
             <RevealItem key={release.version}>
-              <MagicCard className="relative overflow-hidden shadow-sm bg-[var(--surface)] border-[var(--line)] h-auto flex flex-col">
+              <MagicCard className="relative overflow-hidden h-auto flex flex-col">
                 <div className="flex items-center gap-3 border-b border-[var(--line)] pb-4 mb-4">
                   <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${release.accentBg} ${release.accentText}`}>
                     <release.icon className="h-5 w-5" strokeWidth={2} />

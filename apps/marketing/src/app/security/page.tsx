@@ -64,7 +64,7 @@ export default function SecurityPage() {
         <RevealGroup className="mx-auto max-w-5xl grid gap-6 sm:grid-cols-2">
           {PRINCIPLES.map((p) => (
             <RevealItem key={p.title}>
-              <MagicCard className="flex h-full flex-col bg-[var(--surface)] shadow-sm">
+              <MagicCard className="flex h-full flex-col">
                 <div className="w-12 h-12 rounded-lg bg-[var(--accent-neon)]/10 border border-[var(--line)] flex items-center justify-center mb-5 text-brand">
                   <p.icon className="h-6 w-6" strokeWidth={2} />
                 </div>

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { PageHeader, Section, FAQSection } from "@/components/ui";
+import { PageHeader, Section, FAQSection, KineticArrow } from "@/components/ui";
 import { INSTALL_URL } from "@/lib/config";
 import Link from "next/link";
 import { DotPattern } from "@/components/magicui/dot-pattern";
@@ -134,8 +134,11 @@ export default function HowItWorksPage() {
           <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight">See it on your own repo</h2>
           <p className="mt-4 text-[var(--text-muted)] text-lg">Connect a repo and the first evidence starts appearing on the next push.</p>
           <div className="mt-8 flex justify-center">
-            <Link href={INSTALL_URL} className="inline-block">
-              <ShimmerButton background="linear-gradient(135deg, #6ad0db, #2f8b95)" className="text-lg px-8 py-3 text-[#04201f] font-bold">Connect a GitHub repo</ShimmerButton>
+            <Link href={INSTALL_URL} className="group inline-block">
+              <ShimmerButton className="text-lg px-8 py-3">
+                <span>Connect a GitHub repo</span>
+                <KineticArrow />
+              </ShimmerButton>
             </Link>
           </div>
         </Reveal>

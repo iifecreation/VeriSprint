@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { PageHeader, Section, FAQSection } from "@/components/ui";
+import { PageHeader, Section, FAQSection, KineticArrow } from "@/components/ui";
 import { INSTALL_URL } from "@/lib/config";
 import { DotPattern } from "@/components/magicui/dot-pattern";
 import { HeroBackground } from "@/components/HeroBackground";
@@ -151,7 +151,7 @@ export default function FeaturesPage() {
                     </Link>
                   </div>
                 </div>
-                <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-6 shadow-sm lg:justify-self-end lg:w-full lg:max-w-xs">
+                <div className="obsidian-panel rounded-xl p-6 lg:justify-self-end lg:w-full lg:max-w-xs">
                   <p className="text-4xl font-bold text-[var(--foreground)]">{product.stat.value}</p>
                   <p className="mt-2 text-sm text-[var(--text-dim)] leading-snug">{product.stat.label}</p>
                 </div>
@@ -215,8 +215,11 @@ export default function FeaturesPage() {
           <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight">See it against your own commits</h2>
           <p className="mt-4 text-[var(--text-muted)] text-lg">Connect a repo — the Free trial runs 2 days, no credit card required.</p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
-            <Link href={INSTALL_URL} className="inline-block">
-              <ShimmerButton background="linear-gradient(135deg, #6ad0db, #2f8b95)" className="text-lg px-8 py-3 text-[#04201f] font-bold">Connect a GitHub repo</ShimmerButton>
+            <Link href={INSTALL_URL} className="group inline-block">
+              <ShimmerButton className="text-lg px-8 py-3">
+                <span>Connect a GitHub repo</span>
+                <KineticArrow />
+              </ShimmerButton>
             </Link>
             <Link href="/docs" className="text-sm font-semibold text-[var(--text-muted)] hover:text-[var(--foreground)] transition-colors">
               Not sure where to start? See the Help Center →

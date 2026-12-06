@@ -99,7 +99,7 @@ export default function RiskAutomationPage() {
             subtitle="Catches the invisible failure modes no status meeting surfaces — quietly grown scope, unlinked work, stalled reviews — before they become missed deadlines, while automating PR busywork safely."
           />
 
-          <div className="mx-auto mt-8 max-w-md rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 shadow-sm text-center">
+          <div className="mx-auto mt-8 max-w-md obsidian-panel rounded-2xl p-6 shadow-sm text-center">
             <span className="text-xs font-mono uppercase tracking-wider text-[var(--text-dim)]">Real-Time Risk Detectors</span>
             <p className="text-5xl font-bold font-mono text-[var(--foreground)] mt-2">3 Watchers</p>
             <p className="mt-2 text-sm text-[var(--text-dim)] leading-snug">
@@ -109,7 +109,7 @@ export default function RiskAutomationPage() {
 
           <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
             <Link href={INSTALL_URL}>
-              <ShimmerButton background="#4fb8c4" className="text-base px-8 py-3">
+              <ShimmerButton className="text-base px-8 py-3">
                 Enable Risk Detectors
               </ShimmerButton>
             </Link>
@@ -133,7 +133,7 @@ export default function RiskAutomationPage() {
         <div className="mx-auto max-w-5xl space-y-5">
           {RADAR_ALERTS.map((alert) => (
             <Reveal key={alert.title}>
-              <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 md:p-7 shadow-sm hover:border-brand/40 transition-all">
+              <div className="obsidian-panel rounded-2xl p-6 md:p-7 shadow-sm hover:border-brand/40 transition-all">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--line)]/60">
                   <div className="flex items-center gap-3">
                     <span className={`text-xs font-mono font-bold border rounded-md px-2.5 py-0.5 ${alert.badgeColor}`}>
@@ -170,7 +170,7 @@ export default function RiskAutomationPage() {
           </p>
         </Reveal>
 
-        <div className="mx-auto max-w-5xl rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-8">
+        <div className="mx-auto max-w-5xl obsidian-panel rounded-2xl p-8">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-[var(--line)]">
             <div>
               <span className="text-xs font-mono text-[var(--text-dim)] uppercase">Pull Request #412</span>
@@ -235,7 +235,7 @@ export default function RiskAutomationPage() {
           {AUTOMATION_RULES.map((rule) => (
             <div
               key={rule.rule}
-              className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 flex flex-col md:flex-row md:items-center justify-between gap-6"
+              className="obsidian-panel rounded-2xl p-6 flex flex-col md:flex-row md:items-center justify-between gap-6"
             >
               <div className="max-w-md">
                 <div className="flex items-center gap-2">
@@ -260,7 +260,7 @@ export default function RiskAutomationPage() {
           ))}
 
           {/* Safety Callout */}
-          <div className="mt-8 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 md:p-8 flex items-start gap-4">
+          <div className="mt-8 obsidian-panel rounded-2xl p-6 md:p-8 flex items-start gap-4">
             <div className="h-10 w-10 rounded-xl bg-brand/20 text-brand flex items-center justify-center shrink-0 mt-1">
               <Lock className="h-5 w-5" />
             </div>
@@ -284,7 +284,7 @@ export default function RiskAutomationPage() {
         </Reveal>
 
         <div className="mx-auto max-w-6xl grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6">
+          <div className="obsidian-panel rounded-2xl p-6">
             <div className="h-9 w-9 rounded-lg bg-rose-500/10 text-rose-400 flex items-center justify-center mb-3">
               <GitPullRequestArrow className="h-5 w-5" />
             </div>
@@ -294,7 +294,7 @@ export default function RiskAutomationPage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6">
+          <div className="obsidian-panel rounded-2xl p-6">
             <div className="h-9 w-9 rounded-lg bg-amber-500/10 text-amber-400 flex items-center justify-center mb-3">
               <Link2 className="h-5 w-5" />
             </div>
@@ -304,7 +304,7 @@ export default function RiskAutomationPage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6">
+          <div className="obsidian-panel rounded-2xl p-6">
             <div className="h-9 w-9 rounded-lg bg-brand/10 text-brand flex items-center justify-center mb-3">
               <Radar className="h-5 w-5" />
             </div>
@@ -314,7 +314,7 @@ export default function RiskAutomationPage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6">
+          <div className="obsidian-panel rounded-2xl p-6">
             <div className="h-9 w-9 rounded-lg bg-blue-500/10 text-blue-400 flex items-center justify-center mb-3">
               <BellRing className="h-5 w-5" />
             </div>
@@ -324,7 +324,7 @@ export default function RiskAutomationPage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6">
+          <div className="obsidian-panel rounded-2xl p-6">
             <div className="h-9 w-9 rounded-lg bg-purple-500/10 text-purple-400 flex items-center justify-center mb-3">
               <UserCheck className="h-5 w-5" />
             </div>
@@ -334,7 +334,7 @@ export default function RiskAutomationPage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6">
+          <div className="obsidian-panel rounded-2xl p-6">
             <div className="h-9 w-9 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center mb-3">
               <Workflow className="h-5 w-5" />
             </div>
@@ -395,7 +395,7 @@ export default function RiskAutomationPage() {
           </p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
             <Link href={INSTALL_URL}>
-              <ShimmerButton background="#4fb8c4" className="text-lg px-8 py-2">
+              <ShimmerButton className="text-lg px-8 py-2">
                 Connect GitHub Repo
               </ShimmerButton>
             </Link>

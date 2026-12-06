@@ -110,7 +110,7 @@ export default function VerificationEnginePage() {
             subtitle="The judgment layer every other product is built on — turns raw git commits into a defensible, evidence-backed account of what is actually done."
           />
 
-          <div className="mx-auto mt-8 max-w-md rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 shadow-sm text-center">
+          <div className="mx-auto mt-8 max-w-md obsidian-panel rounded-2xl p-6 shadow-sm text-center">
             <span className="text-xs font-mono uppercase tracking-wider text-[var(--text-dim)]">Confidence Score Metric</span>
             <p className="text-5xl font-bold font-mono text-[var(--foreground)] mt-2">0–100</p>
             <p className="mt-2 text-sm text-[var(--text-dim)] leading-snug">
@@ -120,7 +120,7 @@ export default function VerificationEnginePage() {
 
           <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
             <Link href={INSTALL_URL}>
-              <ShimmerButton background="#4fb8c4" className="text-base px-8 py-3">
+              <ShimmerButton className="text-base px-8 py-3">
                 Verify Your First Ticket
               </ShimmerButton>
             </Link>
@@ -141,7 +141,7 @@ export default function VerificationEnginePage() {
           </p>
         </Reveal>
 
-        <div className="mx-auto max-w-5xl rounded-2xl border border-[var(--line)] bg-[var(--surface)] shadow-xl overflow-hidden">
+        <div className="mx-auto max-w-5xl obsidian-panel rounded-2xl shadow-xl overflow-hidden">
           {/* Ticket Header Bar */}
           <div className="bg-[var(--background)] border-b border-[var(--line)] p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
@@ -223,7 +223,7 @@ export default function VerificationEnginePage() {
         <div className="mx-auto max-w-5xl grid gap-6 sm:grid-cols-2">
           {FORMULA_PILLARS.map((col, idx) => (
             <Reveal key={col.title} delay={0.05 * idx}>
-              <div className="h-full rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-7 flex flex-col justify-between">
+              <div className="h-full obsidian-panel rounded-2xl p-7 flex flex-col justify-between">
                 <div>
                   <div className="flex items-center justify-between mb-3">
                     <span className="text-xs font-mono uppercase tracking-wider text-brand font-bold">Pillar 0{idx + 1}</span>
@@ -269,7 +269,7 @@ export default function VerificationEnginePage() {
 
         <div className="mx-auto max-w-5xl grid gap-8 md:grid-cols-2">
           {/* Mismatch Flag Example */}
-          <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-7">
+          <div className="obsidian-panel rounded-2xl p-7">
             <div className="flex items-center gap-2 text-amber-400 mb-4">
               <AlertTriangle className="h-5 w-5" />
               <span className="text-xs font-mono font-bold uppercase tracking-wider">Constructive Mismatch Flag</span>
@@ -293,7 +293,7 @@ export default function VerificationEnginePage() {
           </div>
 
           {/* Historical Accuracy */}
-          <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-7">
+          <div className="obsidian-panel rounded-2xl p-7">
             <div className="flex items-center gap-2 text-brand mb-4">
               <History className="h-5 w-5" />
               <span className="text-xs font-mono font-bold uppercase tracking-wider">Reliability Tracking</span>
@@ -334,7 +334,7 @@ export default function VerificationEnginePage() {
         </Reveal>
 
         <div className="mx-auto max-w-5xl grid gap-6 sm:grid-cols-2">
-          <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6">
+          <div className="obsidian-panel rounded-2xl p-6">
             <div className="flex items-center gap-3 mb-3">
               <div className="h-9 w-9 rounded-lg bg-brand/10 text-brand flex items-center justify-center">
                 <ShieldCheck className="h-5 w-5" />
@@ -346,7 +346,7 @@ export default function VerificationEnginePage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6">
+          <div className="obsidian-panel rounded-2xl p-6">
             <div className="flex items-center gap-3 mb-3">
               <div className="h-9 w-9 rounded-lg bg-brand/10 text-brand flex items-center justify-center">
                 <Target className="h-5 w-5" />
@@ -358,7 +358,7 @@ export default function VerificationEnginePage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6">
+          <div className="obsidian-panel rounded-2xl p-6">
             <div className="flex items-center gap-3 mb-3">
               <div className="h-9 w-9 rounded-lg bg-brand/10 text-brand flex items-center justify-center">
                 <Activity className="h-5 w-5" />
@@ -370,7 +370,7 @@ export default function VerificationEnginePage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6">
+          <div className="obsidian-panel rounded-2xl p-6">
             <div className="flex items-center gap-3 mb-3">
               <div className="h-9 w-9 rounded-lg bg-brand/10 text-brand flex items-center justify-center">
                 <History className="h-5 w-5" />
@@ -433,7 +433,7 @@ export default function VerificationEnginePage() {
           </p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
             <Link href={INSTALL_URL}>
-              <ShimmerButton background="#4fb8c4" className="text-lg px-8 py-2">
+              <ShimmerButton className="text-lg px-8 py-2">
                 Connect a GitHub Repo
               </ShimmerButton>
             </Link>

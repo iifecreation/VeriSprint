@@ -1,5 +1,8 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+import { KineticHeading } from "@/components/KineticText";
+import { AnimatedFAQItem } from "@/components/InteractivePrimitives";
 
 export function Section({
   children,
@@ -32,7 +35,8 @@ export function Section({
 
 export function Eyebrow({ children }: { children: ReactNode }) {
   return (
-    <p className="inline-flex items-center gap-2 rounded-full bg-[var(--accent-neon)]/12 px-4 py-1.5 text-xs font-mono font-semibold text-[var(--accent-text-safe)] ring-1 ring-[var(--accent-neon)]/30 ring-inset mb-6 uppercase tracking-wider shadow-[0_0_24px_rgba(79,184,196,0.12)]">
+    <p className="inline-flex items-center gap-2 rounded-full bg-[var(--accent-neon)]/12 px-4 py-1.5 text-xs font-mono font-semibold text-[var(--accent-text-safe)] ring-1 ring-[var(--accent-neon)]/30 ring-inset mb-6 uppercase tracking-wider shadow-[0_0_24px_rgba(79,184,196,0.14)]">
+      <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-text-safe)] animate-pulse" aria-hidden />
       {children}
     </p>
   );
@@ -40,11 +44,18 @@ export function Eyebrow({ children }: { children: ReactNode }) {
 
 export function PageHeader({ title, subtitle }: { title: string; subtitle?: string }) {
   return (
-    <div className="mx-auto max-w-3xl px-6 pb-4 pt-0 text-center relative z-20">
-      <h1 className="bg-gradient-to-b from-white via-[#eef5f5] to-[#a9c4c0] bg-clip-text text-5xl font-extrabold tracking-tight text-transparent sm:text-7xl !leading-[1.08]">
-        {title}
-      </h1>
-      {subtitle && <p className="mx-auto mt-6 max-w-2xl text-lg sm:text-xl text-[var(--text-muted)] leading-relaxed">{subtitle}</p>}
+    <div className="mx-auto max-w-4xl px-6 pb-4 pt-0 text-center relative z-20">
+      <KineticHeading
+        as="h1"
+        immediate
+        text={title}
+        className="text-4xl font-extrabold tracking-tight text-[#eef5f5] sm:text-6xl lg:text-7xl !leading-[1.08]"
+      />
+      {subtitle && (
+        <p className="mx-auto mt-6 max-w-2xl text-lg sm:text-xl text-[var(--text-muted)] leading-relaxed">
+          {subtitle}
+        </p>
+      )}
     </div>
   );
 }
@@ -53,10 +64,8 @@ export function Card({ children, className = "", glass = false }: { children: Re
   return (
     <div
       className={`rounded-2xl ${
-        glass
-          ? "glass-card"
-          : "border border-[var(--line)] bg-[linear-gradient(180deg,rgba(15,26,30,0.88)_0%,rgba(10,18,21,0.92)_100%)] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
-      } p-8 transition-all duration-300 hover:-translate-y-0.5 hover:border-[var(--accent-neon)]/30 hover:shadow-[0_16px_40px_-16px_rgba(79,184,196,0.16)] ${className}`}
+        glass ? "glass-card" : "obsidian-panel"
+      } p-8 transition-all duration-300 hover:-translate-y-1 hover:border-[var(--accent-neon)]/35 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_20px_48px_-16px_rgba(79,184,196,0.2)] ${className}`}
     >
       {children}
     </div>
@@ -65,7 +74,7 @@ export function Card({ children, className = "", glass = false }: { children: Re
 
 export function CheckIcon() {
   return (
-    <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--accent-neon)]/15 ring-1 ring-[var(--accent-neon)]/30 text-[var(--accent-text-safe)] shrink-0">
+    <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--accent-neon)]/15 ring-1 ring-[var(--accent-neon)]/30 text-[var(--accent-text-safe)] shrink-0 shadow-[0_0_14px_rgba(79,184,196,0.15)]">
       <svg viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4" aria-hidden>
         <path
           fillRule="evenodd"
@@ -77,13 +86,23 @@ export function CheckIcon() {
   );
 }
 
+export function KineticArrow({ className = "h-4 w-4" }: { className?: string }) {
+  return (
+    <span className={`kinetic-arrow-wrap ml-1.5 ${className}`} aria-hidden="true">
+      <ArrowRight className={`kinetic-arrow-primary ${className}`} strokeWidth={2.2} />
+      <ArrowRight className={`kinetic-arrow-clone ${className}`} strokeWidth={2.2} />
+    </span>
+  );
+}
+
 export function PrimaryButton({ href, children, className = "" }: { href: string; children: ReactNode; className?: string }) {
   return (
     <Link
       href={href}
-      className={`inline-flex items-center justify-center rounded-xl bg-brand px-7 py-3.5 text-base font-semibold text-[#04201f] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--accent-neon-hover)] shadow-[0_0_28px_rgba(79,184,196,0.28)] ${className}`}
+      className={`group inline-flex items-center justify-center rounded-xl bg-gradient-to-br from-[#6ad0db] to-[#2f8b95] px-7 py-3.5 text-base font-bold text-[#04201f] transition-all duration-200 hover:-translate-y-0.5 shadow-[0_0_32px_rgba(79,184,196,0.32),inset_0_1px_0_rgba(255,255,255,0.45)] hover:shadow-[0_0_44px_rgba(79,184,196,0.48)] ${className}`}
     >
-      {children}
+      <span>{children}</span>
+      <KineticArrow />
     </Link>
   );
 }
@@ -92,7 +111,7 @@ export function SecondaryButton({ href, children, className = "" }: { href: stri
   return (
     <Link
       href={href}
-      className={`inline-flex items-center justify-center rounded-xl border border-white/15 bg-white/[0.04] px-7 py-3.5 text-base font-semibold text-[var(--foreground)] backdrop-blur-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--accent-neon)]/40 hover:bg-white/[0.08] ${className}`}
+      className={`group inline-flex items-center justify-center rounded-xl border border-white/15 bg-white/[0.04] px-7 py-3.5 text-base font-semibold text-[var(--foreground)] backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--accent-neon)]/45 hover:bg-white/[0.08] ${className}`}
     >
       {children}
     </Link>
@@ -100,22 +119,12 @@ export function SecondaryButton({ href, children, className = "" }: { href: stri
 }
 
 export function FAQItem({ question, answer }: { question: string; answer: ReactNode }) {
-  return (
-    <details className="group border-b border-[var(--line)] py-6 [&_summary::-webkit-details-marker]:hidden">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-lg font-semibold text-[var(--foreground)] transition-colors hover:text-[var(--accent-text-safe)]">
-        {question}
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-lg text-[var(--text-muted)] transition-transform duration-200 group-open:rotate-45 group-open:border-[var(--accent-neon)]/40 group-open:text-[var(--accent-text-safe)]">
-          +
-        </span>
-      </summary>
-      <div className="mt-4 max-w-3xl text-base leading-relaxed text-[var(--text-muted)]">{answer}</div>
-    </details>
-  );
+  return <AnimatedFAQItem question={question} answer={answer} />;
 }
 
 export function FAQSection({ items }: { items: { question: string; answer: ReactNode }[] }) {
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="mx-auto max-w-3xl rounded-2xl border border-[var(--line)] bg-[linear-gradient(180deg,rgba(12,21,24,0.6)_0%,rgba(6,11,13,0.8)_100%)] px-6 sm:px-8 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
       {items.map((item) => (
         <FAQItem key={item.question} question={item.question} answer={item.answer} />
       ))}

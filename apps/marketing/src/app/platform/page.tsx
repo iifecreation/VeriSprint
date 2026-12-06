@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Section, PageHeader, FAQSection, SecondaryButton } from "@/components/ui";
+import { Section, PageHeader, FAQSection, SecondaryButton, KineticArrow } from "@/components/ui";
 import { DotPattern } from "@/components/magicui/dot-pattern";
+import { MagicCard } from "@/components/magicui/magic-card";
+import { BorderBeam } from "@/components/magicui/border-beam";
+import { AnimatedMetric, KineticHeading } from "@/components/KineticText";
 import { HeroBackground } from "@/components/HeroBackground";
 import { ShimmerButton } from "@/components/magicui/shimmer-button";
 import { Reveal, RevealGroup, RevealItem } from "@/components/Reveal";
@@ -16,7 +19,6 @@ import {
   MessagesSquare,
   HeartHandshake,
   KeyRound,
-  ArrowRight,
   GitBranch,
   CheckCircle2,
   Cpu,
@@ -137,29 +139,38 @@ export default function PlatformOverviewPage() {
           />
 
           <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
-            <Link href={INSTALL_URL}>
-              <ShimmerButton background="#4fb8c4" className="text-base px-8 py-3">
-                Connect a GitHub Repo
+            <Link href={INSTALL_URL} className="group">
+              <ShimmerButton className="text-base px-8 py-3">
+                <span>Connect a GitHub Repo</span>
+                <KineticArrow />
               </ShimmerButton>
             </Link>
             <SecondaryButton href="#pillars">Explore the 6 Pillars ↓</SecondaryButton>
           </div>
 
           <div className="mt-12 grid grid-cols-2 sm:grid-cols-4 gap-4 text-left">
-            <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4">
-              <p className="text-2xl font-bold text-[var(--foreground)] font-mono">100%</p>
+            <div className="obsidian-panel rounded-xl p-4">
+              <p className="text-2xl font-bold text-[var(--foreground)] font-mono">
+                <AnimatedMetric value={100} suffix="%" />
+              </p>
               <p className="text-xs text-[var(--text-dim)] mt-1">Traceable to real diffs</p>
             </div>
-            <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4">
-              <p className="text-2xl font-bold text-brand font-mono">0 Bytes</p>
+            <div className="obsidian-panel rounded-xl p-4">
+              <p className="text-2xl font-bold text-[var(--accent-text-safe)] font-mono">
+                <AnimatedMetric value={0} suffix=" Bytes" />
+              </p>
               <p className="text-xs text-[var(--text-dim)] mt-1">Used to train AI models</p>
             </div>
-            <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4">
-              <p className="text-2xl font-bold text-[var(--foreground)] font-mono">&lt; 450ms</p>
+            <div className="obsidian-panel rounded-xl p-4">
+              <p className="text-2xl font-bold text-[var(--foreground)] font-mono">
+                &lt; <AnimatedMetric value={450} suffix="ms" />
+              </p>
               <p className="text-xs text-[var(--text-dim)] mt-1">Webhook processing SLA</p>
             </div>
-            <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4">
-              <p className="text-2xl font-bold text-brand font-mono">1 Pipeline</p>
+            <div className="obsidian-panel rounded-xl p-4">
+              <p className="text-2xl font-bold text-[var(--accent-text-safe)] font-mono">
+                <AnimatedMetric value={1} suffix=" Pipeline" />
+              </p>
               <p className="text-xs text-[var(--text-dim)] mt-1">Zero duplicate data silos</p>
             </div>
           </div>
@@ -184,24 +195,27 @@ export default function PlatformOverviewPage() {
               const Icon = step.icon;
               return (
                 <Reveal key={step.step} delay={0.08 * i}>
-                  <div className="relative h-full rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 shadow-sm hover:border-brand/40 transition-all flex flex-col justify-between">
-                    <div>
-                      <div className="flex items-center justify-between mb-4">
-                        <span className="font-mono text-2xl font-black text-brand/40">{step.step}</span>
-                        <span className="rounded-full bg-[var(--line)]/50 px-2.5 py-0.5 text-[10px] font-mono text-[var(--text-dim)]">
-                          {step.tag}
-                        </span>
+                  <MagicCard className="relative h-full flex flex-col justify-between">
+                    {i === 2 && <BorderBeam size={180} duration={11} />}
+                    <div className="flex h-full flex-col justify-between">
+                      <div>
+                        <div className="flex items-center justify-between mb-4">
+                          <span className="font-mono text-2xl font-black text-[var(--accent-text-safe)]/55">{step.step}</span>
+                          <span className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-0.5 text-[10px] font-mono text-[var(--text-dim)]">
+                            {step.tag}
+                          </span>
+                        </div>
+                        <div className="h-10 w-10 rounded-xl bg-brand/15 ring-1 ring-brand/25 text-[var(--accent-text-safe)] flex items-center justify-center mb-4">
+                          <Icon className="h-5 w-5" />
+                        </div>
+                        <h3 className="text-base font-bold text-[var(--foreground)]">{step.name}</h3>
+                        <p className="mt-2 text-xs leading-relaxed text-[var(--text-muted)]">{step.desc}</p>
                       </div>
-                      <div className="h-10 w-10 rounded-xl bg-brand/10 text-brand flex items-center justify-center mb-4">
-                        <Icon className="h-5 w-5" />
+                      <div className="mt-6 pt-4 border-t border-[var(--line)]/60">
+                        <span className="text-[11px] font-mono text-[var(--accent-text-safe)] font-semibold">{step.metrics}</span>
                       </div>
-                      <h3 className="text-base font-bold text-[var(--foreground)]">{step.name}</h3>
-                      <p className="mt-2 text-xs leading-relaxed text-[var(--text-muted)]">{step.desc}</p>
                     </div>
-                    <div className="mt-6 pt-4 border-t border-[var(--line)]/60">
-                      <span className="text-[11px] font-mono text-brand font-semibold">{step.metrics}</span>
-                    </div>
-                  </div>
+                  </MagicCard>
                 </Reveal>
               );
             })}
@@ -230,49 +244,51 @@ export default function PlatformOverviewPage() {
 
               return (
                 <RevealItem key={prod.slug}>
-                  <div className="group flex h-full flex-col justify-between rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-7 shadow-sm hover:border-brand/50 hover:shadow-lg transition-all">
-                    <div>
-                      <div className="flex items-center justify-between mb-4">
-                        <div className={`flex h-11 w-11 items-center justify-center rounded-xl ${accent.bg} ${accent.text}`}>
-                          <Icon className="h-6 w-6" strokeWidth={2} />
-                        </div>
-                        <span className="text-xs font-mono uppercase tracking-wider text-[var(--text-dim)]">
-                          {prod.eyebrow}
-                        </span>
-                      </div>
-
-                      <h3 className="text-xl font-bold text-[var(--foreground)] group-hover:text-brand transition-colors">
-                        {prod.name}
-                      </h3>
-                      <p className="mt-3 text-sm text-[var(--text-muted)] leading-relaxed">
-                        {prod.pitch}
-                      </p>
-
-                      <div className="mt-6 rounded-xl border border-[var(--line)]/60 bg-[var(--background)]/60 p-4">
-                        <span className="block text-2xl font-bold font-mono text-[var(--foreground)]">{prod.stat.value}</span>
-                        <span className="block text-xs text-[var(--text-dim)] mt-0.5">{prod.stat.label}</span>
-                      </div>
-
-                      <div className="mt-5 space-y-2">
-                        {prod.features.slice(0, 3).map((f) => (
-                          <div key={f.title} className="flex items-center gap-2 text-xs text-[var(--text-muted)]">
-                            <CheckCircle2 className="h-3.5 w-3.5 text-brand shrink-0" />
-                            <span className="font-medium text-[var(--foreground)]/90">{f.title}</span>
+                  <MagicCard className="group flex h-full flex-col justify-between">
+                    <div className="flex h-full flex-col justify-between">
+                      <div>
+                        <div className="flex items-center justify-between mb-4">
+                          <div className={`flex h-11 w-11 items-center justify-center rounded-xl ${accent.bg} ${accent.text}`}>
+                            <Icon className="h-6 w-6" strokeWidth={2} />
                           </div>
-                        ))}
+                          <span className="text-xs font-mono uppercase tracking-wider text-[var(--text-dim)]">
+                            {prod.eyebrow}
+                          </span>
+                        </div>
+
+                        <h3 className="text-xl font-bold text-[var(--foreground)] group-hover:text-[var(--accent-text-safe)] transition-colors">
+                          {prod.name}
+                        </h3>
+                        <p className="mt-3 text-sm text-[var(--text-muted)] leading-relaxed">
+                          {prod.pitch}
+                        </p>
+
+                        <div className="mt-6 rounded-xl border border-white/10 bg-[#060b0d]/80 p-4">
+                          <span className="block text-2xl font-bold font-mono text-[var(--foreground)]">{prod.stat.value}</span>
+                          <span className="block text-xs text-[var(--text-dim)] mt-0.5">{prod.stat.label}</span>
+                        </div>
+
+                        <div className="mt-5 space-y-2">
+                          {prod.features.slice(0, 3).map((f) => (
+                            <div key={f.title} className="flex items-center gap-2 text-xs text-[var(--text-muted)]">
+                              <CheckCircle2 className="h-3.5 w-3.5 text-[var(--accent-text-safe)] shrink-0" />
+                              <span className="font-medium text-[var(--foreground)]/90">{f.title}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="mt-8 pt-5 border-t border-[var(--line)]">
+                        <Link
+                          href={`/platform/${prod.slug}`}
+                          className="inline-flex items-center gap-2 text-sm font-bold text-[var(--accent-text-safe)]"
+                        >
+                          <span>Deep Dive into {prod.name}</span>
+                          <KineticArrow />
+                        </Link>
                       </div>
                     </div>
-
-                    <div className="mt-8 pt-5 border-t border-[var(--line)]">
-                      <Link
-                        href={`/platform/${prod.slug}`}
-                        className="inline-flex items-center gap-2 text-sm font-bold text-brand group-hover:translate-x-1 transition-transform"
-                      >
-                        Deep Dive into {prod.name}
-                        <ArrowRight className="h-4 w-4" />
-                      </Link>
-                    </div>
-                  </div>
+                  </MagicCard>
                 </RevealItem>
               );
             })}
@@ -338,8 +354,8 @@ export default function PlatformOverviewPage() {
         </Reveal>
 
         <div className="mx-auto max-w-5xl grid gap-6 sm:grid-cols-2">
-          <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-8">
-            <span className="text-xs font-mono uppercase tracking-wider text-brand font-bold">For Engineers</span>
+          <div className="obsidian-panel rounded-2xl p-8">
+            <span className="text-xs font-mono uppercase tracking-wider text-[var(--accent-text-safe)] font-bold">For Engineers</span>
             <h3 className="text-xl font-bold text-[var(--foreground)] mt-2">Zero Status Typing, Complete Credit</h3>
             <ul className="mt-4 space-y-3 text-sm text-[var(--text-muted)]">
               <li className="flex items-start gap-2.5">
@@ -357,8 +373,8 @@ export default function PlatformOverviewPage() {
             </ul>
           </div>
 
-          <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-8">
-            <span className="text-xs font-mono uppercase tracking-wider text-brand font-bold">For Engineering Leadership</span>
+          <div className="obsidian-panel rounded-2xl p-8">
+            <span className="text-xs font-mono uppercase tracking-wider text-[var(--accent-text-safe)] font-bold">For Engineering Leadership</span>
             <h3 className="text-xl font-bold text-[var(--foreground)] mt-2">Defensible Forecasting & Board Peace of Mind</h3>
             <ul className="mt-4 space-y-3 text-sm text-[var(--text-muted)]">
               <li className="flex items-start gap-2.5">
@@ -417,16 +433,19 @@ export default function PlatformOverviewPage() {
       {/* CTA Section */}
       <Section variant="default">
         <Reveal className="mx-auto max-w-3xl text-center">
-          <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
-            See Your Own Commits Verified in 3 Minutes
-          </h2>
+          <KineticHeading
+            text="See Your Own Commits"
+            accentText="Verified in 3 Minutes"
+            className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl"
+          />
           <p className="mt-4 text-lg text-[var(--text-muted)]">
             Connect a GitHub repository — no credit card, no sales calls, no complex installation scripts.
           </p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
-            <Link href={INSTALL_URL}>
-              <ShimmerButton background="#4fb8c4" className="text-base px-8 py-3">
-                Connect GitHub Repo Now
+            <Link href={INSTALL_URL} className="group">
+              <ShimmerButton className="text-base px-8 py-3">
+                <span>Connect GitHub Repo Now</span>
+                <KineticArrow />
               </ShimmerButton>
             </Link>
             <SecondaryButton href="/pricing">View Pricing & Plans</SecondaryButton>

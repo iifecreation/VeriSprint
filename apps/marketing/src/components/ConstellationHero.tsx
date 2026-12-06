@@ -22,16 +22,30 @@ const EDGES: [number, number][] = [
 export function ConstellationHero() {
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
-      <div className="bg-grid-mesh absolute inset-0 opacity-75 [mask-image:radial-gradient(ellipse_85%_60%_at_50%_15%,black,transparent)]" />
+      {/* Oxnod architectural column grid + engineering mesh */}
+      <div className="bg-grid-mesh absolute inset-0 opacity-80 [mask-image:radial-gradient(ellipse_85%_60%_at_50%_15%,black,transparent)]" />
+      <div className="mx-auto grid h-full max-w-7xl grid-cols-6 gap-0 px-6 opacity-40">
+        <div className="h-full border-l border-white/[0.04]" />
+        <div className="h-full border-l border-white/[0.04]" />
+        <div className="h-full border-l border-white/[0.06] bg-gradient-to-b from-[#4fb8c4]/[0.04] via-transparent to-transparent" />
+        <div className="h-full border-l border-white/[0.06] bg-gradient-to-b from-[#34d399]/[0.03] via-transparent to-transparent" />
+        <div className="h-full border-l border-white/[0.04]" />
+        <div className="h-full border-x border-white/[0.04]" />
+      </div>
+
+      {/* Drifting ambient glow orbs */}
+      <div className="animate-blob-a absolute -top-32 left-1/4 h-[30rem] w-[30rem] -translate-x-1/2 rounded-full bg-[#4fb8c4]/18 blur-3xl" />
+      <div className="animate-blob-b absolute top-12 right-1/4 h-[26rem] w-[26rem] translate-x-1/3 rounded-full bg-[#34d399]/10 blur-3xl" />
+
       <svg
         viewBox="0 0 1200 220"
         preserveAspectRatio="xMidYMin slice"
-        className="absolute inset-x-0 top-0 h-[300px] w-full opacity-90 sm:h-[360px]"
+        className="absolute inset-x-0 top-0 h-[320px] w-full opacity-95 sm:h-[380px]"
       >
         <defs>
           <radialGradient id="horizon-glow" cx="50%" cy="0%" r="75%">
-            <stop offset="0%" stopColor="#4fb8c4" stopOpacity="0.28" />
-            <stop offset="45%" stopColor="#1b5660" stopOpacity="0.18" />
+            <stop offset="0%" stopColor="#4fb8c4" stopOpacity="0.32" />
+            <stop offset="45%" stopColor="#1b5660" stopOpacity="0.2" />
             <stop offset="100%" stopColor="#060b0d" stopOpacity="0" />
           </radialGradient>
           <linearGradient id="fade-mask-grad" x1="0" y1="0" x2="0" y2="1">
@@ -45,7 +59,7 @@ export function ConstellationHero() {
 
         <rect x="0" y="0" width="1200" height="220" fill="url(#horizon-glow)" />
 
-        <g mask="url(#fade-mask)" stroke="#4fb8c4" strokeOpacity="0.32" strokeWidth="1">
+        <g mask="url(#fade-mask)" stroke="#4fb8c4" strokeOpacity="0.36" strokeWidth="1.1">
           {EDGES.map(([a, b], i) => (
             <line
               key={i}

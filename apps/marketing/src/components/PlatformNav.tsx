@@ -79,34 +79,34 @@ export function PlatformPagination({ currentSlug }: { currentSlug: string }) {
       <div className="mx-auto max-w-5xl px-6 flex flex-col sm:flex-row items-center justify-between gap-6">
         <Link
           href={`/platform/${prev.slug}`}
-          className="group flex items-center gap-3 rounded-2xl border border-[var(--line)] bg-[var(--surface)] px-5 py-4 w-full sm:w-auto hover:-translate-y-0.5 hover:border-brand/40 transition-all"
+          className="group obsidian-panel flex items-center gap-3 rounded-2xl px-5 py-4 w-full sm:w-auto hover:-translate-y-0.5 hover:border-[var(--accent-neon)]/40 transition-all"
         >
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/[0.05] text-[var(--text-dim)] group-hover:text-brand transition-colors">
-            <ChevronLeft className="h-5 w-5" />
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/[0.05] text-[var(--text-dim)] group-hover:text-[var(--accent-text-safe)] transition-colors">
+            <ChevronLeft className="h-5 w-5 transition-transform duration-200 group-hover:-translate-x-0.5" />
           </div>
           <div className="text-left">
             <span className="block text-[11px] font-mono uppercase tracking-wider text-[var(--text-dim)]">Previous Product</span>
-            <span className="font-semibold text-sm text-[var(--foreground)] group-hover:text-brand transition-colors">{prev.name}</span>
+            <span className="font-semibold text-sm text-[var(--foreground)] group-hover:text-[var(--accent-text-safe)] transition-colors">{prev.name}</span>
           </div>
         </Link>
 
         <Link
           href="/platform"
-          className="text-xs font-mono uppercase tracking-wider font-semibold text-[var(--text-dim)] hover:text-brand transition-colors px-4 py-2 rounded-lg hover:bg-[var(--surface)]"
+          className="text-xs font-mono uppercase tracking-wider font-semibold text-[var(--text-dim)] hover:text-[var(--accent-text-safe)] transition-colors px-4 py-2 rounded-lg hover:bg-white/[0.04]"
         >
           View Platform Architecture →
         </Link>
 
         <Link
           href={`/platform/${next.slug}`}
-          className="group flex items-center justify-end gap-3 rounded-2xl border border-[var(--line)] bg-[var(--surface)] px-5 py-4 w-full sm:w-auto hover:-translate-y-0.5 hover:border-brand/40 transition-all text-right"
+          className="group obsidian-panel flex items-center justify-end gap-3 rounded-2xl px-5 py-4 w-full sm:w-auto hover:-translate-y-0.5 hover:border-[var(--accent-neon)]/40 transition-all text-right"
         >
           <div>
             <span className="block text-[11px] font-mono uppercase tracking-wider text-[var(--text-dim)]">Next Product</span>
-            <span className="font-semibold text-sm text-[var(--foreground)] group-hover:text-brand transition-colors">{next.name}</span>
+            <span className="font-semibold text-sm text-[var(--foreground)] group-hover:text-[var(--accent-text-safe)] transition-colors">{next.name}</span>
           </div>
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/[0.05] text-[var(--text-dim)] group-hover:text-brand transition-colors">
-            <ChevronRight className="h-5 w-5" />
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/[0.05] text-[var(--text-dim)] group-hover:text-[var(--accent-text-safe)] transition-colors">
+            <ChevronRight className="h-5 w-5 transition-transform duration-200 group-hover:translate-x-0.5" />
           </div>
         </Link>
       </div>

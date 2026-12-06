@@ -27,7 +27,7 @@ export default function AboutPage() {
       </Section>
       <Section className="pt-0 -mt-24 z-20 relative bg-transparent">
         <Reveal>
-          <MagicCard className="mx-auto max-w-3xl flex flex-col h-full bg-[var(--surface)] text-lg leading-relaxed text-[var(--text-muted)] shadow-[0_0_50px_rgba(79,184,196,0.3)] mb-16">
+          <MagicCard className="mx-auto max-w-3xl flex flex-col h-full text-lg leading-relaxed text-[var(--text-muted)] shadow-[0_0_50px_rgba(79,184,196,0.24)] mb-16">
             <h3 className="text-2xl font-bold text-[var(--foreground)] mb-4">The Trust Gap</h3>
             <p>
               Status meetings ask engineers to reconstruct, from memory, what they did — and ask managers to take that

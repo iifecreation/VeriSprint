@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { PageHeader, Section, FAQSection } from "@/components/ui";
+import { PageHeader, Section, FAQSection, KineticArrow } from "@/components/ui";
+import { PipelineTimeline } from "@/components/PipelineTimeline";
 import { INSTALL_URL, LOGIN_URL } from "@/lib/config";
 import { DotPattern } from "@/components/magicui/dot-pattern";
 import { HeroBackground } from "@/components/HeroBackground";
@@ -114,27 +115,25 @@ export default function DocsPage() {
           <p className="text-sm font-semibold uppercase tracking-wider font-mono text-brand mb-3">Start here</p>
           <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">From nothing to your first Evidence Ledger</h2>
         </Reveal>
-        <div className="mx-auto max-w-3xl relative">
-          <div className="absolute left-6 top-6 bottom-6 w-0.5 bg-[var(--accent-neon)]/20 hidden md:block" />
-          <div className="space-y-6 relative">
-            {GETTING_STARTED.map((step) => (
-              <Reveal key={step.title}>
-                <div className="flex gap-6 md:gap-8">
-                  <div className="hidden md:flex flex-shrink-0 w-12 h-12 rounded-full bg-[var(--surface)] border border-brand/20 items-center justify-center shadow-sm relative z-10 text-brand">
-                    <step.icon className="h-5 w-5" strokeWidth={2} />
-                  </div>
-                  <div className="flex-1 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-6 shadow-sm">
-                    <h3 className="text-lg font-bold text-[var(--foreground)] mb-2">{step.title}</h3>
-                    <p className="text-sm text-[var(--text-muted)] leading-relaxed">{step.body}</p>
-                  </div>
-                </div>
-              </Reveal>
-            ))}
-          </div>
+        <div className="mx-auto max-w-3xl">
+          <PipelineTimeline
+            steps={GETTING_STARTED.map((step) => ({
+              title: (
+                <span className="inline-flex items-center gap-2.5">
+                  <step.icon className="h-4 w-4 text-[var(--accent-text-safe)]" strokeWidth={2.2} />
+                  <span>{step.title}</span>
+                </span>
+              ),
+              body: step.body,
+            }))}
+          />
         </div>
         <Reveal className="mx-auto mt-10 max-w-3xl text-center">
-          <Link href={INSTALL_URL} className="inline-block">
-            <ShimmerButton background="#4fb8c4" className="text-base px-8 py-2">Connect a GitHub repo</ShimmerButton>
+          <Link href={INSTALL_URL} className="group inline-block">
+            <ShimmerButton className="text-base px-8 py-2.5">
+              <span>Connect a GitHub repo</span>
+              <KineticArrow />
+            </ShimmerButton>
           </Link>
           <p className="mt-3 text-sm text-[var(--text-dim)]">
             Already have a workspace? <a href={LOGIN_URL} className="text-brand underline">Sign in</a> instead.

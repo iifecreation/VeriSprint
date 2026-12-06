@@ -94,7 +94,7 @@ export default function TeamIntelligencePage() {
             subtitle="The engineering metrics Jellyfish, LinearB, and Allstacks sell — DORA, git efficiency, investment allocation, and delivery forecasting — computed from your real Evidence Ledger instead of a secondary data pipeline."
           />
 
-          <div className="mx-auto mt-8 max-w-md rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 shadow-sm text-center">
+          <div className="mx-auto mt-8 max-w-md obsidian-panel rounded-2xl p-6 shadow-sm text-center">
             <span className="text-xs font-mono uppercase tracking-wider text-[var(--text-dim)]">DORA & Efficiency Grounding</span>
             <p className="text-5xl font-bold font-mono text-[var(--foreground)] mt-2">4 DORA</p>
             <p className="mt-2 text-sm text-[var(--text-dim)] leading-snug">
@@ -104,7 +104,7 @@ export default function TeamIntelligencePage() {
 
           <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
             <Link href={INSTALL_URL}>
-              <ShimmerButton background="#4fb8c4" className="text-base px-8 py-3">
+              <ShimmerButton className="text-base px-8 py-3">
                 Unlock Team Intelligence
               </ShimmerButton>
             </Link>
@@ -130,7 +130,7 @@ export default function TeamIntelligencePage() {
             {DORA_METRICS.map((metric) => (
               <div
                 key={metric.name}
-                className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 shadow-sm hover:border-brand/40 transition-all flex flex-col justify-between"
+                className="obsidian-panel rounded-2xl p-6 shadow-sm hover:border-brand/40 transition-all flex flex-col justify-between"
               >
                 <div>
                   <div className="flex items-center justify-between mb-3">
@@ -163,7 +163,7 @@ export default function TeamIntelligencePage() {
           </p>
         </Reveal>
 
-        <div className="mx-auto max-w-5xl rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-8">
+        <div className="mx-auto max-w-5xl obsidian-panel rounded-2xl p-8">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-6 border-b border-[var(--line)] gap-4">
             <div>
               <span className="text-xs font-mono text-[var(--text-dim)] uppercase">Rolling 30-Day Average</span>
@@ -218,7 +218,7 @@ export default function TeamIntelligencePage() {
 
         <div className="mx-auto max-w-5xl grid gap-8 md:grid-cols-2">
           {/* Investment Profile */}
-          <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-7">
+          <div className="obsidian-panel rounded-2xl p-7">
             <div className="flex items-center justify-between mb-4">
               <span className="text-xs font-mono uppercase tracking-wider text-brand font-bold">Quarterly Breakdown</span>
               <span className="text-xs font-mono text-[var(--text-dim)]">Q3 Active Sprint Cohort</span>
@@ -245,7 +245,7 @@ export default function TeamIntelligencePage() {
           </div>
 
           {/* R&D Cost Capitalization */}
-          <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-7 flex flex-col justify-between">
+          <div className="obsidian-panel rounded-2xl p-7 flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between mb-4">
                 <span className="text-xs font-mono uppercase tracking-wider text-brand font-bold">Finance & Tax Audit</span>
@@ -297,7 +297,7 @@ export default function TeamIntelligencePage() {
 
         <div className="mx-auto max-w-5xl grid gap-8 md:grid-cols-2">
           {/* AI Contribution */}
-          <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-7">
+          <div className="obsidian-panel rounded-2xl p-7">
             <div className="flex items-center gap-2 text-purple-400 mb-3">
               <Sparkles className="h-5 w-5" />
               <span className="text-xs font-mono font-bold uppercase tracking-wider">AI Contribution Tracker</span>
@@ -324,7 +324,7 @@ export default function TeamIntelligencePage() {
           </div>
 
           {/* Delivery Forecast */}
-          <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-7">
+          <div className="obsidian-panel rounded-2xl p-7">
             <div className="flex items-center gap-2 text-brand mb-3">
               <TrendingUp className="h-5 w-5" />
               <span className="text-xs font-mono font-bold uppercase tracking-wider">Statistical Projection</span>
@@ -362,7 +362,7 @@ export default function TeamIntelligencePage() {
         </Reveal>
 
         <div className="mx-auto max-w-6xl grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6">
+          <div className="obsidian-panel rounded-2xl p-6">
             <div className="h-9 w-9 rounded-lg bg-brand/10 text-brand flex items-center justify-center mb-3">
               <BarChart3 className="h-5 w-5" />
             </div>
@@ -372,7 +372,7 @@ export default function TeamIntelligencePage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6">
+          <div className="obsidian-panel rounded-2xl p-6">
             <div className="h-9 w-9 rounded-lg bg-blue-500/10 text-blue-400 flex items-center justify-center mb-3">
               <Gauge className="h-5 w-5" />
             </div>
@@ -382,7 +382,7 @@ export default function TeamIntelligencePage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6">
+          <div className="obsidian-panel rounded-2xl p-6">
             <div className="h-9 w-9 rounded-lg bg-purple-500/10 text-purple-400 flex items-center justify-center mb-3">
               <Coins className="h-5 w-5" />
             </div>
@@ -392,7 +392,7 @@ export default function TeamIntelligencePage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6">
+          <div className="obsidian-panel rounded-2xl p-6">
             <div className="h-9 w-9 rounded-lg bg-amber-500/10 text-amber-400 flex items-center justify-center mb-3">
               <Compass className="h-5 w-5" />
             </div>
@@ -402,7 +402,7 @@ export default function TeamIntelligencePage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6">
+          <div className="obsidian-panel rounded-2xl p-6">
             <div className="h-9 w-9 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center mb-3">
               <Layers className="h-5 w-5" />
             </div>
@@ -412,7 +412,7 @@ export default function TeamIntelligencePage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6">
+          <div className="obsidian-panel rounded-2xl p-6">
             <div className="h-9 w-9 rounded-lg bg-teal-500/10 text-teal-400 flex items-center justify-center mb-3">
               <Milestone className="h-5 w-5" />
             </div>
@@ -473,7 +473,7 @@ export default function TeamIntelligencePage() {
           </p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
             <Link href={INSTALL_URL}>
-              <ShimmerButton background="#4fb8c4" className="text-lg px-8 py-2">
+              <ShimmerButton className="text-lg px-8 py-2">
                 Start Free with GitHub
               </ShimmerButton>
             </Link>

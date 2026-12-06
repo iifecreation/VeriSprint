@@ -56,9 +56,12 @@ export function Footer() {
             </p>
             <Link
               href="/status"
-              className="mt-5 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3 py-1 font-mono text-[11px] text-[var(--text-muted)] transition-colors hover:border-[var(--accent-neon)]/35 hover:text-[var(--foreground)]"
+              className="mt-5 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3.5 py-1.5 font-mono text-[11px] text-[var(--text-muted)] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-all hover:border-[var(--accent-neon)]/40 hover:bg-white/[0.06] hover:text-[var(--foreground)]"
             >
-              <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
+              <span className="relative flex h-2 w-2">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
+              </span>
               <span>System Status &amp; Health</span>
             </Link>
           </div>

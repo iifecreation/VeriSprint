@@ -43,7 +43,7 @@ export default function ContactPage() {
               const accent = cardAccent(i);
               return (
                 <RevealItem key={r.title}>
-                  <MagicCard className="flex h-full flex-col bg-[var(--surface)] shadow-sm border-[var(--line)]">
+                  <MagicCard className="flex h-full flex-col">
                     <div className={`mb-4 flex h-10 w-10 items-center justify-center rounded-lg ${accent.bg} ${accent.text}`}>
                       <r.icon className="h-5 w-5" strokeWidth={2} />
                     </div>
@@ -56,7 +56,7 @@ export default function ContactPage() {
           </RevealGroup>
 
           <Reveal delay={0.15}>
-            <MagicCard className="mt-12 bg-[var(--surface)] text-[var(--foreground)] border-[var(--line)] shadow-[0_0_50px_rgba(79,184,196,0.3)] relative overflow-hidden">
+            <MagicCard className="mt-12 text-[var(--foreground)] shadow-[0_0_50px_rgba(79,184,196,0.24)] relative overflow-hidden">
               <p className="text-center text-sm font-semibold text-[var(--text-dim)] uppercase tracking-wider font-mono">Send us a message</p>
               <div className="mx-auto mt-6 max-w-lg">
                 <ContactForm />

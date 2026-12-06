@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Section, PageHeader, FAQSection, SecondaryButton } from "@/components/ui";
+import { Section, PageHeader, FAQSection, SecondaryButton, KineticArrow } from "@/components/ui";
 import { DotPattern } from "@/components/magicui/dot-pattern";
 import { HeroBackground } from "@/components/HeroBackground";
 import { ShimmerButton } from "@/components/magicui/shimmer-button";
@@ -107,9 +107,10 @@ export default function DemoPage() {
           subtitle="A step-by-step walkthrough of exactly what VeriSprint shows you after a commit lands — plus a real way to book 20 minutes and run it against your own code."
         />
         <Reveal className="mt-10 flex flex-wrap items-center justify-center gap-4">
-          <Link href={INSTALL_URL}>
-            <ShimmerButton background="linear-gradient(135deg, #6ad0db, #2f8b95)" className="text-base px-8 py-3 text-[#04201f] font-bold">
-              Skip the demo, connect a repo
+          <Link href={INSTALL_URL} className="group">
+            <ShimmerButton className="text-base px-8 py-3">
+              <span>Skip the demo, connect a repo</span>
+              <KineticArrow />
             </ShimmerButton>
           </Link>
           <SecondaryButton href="#book-a-walkthrough">Book a live walkthrough</SecondaryButton>
@@ -123,7 +124,7 @@ export default function DemoPage() {
           <p className="text-sm font-semibold uppercase tracking-wider font-mono text-brand mb-3">What actually happens after a push</p>
           <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">From commit to a number you can check</h2>
         </Reveal>
-        <Reveal className="mx-auto mb-14 flex max-w-xl items-start gap-2.5 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-4 py-3 text-left">
+        <Reveal className="mx-auto mb-14 flex max-w-xl items-start gap-2.5 rounded-lg obsidian-panel px-4 py-3 text-left">
           <Info className="mt-0.5 h-4 w-4 shrink-0 text-[var(--text-dim)]" />
           <p className="text-xs text-[var(--text-dim)] leading-relaxed">
             Illustrative example, not a live connected repo — file names, scores, and tickets below are stand-ins for the real
@@ -211,7 +212,7 @@ export default function DemoPage() {
               Tell us a bit about what you&apos;d want to see and we&apos;ll reply to set up 20 minutes — usually within a day.
             </p>
           </div>
-          <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 shadow-sm md:p-8">
+          <div className="obsidian-panel rounded-2xl p-6 md:p-8">
             <ContactForm defaultReason="demo_request" />
           </div>
         </Reveal>

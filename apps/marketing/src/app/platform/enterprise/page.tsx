@@ -98,7 +98,7 @@ export default function EnterpriseCompliancePage() {
             subtitle="What security reviews and regulated enterprise customers demand — SSO, SCIM 2.0 provisioning, exportable audit trails, and private on-premise LLMs on infrastructure you control."
           />
 
-          <div className="mx-auto mt-8 max-w-md rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 shadow-sm text-center">
+          <div className="mx-auto mt-8 max-w-md obsidian-panel rounded-2xl p-6 shadow-sm text-center">
             <span className="text-xs font-mono uppercase tracking-wider text-[var(--text-dim)]">Code Privacy Commitment</span>
             <p className="text-5xl font-bold font-mono text-[var(--foreground)] mt-2">0 Bytes</p>
             <p className="mt-2 text-sm text-[var(--text-dim)] leading-snug">
@@ -108,7 +108,7 @@ export default function EnterpriseCompliancePage() {
 
           <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
             <Link href="/contact">
-              <ShimmerButton background="#4fb8c4" className="text-base px-8 py-3">
+              <ShimmerButton className="text-base px-8 py-3">
                 Talk to Enterprise Security
               </ShimmerButton>
             </Link>
@@ -129,7 +129,7 @@ export default function EnterpriseCompliancePage() {
           </p>
         </Reveal>
 
-        <div className="mx-auto max-w-5xl rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-8">
+        <div className="mx-auto max-w-5xl obsidian-panel rounded-2xl p-8">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-6 border-b border-[var(--line)] gap-4">
             <div>
               <span className="text-xs font-mono text-[var(--text-dim)] uppercase">Private Gateway Integration</span>
@@ -188,7 +188,7 @@ export default function EnterpriseCompliancePage() {
           </p>
         </Reveal>
 
-        <div className="mx-auto max-w-5xl rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 md:p-8">
+        <div className="mx-auto max-w-5xl obsidian-panel rounded-2xl p-6 md:p-8">
           <div className="flex items-center justify-between pb-4 border-b border-[var(--line)] text-xs font-mono text-[var(--text-dim)]">
             <span>Live Security Audit Feed</span>
             <span className="text-brand">SOC 2: roadmap item — not yet certified</span>
@@ -242,7 +242,7 @@ export default function EnterpriseCompliancePage() {
           {RBAC_ROLES.map((r) => (
             <div
               key={r.role}
-              className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+              className="obsidian-panel rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
             >
               <div className="sm:w-1/3">
                 <h4 className="text-base font-bold text-[var(--foreground)]">{r.role}</h4>
@@ -266,7 +266,7 @@ export default function EnterpriseCompliancePage() {
         </Reveal>
 
         <div className="mx-auto max-w-6xl grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6">
+          <div className="obsidian-panel rounded-2xl p-6">
             <div className="h-9 w-9 rounded-lg bg-brand/10 text-brand flex items-center justify-center mb-3">
               <KeyRound className="h-5 w-5" />
             </div>
@@ -276,7 +276,7 @@ export default function EnterpriseCompliancePage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6">
+          <div className="obsidian-panel rounded-2xl p-6">
             <div className="h-9 w-9 rounded-lg bg-blue-500/10 text-blue-400 flex items-center justify-center mb-3">
               <FileCheck2 className="h-5 w-5" />
             </div>
@@ -286,7 +286,7 @@ export default function EnterpriseCompliancePage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6">
+          <div className="obsidian-panel rounded-2xl p-6">
             <div className="h-9 w-9 rounded-lg bg-purple-500/10 text-purple-400 flex items-center justify-center mb-3">
               <Cable className="h-5 w-5" />
             </div>
@@ -296,7 +296,7 @@ export default function EnterpriseCompliancePage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6">
+          <div className="obsidian-panel rounded-2xl p-6">
             <div className="h-9 w-9 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center mb-3">
               <ServerCog className="h-5 w-5" />
             </div>
@@ -352,7 +352,7 @@ export default function EnterpriseCompliancePage() {
           </p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
             <Link href="/contact">
-              <ShimmerButton background="#4fb8c4" className="text-lg px-8 py-2">
+              <ShimmerButton className="text-lg px-8 py-2">
                 Contact Enterprise Sales
               </ShimmerButton>
             </Link>
