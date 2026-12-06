@@ -14,17 +14,20 @@ class RepoOut(BaseModel):
     default_branch: str
     is_active: bool
     slack_channel_id: str | None = None
+    service_id: uuid.UUID | None = None
 
 
 class RepoUpdate(BaseModel):
     slack_channel_id: str | None = None
+    service_id: uuid.UUID | None = None
 
 
 class EvidenceItemOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
-    commit_id: uuid.UUID
+    commit_id: uuid.UUID | None = None
+    pull_request_snapshot_id: uuid.UUID | None = None
     ticket_key: str | None
     kind: str
     description: str
@@ -91,6 +94,13 @@ class StandupUpdateOut(BaseModel):
     date: datetime
     draft_text: str
     posted_to_slack: bool
+
+
+class StandupDraftUpdate(BaseModel):
+    """Editable fields of an auto-drafted standup — just the text. The
+    author polishes the auto-draft into what they actually post; commit
+    provenance and date are facts, not edits."""
+    draft_text: str
 
 
 class RepoChatQuery(BaseModel):
@@ -192,6 +202,13 @@ class ReportSectionOption(BaseModel):
     key: str
     label: str
     description: str
+
+
+class ReportTemplateOption(BaseModel):
+    key: str
+    label: str
+    description: str
+    sections: list[str]
 
 
 class AccuracyPoint(BaseModel):
@@ -360,6 +377,42 @@ class AdminWorkspaceUpdate(BaseModel):
     plan_tier: str | None = None
 
 
+class AdminAccountOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    email: str
+    name: str | None
+    last_login_at: datetime | None
+    created_at: datetime
+
+
+class AdminTokenPair(BaseModel):
+    access_token: str
+    refresh_token: str
+    token_type: str = "bearer"
+    expires_in: int
+    admin: AdminAccountOut
+
+
+class AdminSubscriptionOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    plan_tier: str
+    status: str
+    mrr: float
+    renewed_at: datetime | None
+    payment_provider: str | None
+
+
+class ImpersonationTokenOut(BaseModel):
+    access_token: str
+    expires_in: int
+    target_user_id: uuid.UUID
+    target_user_email: str | None
+    target_user_role: str
+
+
 class AdminUserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -400,7 +453,7 @@ class SystemMetricOut(BaseModel):
 class RevenueSummary(BaseModel):
     total_mrr: float
     workspace_count: int
-    by_plan_tier: dict[str, float]
+    by_plan_tier: dict[str, int]
     by_status: dict[str, int]
 
 
@@ -511,13 +564,15 @@ class DORAMetrics(BaseModel):
     deployed_pr_count: int
     deployment_frequency_per_day: float
     lead_time_for_changes_hours: float | None
-    # Both null on purpose — VeriSprint has no deployment/incident tracking to
-    # compute these honestly from. Never a guessed number.
-    change_failure_rate: None = None
-    mean_time_to_restore_hours: None = None
-    unavailable_metrics_note: str = (
-        "Change Failure Rate and Mean Time to Restore require deployment/incident "
-        "tracking, which isn't connected — shown as unavailable rather than guessed."
+    # Real once this workspace's repos send GitHub `deployment_status` events
+    # (see app/routers/github_app.py, app/metrics.py) — null until then,
+    # never a guessed number derived from PR/commit activity alone.
+    change_failure_rate: float | None = None
+    mean_time_to_restore_hours: float | None = None
+    unavailable_metrics_note: str | None = (
+        "Change Failure Rate and Mean Time to Restore require this workspace's repos to use the "
+        "GitHub Deployments API — no deployment_status events received yet, so these are null "
+        "rather than guessed."
     )
 
 
@@ -554,6 +609,43 @@ class ContributionReport(BaseModel):
     method_note: str = "Detected via self-disclosed AI attribution in commit messages (e.g. Co-Authored-By trailers) — not a behavioral guess."
 
 
+class CommitProvenanceOut(BaseModel):
+    commit_id: uuid.UUID
+    sha: str
+    author_github_login: str
+    message_summary: str
+    committed_at: datetime
+    # Null means "not yet analyzed" (worker hasn't run for this commit yet) —
+    # never conflated with a real 0.
+    original_engineering_lines: int | None
+    ai_disclosed_lines: int | None
+    duplicate_or_boilerplate_lines: int | None
+    total_lines: int | None
+
+
+class CodeProvenanceReport(BaseModel):
+    period_start: datetime
+    period_end: datetime
+    total_original_engineering_lines: int
+    total_ai_disclosed_lines: int
+    total_duplicate_or_boilerplate_lines: int
+    original_engineering_pct: float | None
+    ai_disclosed_pct: float | None
+    duplicate_or_boilerplate_pct: float | None
+    analyzed_commit_count: int
+    pending_commit_count: int
+    commits: list[CommitProvenanceOut]
+    method_note: str = (
+        "AI-disclosed = commit message explicitly names an AI tool (Co-Authored-By trailer or "
+        "'Generated with' line) — real disclosure, not a content-based guess. Duplicate/boilerplate = "
+        "a line byte-identical to one already added earlier in this same repo's tracked history, or a "
+        "near-zero-signal line (blank, punctuation-only, or a lockfile/vendored/generated file). "
+        "Original engineering = everything else — new to this repo's history and not AI-disclosed. "
+        "That label means exactly that, not 'verified human-written': undisclosed AI use is invisible "
+        "to this signal, and a repo's first-ever ingested commit has nothing yet to compare against."
+    )
+
+
 class AllocationEntry(BaseModel):
     label: str
     commit_count: int
@@ -583,19 +675,24 @@ class TeamGoalOut(BaseModel):
     id: uuid.UUID
     workspace_id: uuid.UUID
     repo_id: uuid.UUID | None
+    parent_goal_id: uuid.UUID | None
     name: str
     metric_key: str
+    direction: Literal["higher_is_better", "lower_is_better", "target_seeking"]
     target_value: float
     period_start: datetime
     period_end: datetime
     current_value: float | None = None
     progress_pct: float | None = None
+    is_breaching: bool = False
+    last_alert_sent_at: datetime | None = None
     created_at: datetime
 
 
 class TeamGoalCreate(BaseModel):
     name: str
     repo_id: uuid.UUID | None = None
+    parent_goal_id: uuid.UUID | None = None
     metric_key: str
     target_value: float
     period_start: datetime
@@ -645,6 +742,11 @@ class PullRequestOut(BaseModel):
     opened_at: datetime
     merged_at: datetime | None
     linked_ticket_key: str | None
+    # PR Workflow Automation bookkeeping (Phase 4) — what VeriSprint has
+    # actually done to this PR on GitHub, not a prediction of what it will do.
+    policy_labels_applied: list[str] = []
+    policy_reviewers_requested: list[str] = []
+    policy_auto_approved_sha: str | None = None
 
 
 class ReviewerSuggestion(BaseModel):
@@ -755,7 +857,7 @@ class WorkspaceSSOConfigUpsert(BaseModel):
     enabled: bool = True
 
 
-CONTACT_REASONS = {"enterprise", "security", "bug_report", "other"}
+CONTACT_REASONS = {"demo_request", "enterprise", "security", "bug_report", "other"}
 
 
 class ContactMessageCreate(BaseModel):
@@ -842,3 +944,158 @@ class AIToolCostReport(BaseModel):
         "Adoption is the AI Contribution Tracker's self-disclosed percentage for the selected repo — "
         "not a productivity or quality claim, and not a comparison between tools."
     )
+
+
+# --- Git Efficiency & Quality Metrics (Phase 3 competitor-parity) -------------
+
+class BenchmarkedValue(BaseModel):
+    value: float | None
+    band: Literal["elite", "good", "fair", "needs_focus"] | None = None
+    unit: str = ""
+
+
+class EfficiencyReport(BaseModel):
+    period_start: datetime
+    period_end: datetime
+    merged_pr_count: int
+    coding_time_hours: BenchmarkedValue
+    pr_pickup_time_hours: BenchmarkedValue
+    pr_review_time_hours: BenchmarkedValue
+    deploy_time_hours: BenchmarkedValue
+    cycle_time_hours: BenchmarkedValue
+    merge_frequency_per_dev_per_week: BenchmarkedValue
+    pr_size_lines: BenchmarkedValue
+    review_depth_per_pr: float | None
+    prs_merged_without_review_pct: float | None
+    rework_rate_pct: BenchmarkedValue
+    refactor_rate_pct: BenchmarkedValue
+    change_failure_rate_pct: BenchmarkedValue
+    mttr_hours: BenchmarkedValue
+    method_note: str = (
+        "Rework Rate and Refactor Rate are file-level/shape-based heuristics, not true git-blame "
+        "analysis — see app/metrics.py. Deploy Time, Change Failure Rate, and MTTR are null until "
+        "this workspace's repos send GitHub deployment_status events. Benchmark bands (Elite/Good/"
+        "Fair/Needs Focus) are a reasonable midpoint of publicly-published industry convention, not "
+        "a claim about where your org actually ranks — see app/benchmarks.py."
+    )
+
+
+# --- Investment Profile (Phase 3 competitor-parity) ---------------------------
+
+class InvestmentCategoryEntry(BaseModel):
+    category: Literal["new_value", "feature_enhancements", "developer_experience", "keeping_the_lights_on"]
+    ticket_count: int
+    code_change_lines: int
+    pct_of_categorized_lines: float
+    target_pct: float
+
+
+class InvestmentProfileReport(BaseModel):
+    period_start: datetime
+    period_end: datetime
+    categories: list[InvestmentCategoryEntry]
+    uncategorized_code_change_lines: int
+    uncategorized_pct_of_total: float
+    # Reuses the Git Efficiency Metrics panel's Rework Rate (app/metrics.py) as
+    # a cross-cutting "wasted effort" lens — null for the same reasons that
+    # metric can be null (no push-ingested commits with touched_file_paths in
+    # this period), not a separate 5th slice of the categories pie.
+    inefficiency_pool_pct: float | None
+    method_note: str = (
+        "Categories are classified from each linked ticket's title/description against a fixed, "
+        "ordered keyword list (first match wins, not configurable yet, not an LLM guess) — see "
+        "app/routers/allocation.py. Work with no linked ticket, or whose ticket matches no keyword, "
+        "is reported separately as 'uncategorized' rather than guessed into a bucket. Percentages "
+        "are of *categorized* code-change volume (additions+deletions) and sum to 100% across the "
+        "4 categories; uncategorized volume is reported alongside, not folded in. Inefficiency Pool "
+        "reuses the Git Efficiency Metrics panel's Rework Rate heuristic as a cross-cutting measure "
+        "— it already lives inside one of the 4 categories above, not a separate slice. Target "
+        "percentages are a reasonable midpoint of publicly-published industry convention, not a "
+        "claim about where your org should be — see app/benchmarks.py."
+    )
+
+
+# --- Planning & Capacity Accuracy (Phase 5 competitor-parity) -----------------
+
+class DeliveryAccuracyReport(BaseModel):
+    sprint_id: uuid.UUID
+    planned_ticket_count: int
+    planned_completed_count: int
+    added_completed_count: int
+    total_completed_count: int
+    planning_accuracy: BenchmarkedValue
+    capacity_accuracy: BenchmarkedValue
+    risk_quadrant: Literal["on_track", "capacity_mismatch", "scope_creep", "overcommitted"] | None
+    method_note: str = (
+        "Planning Accuracy = planned tickets that reached done, within this sprint's window, over all "
+        "planned tickets. Capacity Accuracy = ALL tickets (planned + added mid-sprint) that reached done "
+        "in-window, over planned tickets — it can be high even when Planning Accuracy is low if unplanned "
+        "work displaced planned work (LinearB's 'scope creep' quadrant). Both are null when the sprint had "
+        "no planned tickets. A ticket with no TicketStatusChange history (predates that table) still counts "
+        "toward Planning Accuracy if it's currently done, but never toward Capacity Accuracy — there's no "
+        "timestamp confirming it finished specifically within this window. See app/delivery_risk.py and "
+        "app/benchmarks.py's classify_delivery_risk_quadrant."
+    )
+
+
+# --- Team & Service segmentation (Phase 7 competitor-parity) ------------------
+
+class ServiceOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    workspace_id: uuid.UUID
+    name: str
+    created_at: datetime
+    repo_ids: list[uuid.UUID] = []
+
+
+class ServiceCreate(BaseModel):
+    name: str
+
+
+class TeamOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    workspace_id: uuid.UUID
+    name: str
+    member_github_logins: list[str]
+    created_at: datetime
+
+
+class TeamCreate(BaseModel):
+    name: str
+    member_github_logins: list[str] = []
+
+
+class TeamUpdate(BaseModel):
+    name: str | None = None
+    member_github_logins: list[str] | None = None
+
+
+class WebhookEventOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    provider: str
+    event_id: str
+    event_type: str
+    status: str
+    attempts: int
+    last_error: str | None
+    received_at: datetime
+    processed_at: datetime | None
+
+
+class TicketSyncRequest(BaseModel):
+    repo_id: uuid.UUID
+    provider: Literal["jira", "linear"]
+    project_key: str | None = None
+
+
+class TicketSyncResult(BaseModel):
+    provider: Literal["jira", "linear"]
+    created: int
+    updated: int
+    total: int

@@ -12,6 +12,7 @@ apps/marketing/out/
 apps/admin/.next/
 apps/admin/out/
 npm-debug.log*
+*.tsbuildinfo
 
 # Python
 __pycache__/

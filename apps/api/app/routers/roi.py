@@ -8,7 +8,7 @@ a guessed number.
 from collections import defaultdict
 from datetime import datetime
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -40,6 +40,8 @@ async def get_roi_summary(
         by_day[day].add(author)
 
     workspace = await db.get(Workspace, repo.workspace_id)
+    if workspace is None:
+        raise HTTPException(status_code=404, detail="Workspace not found")
 
     total_person_standups = sum(len(authors) for authors in by_day.values())
     people_covered = len({a for authors in by_day.values() for a in authors})

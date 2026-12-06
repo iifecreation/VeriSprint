@@ -29,6 +29,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    event,
 )
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -42,9 +43,16 @@ def _uuid_pk() -> Mapped[uuid.UUID]:
 
 
 class UserRole(str, enum.Enum):
-    """Spec Section 6 — five roles, least-privilege by default."""
+    """Spec Section 6 — customer-facing roles, least-privilege by default.
 
-    SUPER_ADMIN = "super_admin"  # internal only, never assigned to a customer — powers the Super-Admin Dashboard
+    SUPER_ADMIN is kept defined (never assignable, never checked by any
+    authorization path) purely so pre-migration `users` rows that still carry
+    it deserialize without error — operator/platform-admin access moved
+    entirely to the separate `AdminAccount` table + `/admin/auth/*` login,
+    decoupled from the customer `users` table on purpose (a breach of one
+    can't reach the other). See AdminAccount's docstring."""
+
+    SUPER_ADMIN = "super_admin"  # deprecated/historical only — see docstring above
     WORKSPACE_ADMIN = "workspace_admin"  # full control within their own workspace: billing, integrations, users
     MANAGER = "manager"  # full read access to dashboards/alerts/reports; cannot manage billing
     DEVELOPER = "developer"  # own Evidence Ledger + standup drafts; read-only team dashboard
@@ -55,6 +63,9 @@ class User(Base):
     """A person with real login access — auth fields live here (see app/auth/)."""
 
     __tablename__ = "users"
+    __table_args__ = (
+        UniqueConstraint("sso_provider", "sso_subject", name="uq_users_sso_provider_subject"),
+    )
 
     id: Mapped[uuid.UUID] = _uuid_pk()
     email: Mapped[str | None] = mapped_column(String(255), unique=True, index=True)
@@ -77,12 +88,45 @@ class User(Base):
     token_version: Mapped[int] = mapped_column(default=0)
     last_login_at: Mapped[datetime | None]
     # SSO (Enterprise tier): populated on first login via an OIDC identity
-    # provider instead of (or alongside) GitHub OAuth / password.
-    sso_subject: Mapped[str | None] = mapped_column(String(255), unique=True, index=True)
-    sso_provider: Mapped[str | None] = mapped_column(String(64))
+    # provider instead of (or alongside) GitHub OAuth / password. Identity is
+    # composite (sso_provider, sso_subject) because OIDC `sub` is only unique
+    # within a given issuer.
+    sso_subject: Mapped[str | None] = mapped_column(String(255), index=True)
+    sso_provider: Mapped[str | None] = mapped_column(String(512))
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
     workspace: Mapped["Workspace | None"] = relationship(back_populates="users", foreign_keys=[workspace_id])
+
+
+class AdminAccount(Base):
+    """
+    Platform operator identity — the Operator Console's (`apps/admin`) own
+    login, deliberately a separate table and separate token type
+    (`app/auth/security.py`'s create_admin_access_token, `"admin_access"` /
+    `"admin_refresh"`) from the customer-facing `User`/`users` table. Nothing
+    cross-tenant (workspace status, billing, feature flags, impersonating a
+    workspace) is reachable with a regular user's token, and a regular
+    customer login is never reachable with an admin token, even though both
+    happen to be signed with the same JWT secret — the `type` claim alone
+    makes them mutually unusable against each other's endpoints.
+
+    Deliberately minimal: one flat permission level (every row here is a full
+    operator) rather than a role column — add one if/when a narrower
+    "support-only" tier is actually needed.
+    """
+
+    __tablename__ = "admin_accounts"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
+    name: Mapped[str | None] = mapped_column(String(255))
+    # Never null, unlike User.password_hash — admin accounts have no OAuth
+    # path, email/password is the only way in.
+    password_hash: Mapped[str] = mapped_column(String(255))
+    token_version: Mapped[int] = mapped_column(default=0)
+    is_active: Mapped[bool] = mapped_column(default=True)
+    last_login_at: Mapped[datetime | None]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
 class WorkspacePlanTier(str, enum.Enum):
@@ -162,6 +206,10 @@ class Repo(Base):
     # posts here. Left unset, no Slack digest is sent for this repo (we never
     # guess a channel).
     slack_channel_id: Mapped[str | None] = mapped_column(String(64))
+    # Set via PATCH /repos/{id} (Phase 7 Service segmentation) — which named
+    # Service this repo's code belongs to, if any. Null means "ungrouped,"
+    # not an error; most workspaces won't bother grouping a single repo.
+    service_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("services.id"), nullable=True, index=True)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
     workspace: Mapped[Workspace] = relationship(back_populates="repos")
@@ -183,12 +231,45 @@ class PullRequest(Base):
     state: Mapped[str] = mapped_column(String(32))  # open | closed | merged
     merged_at: Mapped[datetime | None]
     opened_at: Mapped[datetime]
+    # Set on the `closed` webhook action regardless of merge outcome — lets a
+    # closed-without-merge PR be told apart from one that's still open,
+    # without overloading `merged_at`.
+    closed_at: Mapped[datetime | None]
     body: Mapped[str | None] = mapped_column(Text)
     linked_ticket_key: Mapped[str | None] = mapped_column(String(64), index=True)
+    # PR-size fields (Phase 3 Git Efficiency Metrics): read directly off
+    # GitHub's own `pull_request` webhook payload — not derived by summing
+    # synthetic Commit rows, which only exist for the pipeline's own
+    # evidence-analysis purposes and don't carry a complete diff stat.
+    additions: Mapped[int] = mapped_column(default=0)
+    deletions: Mapped[int] = mapped_column(default=0)
+    changed_files: Mapped[int] = mapped_column(default=0)
+    # First time GitHub told us a reviewer was requested on this PR (the
+    # `pull_request` webhook's `review_requested` action carries no event
+    # timestamp of its own, so this is "when our webhook received it" —
+    # close enough for a Pickup Time metric, not claimed to be exact to the
+    # second). Null until a reviewer has ever been requested.
+    first_review_requested_at: Mapped[datetime | None]
+    # The commit GitHub actually merged into the base branch — the join key
+    # for matching this PR to the Deployment that shipped it (Deploy Time).
+    # Null for PRs closed without merging, and for PRs ingested before this
+    # field existed (merge_commit_sha isn't backfilled).
+    merge_commit_sha: Mapped[str | None] = mapped_column(String(40))
+    # PR Workflow Automation bookkeeping (Phase 4 competitor-parity — see
+    # app/pr_policy.py, app/workers/pr_policy.py). Idempotency, not a cache:
+    # labels/reviewers already recorded here are never re-sent to GitHub, and
+    # `policy_auto_approved_sha` ties an auto-approval to the exact head
+    # commit it was granted for — a new push (new sha) is never silently
+    # treated as still-approved.
+    policy_labels_applied: Mapped[list[str]] = mapped_column(JSON, default=list)
+    policy_reviewers_requested: Mapped[list[str]] = mapped_column(JSON, default=list)
+    policy_auto_approved_sha: Mapped[str | None] = mapped_column(String(40))
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
     repo: Mapped[Repo] = relationship(back_populates="pull_requests")
     commits: Mapped[list["Commit"]] = relationship(back_populates="pull_request")
+    snapshots: Mapped[list["PullRequestSnapshot"]] = relationship(back_populates="pull_request")
+    reviews: Mapped[list["PullRequestReview"]] = relationship(back_populates="pull_request", order_by="PullRequestReview.submitted_at")
 
 
 class Commit(Base):
@@ -209,15 +290,136 @@ class Commit(Base):
     files_changed: Mapped[int] = mapped_column(default=0)
     additions: Mapped[int] = mapped_column(default=0)
     deletions: Mapped[int] = mapped_column(default=0)
+    # File paths this commit touched (added/modified/removed) — straight off
+    # the push webhook payload for push-ingested commits; empty for the
+    # synthetic per-PR commit ingest_pull_request creates (that one exists
+    # for the evidence-analysis pipeline, not as a source of file-level
+    # Rework/Refactor Rate data — see app/metrics.py). Plain JSON list, not a
+    # separate table: this never needs to be queried by individual path.
+    touched_file_paths: Mapped[list[str]] = mapped_column(JSON, default=list)
     linked_ticket_key: Mapped[str | None] = mapped_column(String(64), index=True)
     # Ingestion/analysis pipeline status for this commit.
     status: Mapped[str] = mapped_column(String(32), default="ingested")
     # queued -> ingested -> analyzed -> failed
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
+    # Code Provenance (app/code_provenance.py) — a per-commit line-count
+    # breakdown, nullable until app/workers/code_provenance.py's
+    # classify_code_provenance job has run (None means "not yet analyzed",
+    # never conflated with a real 0). Deliberately NOT a content-based guess
+    # at who/what wrote a line — see that module's docstring for exactly
+    # what each bucket does and doesn't claim.
+    original_engineering_lines: Mapped[int | None] = mapped_column(nullable=True)
+    ai_disclosed_lines: Mapped[int | None] = mapped_column(nullable=True)
+    duplicate_or_boilerplate_lines: Mapped[int | None] = mapped_column(nullable=True)
+
     repo: Mapped[Repo] = relationship(back_populates="commits")
     pull_request: Mapped[PullRequest | None] = relationship(back_populates="commits")
     evidence_items: Mapped[list["EvidenceItem"]] = relationship(back_populates="commit")
+
+
+class PullRequestSnapshot(Base):
+    """
+    A PR-level diff snapshot captured on `pull_request` opened/synchronize events.
+    Kept separate from `Commit` so cumulative PR diffs never collide with
+    real push-ingested commits on `(repo_id, sha)` or pollute commit metrics.
+    """
+
+    __tablename__ = "pull_request_snapshots"
+    __table_args__ = (UniqueConstraint("pull_request_id", "head_sha", name="uq_pr_snapshots_pr_head_sha"),)
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    repo_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("repos.id"), index=True)
+    pull_request_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("pull_requests.id"), index=True)
+    head_sha: Mapped[str] = mapped_column(String(40), index=True)
+    author_github_login: Mapped[str] = mapped_column(String(255))
+    title: Mapped[str] = mapped_column(Text)
+    body: Mapped[str | None] = mapped_column(Text)
+    raw_diff_object_key: Mapped[str] = mapped_column(String(1024))
+    linked_ticket_key: Mapped[str | None] = mapped_column(String(64), index=True)
+    status: Mapped[str] = mapped_column(String(32), default="ingested")
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+    repo: Mapped[Repo] = relationship()
+    pull_request: Mapped[PullRequest] = relationship(back_populates="snapshots")
+    evidence_items: Mapped[list["EvidenceItem"]] = relationship(back_populates="pull_request_snapshot")
+
+
+class CodeLineFingerprint(Base):
+    """
+    Real, per-repo copy-paste detection backing Code Provenance's
+    "duplicate" bucket (app/code_provenance.py) — a SHA-256 of each
+    meaningful added line's normalized content, the first time it was ever
+    added to this repo's tracked history. A later commit adding a line whose
+    hash already exists here is flagged as a duplicate of its own earlier
+    work, not of anything outside this repo — never compared across repos or
+    workspaces, so this can never leak one tenant's code into another's.
+
+    Deliberately stores a hash, not the line itself: enough to detect reuse,
+    never enough to reconstruct the original source from this table alone.
+    """
+
+    __tablename__ = "code_line_fingerprints"
+    __table_args__ = (UniqueConstraint("repo_id", "line_hash"),)
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    repo_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("repos.id"), index=True)
+    line_hash: Mapped[str] = mapped_column(String(64), index=True)
+    first_seen_commit_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("commits.id"))
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class PullRequestReview(Base):
+    """
+    A single GitHub PR review event (Phase 3 Git Efficiency Metrics), from the
+    `pull_request_review` webhook's `submitted` action. Backs PR Pickup Time
+    (PR opened -> first review activity), PR Review Time (first review ->
+    merge), and Review Depth (reviews/comments per PR) — none of which are
+    derivable from PullRequest/Commit alone.
+    """
+
+    __tablename__ = "pull_request_reviews"
+    __table_args__ = (UniqueConstraint("pull_request_id", "github_review_id"),)
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    pull_request_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("pull_requests.id"), index=True)
+    github_review_id: Mapped[int]
+    reviewer_github_login: Mapped[str] = mapped_column(String(255))
+    state: Mapped[str] = mapped_column(String(32))  # approved | changes_requested | commented
+    submitted_at: Mapped[datetime]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+    pull_request: Mapped[PullRequest] = relationship(back_populates="reviews")
+
+
+class Deployment(Base):
+    """
+    A GitHub Deployments API deployment + its terminal status (Phase 3 Git
+    Efficiency Metrics), from the `deployment`/`deployment_status` webhooks.
+    The real, non-guessed basis for Change Failure Rate and Mean Time to
+    Restore — both previously hardcoded null in DORAMetrics (see dora.py) for
+    lack of any deployment data. A repo that never uses GitHub Deployments
+    (Actions/Releases-based or otherwise) simply never populates this table,
+    and CFR/MTTR stay null for it rather than being guessed from PR activity.
+    """
+
+    __tablename__ = "deployments"
+    __table_args__ = (UniqueConstraint("repo_id", "github_deployment_id"),)
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    repo_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("repos.id"), index=True)
+    github_deployment_id: Mapped[int]
+    environment: Mapped[str] = mapped_column(String(128), default="production")
+    sha: Mapped[str] = mapped_column(String(40), index=True)
+    # pending -> success | failure | error (terminal states only count toward CFR/MTTR)
+    state: Mapped[str] = mapped_column(String(32), default="pending")
+    created_at_gh: Mapped[datetime]
+    # Set when `state` first reaches a terminal value — the timestamp CFR/MTTR
+    # windowing and restore-time math both key off, not `created_at_gh`.
+    resolved_at_gh: Mapped[datetime | None]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+    repo: Mapped[Repo] = relationship()
 
 
 class EvidenceKind(str, enum.Enum):
@@ -240,7 +442,10 @@ class EvidenceItem(Base):
     __tablename__ = "evidence_items"
 
     id: Mapped[uuid.UUID] = _uuid_pk()
-    commit_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("commits.id"), index=True)
+    commit_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("commits.id"), nullable=True, index=True)
+    pull_request_snapshot_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("pull_request_snapshots.id"), nullable=True, index=True
+    )
     ticket_key: Mapped[str | None] = mapped_column(String(64), index=True)
     kind: Mapped[EvidenceKind] = mapped_column(Enum(EvidenceKind))
     description: Mapped[str] = mapped_column(Text)
@@ -252,7 +457,8 @@ class EvidenceItem(Base):
     embedding: Mapped[list[float] | None] = mapped_column(Vector(1536), nullable=True)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
-    commit: Mapped[Commit] = relationship(back_populates="evidence_items")
+    commit: Mapped[Commit | None] = relationship(back_populates="evidence_items")
+    pull_request_snapshot: Mapped[PullRequestSnapshot | None] = relationship(back_populates="evidence_items")
 
 
 class Ticket(Base):
@@ -562,10 +768,17 @@ class ClientPortalLink(Base):
 
 class TeamGoal(Base):
     """
-    Team Goals & Targets (Phase 2 competitor-parity): a target on a metric
-    VeriSprint already computes for real (avg Confidence Score, reconciliation
-    accuracy, etc.) — progress is always read live from that metric, never a
-    manually-updated percentage.
+    Team Goals & Targets (Phase 2 competitor-parity, OKR cascade added in
+    Phase 3): a target on a metric VeriSprint already computes for real (avg
+    Confidence Score, reconciliation accuracy, etc.) — progress is always
+    read live from that metric, never a manually-updated percentage.
+
+    `repo_id is None` is this goal's existing "org-level" signal (workspace-
+    wide, not scoped to one repo); `parent_goal_id` additionally lets a
+    repo-scoped "team" goal (a Key Result) point back at the org-level
+    Objective it cascades from, for roll-up display — see
+    app/routers/goals.py and app/goals.py (direction-aware progress/breach
+    logic) and app/workers/goal_alerts.py (breach alerting).
     """
 
     __tablename__ = "team_goals"
@@ -573,6 +786,10 @@ class TeamGoal(Base):
     id: Mapped[uuid.UUID] = _uuid_pk()
     workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspaces.id"), index=True)
     repo_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("repos.id"), nullable=True, index=True)
+    # Self-referential — null for a top-level (typically org) goal, set for a
+    # goal that cascades from another. Not enforced to be a different scope
+    # than its parent; that's a UI/process convention, not a DB constraint.
+    parent_goal_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("team_goals.id"), nullable=True, index=True)
     name: Mapped[str] = mapped_column(String(255))
     # One of the metric keys app/goals.py knows how to compute live — see
     # GOAL_METRIC_COMPUTERS there. Kept as a plain string (not an enum) so new
@@ -583,6 +800,11 @@ class TeamGoal(Base):
     period_end: Mapped[datetime]
     created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    # Set by app/workers/goal_alerts.py the last time this goal was flagged
+    # as breaching and an alert was actually sent — both an audit trail and
+    # the throttle that keeps the daily cron from re-sending the same alert
+    # every run.
+    last_alert_sent_at: Mapped[datetime | None]
 
 
 class IntegrationStatus(str, enum.Enum):
@@ -718,7 +940,7 @@ class ContactMessage(Base):
     id: Mapped[uuid.UUID] = _uuid_pk()
     name: Mapped[str] = mapped_column(String(255))
     email: Mapped[str] = mapped_column(String(255), index=True)
-    reason: Mapped[str] = mapped_column(String(64))  # enterprise | security | bug_report | other
+    reason: Mapped[str] = mapped_column(String(64))  # demo_request | enterprise | security | bug_report | other
     message: Mapped[str] = mapped_column(Text)
     resolved_at: Mapped[datetime | None] = mapped_column(nullable=True)
     resolved_by_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True)
@@ -789,3 +1011,115 @@ class PricingPlan(Base):
     updated_by_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
+
+
+class Service(Base):
+    """
+    Data segmentation (Phase 7 competitor-parity): a named multi-repo
+    grouping — "which repos make up this logical service" — the Repo
+    dimension every panel already filters by, extended to span more than one
+    repo at a time. A repo belongs to at most one Service (`Repo.service_id`);
+    there's no many-to-many here because a repo being one team's one
+    service's code is the common case this is built for, not a repo shared
+    across services.
+    """
+
+    __tablename__ = "services"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    name: Mapped[str] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class Team(Base):
+    """
+    Data segmentation (Phase 7 competitor-parity): a named group of GitHub
+    logins — the People dimension (see app/metrics.py's `authors` filter)
+    extended to a whole team at once instead of one person at a time. Plain
+    JSON list of logins, not a join table to `User` rows: most GitHub
+    contributors a workspace wants to group were never required to create a
+    VeriSprint account (same reasoning as Sprint.planned_ticket_keys being a
+    plain list rather than a join table).
+    """
+
+    __tablename__ = "teams"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    name: Mapped[str] = mapped_column(String(255))
+    member_github_logins: Mapped[list[str]] = mapped_column(JSON, default=list)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class RefreshToken(Base):
+    """
+    Issued refresh token tracking for single-use rotation with family-level
+    reuse detection. Replaying an already-used `jti` immediately revokes the
+    entire `family_id`.
+    """
+
+    __tablename__ = "refresh_tokens"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    jti: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    family_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), index=True)
+    subject_type: Mapped[str] = mapped_column(String(16), index=True)  # user | admin
+    subject_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), index=True)
+    expires_at: Mapped[datetime]
+    used_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    replaced_by_jti: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class WebhookEvent(Base):
+    """
+    Idempotent webhook inbox for Stripe, Paystack, and GitHub deliveries.
+    Stores payload + delivery state so duplicate deliveries short-circuit and
+    failed events can be retried or replayed by operators.
+    """
+
+    __tablename__ = "webhook_events"
+    __table_args__ = (
+        UniqueConstraint("provider", "event_id", name="uq_webhook_events_provider_event_id"),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    provider: Mapped[str] = mapped_column(String(32), index=True)  # stripe | paystack | github
+    event_id: Mapped[str] = mapped_column(String(255))
+    event_type: Mapped[str] = mapped_column(String(128))
+    payload: Mapped[dict] = mapped_column(JSON, default=dict)
+    status: Mapped[str] = mapped_column(String(32), default="received", index=True)  # received | processed | failed
+    attempts: Mapped[int] = mapped_column(default=1)
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    received_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    processed_at: Mapped[datetime | None] = mapped_column(nullable=True)
+
+
+class OutboxEvent(Base):
+    """
+    Transactional outbox for background worker jobs. Inserted in the same DB
+    transaction as domain writes and dispatched to Redis/arq only after commit.
+    """
+
+    __tablename__ = "outbox_events"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    job_name: Mapped[str] = mapped_column(String(128), index=True)
+    payload_json: Mapped[dict] = mapped_column(JSON, default=dict)
+    status: Mapped[str] = mapped_column(String(32), default="pending", index=True)  # pending | dispatched | failed
+    attempts: Mapped[int] = mapped_column(default=0)
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    dispatched_at: Mapped[datetime | None] = mapped_column(nullable=True)
+
+
+@event.listens_for(EvidenceItem, "before_update")
+def _prevent_evidence_item_mutation(mapper, connection, target) -> None:
+    raise ValueError("EvidenceItem records are append-only and cannot be mutated")
+
+
+@event.listens_for(AuditLogEntry, "before_update")
+def _prevent_audit_log_mutation(mapper, connection, target) -> None:
+    raise ValueError("AuditLogEntry records are append-only and cannot be mutated")

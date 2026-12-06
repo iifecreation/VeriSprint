@@ -9,11 +9,12 @@ data to back. `test_added` counts toward health; `test_missing`/`dead_code`/
 from datetime import datetime
 
 from fastapi import APIRouter, Depends
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.dependencies import get_repo_for_user, require_feature_flag
-from app.db.models import Commit, EvidenceItem, EvidenceKind, Repo
+from app.db.evidence_queries import evidence_repo_filter, join_evidence_parents
+from app.db.models import Commit, EvidenceItem, EvidenceKind, PullRequestSnapshot, Repo
 from app.db.session import get_db
 from app.schemas import CodeHealthSignals
 from app.billing_access import require_active_access
@@ -29,12 +30,17 @@ async def get_code_health(
     db: AsyncSession = Depends(get_db),
 ) -> CodeHealthSignals:
     result = await db.execute(
-        select(EvidenceItem.kind, func.count())
-        .join(Commit, Commit.id == EvidenceItem.commit_id)
-        .where(Commit.repo_id == repo.id, Commit.committed_at >= period_start, Commit.committed_at <= period_end)
+        join_evidence_parents(select(EvidenceItem.kind, func.count()))
+        .where(
+            evidence_repo_filter(repo.id),
+            or_(
+                Commit.committed_at.between(period_start, period_end),
+                PullRequestSnapshot.created_at.between(period_start, period_end),
+            ),
+        )
         .group_by(EvidenceItem.kind)
     )
-    counts = dict(result.all())
+    counts: dict[EvidenceKind, int] = dict(result.tuples().all())
 
     test_added = counts.get(EvidenceKind.TEST_ADDED, 0)
     test_missing = counts.get(EvidenceKind.TEST_MISSING, 0)

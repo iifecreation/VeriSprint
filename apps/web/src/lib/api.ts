@@ -1,5 +1,5 @@
 import { API_BASE_URL } from "./config";
-import { clearTokens, getAccessToken, getRefreshToken, refreshAccessToken } from "./auth";
+import { clearTokens, getAccessToken, refreshAccessToken } from "./auth";
 
 export type Repo = {
   id: string;
@@ -7,6 +7,23 @@ export type Repo = {
   default_branch: string;
   is_active: boolean;
   slack_channel_id: string | null;
+  service_id: string | null;
+};
+
+export type Team = {
+  id: string;
+  workspace_id: string;
+  name: string;
+  member_github_logins: string[];
+  created_at: string;
+};
+
+export type Service = {
+  id: string;
+  workspace_id: string;
+  name: string;
+  created_at: string;
+  repo_ids: string[];
 };
 
 export type ConfidenceScore = {
@@ -49,6 +66,13 @@ export type Ticket = {
   acceptance_criteria: string | null;
   confidence: ConfidenceScore | null;
   flags: ReconciliationFlag[];
+};
+
+export type TicketSyncResult = {
+  provider: "jira" | "linear";
+  created: number;
+  updated: number;
+  total: number;
 };
 
 export type StandupUpdate = {
@@ -126,6 +150,13 @@ export type ReportSectionOption = {
   key: string;
   label: string;
   description: string;
+};
+
+export type ReportTemplateOption = {
+  key: string;
+  label: string;
+  description: string;
+  sections: string[];
 };
 
 export type PublicPortalReport = {
@@ -214,7 +245,9 @@ export type CurrentUser = {
 
 export type TokenPair = {
   access_token: string;
-  refresh_token: string;
+  /** The API no longer returns the refresh token in the body (httpOnly
+   * cookie only) — kept optional for older/impersonation responses. */
+  refresh_token?: string;
   token_type: string;
   expires_in: number;
   user: CurrentUser;
@@ -323,9 +356,67 @@ export type DORAMetrics = {
   deployed_pr_count: number;
   deployment_frequency_per_day: number;
   lead_time_for_changes_hours: number | null;
-  change_failure_rate: null;
-  mean_time_to_restore_hours: null;
-  unavailable_metrics_note: string;
+  change_failure_rate: number | null;
+  mean_time_to_restore_hours: number | null;
+  unavailable_metrics_note: string | null;
+};
+
+export type BenchmarkBand = "elite" | "good" | "fair" | "needs_focus";
+
+export type BenchmarkedValue = {
+  value: number | null;
+  band: BenchmarkBand | null;
+  unit: string;
+};
+
+/** Git Efficiency Metrics and Investment Profile (only — not DORA/Code
+ * Health/Risk, which the API only ever scopes by a single repo) can be
+ * scoped by a single Repo or by a whole Service's member repos — mirrors
+ * app/auth/dependencies.py's get_repo_ids_for_scope on the backend. */
+export type MetricsScope = { repoId: string } | { serviceId: string };
+
+function metricsScopeQuery(scope: MetricsScope): string {
+  return "repoId" in scope ? `repo_id=${scope.repoId}` : `service_id=${scope.serviceId}`;
+}
+
+export type EfficiencyReport = {
+  period_start: string;
+  period_end: string;
+  merged_pr_count: number;
+  coding_time_hours: BenchmarkedValue;
+  pr_pickup_time_hours: BenchmarkedValue;
+  pr_review_time_hours: BenchmarkedValue;
+  deploy_time_hours: BenchmarkedValue;
+  cycle_time_hours: BenchmarkedValue;
+  merge_frequency_per_dev_per_week: BenchmarkedValue;
+  pr_size_lines: BenchmarkedValue;
+  review_depth_per_pr: number | null;
+  prs_merged_without_review_pct: number | null;
+  rework_rate_pct: BenchmarkedValue;
+  refactor_rate_pct: BenchmarkedValue;
+  change_failure_rate_pct: BenchmarkedValue;
+  mttr_hours: BenchmarkedValue;
+  method_note: string;
+};
+
+export type InvestmentCategory = "new_value" | "feature_enhancements" | "developer_experience" | "keeping_the_lights_on";
+
+export type InvestmentCategoryEntry = {
+  category: InvestmentCategory;
+  ticket_count: number;
+  code_change_lines: number;
+  pct_of_categorized_lines: number;
+  target_pct: number;
+};
+
+export type InvestmentProfileReport = {
+  period_start: string;
+  period_end: string;
+  categories: InvestmentCategoryEntry[];
+  uncategorized_code_change_lines: number;
+  uncategorized_pct_of_total: number;
+  inefficiency_pool_pct: number | null;
+  method_note: string;
 };
 
 export type CodeHealthSignals = {
@@ -348,17 +439,23 @@ export type RiskRadar = {
   risk_score: number;
 };
 
+export type GoalDirection = "higher_is_better" | "lower_is_better" | "target_seeking";
+
 export type TeamGoal = {
   id: string;
   workspace_id: string;
   repo_id: string | null;
+  parent_goal_id: string | null;
   name: string;
   metric_key: string;
+  direction: GoalDirection;
   target_value: number;
   period_start: string;
   period_end: string;
   current_value: number | null;
   progress_pct: number | null;
+  is_breaching: boolean;
+  last_alert_sent_at: string | null;
   created_at: string;
 };
 
@@ -374,6 +471,9 @@ export type PullRequest = {
   opened_at: string;
   merged_at: string | null;
   linked_ticket_key: string | null;
+  policy_labels_applied: string[];
+  policy_reviewers_requested: string[];
+  policy_auto_approved_sha: string | null;
 };
 
 export type ReviewerSuggestion = { file_path: string; suggested_reviewers: string[]; basis: string };
@@ -419,6 +519,20 @@ export type DeliveryForecast = {
   projection_note: string | null;
 };
 
+export type DeliveryRiskQuadrant = "on_track" | "capacity_mismatch" | "scope_creep" | "overcommitted";
+
+export type DeliveryAccuracyReport = {
+  sprint_id: string;
+  planned_ticket_count: number;
+  planned_completed_count: number;
+  added_completed_count: number;
+  total_completed_count: number;
+  planning_accuracy: BenchmarkedValue;
+  capacity_accuracy: BenchmarkedValue;
+  risk_quadrant: DeliveryRiskQuadrant | null;
+  method_note: string;
+};
+
 export type ContributorStat = {
   author_github_login: string;
   commit_count: number;
@@ -430,6 +544,33 @@ export type ContributionReport = {
   period_start: string;
   period_end: string;
   contributors: ContributorStat[];
+  method_note: string;
+};
+
+export type CommitProvenance = {
+  commit_id: string;
+  sha: string;
+  author_github_login: string;
+  message_summary: string;
+  committed_at: string;
+  original_engineering_lines: number | null;
+  ai_disclosed_lines: number | null;
+  duplicate_or_boilerplate_lines: number | null;
+  total_lines: number | null;
+};
+
+export type CodeProvenanceReport = {
+  period_start: string;
+  period_end: string;
+  total_original_engineering_lines: number;
+  total_ai_disclosed_lines: number;
+  total_duplicate_or_boilerplate_lines: number;
+  original_engineering_pct: number | null;
+  ai_disclosed_pct: number | null;
+  duplicate_or_boilerplate_pct: number | null;
+  analyzed_commit_count: number;
+  pending_commit_count: number;
+  commits: CommitProvenance[];
   method_note: string;
 };
 
@@ -533,6 +674,9 @@ export type AIToolCostReport = {
 async function doFetch(path: string, init: RequestInit | undefined, accessToken: string | null): Promise<Response> {
   return fetch(`${API_BASE_URL}${path}`, {
     ...init,
+    // The httpOnly `verisprint_refresh` cookie is the session now — every
+    // request (login, refresh, data) must be allowed to send/receive it.
+    credentials: "include",
     headers: {
       "Content-Type": "application/json",
       ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
@@ -555,7 +699,11 @@ async function apiFetchNoAuth<T>(path: string, init?: RequestInit): Promise<T> {
 
 async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   let res = await doFetch(path, init, getAccessToken());
-  if (res.status === 401 && getRefreshToken()) {
+  if (res.status === 401) {
+    // Impersonation sessions (admin "view as workspace") get an access
+    // token only, never a refresh cookie — for those this refresh 401s
+    // too and the session simply ends at token expiry. A normal session
+    // rotates the cookie and gets a fresh token to retry with.
     const newToken = await refreshAccessToken();
     if (newToken) {
       res = await doFetch(path, init, newToken);
@@ -580,8 +728,19 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const api = {
   listRepos: () => apiFetch<Repo[]>("/repos"),
-  updateRepo: (repoId: string, payload: { slack_channel_id?: string | null }) =>
+  updateRepo: (repoId: string, payload: { slack_channel_id?: string | null; service_id?: string | null }) =>
     apiFetch<Repo>(`/repos/${repoId}`, { method: "PATCH", body: JSON.stringify(payload) }),
+
+  // --- Team & Service segmentation (Phase 7) ---
+  listTeams: () => apiFetch<Team[]>("/teams"),
+  createTeam: (name: string, memberGithubLogins: string[]) =>
+    apiFetch<Team>("/teams", { method: "POST", body: JSON.stringify({ name, member_github_logins: memberGithubLogins }) }),
+  updateTeam: (teamId: string, payload: { name?: string; member_github_logins?: string[] }) =>
+    apiFetch<Team>(`/teams/${teamId}`, { method: "PATCH", body: JSON.stringify(payload) }),
+  deleteTeam: (teamId: string) => apiFetch<{ ok: boolean }>(`/teams/${teamId}`, { method: "DELETE" }),
+  listServices: () => apiFetch<Service[]>("/services"),
+  createService: (name: string) => apiFetch<Service>("/services", { method: "POST", body: JSON.stringify({ name }) }),
+  deleteService: (serviceId: string) => apiFetch<{ ok: boolean }>(`/services/${serviceId}`, { method: "DELETE" }),
 
   listTickets: (repoId: string) => apiFetch<Ticket[]>(`/tickets?repo_id=${repoId}`),
   getTicket: (ticketId: string) => apiFetch<Ticket>(`/tickets/${ticketId}`),
@@ -643,6 +802,7 @@ export const api = {
   generateOnboardingDoc: (repoId: string) =>
     apiFetch<ReportDocument>("/reports/onboarding-doc", { method: "POST", body: JSON.stringify({ repo_id: repoId }) }),
   listCustomReportSections: () => apiFetch<ReportSectionOption[]>("/reports/custom/sections"),
+  listReportTemplates: () => apiFetch<ReportTemplateOption[]>("/reports/custom/templates"),
   generateCustomReport: (repoId: string, periodStart: string, periodEnd: string, sections: string[]) =>
     apiFetch<ReportDocument>("/reports/custom", {
       method: "POST",
@@ -712,12 +872,28 @@ export const api = {
     apiFetch<{ portal_url: string }>("/billing/portal", { method: "POST", body: JSON.stringify({ return_url }) }),
   getDora: (repoId: string, periodStart: string, periodEnd: string) =>
     apiFetch<DORAMetrics>(`/dora?repo_id=${repoId}&period_start=${periodStart}&period_end=${periodEnd}`),
+  getEfficiency: (scope: MetricsScope, periodStart: string, periodEnd: string, person?: string | null, teamId?: string | null) =>
+    apiFetch<EfficiencyReport>(
+      `/efficiency?${metricsScopeQuery(scope)}&period_start=${periodStart}&period_end=${periodEnd}` +
+        (person ? `&person=${encodeURIComponent(person)}` : "") +
+        (teamId ? `&team_id=${encodeURIComponent(teamId)}` : "")
+    ),
+  getInvestmentProfile: (scope: MetricsScope, periodStart: string, periodEnd: string) =>
+    apiFetch<InvestmentProfileReport>(`/allocation/profile?${metricsScopeQuery(scope)}&period_start=${periodStart}&period_end=${periodEnd}`),
   getCodeHealth: (repoId: string, periodStart: string, periodEnd: string) =>
     apiFetch<CodeHealthSignals>(`/code-health?repo_id=${repoId}&period_start=${periodStart}&period_end=${periodEnd}`),
   getRiskRadar: (repoId: string) => apiFetch<RiskRadar>(`/risk?repo_id=${repoId}`),
   listTeamGoals: (workspaceId: string) => apiFetch<TeamGoal[]>(`/goals?workspace_id=${workspaceId}`),
-  createTeamGoal: (payload: { name: string; metric_key: string; target_value: number; period_start: string; period_end: string; repo_id?: string | null }) =>
-    apiFetch<TeamGoal>("/goals", { method: "POST", body: JSON.stringify(payload) }),
+  createTeamGoal: (payload: {
+    name: string;
+    metric_key: string;
+    target_value: number;
+    period_start: string;
+    period_end: string;
+    repo_id?: string | null;
+    parent_goal_id?: string | null;
+  }) => apiFetch<TeamGoal>("/goals", { method: "POST", body: JSON.stringify(payload) }),
+  deleteTeamGoal: (goalId: string) => apiFetch<{ ok: boolean }>(`/goals/${goalId}`, { method: "DELETE" }),
 
   // --- PR AutoRoute ---
   listPullRequests: (repoId: string) => apiFetch<PullRequest[]>(`/pr-autoroute/pull-requests?repo_id=${repoId}`),
@@ -733,10 +909,15 @@ export const api = {
 
   // --- Delivery Forecast ---
   getDeliveryForecast: (sprintId: string) => apiFetch<DeliveryForecast>(`/forecast/${sprintId}`),
+  getDeliveryAccuracy: (sprintId: string) => apiFetch<DeliveryAccuracyReport>(`/sprints/${sprintId}/accuracy`),
 
   // --- AI Contribution Tracker ---
   getContributions: (repoId: string, periodStart: string, periodEnd: string) =>
     apiFetch<ContributionReport>(`/contributions?repo_id=${repoId}&period_start=${periodStart}&period_end=${periodEnd}`),
+
+  // --- Code Provenance ---
+  getCodeProvenance: (repoId: string, periodStart: string, periodEnd: string) =>
+    apiFetch<CodeProvenanceReport>(`/code-provenance?repo_id=${repoId}&period_start=${periodStart}&period_end=${periodEnd}`),
 
   // --- Investment Allocation Dashboard ---
   getAllocation: (workspaceId: string, periodStart: string, periodEnd: string) =>
@@ -764,6 +945,10 @@ export const api = {
     apiFetch<Integration>("/integrations/connect", { method: "POST", body: JSON.stringify({ provider, config }) }),
   disconnectIntegration: (integrationId: string) =>
     apiFetch<Integration>(`/integrations/${integrationId}/disconnect`, { method: "POST" }),
+  syncTickets: (payload: { repo_id: string; provider: "jira" | "linear"; project_key?: string | null }) =>
+    apiFetch<TicketSyncResult>("/tickets/sync", { method: "POST", body: JSON.stringify(payload) }),
+  eraseWorkspace: () =>
+    apiFetch<{ erased: boolean; workspace_id: string }>("/settings/workspace?confirm=true", { method: "DELETE" }),
 
   // --- Workspace SSO / SCIM config ---
   getSSOConfig: () => apiFetch<WorkspaceSSOConfig | null>("/sso-config"),

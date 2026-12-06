@@ -1,31 +1,53 @@
 @import "tailwindcss";
 
 /*
- * Full dark theme, one 3-color system shared with apps/web and apps/admin:
- * #0c1615 (page background), #16302f (card/surface), #4fb8c4 (accent —
- * buttons, links, active states). Everything else here is derived from
- * those three (hover/text/border are tints of the same hues), except the
- * semantic status colors used in FAQ/pricing badges etc., which stay their
- * conventional green/rose/amber since they encode meaning, not brand.
+ * Light theme, one accent-color system. #ffffff (page background), #f6f9f9
+ * (alternate-section tint), #4fb8c4 (accent — buttons, links, active
+ * states, same brand teal as before). Everything else here is derived from
+ * those, except the semantic status colors used in FAQ/pricing badges etc.,
+ * which stay their conventional green/rose/amber since they encode
+ * meaning, not brand.
+ *
+ * Variable *names* are kept identical to the previous dark theme
+ * (--background, --accent-neon, --surface, .glass-card, .bg-sky-gradient,
+ * .bg-dark-section, etc.) even though some no longer describe themselves
+ * literally ("neon" on a light theme) — renaming would mean touching every
+ * component that references them for no functional gain. Only the values
+ * changed.
+ *
+ * `--accent-neon` stays the bright brand teal for large/decorative use
+ * (buttons, icons, borders); `--accent-text-safe` is a separately verified
+ * darker teal for small text on a light background, where the bright teal
+ * alone doesn't clear WCAG AA (4.5:1) at body-text sizes — see the
+ * accessibility note on `.text-accent-readable` below.
  */
 :root {
-  --background: #0c1615;
-  --foreground: #eef4f3;
+  --background: #ffffff;
+  --background-alt: #f6f9f9;
+  --foreground: #0c1615;
 
-  --surface: #16302f;
-  --surface-raised: #1c3a38;
-  --text-muted: #8ba39f;
-  --text-dim: #6b8783;
-  --line: #24403d;
-  --line-strong: #2f4d49;
+  --surface: #f3f6f6;
+  --surface-raised: #e9eeed;
+  --text-muted: #44605c;
+  --text-dim: #577470;
+  --line: #e2e8e7;
+  --line-strong: #cfdad8;
 
   --accent-neon: #4fb8c4;
-  --accent-neon-hover: #74c9d3;
-  --card-glass-bg: rgba(22, 48, 47, 0.72);
-  --card-glass-border: rgba(79, 184, 196, 0.16);
+  --accent-neon-hover: #3aa3af;
+  --accent-text-safe: #1f7a84;
+  --card-glass-bg: rgba(255, 255, 255, 0.78);
+  --card-glass-border: rgba(79, 184, 196, 0.18);
 
+  /* Kept as an intentional, occasional dark contrast band (Section
+     variant="dark") — not the site's dominant theme, used sparingly for a
+     CTA/stat section that needs to visually punctuate an otherwise
+     all-white page. */
   --dark-bg: #0c1615;
   --dark-card: #16302f;
+  --dark-foreground: #eef4f3;
+  --dark-text-muted: #8ba39f;
+  --dark-line: #24403d;
 }
 
 @theme inline {
@@ -56,24 +78,41 @@ body {
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--card-glass-border);
-  box-shadow: 0 4px 30px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 4px 24px rgba(12, 22, 21, 0.06);
 }
 
 .glass-nav {
-  background: rgba(12, 22, 21, 0.92);
+  background: rgba(255, 255, 255, 0.85);
   border-bottom: 1px solid var(--line);
 }
 
 .bg-sky-gradient {
-  background: linear-gradient(135deg, #16302f 0%, #0c1615 100%);
+  background: linear-gradient(135deg, #ffffff 0%, #eef6f6 100%);
 }
 
 .bg-dark-section {
   background-color: var(--dark-bg);
-  color: var(--foreground);
+  color: var(--dark-foreground);
 }
 
-/* Animations removed for cleaner enterprise look */
+/* A readable-on-light-background accent text color, for small text that
+   would otherwise fail WCAG AA against white using the bright brand teal
+   directly (#4fb8c4 on #ffffff is ~2.3:1 — well short of the 4.5:1 body-text
+   minimum). Large decorative/button use can keep text-brand/text-[var(--accent-neon)]. */
+.text-accent-readable {
+  color: var(--accent-text-safe);
+}
+
+/* Visible keyboard focus ring — every interactive element gets this via the
+   browser's own :focus-visible (mouse clicks don't trigger it, only
+   keyboard/programmatic focus), so there's no risk of adding a ring around
+   every mouse click the way a bare :focus selector would. */
+:focus-visible {
+  outline: 2px solid var(--accent-neon);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
@@ -127,10 +166,10 @@ body {
   }
 }
 
-/* Hero background — three soft, blurred blobs drifting slowly on independent
-   loops. Always-on (no scroll trigger to depend on) so the very first thing
-   a visitor sees has real motion, not a static gradient. Cheap to run:
-   transform-only, no layout/paint thrash. */
+/* Hero background — three soft, blurred color blobs drifting slowly on
+   independent loops. Always-on (no scroll trigger to depend on) so the very
+   first thing a visitor sees has real motion, not a static gradient. Cheap
+   to run: transform-only, no layout/paint thrash. */
 @keyframes blob-drift-a {
   0%, 100% { transform: translate(0, 0) scale(1); }
   33% { transform: translate(4%, 6%) scale(1.08); }

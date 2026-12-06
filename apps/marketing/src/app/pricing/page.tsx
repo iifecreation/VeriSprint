@@ -7,7 +7,7 @@ import { HeroBackground } from "@/components/HeroBackground";
 
 export const metadata: Metadata = {
   title: "Pricing — VeriSprint",
-  description: "Transparent per-developer pricing: Free forever for one repo, Team and Growth tiers starting around $12–35/developer/month, custom Agency and Enterprise tiers.",
+  description: "Transparent per-developer pricing: a free 2-day trial for one repo, Team and Growth tiers starting around $12–35/developer/month, custom Agency and Enterprise tiers.",
 };
 
 type LivePlan = { tier: string; price_usd: number; billing_interval: string };
@@ -41,8 +41,8 @@ const TIERS: Tier[] = [
     key: "free",
     name: "Free",
     fallbackPrice: "$0",
-    fallbackNote: "Forever — no card required",
-    description: "One repo, the core Evidence Ledger and Confidence Score pipeline — no time limit.",
+    fallbackNote: "2-day trial — no card required",
+    description: "One repo, the core Evidence Ledger and Confidence Score pipeline — free for 2 days, no card required.",
     fallbackCta: { label: "Connect a repo", href: INSTALL_URL },
     features: [
       "1 connected repo",
@@ -113,8 +113,8 @@ export default async function PricingPage() {
           title="Start free. Upgrade when you need more repos or reporting."
           subtitle={
             anyLive
-              ? "The Free tier has no time limit and no credit card required. Team and Growth are self-serve — connect a repo, then subscribe from Settings whenever you're ready."
-              : "The Free tier has no time limit and no credit card required. We're in early access, so paid tiers are confirmed directly with our team at launch — the ranges below are our stated pricing direction, not a placeholder."
+              ? "Every workspace gets a free 2-day trial, no credit card required. Team and Growth are self-serve — connect a repo, then subscribe from Settings whenever you're ready."
+              : "Every workspace gets a free 2-day trial, no credit card required. We're in early access, so paid tiers are confirmed directly with our team at launch — the ranges below are our stated pricing direction, not a placeholder."
           }
         />
       </Section>
@@ -138,7 +138,7 @@ export default async function PricingPage() {
                   {tier.highlighted && (
                     <>
                       <BorderBeam size={250} duration={12} delay={9} />
-                      <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 px-3 py-1 bg-[var(--accent-neon)] text-[#04201f] text-xs font-bold uppercase tracking-wider font-monor rounded-full shadow-sm whitespace-nowrap z-10">
+                      <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 px-3 py-1 bg-[var(--accent-neon)] text-[#04201f] text-xs font-bold uppercase tracking-wider font-mono rounded-full shadow-sm whitespace-nowrap z-10">
                         Most Popular
                       </div>
                     </>
@@ -185,8 +185,8 @@ export default async function PricingPage() {
               answer: "Anyone with a Developer, Manager, or Workspace Admin role in a workspace. The read-only Client Portal role — used for external clients checking a proof-of-work link — is never counted as a seat.",
             },
             {
-              question: "Can I stay on Free indefinitely?",
-              answer: "Yes. The Free tier has no time limit and doesn't require a credit card — it's the same free standup-summary and single-repo Evidence Ledger whether you're evaluating it for a day or running it for a year.",
+              question: "How long does the Free trial last?",
+              answer: "2 days from the moment you connect a repo — no credit card required to start. That's enough to see a real Evidence Ledger and Confidence Score on your own commits. After the trial, pick Team or Growth from Settings → Plan & Billing to keep going.",
             },
             {
               question: "Do Phase 2/3 features cost extra on top of a tier?",

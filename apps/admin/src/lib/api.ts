@@ -1,25 +1,25 @@
 import { API_BASE_URL } from "./config";
-import { clearTokens, getAccessToken, getRefreshToken, refreshAccessToken } from "./auth";
+import { clearTokens, getAccessToken, refreshAccessToken } from "./auth";
 
-// --- Auth (spec Section 6) -----------------------------------------------------
+// --- Operator Console auth (app/routers/admin_auth.py) --------------------------
+// Deliberately NOT the customer-facing /auth/* surface — this hits
+// /admin/auth/*, backed by the separate AdminAccount table, not `users`.
 
-export type CurrentUser = {
+export type CurrentAdmin = {
   id: string;
-  email: string | null;
-  github_login: string | null;
+  email: string;
   name: string | null;
-  avatar_url: string | null;
-  role: string;
-  workspace_id: string | null;
   last_login_at: string | null;
 };
 
 export type TokenPair = {
   access_token: string;
-  refresh_token: string;
+  /** The API no longer returns the refresh token in the body (httpOnly
+   * cookie only) — kept optional for older response shapes. */
+  refresh_token?: string;
   token_type: string;
   expires_in: number;
-  user: CurrentUser;
+  admin: CurrentAdmin;
 };
 
 // --- Super-Admin Dashboard (spec Section 7) -------------------------------------
@@ -124,6 +124,31 @@ export type AdminFeatureFlag = {
   updated_at: string;
 };
 
+export type AdminRepo = {
+  id: string;
+  full_name: string;
+  default_branch: string;
+  is_active: boolean;
+  slack_channel_id: string | null;
+  service_id: string | null;
+};
+
+export type AdminSubscription = {
+  plan_tier: string;
+  status: string;
+  mrr: number;
+  renewed_at: string | null;
+  payment_provider: string | null;
+};
+
+export type ImpersonationToken = {
+  access_token: string;
+  expires_in: number;
+  target_user_id: string;
+  target_user_email: string | null;
+  target_user_role: string;
+};
+
 export type AuditLogEntry = {
   id: string;
   repo_id: string | null;
@@ -136,9 +161,32 @@ export type AuditLogEntry = {
   created_at: string;
 };
 
+export type AdminWebhookEvent = {
+  id: string;
+  provider: string;
+  event_id: string;
+  event_type: string;
+  status: string;
+  attempts: number;
+  last_error: string | null;
+  received_at: string;
+  processed_at: string | null;
+};
+
+export type ServerHealth = {
+  ok: boolean;
+  status: string;
+  url: string;
+  database?: string;
+  error?: string;
+};
+
 async function doFetch(path: string, init: RequestInit | undefined, accessToken: string | null): Promise<Response> {
   return fetch(`${API_BASE_URL}${path}`, {
     ...init,
+    // The httpOnly `verisprint_admin_refresh` cookie is the session now —
+    // every request (login, refresh, data) must be allowed to carry it.
+    credentials: "include",
     headers: {
       "Content-Type": "application/json",
       ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
@@ -148,45 +196,84 @@ async function doFetch(path: string, init: RequestInit | undefined, accessToken:
   });
 }
 
-/** For endpoints reachable without a session (login) — never attaches a
- * stale token or tries to refresh on 401 (a wrong password is not "your
- * session expired"). */
+/** For endpoints reachable without a session (login, pricing-plans) */
 async function apiFetchNoAuth<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await doFetch(path, init, null);
+  let res: Response;
+  try {
+    res = await doFetch(path, init, null);
+  } catch (err: unknown) {
+    throw new Error(`Server unreachable at ${API_BASE_URL} (${(err as Error).message})`);
+  }
   if (!res.ok) {
-    throw new Error(`API ${path} failed: ${res.status} ${await res.text()}`);
+    const errorBody = await res.text().catch(() => "");
+    throw new Error(`API ${path} failed (${res.status}): ${errorBody || res.statusText}`);
   }
   return res.json() as Promise<T>;
 }
 
 async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
-  let res = await doFetch(path, init, getAccessToken());
-  if (res.status === 401 && getRefreshToken()) {
-    const newToken = await refreshAccessToken();
-    if (newToken) {
-      res = await doFetch(path, init, newToken);
-    } else if (typeof window !== "undefined") {
-      clearTokens();
-      window.location.href = "/login";
+  let res: Response;
+  try {
+    res = await doFetch(path, init, getAccessToken());
+  } catch (err: unknown) {
+    throw new Error(`Server unreachable at ${API_BASE_URL} (${(err as Error).message})`);
+  }
+  if (res.status === 401) {
+    try {
+      const newToken = await refreshAccessToken();
+      if (newToken) {
+        res = await doFetch(path, init, newToken);
+      } else if (typeof window !== "undefined") {
+        clearTokens();
+        window.location.href = "/login";
+      }
+    } catch {
+      if (typeof window !== "undefined") {
+        clearTokens();
+        window.location.href = "/login";
+      }
     }
   }
   if (!res.ok) {
-    throw new Error(`API ${path} failed: ${res.status} ${await res.text()}`);
+    const errorBody = await res.text().catch(() => "");
+    throw new Error(`API ${path} failed (${res.status}): ${errorBody || res.statusText}`);
   }
   return res.json() as Promise<T>;
 }
 
 export const api = {
+  checkServerHealth: async (): Promise<ServerHealth> => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/health`, { cache: "no-store", credentials: "include" });
+      if (res.ok) {
+        const data = await res.json().catch(() => ({ status: "ok" }));
+        return { ok: true, status: data.status || "ok", url: API_BASE_URL, database: "ok" };
+      }
+      return { ok: false, status: `HTTP ${res.status}`, url: API_BASE_URL };
+    } catch (err: unknown) {
+      return { ok: false, status: "offline", url: API_BASE_URL, error: (err as Error).message };
+    }
+  },
+
   login: (email: string, password: string) =>
-    apiFetchNoAuth<TokenPair>("/auth/login", { method: "POST", body: JSON.stringify({ email, password }) }),
-  me: () => apiFetch<CurrentUser>("/auth/me"),
-  logout: () => apiFetch<{ ok: boolean }>("/auth/logout", { method: "POST" }),
+    apiFetchNoAuth<TokenPair>("/admin/auth/login", { method: "POST", body: JSON.stringify({ email, password }) }),
+  me: () => apiFetch<CurrentAdmin>("/admin/auth/me"),
+  logout: () => apiFetch<{ ok: boolean }>("/admin/auth/logout", { method: "POST" }),
 
   adminOverview: () => apiFetch<AdminOverview>("/admin/overview"),
   adminListWorkspaces: (search?: string) => apiFetch<AdminWorkspace[]>(`/admin/workspaces${search ? `?search=${encodeURIComponent(search)}` : ""}`),
+  adminGetWorkspace: (workspaceId: string) => apiFetch<AdminWorkspace>(`/admin/workspaces/${workspaceId}`),
   adminUpdateWorkspace: (workspaceId: string, payload: { status?: string; plan_tier?: string }) =>
     apiFetch<AdminWorkspace>(`/admin/workspaces/${workspaceId}`, { method: "PATCH", body: JSON.stringify(payload) }),
-  adminListUsers: (search?: string) => apiFetch<AdminUser[]>(`/admin/users${search ? `?search=${encodeURIComponent(search)}` : ""}`),
+  adminWorkspaceRepos: (workspaceId: string) => apiFetch<AdminRepo[]>(`/admin/workspaces/${workspaceId}/repos`),
+  adminWorkspaceSubscription: (workspaceId: string) =>
+    apiFetch<AdminSubscription | null>(`/admin/workspaces/${workspaceId}/subscription`),
+  adminImpersonateWorkspace: (workspaceId: string) =>
+    apiFetch<ImpersonationToken>(`/admin/workspaces/${workspaceId}/impersonate`, { method: "POST" }),
+  adminListUsers: (search?: string, workspaceId?: string) =>
+    apiFetch<AdminUser[]>(
+      `/admin/users?${search ? `search=${encodeURIComponent(search)}&` : ""}${workspaceId ? `workspace_id=${workspaceId}` : ""}`
+    ),
   adminListErrors: (includeResolved = false) => apiFetch<AdminErrorEvent[]>(`/admin/errors?include_resolved=${includeResolved}`),
   adminResolveError: (errorId: string) => apiFetch<AdminErrorEvent>(`/admin/errors/${errorId}/resolve`, { method: "POST" }),
   adminListContactMessages: (includeResolved = false) =>
@@ -203,7 +290,14 @@ export const api = {
     apiFetch<AdminFeatureFlag>("/admin/flags", { method: "POST", body: JSON.stringify(payload) }),
   adminUpdateFlag: (flagId: string, payload: Partial<{ description: string; enabled_globally: boolean; min_plan_tier: string | null }>) =>
     apiFetch<AdminFeatureFlag>(`/admin/flags/${flagId}`, { method: "PATCH", body: JSON.stringify(payload) }),
-  adminAuditLog: (limit = 100) => apiFetch<AuditLogEntry[]>(`/admin/audit?limit=${limit}`),
+  adminAuditLog: (limit = 100, workspaceId?: string) =>
+    apiFetch<AuditLogEntry[]>(`/admin/audit?limit=${limit}${workspaceId ? `&workspace_id=${workspaceId}` : ""}`),
+  adminListWebhooks: (status?: string) =>
+    apiFetch<AdminWebhookEvent[]>(`/admin/webhooks${status ? `?status=${encodeURIComponent(status)}` : ""}`),
+  adminReplayWebhook: (webhookEventId: string) =>
+    apiFetch<AdminWebhookEvent>(`/admin/webhooks/${webhookEventId}/replay`, { method: "POST" }),
+  adminEraseWorkspace: (workspaceId: string) =>
+    apiFetch<{ erased: boolean; workspace_id: string }>(`/admin/workspaces/${workspaceId}/erase`, { method: "POST" }),
 };
 
 export { API_BASE_URL };

@@ -7,12 +7,18 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.audit import record_audit_for_user
-from app.auth.dependencies import ensure_workspace_access, get_internal_user, get_repo_for_user
+from app.auth import rbac_matrix
+from app.auth.dependencies import ensure_workspace_access, get_repo_for_user, require_role
 from app.db.models import Commit, ReconciliationFlag, ReconciliationFlagType, Repo, User
 from app.db.session import get_db
 from app.queue.client import enqueue
 from app.schemas import OrphanCommitOut
 from app.billing_access import require_active_access
+
+# detect-orphans is a pure computation trigger (rbac_matrix "job_triggers")
+# so it stays open to every internal role; *linking* a commit rewrites
+# evidence rows and auto-resolves flags ("evidence_triage") — admin-only.
+_admin = require_role(*rbac_matrix.write_roles("evidence_triage"))
 
 router = APIRouter(tags=["orphan-commits"], dependencies=[Depends(require_active_access)])
 
@@ -48,7 +54,7 @@ async def trigger_orphan_detection(repo: Repo = Depends(get_repo_for_user)) -> d
 async def link_orphan_commit(
     commit_id: UUID,
     payload: LinkCommitRequest,
-    user: User = Depends(get_internal_user),
+    user: User = Depends(_admin),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     commit = await db.get(Commit, commit_id)

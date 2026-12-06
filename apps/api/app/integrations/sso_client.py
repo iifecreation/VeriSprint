@@ -16,9 +16,6 @@ a real customer IdP, only been reviewed for correctness against the OIDC
 spec. Activating it for a given customer means pointing one of the above at
 their IdP and registering the redirect URL as an allowed callback there.
 """
-import base64
-import hashlib
-import secrets
 from dataclasses import dataclass
 from functools import lru_cache
 from uuid import UUID
@@ -29,6 +26,11 @@ from jwt import PyJWKClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.auth.secrets_crypto import decrypt_secret
+from app.auth.security import (
+    create_oauth_state_token,
+    decode_oauth_state_token,
+)
 from app.config import get_settings
 from app.db.models import Workspace, WorkspaceSSOConfig
 
@@ -61,8 +63,11 @@ async def resolve_oidc_config(db: AsyncSession, *, workspace_account_login: str 
             config = config_result.scalar_one_or_none()
             if config is not None and config.enabled:
                 return OIDCConfig(
-                    issuer=config.issuer, client_id=config.client_id, client_secret=config.client_secret,
-                    redirect_url=f"{settings.api_base_url}/auth/sso/callback", workspace_id=workspace.id,
+                    issuer=config.issuer,
+                    client_id=config.client_id,
+                    client_secret=decrypt_secret(config.client_secret),
+                    redirect_url=f"{settings.api_base_url}/auth/sso/callback",
+                    workspace_id=workspace.id,
                 )
 
     if not (settings.oidc_issuer and settings.oidc_client_id and settings.oidc_client_secret and settings.oidc_redirect_url):
@@ -83,13 +88,6 @@ def _discover(issuer: str) -> dict:
     resp = httpx.get(f"{issuer.rstrip('/')}/.well-known/openid-configuration", timeout=10)
     resp.raise_for_status()
     return resp.json()
-
-
-def generate_pkce_pair() -> tuple[str, str]:
-    """Returns (code_verifier, code_challenge) per RFC 7636."""
-    verifier = base64.urlsafe_b64encode(secrets.token_bytes(40)).rstrip(b"=").decode()
-    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
-    return verifier, challenge
 
 
 def build_authorize_url(config: OIDCConfig, state: str, code_challenge: str) -> str:
@@ -143,12 +141,10 @@ def sign_state(state: str, code_verifier: str, workspace_account_login: str | No
     stored client-side (a cookie) between /login and /callback — avoids
     needing server-side session storage for a flow that's otherwise stateless.
     """
-    return jwt.encode(
-        {"state": state, "code_verifier": code_verifier, "workspace": workspace_account_login},
-        settings.session_secret,
-        algorithm="HS256",
+    return create_oauth_state_token(
+        {"state": state, "code_verifier": code_verifier, "workspace": workspace_account_login}
     )
 
 
 def unsign_state(token: str) -> dict:
-    return jwt.decode(token, settings.session_secret, algorithms=["HS256"])
+    return decode_oauth_state_token(token)

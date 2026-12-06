@@ -12,8 +12,8 @@ export const metadata: Metadata = { title: "Security & Trust — VeriSprint" };
 const PRINCIPLES = [
   {
     icon: Eye,
-    title: "Read-only, scoped access",
-    body: "The GitHub App requests only Contents (read), Metadata (read), and Pull Requests (read) — never write access, never admin. VeriSprint cannot push code, merge a PR, or change a repo setting.",
+    title: "Scoped access, read by default",
+    body: "Ingestion uses only read permissions: Contents (read), Metadata (read), and Pull requests (read) — so analysis can never push code, merge a PR, or change a repo setting. The App also requests Pull requests and Issues write scopes, used exclusively by its optional PR workflow automation (auto-labeling, documentation review comments).",
   },
   {
     icon: Building2,
@@ -27,7 +27,7 @@ const PRINCIPLES = [
   },
   {
     icon: ScrollText,
-    title: "Append-only audit trail",
+    title: "Exportable audit trail",
     body: "Role changes, billing changes, integration connect/disconnect, and data exports are logged with before/after state and exportable to CSV for your own compliance review.",
   },
   {

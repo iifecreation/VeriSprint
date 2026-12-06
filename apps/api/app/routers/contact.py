@@ -9,6 +9,7 @@ is unconfigured or fails) and surfaces in the Super-Admin Dashboard's
 Messages panel — the notification email to the internal team is a
 best-effort convenience on top of that, not the only place a message lives.
 """
+import asyncio
 import logging
 
 from fastapi import APIRouter, Depends, Request
@@ -44,7 +45,8 @@ async def submit_contact_message(
     await db.refresh(message)
 
     try:
-        send_email(
+        await asyncio.to_thread(
+            send_email,
             to=settings.contact_notify_email,
             subject=f"New contact message ({reason}): {payload.name}",
             text=f"From: {payload.name} <{payload.email}>\nReason: {reason}\n\n{payload.message}",

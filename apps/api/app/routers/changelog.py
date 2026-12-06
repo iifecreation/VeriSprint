@@ -40,10 +40,12 @@ async def get_visual_changelog(
             .where(Commit.pull_request_id.in_([pr.id for pr in prs]))
             .group_by(Commit.pull_request_id)
         )
-        commit_counts_by_pr = dict(counts_result.all())
+        commit_counts_by_pr = {pr_id: count for pr_id, count in counts_result.all() if pr_id is not None}
 
     by_day: dict[datetime, list[PullRequest]] = defaultdict(list)
     for pr in prs:
+        if pr.merged_at is None:
+            continue
         day = pr.merged_at.replace(hour=0, minute=0, second=0, microsecond=0)
         by_day[day].append(pr)
 

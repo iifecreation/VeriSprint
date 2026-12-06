@@ -24,6 +24,7 @@ Sentry (`app/config.py`'s `SENTRY_DSN`) is a complementary, optional layer for
 full stack traces / alerting — it is not the panel's data source. If Sentry
 isn't configured, the DB-backed pipeline here still works end to end.
 """
+import asyncio
 import functools
 import logging
 from collections.abc import Awaitable, Callable
@@ -82,7 +83,8 @@ async def _maybe_alert(*, source: str, message: str, severity: ErrorSeverity) ->
     try:
         from app.integrations.email_client import send_email  # local import avoids a circular module load
 
-        send_email(
+        await asyncio.to_thread(
+            send_email,
             to=to_address,
             subject=f"[VeriSprint] {severity.value.upper()} in {source}",
             text=(

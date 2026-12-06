@@ -4,6 +4,7 @@ import { useState } from "react";
 import { API_BASE_URL } from "@/lib/config";
 
 const REASON_OPTIONS = [
+  { value: "demo_request", label: "Book a live walkthrough" },
   { value: "enterprise", label: "Enterprise & Agency plans" },
   { value: "security", label: "Security questions" },
   { value: "bug_report", label: "Something looks wrong" },
@@ -52,14 +53,14 @@ export function ContactForm({ defaultReason = "other" }: { defaultReason?: (type
 
   if (status === "sent") {
     return (
-      <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/15 p-8 text-center">
+      <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-8 text-center">
         <p className="text-lg font-bold text-emerald-900">Message sent.</p>
-        <p className="mt-2 text-sm text-emerald-400">
+        <p className="mt-2 text-sm text-emerald-700">
           We read every one of these ourselves — expect a reply at the email you gave us, usually within a day.
         </p>
         <button
           onClick={() => setStatus("idle")}
-          className="mt-4 text-sm font-semibold text-emerald-400 underline hover:text-emerald-900"
+          className="mt-4 text-sm font-semibold text-emerald-700 underline hover:text-emerald-900"
         >
           Send another message
         </button>

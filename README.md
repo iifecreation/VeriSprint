@@ -22,7 +22,7 @@ out beyond code review.
 - **Database:** Postgres + pgvector (structured data + Repo Chat retrieval)
 - **Queue:** Redis-backed [arq](https://arq-docs.helpmanual.io/), including a daily cron dispatcher and a 5-minute system-metrics cron
 - **LLM:** provider-agnostic — Claude API by default, or a self-hosted OpenAI-compatible server (see [Private/On-Prem LLM](#privateon-prem-llm-option))
-- **Auth:** JWT access/refresh tokens (`app/auth/`) with 5-role RBAC — GitHub OAuth (primary) or email/password (fallback) for login, GitHub App install (read-only) for repo access, optional per-workspace OIDC SSO + SCIM provisioning for Enterprise
+- **Auth:** JWT access/refresh tokens (`app/auth/`) with 5-role RBAC — GitHub OAuth (primary) or email/password (fallback) for login, GitHub App install (mostly read-only, plus the Pull requests/Issues *write* scope PR Workflow Automation uses — see below) for repo access, optional per-workspace OIDC SSO + SCIM provisioning for Enterprise
 - **Billing:** Stripe Checkout + Customer Portal + webhooks, synced to a `Subscription` record and gated via per-workspace `FeatureFlag`s
 - **Observability:** DB-backed `ErrorEvent`/`SystemMetric` pipeline (the Super-Admin Dashboard's real data source) + optional Sentry
 - **Notifications:** Slack app (Bolt) + Resend email for daily digests, `/verisprint` Repo Chat
@@ -43,10 +43,12 @@ apps/
                      neon-lime/glass-card) as its own copy — no shared
                      package, each app is a fully independent deploy.
   admin/            Next.js operator console — a separate app/deploy from
-                     apps/web (own login, own dark "control room" theme,
-                     own localStorage token keys) hitting the same backend
-                     API. Overview, Workspaces, Users, Errors, Metrics,
-                     Revenue, Flags, Audit — super_admin accounts only.
+                     apps/web with its own auth end to end: own login
+                     (/admin/auth/*), own AdminAccount table (not `users`),
+                     own JWT token type, own localStorage token keys — hits
+                     the same backend API otherwise. Overview, Workspaces
+                     (incl. drill-down + "view as this workspace"), Users,
+                     Errors, Metrics, Revenue, Flags, Audit.
   marketing/        Next.js public marketing site — homepage, features,
                      how it works, pricing, security & trust, docs,
                      changelog, about, contact — a separate app/deploy from
@@ -128,7 +130,7 @@ Visit http://localhost:53100. This is a content-only site (no login, no
 database access) — its "Connect a GitHub repo" and "Sign in" links point at
 the API's install flow and the dashboard app's `/login` respectively.
 
-**5. Operator console (`apps/admin`, separate app — `super_admin` only)**
+**5. Operator console (`apps/admin`, separate app, separate auth — see below)**
 
 ```bash
 cd apps/admin
@@ -138,23 +140,59 @@ echo "NEXT_PUBLIC_APP_URL=http://localhost:53000" >> .env.local
 npm run dev -- --port 53200
 ```
 
-Visit http://localhost:53200 and sign in as `superadmin@verisprint.dev` (see
-test accounts below). This is where FeatureFlags get toggled, contact-form
-messages and errors get triaged, and cross-tenant workspace/billing state
+Visit http://localhost:53200. This is where FeatureFlags get toggled,
+contact-form messages and errors get triaged, workspaces get drilled into
+(status/plan, repos, users, billing snapshot, a scoped audit trail, and
+"View as this workspace" impersonation), and cross-tenant billing state
 lives.
+
+Sign-in here is **not** a customer login — see "Operator auth" below.
 
 ## Auth & RBAC (v3)
 
-Five roles, enforced server-side on every request via a JWT-embedded
-`workspace_id` — see `app/auth/dependencies.py`:
+Four customer-facing roles, enforced server-side on every request via a
+JWT-embedded `workspace_id` — see `app/auth/dependencies.py`:
 
 | Role | Scope |
 |---|---|
-| `super_admin` | Internal operator only, never assigned to a customer. Bypasses workspace scoping everywhere (`ensure_workspace_access`) — powers the Super-Admin Dashboard. |
 | `workspace_admin` | Full control within their own workspace: billing, integrations, users, settings. |
 | `manager` | Full read access to dashboards/reports/audit trail; no billing. |
 | `developer` | Own Evidence Ledger + standup drafts; read-only team dashboard. |
 | `client` | Read-only Client Portal only — blocked from every internal route by `get_internal_user`, even ones scoped to their own workspace. |
+
+### Operator auth (apps/admin) — deliberately separate from the above
+
+Platform operators are **not** `User` rows. They live in their own
+`AdminAccount` table (`app/db/models.py`) with their own login
+(`POST /admin/auth/login`) and their own JWT token type (`admin_access`/
+`admin_refresh`, vs. the customer `access`/`refresh`) — see
+`app/routers/admin_auth.py`. A customer's token is never accepted by any
+`/admin/*` route, and an operator's token is never accepted by any
+customer-facing route, even though both happen to be signed with the same
+`JWT_SECRET` — the token's `type` claim alone makes the two domains mutually
+unusable against each other. A `UserRole.SUPER_ADMIN` enum value still
+exists on `User` for historical/backward-compat reasons only (pre-migration
+rows); nothing checks for it anymore, and it can't be newly assigned.
+
+Operator accounts are provisioned directly (no self-serve signup, no OAuth —
+email/password only). To create one locally:
+
+```bash
+cd apps/api
+.venv/bin/python -c "
+from app.auth.security import hash_password
+print(hash_password('your-password-here'))
+"
+# then INSERT INTO admin_accounts (id, email, password_hash) VALUES (gen_random_uuid(), 'you@example.com', '<hash from above>');
+```
+
+**"View as this workspace"** (`POST /admin/workspaces/{id}/impersonate`,
+from a workspace's detail page in `apps/admin`) issues a normal customer
+access token for a *real* user in that workspace — never a synthetic
+identity — so every existing authorization path just works. It's a
+15-minute access token with no refresh token (the session simply ends, no
+silent renewal), carries an `impersonated_by` claim, and is logged to the
+audit trail (`admin.impersonation_started`) the moment it's issued.
 
 Login paths: GitHub OAuth (primary), email/password (fallback, via invite or
 password reset), or per-workspace OIDC SSO (Enterprise). All three converge
@@ -178,7 +216,11 @@ every outstanding token for that user, not just future ones.
 | Cross-file impact map (Phase 2) | `GET /tickets/{id}/impact-map` | — (API only) |
 | Client Proof-of-Work Portal (5.2) | `routers/reports.py`, `routers/client_portal.py`, `ClientPortalLink` | `/reports`, public `/portal/[token]` |
 | Investor Update Generator (5.3) | `workers/reports.py` | `/reports` |
+| **Stakeholder Report Templates** (Leadership Update / Engineering Team Update presets over Report Builder) | `workers/reports.py` (`REPORT_TEMPLATES`), `routers/reports.py` (`/custom/templates`) | `/reports` |
+| **People segmentation** (filter Git Efficiency Metrics by GitHub login or Team) | `metrics.py` (`author_logins` param), `routers/efficiency.py` | `/insights` |
+| **Team & Service segmentation** (named group of GitHub logins / named multi-repo grouping) | `routers/teams.py`, `routers/services.py`, `auth/dependencies.py` (`get_repo_ids_for_scope`) | `/settings`, `/insights` |
 | Confidence-Weighted Burndown (5.7) | `routers/sprints.py` | `/sprints` |
+| **Planning & Capacity Accuracy** (2x2 delivery-risk quadrant) | `delivery_risk.py`, `routers/sprints.py` (`/accuracy`) | `/sprints` |
 | Onboarding Doc Generator (5.8) | `workers/reports.py` + `integrations/github_client.py` | `/reports` |
 | Async Standup Replacement + ROI (5.4) | `routers/roi.py` | `/roi` |
 | Anomaly check-in nudges (5.9) | `workers/anomaly.py` | flags on `/dashboard` |
@@ -191,8 +233,11 @@ every outstanding token for that user, not just future ones.
 | **Error/metrics observability** | `observability.py`, global exception handler, `workers/metrics.py` cron | `apps/admin` (Errors, Metrics panels) |
 | **Public marketing site (9 pages)** | — | `apps/marketing` (separate app) |
 | **DORA Panel** | `routers/dora.py` | `/insights` |
+| **Git Efficiency & Quality Metrics** (PR Size, Cycle Time breakdown, Rework/Refactor Rate, Review Depth, benchmark bands) | `routers/efficiency.py`, `metrics.py`, `benchmarks.py` | `/insights` |
+| **Investment Profile** (New Value / Feature Enhancements / Developer Experience / Keeping the Lights On, target-vs-actual, Inefficiency Pool) | `routers/allocation.py` (`/profile`), `investment.py` | `/insights` |
+| **PR Workflow Automation** (auto-label, auto-assign reviewers, auto-approve narrowly-safe PRs — gitStream-equivalent) | `pr_policy.py`, `workers/pr_policy.py`, `integrations/github_client.py` (write ops) | `/reviewers` (shows what was done) |
 | **Blocker Nudge Bot** | `workers/blockers.py` | flags on `/dashboard` (`possible_blocker` flag type) |
-| **Team Goals & Targets** | `goals.py`, `routers/goals.py` | `/insights` |
+| **Team Goals & Targets** (OKR cascade via `parent_goal_id`, direction-aware progress, Slack/email breach alerting) | `goals.py`, `routers/goals.py`, `workers/goal_alerts.py` | `/insights` |
 | **Code Health Signals** | `routers/code_health.py` | `/insights` |
 | **Visual Changelog** | `routers/changelog.py` | `/analytics` |
 | **AI Contribution Tracker** | `routers/contributions.py` | `/analytics` |
@@ -282,6 +327,33 @@ payload, and — the part that needed no Stripe account at all — the
 including a Super-Admin toggle propagating to a real user's access in the
 same request cycle.
 
+### PR Workflow Automation (GitHub write access)
+
+`pr_policy.py` classifies every opened/synchronized PR against a small,
+fixed rule set (not a DSL editor) purely from file paths and line counts —
+decoupled from the LLM evidence pipeline on purpose, so it works even
+without `ANTHROPIC_API_KEY` configured. `workers/pr_policy.py` turns that
+classification into real GitHub writes: adding labels (auto-creating them if
+the repo doesn't have them yet), requesting reviewers (same file-history
+basis as PR AutoRoute, matched against `Commit.touched_file_paths` instead
+of EvidenceItem so it doesn't wait on analysis), and — the most
+conservatively gated capability — auto-approving PRs that touch *only*
+non-functional paths (docs, `.gitignore`, license, changelog, PR/issue
+templates) within a small line-count threshold.
+
+Each of the three capabilities is its own `FeatureFlag`, default off,
+independent of the GitHub App's own permission grant:
+`pr_policy_labeling`, `pr_policy_reviewer_assignment`,
+`pr_policy_auto_approve`. This needs the GitHub App's permissions expanded
+from read-only to include **Pull requests: write** (review requests,
+approvals) and **Issues: write** (labels, which PRs share with issues in
+GitHub's API) — a manifest/settings change on GitHub's side, not something
+this codebase can flip on its own. Auto-approval adds exactly one approving
+review, the same as a human clicking "Approve" — it does not and cannot
+bypass a repo's required-review count or branch protection rules, and it's
+tied to the exact head commit it was granted for (`policy_auto_approved_sha`)
+so a new push is never silently treated as still-approved.
+
 ## What's genuinely verified vs. what needs real credentials
 
 Everything backed by the database was exercised against a real running
@@ -296,12 +368,69 @@ auth flow (login, refresh rotation, logout revocation, invite, password
 reset), the Super-Admin Dashboard's 8 panels, SCIM provisioning, and every
 Phase 2/3 competitor-parity feature (DORA, code health, risk radar, team
 goals, PR AutoRoute, delivery forecast, cost capitalization, value stream
-view, pulse surveys, working agreements).
+view, pulse surveys, working agreements). The Git Efficiency & Quality
+Metrics panel's math (PR Size, Cycle Time breakdown, Merge Frequency, Review
+Depth, Rework/Refactor Rate heuristics, Change Failure Rate, MTTR) and the
+Investment Profile's category classification were both exercised the same
+way — real seeded `PullRequest`/`Commit`/`PullRequestReview`/`Deployment`/
+`Ticket` rows, every number checked by hand against what was seeded before
+deleting it again. The OKR cascade and breach-alerting worker
+(`workers/goal_alerts.py`) were run the same way too — a seeded org-level
+goal and a cascading team goal, driven through the real direction-aware
+progress/breach logic and the actual worker function end-to-end, confirming
+both a true breach (flagged, audited, `last_alert_sent_at` set) and a met
+goal (correctly never flagged). PR Workflow Automation's classification
+logic and the worker's idempotency (same labels/reviewers never re-sent,
+same head commit never re-approved) were verified the same way end-to-end
+against the real database, with only the GitHub write calls themselves
+mocked — there's no live GitHub App installation with write permissions in
+this environment to exercise `add_labels`/`request_reviewers`/
+`approve_pull_request` against a real repo, see below. Planning & Capacity
+Accuracy (`delivery_risk.py`) was verified the same way too — four seeded
+sprints, one per named risk posture (on-track, scope creep, overcommitted,
+capacity mismatch/under-committed), each driven through the real
+`compute_delivery_accuracy` + `classify_delivery_risk_quadrant` end-to-end
+and confirmed to land in exactly the expected quadrant. The four new report
+sections (`engineering_health`, `investment_profile`, `delivery_risk`,
+`goals_progress`) and People segmentation's `author_logins` filter on Git
+Efficiency Metrics were each checked the same way against real seeded data,
+including confirming the per-person numbers actually differ between two
+different authors' PRs rather than silently returning the repo-wide total.
+
+All four of LinearB's data-segmentation dimensions are now real: Repo
+(every panel already had it), People (a GitHub login filter on Git
+Efficiency Metrics), Team (a named group of GitHub logins — `Team` model,
+`routers/teams.py`, resolves to the same `author_logins` filter), and
+Service (a named multi-repo grouping — `Service` model,
+`Repo.service_id`, `routers/services.py`, resolves to a `repo_ids` list via
+`get_repo_ids_for_scope`). Team/Service were verified against real seeded
+data too: a Service correctly scoped Efficiency Metrics to its member repos
+only (excluding an ungrouped repo in the same workspace), and a Team
+correctly scoped metrics to its members' own PRs across multiple repos
+(excluding two non-member authors) — both via the actual
+`get_repo_ids_for_scope` dependency and `compute_efficiency_metrics`, not a
+reimplementation. Team/Service CRUD and repo-to-Service assignment are in
+`/settings`; the Team filter is wired into the `/insights` Efficiency panel.
+Service-scoped querying (`service_id` as an alternative to `repo_id`) is
+live on `/efficiency` and `/allocation/profile`, and wired into the
+`/insights` page via a "Service scope" selector next to the repo picker —
+selecting a Service re-scopes the Git Efficiency Metrics and Investment
+Profile panels to that Service's member repos (DORA/Code Health/Risk Radar
+stay repo-scoped, since the backend only ever scopes those by a single repo).
 
 What hasn't run against real external services in this environment, because
 doing so needs credentials only you can provide:
 
-- GitHub App webhooks (needs a registered GitHub App + a real repo)
+- GitHub App webhooks (needs a registered GitHub App + a real repo) — note the App's webhook
+  subscriptions need `pull_request_review` and `deployment_status` added (alongside
+  `push`/`pull_request`/`installation*`) for PR Pickup/Review Time, Deploy Time, Change Failure Rate,
+  and MTTR to populate; a repo that never uses the GitHub Deployments API simply never sends
+  `deployment_status`, and those metrics stay null rather than guessed
+- PR Workflow Automation's actual GitHub writes (needs the App's permissions expanded to Pull
+  requests: write + Issues: write, and a real repo with the relevant FeatureFlags on — the
+  classification/idempotency logic itself is verified, see above, but `add_labels`/
+  `request_reviewers`/`approve_pull_request` have never run against the real GitHub API in this
+  environment)
 - Slack digest delivery and the `/verisprint` slash command (needs a Slack app)
 - Resend email digests, invites, and password-reset emails (needs a Resend API key)
 - SSO login itself, at either level (needs a real customer identity provider — SCIM provisioning *is* verified, see above)
@@ -313,13 +442,20 @@ doing so needs credentials only you can provide:
 ## Dev database test accounts
 
 Left in place from verification (all in the demo workspace unless noted;
-harmless to delete, kept for convenience): `superadmin@verisprint.dev`
-(super_admin, no workspace), `wsadmin@example.com` (workspace_admin),
-`dev2@example.com` (manager), `smoketest@example.com` (developer, no
-workspace), `clientuser@example.com` (client, no workspace). Password for
-each is printed in this repo's git history / session notes, not committed
-here — reset via `POST /auth/request-password-reset` if lost (rate-limited,
-see below). All Phase 2/3 `FeatureFlag`s default to `enabled_globally: false`;
+harmless to delete, kept for convenience): `wsadmin@example.com`
+(workspace_admin), `dev2@example.com` (manager), `smoketest@example.com`
+(developer, no workspace), `clientuser@example.com` (client, no workspace).
+Password for each is printed in this repo's git history / session notes, not
+committed here — reset via `POST /auth/request-password-reset` if lost
+(rate-limited, see below).
+
+`superadmin@verisprint.dev` was migrated out of `users` into the separate
+`admin_accounts` table (see "Operator auth" above) — it's no longer a
+`User`/customer login at all, and now signs in at `apps/admin` →
+`POST /admin/auth/login` with the same password it had before migrating,
+not via `/auth/*`.
+
+All Phase 2/3 `FeatureFlag`s default to `enabled_globally: false`;
 toggle from `apps/admin` → Flags to see their panels light up across
 `/insights`, `/analytics`, `/reviewers`, `/team`, `/sprints`, and `/settings`.
 
@@ -361,11 +497,55 @@ curl, set it into the app's own `localStorage` keys from the browser console
 `verisprint_admin_access_token`/`verisprint_admin_refresh_token` for
 `apps/admin`) and reload.
 
-**There is no automated test suite yet.** `apps/api/tests/` exists (pytest +
-pytest-asyncio are dev dependencies) but is currently empty, and none of the
-three frontend apps have a test runner configured (`package.json` has no
-`test` script). Every feature in this codebase has instead been verified by
-hand against the real running stack above — curl/live DB queries for the
-API, and real clicks against the dev server for the UI — not by an
-automated suite. If you want repeatable local tests, this is the environment
-to write them against; there's no existing `npm test`/`pytest` to reach for yet.
+**`apps/api/tests/` now has a real automated suite** (52 tests, all passing)
+covering every Phase 2/3 competitor-parity module that's pure enough to unit
+test or DB-backed enough to need one: `compute_efficiency_metrics` (PR size,
+cycle time breakdown, rework/refactor, CFR/MTTR, person/team filtering),
+`compute_investment_profile` (category classification, keyword priority
+order), `compute_delivery_accuracy` + `classify_delivery_risk_quadrant` (all
+four risk postures), `compute_progress_pct`/`is_goal_breaching` (every
+direction — higher/lower/target-seeking — and the halfway-mark breach rule),
+`classify_pull_request` (PR policy labeling/auto-approve rules),
+`get_repo_ids_for_scope` (Team/Service segmentation), and the Report
+Builder's four Phase 6 sections. Run it with:
+
+```bash
+cd apps/api && source .venv/bin/activate && pytest
+```
+
+It needs the real dev Postgres running and migrated (`docker-compose up -d`
++ `alembic upgrade head`) — same prerequisite as running the app itself, not
+a separate test database; `tests/conftest.py` explains why (a transaction-
+rollback fixture was tried first and proved flaky with this driver stack,
+so isolation is explicit FK-ordered cleanup instead, verified stable across
+repeated runs with zero leftover rows). What it deliberately does *not*
+cover: worker entrypoints that open their own DB session rather than
+accepting one as a parameter (`apply_pr_policy`, `check_goal_breaches`) —
+testing those directly would commit to the real dev database outside the
+suite's cleanup; their underlying logic is covered through the pure
+functions they call instead.
+
+`apps/web` now has a real test runner too — Vitest + React Testing Library,
+set up per this Next.js version's own documented guide
+(`node_modules/next/dist/docs/01-app/02-guides/testing/vitest.md`), covering
+`lib/auth.ts`'s real logic (JWT claim decoding, the refresh-token
+de-duplication lock, clearing tokens on a failed refresh) and a handful of
+shared UI components (`Badge`'s per-tone styling, `StatCard`'s optional
+hint, `PageHeader`). Run it with `cd apps/web && npm test`. `apps/admin` and
+`apps/marketing` still have no test runner configured — both are smaller
+surfaces with comparatively little logic of their own (operator CRUD
+screens and static marketing pages, respectively); UI verification there is
+still by hand against the dev server.
+
+**CI**: `.github/workflows/api-tests.yml` and `.github/workflows/web-tests.yml`
+run on every push to `main` and every PR, path-scoped to their own app so a
+frontend-only change doesn't spin up Postgres for nothing (and vice versa).
+`api-tests.yml` runs real Postgres + Redis service containers (same image +
+credentials as `docker-compose.yml`), migrates, then runs `pytest`.
+`web-tests.yml` runs `tsc --noEmit`, `npm test`, and `npm run build` —
+catching the class of break the Vitest suite alone wouldn't (a type error or
+build failure in one of the many page components Vitest doesn't cover,
+which is most of them; this app's actual business logic lives in `apps/api`
+by design, see the Stack section above). Neither workflow exists yet for
+`apps/admin`/`apps/marketing`, consistent with neither having a local test
+runner configured either.

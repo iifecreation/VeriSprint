@@ -20,9 +20,10 @@ export default function TermsPage() {
         VeriSprint connects to GitHub repositories you explicitly authorize, analyzes commit and pull request
         activity, and produces the Evidence Ledger, Confidence Scores, reconciliation flags, and related features
         described on our{" "}
-        <a href="/features" className="text-brand underline">Features</a> page. The GitHub App only ever requests
-        read-only scopes (Contents, Metadata, Pull Requests) — it cannot push code, merge PRs, or modify repo
-        settings.
+        <a href="/features" className="text-brand underline">Features</a> page. The GitHub App requests
+        read-only scopes for ingestion (Contents, Metadata, Pull requests), plus Pull requests and Issues write
+        scopes used only by its optional PR workflow automation (auto-labeling, documentation review comments) —
+        it never pushes code or modifies repo settings.
       </p>
 
       <h2>2. Accounts and roles</h2>
@@ -46,7 +47,7 @@ export default function TermsPage() {
 
       <h2>4. Plans and billing</h2>
       <p>
-        The Free tier has no time limit and requires no payment method. Paid tiers are billed per the plan you
+        The Free trial runs for 2 days from when you connect a repo and requires no payment method. Paid tiers are billed per the plan you
         select at{" "}
         <a href="/pricing" className="text-brand underline">Pricing</a>, processed by Stripe. You can downgrade or
         cancel at any time from your workspace settings; downgrades take effect at the end of the current billing

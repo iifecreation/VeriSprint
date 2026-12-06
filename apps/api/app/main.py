@@ -10,13 +10,14 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
-from app.config import get_settings
+from app.config import get_settings, validate_production_settings
 from app.db.session import AsyncSessionLocal
 from app.mcp_server import mcp_app
 from app.observability import record_error
 from app.routers import (
     accuracy,
     admin,
+    admin_auth,
     ai_cost,
     allocation,
     audit,
@@ -27,10 +28,12 @@ from app.routers import (
     chat,
     client_portal,
     code_health,
+    code_provenance,
     contact,
     contributions,
     dashboard,
     dora,
+    efficiency,
     flags,
     forecast,
     github_app,
@@ -46,12 +49,14 @@ from app.routers import (
     risk,
     roi,
     scim,
+    services,
     settings as settings_router,
     slack,
     sprints,
     sso,
     sso_config,
     standup,
+    teams,
     tickets,
     value_stream,
     work_units,
@@ -59,6 +64,7 @@ from app.routers import (
 )
 
 settings = get_settings()
+validate_production_settings(settings)
 
 # One-line-per-record format with a timestamp — not full structured JSON, but
 # enough for any log aggregator (CloudWatch, Datadog, etc.) to parse a level
@@ -110,7 +116,22 @@ app.add_middleware(
     CORSMiddleware,
     # Three separate frontend deploys (product app, operator console,
     # marketing site) each need to call this API from their own origin.
-    allow_origins=[settings.web_base_url, settings.admin_base_url, settings.marketing_base_url],
+    allow_origins=[
+        settings.web_base_url,
+        settings.admin_base_url,
+        settings.marketing_base_url,
+        "http://localhost:3000",
+        "http://localhost:3001",
+        "http://localhost:3002",
+        "http://localhost:3003",
+        "http://localhost:53000",
+        "http://localhost:53100",
+        "http://localhost:53200",
+        "http://127.0.0.1:3000",
+        "http://127.0.0.1:3001",
+        "http://127.0.0.1:3002",
+        "http://127.0.0.1:53200",
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -155,10 +176,13 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
 
 app.include_router(auth.router)
 app.include_router(admin.router)
+app.include_router(admin_auth.router)
 app.include_router(billing.router)
 app.include_router(dora.router)
+app.include_router(efficiency.router)
 app.include_router(changelog.router)
 app.include_router(code_health.router)
+app.include_router(code_provenance.router)
 app.include_router(contributions.router)
 app.include_router(allocation.router)
 app.include_router(risk.router)
@@ -174,6 +198,8 @@ app.include_router(sso_config.router)
 app.include_router(scim.router)
 app.include_router(github_app.router)
 app.include_router(repos.router)
+app.include_router(teams.router)
+app.include_router(services.router)
 app.include_router(tickets.router)
 app.include_router(dashboard.router)
 app.include_router(standup.router)

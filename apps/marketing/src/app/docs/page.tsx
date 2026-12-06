@@ -37,7 +37,7 @@ const GETTING_STARTED = [
   {
     icon: PlugZap,
     title: "2. Install the GitHub App & pick repos",
-    body: "Click \"Connect a repo\" and you're sent straight to GitHub's own install screen — VeriSprint never sees your GitHub password. Approve read-only access (Contents, Metadata, Pull Requests) and choose which repos to connect; you can add more later.",
+    body: "Click \"Connect a repo\" and you're sent straight to GitHub's own install screen — VeriSprint never sees your GitHub password. Approve the requested access (read for ingestion; PR/Issues write is used only by the optional PR workflow automation) and choose which repos to connect; you can add more later.",
   },
   {
     icon: GitCommitHorizontal,
@@ -225,9 +225,9 @@ export default function DocsPage() {
               </div>
               <h3 className="text-base font-bold text-[var(--foreground)]">Open Integration Framework</h3>
               <p className="mt-2 text-sm text-[var(--text-muted)] leading-relaxed">
-                From Settings, a Workspace Admin can register a connection for Linear, Jira, PagerDuty, Datadog, or Opsgenie — this is
-                genuinely scaffolding today: it stores the config with a consistent connect/disconnect lifecycle and audit trail for a
-                future sync job to build on, rather than performing a live OAuth handshake right now. Manual ticket entry works without it.
+                From Settings, a Workspace Admin can connect Linear or Jira for live issue synchronization into ticket reconciliation
+                (with optional auto-sync on webhooks or on-demand sync), and store configuration scaffolding for PagerDuty, Datadog,
+                or Opsgenie with a full connect/disconnect lifecycle and audit trail. Manual ticket entry always works without it.
               </p>
             </MagicCard>
           </RevealItem>

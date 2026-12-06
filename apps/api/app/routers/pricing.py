@@ -7,15 +7,16 @@ price list, not a per-workspace setting) and is what actually creates/
 rotates the Stripe Price and Paystack Plan objects — see PricingPlan's
 docstring in app/db/models.py for why that's a create-new, not an edit-in-place.
 """
+import asyncio
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.audit import record_audit_for_user
-from app.auth.dependencies import require_role
-from app.db.models import PricingPlan, User, UserRole, WorkspacePlanTier
+from app.audit import record_audit
+from app.auth.dependencies import get_current_admin
+from app.db.models import AdminAccount, PricingPlan, WorkspacePlanTier
 from app.db.session import get_db
 from app.integrations import paystack_client, stripe_client
 from app.integrations.paystack_client import PaystackError, PaystackNotConfigured
@@ -60,7 +61,7 @@ async def list_pricing_plans(db: AsyncSession = Depends(get_db)) -> list[Pricing
 async def set_pricing_plan(
     tier: str,
     payload: PricingPlanUpdate,
-    admin: User = Depends(require_role(UserRole.SUPER_ADMIN)),
+    admin: AdminAccount = Depends(get_current_admin),
     db: AsyncSession = Depends(get_db),
 ) -> PricingPlanOut:
     try:
@@ -99,25 +100,34 @@ async def set_pricing_plan(
     # Stripe Price for no reason.
     if price_changed:
         try:
-            plan.stripe_price_id = stripe_client.create_stripe_price(
-                name=plan.name, amount_usd=plan.price_usd, interval=plan.billing_interval,
+            plan.stripe_price_id = await asyncio.to_thread(
+                stripe_client.create_stripe_price,
+                name=plan.name,
+                amount_usd=plan.price_usd,
+                interval=plan.billing_interval,
             )
         except StripeNotConfigured:
             logger.info("Stripe not configured — pricing_plans.%s saved without a Stripe price", plan_tier.value)
         try:
-            plan.paystack_plan_code = paystack_client.create_or_update_plan(
-                plan_tier=plan_tier, name=plan.name, amount_usd=plan.price_usd,
-                interval=plan.billing_interval, existing_plan_code=plan.paystack_plan_code,
+            plan.paystack_plan_code = await asyncio.to_thread(
+                paystack_client.create_or_update_plan,
+                plan_tier=plan_tier,
+                name=plan.name,
+                amount_usd=plan.price_usd,
+                interval=plan.billing_interval,
+                existing_plan_code=plan.paystack_plan_code,
             )
         except PaystackNotConfigured:
             logger.info("Paystack not configured — pricing_plans.%s saved without a Paystack plan", plan_tier.value)
         except PaystackError as exc:
             logger.warning("Paystack plan sync failed for %s: %s", plan_tier.value, exc)
 
-    plan.updated_by_user_id = admin.id
+    # Not plan.updated_by_user_id = admin.id — that FK targets users.id, and
+    # AdminAccount is a deliberately separate table (see its docstring).
+    # The audit entry's `actor` string below is the traceable record instead.
     await db.flush()
-    await record_audit_for_user(
-        db, user=admin, action="pricing_plan.updated", entity_type="pricing_plan", entity_id=str(plan.id),
+    await record_audit(
+        db, actor=admin.email, action="pricing_plan.updated", entity_type="pricing_plan", entity_id=str(plan.id),
         before=before, after={"price_usd": plan.price_usd, "billing_interval": plan.billing_interval, "name": plan.name},
     )
     await db.commit()

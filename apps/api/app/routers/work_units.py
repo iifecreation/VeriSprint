@@ -40,7 +40,8 @@ async def list_logical_work_units(
 
     by_key: dict[str, list[Commit]] = defaultdict(list)
     for commit in commits:
-        by_key[commit.linked_ticket_key].append(commit)
+        if commit.linked_ticket_key:
+            by_key[commit.linked_ticket_key].append(commit)
 
     units: list[LogicalWorkUnit] = []
     for ticket_key, ticket_commits in by_key.items():

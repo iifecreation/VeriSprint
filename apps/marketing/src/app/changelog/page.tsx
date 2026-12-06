@@ -16,7 +16,7 @@ const RELEASES = [
     accentText: "text-violet-700",
     items: [
       "Client Proof-of-Work Portal (white-labeled) and Investor Update Generator",
-      "Confidence-Weighted Burndown and ML-based Delivery Forecasts",
+      "Confidence-Weighted Burndown and Statistical Delivery Forecasts",
       "Onboarding Doc Generator and Async Standup Replacements",
       "Multi-repo/monorepo intelligence and Value Stream Mapping",
       "Cost Capitalization Reports (audit-ready R&D spend)",
@@ -37,7 +37,7 @@ const RELEASES = [
       "Blocker Nudge Bot and cross-file impact maps",
       "Code Health Signals and AI Contribution Tracker",
       "Investment Allocation and Team Allocation Dashboards",
-      "Open Integration Framework (Linear, Jira, PagerDuty, Datadog, Opsgenie)",
+      "Ticket sync (Linear and Jira) plus integration configuration scaffolding (PagerDuty, Datadog, Opsgenie)",
     ],
   },
   {
@@ -46,7 +46,7 @@ const RELEASES = [
     accentBg: "bg-amber-500/15",
     accentText: "text-amber-700",
     items: [
-      "GitHub connection (OAuth + App install, read-only scopes)",
+      "GitHub connection (OAuth + App install; read-only ingestion scopes, plus write scopes for optional PR workflow automation)",
       "Deep commit/PR analysis with plain-English summaries",
       "Evidence Ledger (cited evidence behind every judgment)",
       "Completion-confidence score per ticket",

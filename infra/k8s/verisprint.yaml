@@ -1,0 +1,218 @@
+# Base Kubernetes manifests mirroring docker-compose.prod.yml.
+# Populate ConfigMap `verisprint-config`, Secret `verisprint-secrets`, and image tags before applying.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: verisprint
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: verisprint-migrate
+  namespace: verisprint
+spec:
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: migrate
+          image: ghcr.io/your-org/verisprint-api:latest
+          command: ["alembic", "upgrade", "head"]
+          envFrom:
+            - configMapRef:
+                name: verisprint-config
+            - secretRef:
+                name: verisprint-secrets
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: verisprint-api
+  namespace: verisprint
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: verisprint-api
+  template:
+    metadata:
+      labels:
+        app: verisprint-api
+    spec:
+      containers:
+        - name: api
+          image: ghcr.io/your-org/verisprint-api:latest
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: verisprint-config
+            - secretRef:
+                name: verisprint-secrets
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: verisprint-api
+  namespace: verisprint
+spec:
+  selector:
+    app: verisprint-api
+  ports:
+    - port: 80
+      targetPort: 8000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: verisprint-worker
+  namespace: verisprint
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: verisprint-worker
+  template:
+    metadata:
+      labels:
+        app: verisprint-worker
+    spec:
+      containers:
+        - name: worker
+          image: ghcr.io/your-org/verisprint-api:latest
+          command: ["arq", "app.queue.worker.WorkerSettings"]
+          envFrom:
+            - configMapRef:
+                name: verisprint-config
+            - secretRef:
+                name: verisprint-secrets
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: verisprint-web
+  namespace: verisprint
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: verisprint-web
+  template:
+    metadata:
+      labels:
+        app: verisprint-web
+    spec:
+      containers:
+        - name: web
+          image: ghcr.io/your-org/verisprint-web:latest
+          ports:
+            - containerPort: 3000
+          envFrom:
+            - configMapRef:
+                name: verisprint-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: verisprint-web
+  namespace: verisprint
+spec:
+  selector:
+    app: verisprint-web
+  ports:
+    - port: 80
+      targetPort: 3000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: verisprint-admin
+  namespace: verisprint
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: verisprint-admin
+  template:
+    metadata:
+      labels:
+        app: verisprint-admin
+    spec:
+      containers:
+        - name: admin
+          image: ghcr.io/your-org/verisprint-admin:latest
+          ports:
+            - containerPort: 3000
+          envFrom:
+            - configMapRef:
+                name: verisprint-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: verisprint-admin
+  namespace: verisprint
+spec:
+  selector:
+    app: verisprint-admin
+  ports:
+    - port: 80
+      targetPort: 3000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: verisprint-marketing
+  namespace: verisprint
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: verisprint-marketing
+  template:
+    metadata:
+      labels:
+        app: verisprint-marketing
+    spec:
+      containers:
+        - name: marketing
+          image: ghcr.io/your-org/verisprint-marketing:latest
+          ports:
+            - containerPort: 3000
+          envFrom:
+            - configMapRef:
+                name: verisprint-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: verisprint-marketing
+  namespace: verisprint
+spec:
+  selector:
+    app: verisprint-marketing
+  ports:
+    - port: 80
+      targetPort: 3000

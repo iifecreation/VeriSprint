@@ -17,6 +17,8 @@ editing a price there is what creates/rotates the actual Stripe Price
 object; this module just reads whatever PricingPlan.stripe_price_id
 currently points at.
 """
+from typing import Literal, cast
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -65,10 +67,11 @@ def create_stripe_price(*, name: str, amount_usd: float, interval: str) -> str:
     docstring describes; this function embraces that by always creating a
     new one rather than trying to mutate anything."""
     _require_configured()
+    recurring_interval = cast(Literal["day", "month", "week", "year"], interval)
     price = stripe.Price.create(
         unit_amount=round(amount_usd * 100),
         currency="usd",
-        recurring={"interval": interval},
+        recurring={"interval": recurring_interval},
         product_data={"name": f"VeriSprint {name}"},
     )
     return price.id

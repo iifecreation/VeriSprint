@@ -1,9 +1,22 @@
 """
 GitHub App install flow + webhook receiver (Step 1-2).
 
-Read-only scopes only for MVP: Contents (read), Metadata (read), Pull requests
-(read). Webhook events (push, pull_request) enqueue ingestion jobs rather than
-doing the fetch inline, so we ack GitHub fast and let the worker do the I/O.
+Mostly read-only: Contents (read), Metadata (read), Pull requests (read),
+Deployments (read — Git Efficiency Metrics' CFR/MTTR, see app/metrics.py; a
+repo that never uses GitHub Deployments just never sends these events, and
+those metrics stay null rather than guessed). Phase 4 (PR Workflow
+Automation — app/pr_policy.py, app/workers/pr_policy.py) adds two write
+scopes: Pull requests (write — review requests, approvals) and Issues
+(write — labels, which PRs share with issues in GitHub's API); every write
+capability stays behind its own FeatureFlag, default off, regardless of the
+App's own permission grant. The App's webhook subscriptions need
+`pull_request_review` and `deployment_status` added alongside
+`push`/`pull_request`/`installation*` for CFR/MTTR/Pickup/Review Time to
+populate — `pull_request` already covers PR Workflow Automation, no new
+subscription needed there. This file handles the events, it doesn't
+register the subscription or permission itself (that's a GitHub App
+settings change). Webhook events enqueue ingestion jobs rather than doing
+the fetch inline, so we ack GitHub fast and let the worker do the I/O.
 
 A new GitHub App installation creates a new Workspace (spec Section 11) —
 one tenant per installed account/org.
@@ -16,13 +29,14 @@ from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.audit import record_audit
-from app.config import get_settings
-from app.db.models import Repo, User, UserRole, Workspace, WorkspaceStatus
+from app.config import get_settings, is_production_like
+from app.db.models import Repo, User, UserRole, WebhookEvent, Workspace, WorkspaceStatus
 from app.db.session import get_db
-from app.queue.client import enqueue
+from app.queue.outbox import flush_outbox_events, queue_job
 
 router = APIRouter(prefix="/github", tags=["github-app"])
 settings = get_settings()
@@ -30,8 +44,10 @@ settings = get_settings()
 
 def _verify_signature(payload: bytes, signature_header: str | None) -> None:
     if not settings.github_webhook_secret:
-        # Explicit opt-out only in local dev when no secret is configured yet.
-        return
+        if not is_production_like(settings.env):
+            # Explicit opt-out only in local dev/test when no secret is configured yet.
+            return
+        raise HTTPException(status_code=503, detail="GITHUB_WEBHOOK_SECRET is not configured")
     if not signature_header:
         raise HTTPException(status_code=401, detail="Missing X-Hub-Signature-256")
     expected = "sha256=" + hmac.new(
@@ -46,8 +62,35 @@ async def github_webhook(request: Request, db: AsyncSession = Depends(get_db)) -
     payload = await request.body()
     _verify_signature(payload, request.headers.get("X-Hub-Signature-256"))
     event = request.headers.get("X-GitHub-Event", "")
+    delivery_id = request.headers.get("X-GitHub-Delivery")
     body = json.loads(payload)
 
+    inbox_row: WebhookEvent | None = None
+    if delivery_id:
+        await db.execute(
+            pg_insert(WebhookEvent)
+            .values(
+                provider="github",
+                event_id=delivery_id,
+                event_type=event,
+                payload=body,
+                status="received",
+                attempts=1,
+            )
+            .on_conflict_do_nothing(index_elements=["provider", "event_id"])
+        )
+        inbox_row = (
+            await db.execute(
+                select(WebhookEvent)
+                .where(WebhookEvent.provider == "github", WebhookEvent.event_id == delivery_id)
+                .with_for_update()
+            )
+        ).scalar_one()
+        if inbox_row.status == "processed":
+            await db.commit()
+            return {"ok": True, "duplicate": True}
+
+    outbox_events = []
     if event == "installation" and body.get("action") == "created":
         await _handle_installation_created(db, body)
     elif event == "installation" and body.get("action") == "deleted":
@@ -57,9 +100,22 @@ async def github_webhook(request: Request, db: AsyncSession = Depends(get_db)) -
     elif event == "installation_repositories":
         await _handle_installation_repositories(db, body)
     elif event == "push":
-        await enqueue("ingest_push", body)
+        outbox_events.append(queue_job(db, "ingest_push", body))
     elif event == "pull_request":
-        await enqueue("ingest_pull_request", body)
+        outbox_events.append(queue_job(db, "ingest_pull_request", body))
+        outbox_events.append(queue_job(db, "apply_pr_policy", body))
+    elif event == "pull_request_review":
+        outbox_events.append(queue_job(db, "ingest_pull_request_review", body))
+    elif event == "deployment_status":
+        outbox_events.append(queue_job(db, "ingest_deployment_status", body))
+
+    if inbox_row is not None:
+        inbox_row.status = "processed"
+        inbox_row.processed_at = datetime.now(timezone.utc)
+        inbox_row.last_error = None
+
+    await db.commit()
+    await flush_outbox_events(db, outbox_events)
 
     return {"ok": True}
 
@@ -88,8 +144,8 @@ async def _handle_installation_created(db: AsyncSession, body: dict) -> None:
     sender = body.get("sender") or {}
     installer_github_id = sender.get("id")
     if installer_github_id:
-        result = await db.execute(select(User).where(User.github_id == installer_github_id))
-        installer = result.scalar_one_or_none()
+        installer_result = await db.execute(select(User).where(User.github_id == installer_github_id))
+        installer = installer_result.scalar_one_or_none()
         if installer is None:
             installer = User(
                 github_id=installer_github_id,
