@@ -6,17 +6,16 @@ import { animate, motion, useInView, useReducedMotion } from "framer-motion";
 const EASE_OUT_EXPO: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
 /**
- * Word-by-word 3D perspective entrance inspired by Kerny's `heading-word-reveal`
- * and Oxnod's GSAP SplitText choreography. Keeps accessibility clean with an
- * explicit `aria-label` on the heading when split and falls back cleanly under
- * `prefers-reduced-motion`.
+ * Word-by-word 3D perspective reveal matching Kerny's `heading-word-reveal`
+ * and Oxnod's GSAP SplitText choreography — uses flat, deliberate studio color
+ * contrast instead of AI gradient text clips.
  */
 export function KineticHeading({
   text,
   accentText,
   as: Tag = "h2",
   className = "",
-  accentClassName = "bg-gradient-to-r from-[#5ed0dc] via-[#4fb8c4] to-[#34d399] bg-clip-text text-transparent",
+  accentClassName = "text-[#0f766e]",
   immediate = false,
   delay = 0,
 }: {
@@ -49,14 +48,14 @@ export function KineticHeading({
   const accentWords = accentText ? accentText.trim().split(/\s+/).filter(Boolean) : [];
 
   const renderWord = (word: string, idx: number, isAccent: boolean) => {
-    const wordDelay = delay + idx * 0.038;
+    const wordDelay = delay + idx * 0.036;
     const motionProps = immediate
       ? {
-          initial: { opacity: 0, y: 18, rotateX: 32 },
+          initial: { opacity: 0, y: 18, rotateX: 34 },
           animate: { opacity: 1, y: 0, rotateX: 0 },
         }
       : {
-          initial: { opacity: 0, y: 18, rotateX: 32 },
+          initial: { opacity: 0, y: 18, rotateX: 34 },
           whileInView: { opacity: 1, y: 0, rotateX: 0 },
           viewport: { once: true, margin: "-40px" },
         };
@@ -88,8 +87,7 @@ export function KineticHeading({
 }
 
 /**
- * Smooth viewport-triggered numerical count-up using Framer Motion's `animate`
- * so KPI numbers tick alive once scrolled into view.
+ * Viewport-triggered numerical counter that ticks alive once scrolled into view.
  */
 export function AnimatedMetric({
   value,

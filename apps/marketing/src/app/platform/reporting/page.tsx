@@ -94,7 +94,7 @@ export default function CommunicationReportingPage() {
       {/* Interactive AI Repo Chat & MCP */}
       <Section variant="sky" id="repo-chat" className="border-b border-[var(--line)]">
         <Reveal className="mx-auto max-w-3xl text-center mb-16">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-brand mb-3">Conversational Ground Truth</p>
+          <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#014251] mb-3">Conversational Ground Truth</p>
           <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
             AI Repo Chat & MCP Server
           </h2>
@@ -116,7 +116,7 @@ export default function CommunicationReportingPage() {
               <div className="mt-4 space-y-4 text-xs font-mono">
                 {/* User Message */}
                 <div className="flex items-start gap-3">
-                  <div className="h-7 w-7 rounded-full bg-brand/20 text-brand font-bold flex items-center justify-center shrink-0">
+                  <div className="h-7 w-7 rounded-full bg-brand/20 text-[#014251] font-bold flex items-center justify-center shrink-0">
                     PM
                   </div>
                   <div className="rounded-xl border border-[var(--line)] bg-[var(--background)] p-3.5 text-[var(--foreground)]">
@@ -126,7 +126,7 @@ export default function CommunicationReportingPage() {
 
                 {/* Assistant Response */}
                 <div className="flex items-start gap-3">
-                  <div className="h-7 w-7 rounded-full bg-brand text-[#04201f] font-bold flex items-center justify-center shrink-0">
+                  <div className="h-7 w-7 rounded-full bg-[#014251] text-white font-bold flex items-center justify-center shrink-0">
                     VS
                   </div>
                   <div className="rounded-xl border border-brand/20 bg-brand/5 p-4 text-[var(--foreground)] space-y-2">
@@ -161,7 +161,7 @@ export default function CommunicationReportingPage() {
                   <Plug className="h-4 w-4 text-brand" />
                   <span>Model Context Protocol (MCP)</span>
                 </div>
-                <span className="rounded-full bg-brand/10 text-brand px-2 py-0.5 text-[10px] font-bold">
+                <span className="rounded-full bg-brand/10 text-[#014251] px-2 py-0.5 text-[10px] font-bold">
                   Cursor &amp; Claude
                 </span>
               </div>
@@ -191,7 +191,7 @@ export default function CommunicationReportingPage() {
               </div>
             </div>
 
-            <div className="mt-6 pt-4 border-t border-[var(--line)] text-xs text-brand font-mono font-semibold">
+            <div className="mt-6 pt-4 border-t border-[var(--line)] text-xs text-[#014251] font-mono font-semibold">
               Supports: query_ticket_evidence, get_confidence_score, ask_repo_chat
             </div>
           </div>
@@ -201,7 +201,7 @@ export default function CommunicationReportingPage() {
       {/* Audience Translation Matrix */}
       <Section variant="default" className="border-b border-[var(--line)]">
         <Reveal className="mx-auto max-w-3xl text-center mb-16">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-brand mb-3">Multi-Stakeholder Sync</p>
+          <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#014251] mb-3">Multi-Stakeholder Sync</p>
           <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
             Tailored Reporting for Every Audience
           </h2>
@@ -215,7 +215,7 @@ export default function CommunicationReportingPage() {
             <Reveal key={aud.role} delay={0.06 * i}>
               <div className="h-full obsidian-panel rounded-2xl p-7 flex flex-col justify-between">
                 <div>
-                  <span className="text-xs font-mono uppercase tracking-wider text-brand font-bold">{aud.role}</span>
+                  <span className="text-xs font-mono uppercase tracking-wider text-[#014251] font-bold">{aud.role}</span>
                   <h3 className="text-xl font-bold text-[var(--foreground)] mt-2">{aud.format}</h3>
                   <p className="mt-3 text-sm text-[var(--text-muted)] leading-relaxed">{aud.desc}</p>
                 </div>
@@ -228,7 +228,7 @@ export default function CommunicationReportingPage() {
       {/* Client Proof of Work Portal Spotlight */}
       <Section variant="sky" className="border-b border-[var(--line)]">
         <Reveal className="mx-auto max-w-4xl text-center mb-12">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-brand mb-3">For Agencies & Consultancies</p>
+          <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#014251] mb-3">For Agencies & Consultancies</p>
           <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
             Client Proof-of-Work Portal
           </h2>
@@ -244,7 +244,7 @@ export default function CommunicationReportingPage() {
               <h3 className="text-xl font-bold text-[var(--foreground)] mt-1">Acme Corp — Milestone Delivery Rollup</h3>
             </div>
             <div className="flex items-center gap-2">
-              <span className="rounded-full bg-brand/10 border border-brand/20 px-3 py-1 text-xs font-mono text-brand font-bold">
+              <span className="rounded-full bg-brand/10 border border-brand/20 px-3 py-1 text-xs font-mono text-[#014251] font-bold">
                 Tokenized Read-Only Link
               </span>
             </div>
@@ -253,11 +253,11 @@ export default function CommunicationReportingPage() {
           <div className="mt-6 grid gap-4 sm:grid-cols-3 text-center">
             <div className="rounded-xl border border-[var(--line)] bg-[var(--background)]/60 p-4">
               <span className="text-xs text-[var(--text-dim)] block">Delivered Features</span>
-              <span className="text-3xl font-bold font-mono text-brand mt-1 block">6 Features</span>
+              <span className="text-3xl font-bold font-mono text-[#014251] mt-1 block">6 Features</span>
             </div>
             <div className="rounded-xl border border-[var(--line)] bg-[var(--background)]/60 p-4">
               <span className="text-xs text-[var(--text-dim)] block">Confidence Level</span>
-              <span className="text-3xl font-bold font-mono text-emerald-400 mt-1 block">96% High</span>
+              <span className="text-3xl font-bold font-mono text-emerald-700 mt-1 block">96% High</span>
             </div>
             <div className="rounded-xl border border-[var(--line)] bg-[var(--background)]/60 p-4">
               <span className="text-xs text-[var(--text-dim)] block">Invoice Alignment</span>
@@ -267,7 +267,7 @@ export default function CommunicationReportingPage() {
 
           <div className="mt-6 pt-4 border-t border-[var(--line)] flex items-center justify-between text-xs text-[var(--text-dim)]">
             <span>Clients see plain-English delivered capabilities — zero git diffs or internal comments exposed.</span>
-            <span className="text-brand font-mono font-semibold">Revocable at any time</span>
+            <span className="text-[#014251] font-mono font-semibold">Revocable at any time</span>
           </div>
         </div>
       </Section>
@@ -275,7 +275,7 @@ export default function CommunicationReportingPage() {
       {/* Feature Grid */}
       <Section variant="default" className="border-b border-[var(--line)]">
         <Reveal className="mx-auto max-w-3xl text-center mb-16">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-brand mb-3">Feature Lineup</p>
+          <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#014251] mb-3">Feature Lineup</p>
           <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
             Everything in Communication & Reporting
           </h2>
@@ -283,7 +283,7 @@ export default function CommunicationReportingPage() {
 
         <div className="mx-auto max-w-6xl grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
           <div className="obsidian-panel rounded-2xl p-6">
-            <div className="h-9 w-9 rounded-lg bg-brand/10 text-brand flex items-center justify-center mb-3">
+            <div className="h-9 w-9 rounded-lg bg-brand/10 text-[#014251] flex items-center justify-center mb-3">
               <MessagesSquare className="h-5 w-5" />
             </div>
             <h4 className="text-base font-bold text-[var(--foreground)]">AI Repo Chat</h4>
@@ -313,7 +313,7 @@ export default function CommunicationReportingPage() {
           </div>
 
           <div className="obsidian-panel rounded-2xl p-6">
-            <div className="h-9 w-9 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center mb-3">
+            <div className="h-9 w-9 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center mb-3">
               <FileClock className="h-5 w-5" />
             </div>
             <h4 className="text-base font-bold text-[var(--foreground)]">Visual Changelog</h4>
@@ -323,7 +323,7 @@ export default function CommunicationReportingPage() {
           </div>
 
           <div className="obsidian-panel rounded-2xl p-6">
-            <div className="h-9 w-9 rounded-lg bg-amber-500/10 text-amber-400 flex items-center justify-center mb-3">
+            <div className="h-9 w-9 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center mb-3">
               <PieChart className="h-5 w-5" />
             </div>
             <h4 className="text-base font-bold text-[var(--foreground)]">Investor Update Generator</h4>
@@ -333,7 +333,7 @@ export default function CommunicationReportingPage() {
           </div>
 
           <div className="obsidian-panel rounded-2xl p-6">
-            <div className="h-9 w-9 rounded-lg bg-teal-500/10 text-teal-400 flex items-center justify-center mb-3">
+            <div className="h-9 w-9 rounded-lg bg-teal-50 text-teal-700 flex items-center justify-center mb-3">
               <FileText className="h-5 w-5" />
             </div>
             <h4 className="text-base font-bold text-[var(--foreground)]">Onboarding Doc Generator</h4>
@@ -343,7 +343,7 @@ export default function CommunicationReportingPage() {
           </div>
 
           <div className="obsidian-panel rounded-2xl p-6">
-            <div className="h-9 w-9 rounded-lg bg-rose-500/10 text-rose-400 flex items-center justify-center mb-3">
+            <div className="h-9 w-9 rounded-lg bg-rose-50 text-rose-700 flex items-center justify-center mb-3">
               <ChartNoAxesGantt className="h-5 w-5" />
             </div>
             <h4 className="text-base font-bold text-[var(--foreground)]">Confidence Burndown</h4>
@@ -367,7 +367,7 @@ export default function CommunicationReportingPage() {
       {/* FAQ */}
       <Section variant="sky" className="border-b border-[var(--line)]">
         <Reveal className="mx-auto max-w-3xl text-center mb-12">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-brand mb-3">Common Questions</p>
+          <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#014251] mb-3">Common Questions</p>
           <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
             About Communication & Reporting
           </h2>

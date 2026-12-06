@@ -54,7 +54,7 @@ export function Marquee({
           <button
             type="button"
             onClick={() => setPaused((p) => !p)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-[11px] font-mono text-[var(--text-dim)] transition-colors hover:border-[var(--accent-neon)]/30 hover:text-[var(--foreground)]"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--line-strong)] bg-white px-3 py-1 text-[11px] font-mono text-[var(--text-dim)] shadow-xs transition-colors hover:border-[#014251]/40 hover:text-[var(--foreground)]"
           >
             {paused ? <Play className="h-3 w-3" aria-hidden /> : <Pause className="h-3 w-3" aria-hidden />}
             <span>{paused ? "Play integrations ticker" : "Pause integrations ticker"}</span>

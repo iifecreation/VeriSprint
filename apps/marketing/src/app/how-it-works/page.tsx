@@ -79,27 +79,27 @@ export default function HowItWorksPage() {
           <p className="mt-4 text-[var(--text-muted)] text-lg">Not a mockup of made-up numbers — this is the actual shape of the data at each stage.</p>
         </Reveal>
         <Reveal className="mx-auto max-w-3xl">
-          <div className="rounded-2xl border border-white/15 bg-[#091215]/95 shadow-[0_24px_60px_-16px_rgba(0,0,0,0.8)] overflow-hidden font-mono text-sm">
-            <div className="bg-[#060b0d] border-b border-[var(--line)] text-[var(--text-muted)] px-5 py-3 flex items-center justify-between">
+          <div className="rounded-3xl border border-[#e7e9f0] bg-[#181a20] shadow-[0_24px_60px_-16px_rgba(17,24,39,0.2)] overflow-hidden font-mono text-sm">
+            <div className="bg-[#111318] border-b border-white/10 text-[#b5bccd] px-5 py-3 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <span className="h-2.5 w-2.5 rounded-full bg-rose-500/80" />
-                <span className="h-2.5 w-2.5 rounded-full bg-amber-400/80" />
-                <span className="h-2.5 w-2.5 rounded-full bg-emerald-400/80" />
-                <span className="ml-2 text-xs text-[var(--text-dim)]">git push → webhook → ingestion queue</span>
+                <span className="h-2.5 w-2.5 rounded-full bg-rose-400" />
+                <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
+                <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
+                <span className="ml-2 text-xs text-[#9ca3b5]">git push → webhook → ingestion queue</span>
               </div>
-              <span className="text-[11px] text-[var(--accent-text-safe)]">ENG-409</span>
+              <span className="text-[11px] text-[#7ce0eb]">ENG-409</span>
             </div>
-            <div className="border-b border-[var(--line)] px-5 py-4">
-              <p className="text-xs font-semibold uppercase tracking-wider text-[var(--accent-text-safe)] mb-2">Evidence Item #1</p>
-              <p className="text-[var(--text-muted)]">kind: test_added · file: api_handler.go:88–104 · ticket: ENG-409</p>
+            <div className="border-b border-white/10 px-5 py-4">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#7ce0eb] mb-2">Evidence Item #1</p>
+              <p className="text-[#d4d8e4]">kind: test_added · file: api_handler.go:88–104 · ticket: ENG-409</p>
             </div>
-            <div className="border-b border-[var(--line)] px-5 py-4">
+            <div className="border-b border-white/10 px-5 py-4">
               <p className="text-xs font-semibold uppercase tracking-wider text-amber-300 mb-2">Evidence Item #2</p>
-              <p className="text-[var(--text-muted)]">kind: todo_unresolved · file: api_handler.go:142 · ticket: ENG-409</p>
+              <p className="text-[#d4d8e4]">kind: todo_unresolved · file: api_handler.go:142 · ticket: ENG-409</p>
             </div>
-            <div className="px-5 py-4 bg-[var(--accent-neon)]/10">
-              <p className="text-xs font-semibold uppercase tracking-wider text-[var(--accent-text-safe)] mb-2">Confidence Score → ENG-409</p>
-              <p className="text-[var(--foreground)] font-semibold">78 / 100 — &ldquo;Tests added for the new endpoint, but a TODO on the error-handling branch is still open.&rdquo;</p>
+            <div className="px-5 py-4 bg-[#014251]/60">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#7ce0eb] mb-2">Confidence Score → ENG-409</p>
+              <p className="text-white font-semibold">78 / 100 — &ldquo;Tests added for the new endpoint, but a TODO on the error-handling branch is still open.&rdquo;</p>
             </div>
           </div>
         </Reveal>

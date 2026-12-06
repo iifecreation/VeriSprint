@@ -134,11 +134,11 @@ export default async function PricingPage() {
 
             return (
               <RevealItem key={tier.key}>
-                <Card className={`relative flex flex-col h-full transition-all ${tier.highlighted ? "ring-2 ring-[var(--accent-neon)] shadow-[0_0_48px_rgba(79,184,196,0.22)] -translate-y-2" : ""}`}>
+                <Card className={`relative flex flex-col h-full transition-all ${tier.highlighted ? "ring-2 ring-[#014251] shadow-[0_20px_50px_-14px_rgba(1,66,81,0.22)] -translate-y-2" : ""}`}>
                   {tier.highlighted && (
                     <>
-                      <BorderBeam size={250} duration={12} delay={9} />
-                      <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 px-3 py-1 bg-[var(--accent-neon)] text-[#04201f] text-xs font-bold uppercase tracking-wider font-mono rounded-full shadow-sm whitespace-nowrap z-10">
+                      <BorderBeam size={250} duration={12} delay={9} colorFrom="#014251" colorTo="#0d9488" />
+                      <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 px-3 py-1 bg-[#014251] text-white text-xs font-bold uppercase tracking-wider font-mono rounded-full shadow-sm whitespace-nowrap z-10">
                         Most Popular
                       </div>
                     </>

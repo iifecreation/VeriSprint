@@ -1,14 +1,14 @@
 /**
- * Dark-canvas card icon chip accents — translucent tint + luminous foreground text
- * + specular border accent so each feature/persona card reads distinctly on #0c1518 surfaces.
+ * Studio light-canvas card icon chip accents — crisp tinted wells with high-contrast
+ * dark ink foreground text so cards feel physical and legible on #ffffff paper.
  */
 export const CARD_ACCENTS = [
-  { bg: "bg-teal-500/15 ring-1 ring-teal-400/25", text: "text-teal-300", border: "border-t-teal-400" },
-  { bg: "bg-violet-500/15 ring-1 ring-violet-400/25", text: "text-violet-300", border: "border-t-violet-400" },
-  { bg: "bg-amber-500/15 ring-1 ring-amber-400/25", text: "text-amber-300", border: "border-t-amber-400" },
-  { bg: "bg-rose-500/15 ring-1 ring-rose-400/25", text: "text-rose-300", border: "border-t-rose-400" },
-  { bg: "bg-sky-500/15 ring-1 ring-sky-400/25", text: "text-sky-300", border: "border-t-sky-400" },
-  { bg: "bg-emerald-500/15 ring-1 ring-emerald-400/25", text: "text-emerald-300", border: "border-t-emerald-400" },
+  { bg: "bg-teal-50 ring-1 ring-teal-200/80", text: "text-teal-800", border: "border-t-teal-600" },
+  { bg: "bg-indigo-50 ring-1 ring-indigo-200/80", text: "text-indigo-800", border: "border-t-indigo-600" },
+  { bg: "bg-amber-50 ring-1 ring-amber-200/80", text: "text-amber-800", border: "border-t-amber-600" },
+  { bg: "bg-rose-50 ring-1 ring-rose-200/80", text: "text-rose-800", border: "border-t-rose-600" },
+  { bg: "bg-sky-50 ring-1 ring-sky-200/80", text: "text-sky-800", border: "border-t-sky-600" },
+  { bg: "bg-emerald-50 ring-1 ring-emerald-200/80", text: "text-emerald-800", border: "border-t-emerald-600" },
 ] as const;
 
 export function cardAccent(index: number) {

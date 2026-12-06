@@ -12,8 +12,8 @@ const RELEASES = [
   {
     version: "v3.0 — Growth & Enterprise Expansion",
     icon: Rocket,
-    accentBg: "bg-violet-500/15 ring-1 ring-violet-400/25",
-    accentText: "text-violet-300",
+    accentBg: "bg-violet-50 ring-1 ring-violet-200",
+    accentText: "text-violet-800",
     items: [
       "Client Proof-of-Work Portal (white-labeled) and Investor Update Generator",
       "Confidence-Weighted Burndown and Statistical Delivery Forecasts",
@@ -27,8 +27,8 @@ const RELEASES = [
   {
     version: "v2.0 — Early Paid Tier",
     icon: TrendingUp,
-    accentBg: "bg-teal-500/15 ring-1 ring-teal-400/25",
-    accentText: "text-teal-300",
+    accentBg: "bg-teal-50 ring-1 ring-teal-200",
+    accentText: "text-teal-800",
     items: [
       "AI Repo Chat: Ask your codebase questions, answered with real citations",
       "Sprint rollups, visual changelogs, and Slack/email digests",
@@ -43,8 +43,8 @@ const RELEASES = [
   {
     version: "v1.0 — MVP Launch",
     icon: Sparkles,
-    accentBg: "bg-amber-500/15 ring-1 ring-amber-400/25",
-    accentText: "text-amber-300",
+    accentBg: "bg-amber-50 ring-1 ring-amber-200",
+    accentText: "text-amber-800",
     items: [
       "GitHub connection (OAuth + App install; read-only ingestion scopes, plus write scopes for optional PR workflow automation)",
       "Deep commit/PR analysis with plain-English summaries",

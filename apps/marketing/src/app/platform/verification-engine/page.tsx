@@ -27,7 +27,7 @@ const EVIDENCE_ITEMS = [
   {
     kind: "test_added",
     badge: "+28 pts",
-    badgeColor: "bg-emerald-500/10 text-emerald-400 border-emerald-500/30",
+    badgeColor: "bg-emerald-50 text-emerald-800 border-emerald-200",
     file: "webhook_handler_test.go:42-118",
     title: "Unit & Idempotency Tests Added",
     desc: "4 new test cases covering replay attack prevention, exponential backoff, and duplicate webhook header handling.",
@@ -45,7 +45,7 @@ const EVIDENCE_ITEMS = [
   {
     kind: "no_dead_code",
     badge: "+18 pts",
-    badgeColor: "bg-teal-500/10 text-teal-400 border-teal-500/30",
+    badgeColor: "bg-teal-50 text-teal-800 border-teal-200",
     file: "internal/billing/models.go:12-40",
     title: "Clean Structural Health (No Dead Code)",
     desc: "Analysis with full file context confirmed all declared struct fields, channels, and error branches are active and consumed.",
@@ -54,7 +54,7 @@ const EVIDENCE_ITEMS = [
   {
     kind: "open_todo",
     badge: "-6 pts",
-    badgeColor: "bg-amber-500/10 text-amber-400 border-amber-500/30",
+    badgeColor: "bg-amber-50 text-amber-800 border-amber-200",
     file: "internal/billing/dispatcher.go:142",
     title: "Open TODO in Error Fallback Path",
     desc: "Unresolved TODO marker found in the Redis queue fallback handler, reducing confidence score slightly.",
@@ -132,7 +132,7 @@ export default function VerificationEnginePage() {
       {/* Interactive Evidence Ledger Inspection */}
       <Section variant="sky" id="interactive-ledger" className="border-b border-[var(--line)]">
         <Reveal className="mx-auto max-w-3xl text-center mb-16">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-brand mb-3">Inspectable Ground Truth</p>
+          <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#014251] mb-3">Inspectable Ground Truth</p>
           <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
             Inside the Evidence Ledger
           </h2>
@@ -150,7 +150,7 @@ export default function VerificationEnginePage() {
                   ENG-409
                 </span>
                 <span className="text-xs text-[var(--text-dim)] font-mono">repo: acme/billing-service</span>
-                <span className="rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 text-[11px] font-semibold">
+                <span className="rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-0.5 text-[11px] font-semibold">
                   PR #312 Merged
                 </span>
               </div>
@@ -164,7 +164,7 @@ export default function VerificationEnginePage() {
                 <span className="block text-[11px] font-mono text-[var(--text-dim)] uppercase">Confidence Score</span>
                 <span className="block text-2xl font-bold font-mono text-brand">88 / 100</span>
               </div>
-              <div className="h-10 w-10 rounded-full bg-brand/20 flex items-center justify-center text-brand font-bold text-sm">
+              <div className="h-10 w-10 rounded-full bg-brand/20 flex items-center justify-center text-[#014251] font-bold text-sm">
                 88%
               </div>
             </div>
@@ -176,7 +176,7 @@ export default function VerificationEnginePage() {
               <h4 className="text-sm font-mono uppercase tracking-wider text-[var(--text-dim)]">
                 Structured Evidence Items (4 Discovered)
               </h4>
-              <span className="text-xs text-brand font-mono font-semibold">Net Confidence Rationale: +88 pts</span>
+              <span className="text-xs text-[#014251] font-mono font-semibold">Net Confidence Rationale: +88 pts</span>
             </div>
 
             <div className="space-y-4">
@@ -187,7 +187,7 @@ export default function VerificationEnginePage() {
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
                     <div className="flex items-center gap-2.5">
-                      <FileCode2 className="h-4 w-4 text-brand shrink-0" />
+                      <FileCode2 className="h-4 w-4 text-[#014251] shrink-0" />
                       <span className="text-sm font-bold text-[var(--foreground)]">{item.title}</span>
                     </div>
                     <div className="flex items-center gap-2">
@@ -211,7 +211,7 @@ export default function VerificationEnginePage() {
       {/* The Confidence Formula */}
       <Section variant="default" className="border-b border-[var(--line)]">
         <Reveal className="mx-auto max-w-3xl text-center mb-16">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-brand mb-3">Transparent Rationale</p>
+          <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#014251] mb-3">Transparent Rationale</p>
           <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
             How the Confidence Score Is Judged
           </h2>
@@ -226,7 +226,7 @@ export default function VerificationEnginePage() {
               <div className="h-full obsidian-panel rounded-2xl p-7 flex flex-col justify-between">
                 <div>
                   <div className="flex items-center justify-between mb-3">
-                    <span className="text-xs font-mono uppercase tracking-wider text-brand font-bold">Pillar 0{idx + 1}</span>
+                    <span className="text-xs font-mono uppercase tracking-wider text-[#014251] font-bold">Pillar 0{idx + 1}</span>
                     <span className="rounded-full bg-brand/10 border border-brand/20 px-2.5 py-0.5 text-xs font-mono font-bold text-brand">
                       {col.weight}
                     </span>
@@ -242,7 +242,7 @@ export default function VerificationEnginePage() {
         {/* Honest Disclosure Callout */}
         <div className="mx-auto max-w-5xl mt-12">
           <div className="rounded-2xl border border-[var(--line)] bg-brand/5 p-6 md:p-8 flex items-start gap-4">
-            <div className="h-10 w-10 rounded-xl bg-brand/20 text-brand flex items-center justify-center shrink-0 mt-1">
+            <div className="h-10 w-10 rounded-xl bg-brand/20 text-[#014251] flex items-center justify-center shrink-0 mt-1">
               <Check className="h-5 w-5" strokeWidth={2.5} />
             </div>
             <div>
@@ -258,7 +258,7 @@ export default function VerificationEnginePage() {
       {/* Claimed vs Shipped & Accuracy */}
       <Section variant="sky" className="border-b border-[var(--line)]">
         <Reveal className="mx-auto max-w-3xl text-center mb-16">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-brand mb-3">Say vs. Show</p>
+          <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#014251] mb-3">Say vs. Show</p>
           <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
             Claimed vs. Shipped Reconciliation
           </h2>
@@ -270,7 +270,7 @@ export default function VerificationEnginePage() {
         <div className="mx-auto max-w-5xl grid gap-8 md:grid-cols-2">
           {/* Mismatch Flag Example */}
           <div className="obsidian-panel rounded-2xl p-7">
-            <div className="flex items-center gap-2 text-amber-400 mb-4">
+            <div className="flex items-center gap-2 text-amber-700 mb-4">
               <AlertTriangle className="h-5 w-5" />
               <span className="text-xs font-mono font-bold uppercase tracking-wider">Constructive Mismatch Flag</span>
             </div>
@@ -280,12 +280,12 @@ export default function VerificationEnginePage() {
             </p>
 
             <div className="mt-5 rounded-xl border border-amber-500/20 bg-amber-500/5 p-4 text-xs font-mono text-[var(--foreground)] space-y-2">
-              <p className="text-amber-300 font-bold">Question raised in #team-core standup:</p>
+              <p className="text-amber-800 font-bold">Question raised in #team-core standup:</p>
               <p className="text-[var(--text-muted)] leading-relaxed">
                 &ldquo;ENG-123 is marked Done by @alex — but I don&apos;t see test assertions in commit a8f41e. Did those tests land under a separate pull request?&rdquo;
               </p>
               <div className="pt-2 flex gap-2">
-                <span className="rounded bg-[var(--surface)] px-2 py-1 text-[11px] text-brand border border-[var(--line)]">
+                <span className="rounded bg-[var(--surface)] px-2 py-1 text-[11px] text-[#014251] border border-[var(--line)]">
                   1-Click Answer: &ldquo;Yes, landed in PR #314&rdquo;
                 </span>
               </div>
@@ -294,7 +294,7 @@ export default function VerificationEnginePage() {
 
           {/* Historical Accuracy */}
           <div className="obsidian-panel rounded-2xl p-7">
-            <div className="flex items-center gap-2 text-brand mb-4">
+            <div className="flex items-center gap-2 text-[#014251] mb-4">
               <History className="h-5 w-5" />
               <span className="text-xs font-mono font-bold uppercase tracking-wider">Reliability Tracking</span>
             </div>
@@ -306,7 +306,7 @@ export default function VerificationEnginePage() {
             <div className="mt-5 space-y-3">
               <div className="flex items-center justify-between text-xs font-mono">
                 <span className="text-[var(--text-muted)]">Payments Squad (Rolling 90d)</span>
-                <span className="text-brand font-bold">94.2% verified</span>
+                <span className="text-[#014251] font-bold">94.2% verified</span>
               </div>
               <div className="h-2 w-full rounded-full bg-[var(--background)] overflow-hidden">
                 <div className="h-full bg-brand rounded-full" style={{ width: "94.2%" }} />
@@ -314,7 +314,7 @@ export default function VerificationEnginePage() {
 
               <div className="flex items-center justify-between text-xs font-mono pt-2">
                 <span className="text-[var(--text-muted)]">Platform Squad (Rolling 90d)</span>
-                <span className="text-emerald-400 font-bold">98.1% verified</span>
+                <span className="text-emerald-700 font-bold">98.1% verified</span>
               </div>
               <div className="h-2 w-full rounded-full bg-[var(--background)] overflow-hidden">
                 <div className="h-full bg-emerald-400 rounded-full" style={{ width: "98.1%" }} />
@@ -327,7 +327,7 @@ export default function VerificationEnginePage() {
       {/* Feature Grid */}
       <Section variant="default" className="border-b border-[var(--line)]">
         <Reveal className="mx-auto max-w-3xl text-center mb-16">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-brand mb-3">Feature Lineup</p>
+          <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#014251] mb-3">Feature Lineup</p>
           <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
             Everything in The Verification Engine
           </h2>
@@ -336,7 +336,7 @@ export default function VerificationEnginePage() {
         <div className="mx-auto max-w-5xl grid gap-6 sm:grid-cols-2">
           <div className="obsidian-panel rounded-2xl p-6">
             <div className="flex items-center gap-3 mb-3">
-              <div className="h-9 w-9 rounded-lg bg-brand/10 text-brand flex items-center justify-center">
+              <div className="h-9 w-9 rounded-lg bg-brand/10 text-[#014251] flex items-center justify-center">
                 <ShieldCheck className="h-5 w-5" />
               </div>
               <h4 className="text-base font-bold text-[var(--foreground)]">Evidence Ledger</h4>
@@ -348,7 +348,7 @@ export default function VerificationEnginePage() {
 
           <div className="obsidian-panel rounded-2xl p-6">
             <div className="flex items-center gap-3 mb-3">
-              <div className="h-9 w-9 rounded-lg bg-brand/10 text-brand flex items-center justify-center">
+              <div className="h-9 w-9 rounded-lg bg-brand/10 text-[#014251] flex items-center justify-center">
                 <Target className="h-5 w-5" />
               </div>
               <h4 className="text-base font-bold text-[var(--foreground)]">Confidence Score</h4>
@@ -360,7 +360,7 @@ export default function VerificationEnginePage() {
 
           <div className="obsidian-panel rounded-2xl p-6">
             <div className="flex items-center gap-3 mb-3">
-              <div className="h-9 w-9 rounded-lg bg-brand/10 text-brand flex items-center justify-center">
+              <div className="h-9 w-9 rounded-lg bg-brand/10 text-[#014251] flex items-center justify-center">
                 <Activity className="h-5 w-5" />
               </div>
               <h4 className="text-base font-bold text-[var(--foreground)]">Code Health Signals</h4>
@@ -372,7 +372,7 @@ export default function VerificationEnginePage() {
 
           <div className="obsidian-panel rounded-2xl p-6">
             <div className="flex items-center gap-3 mb-3">
-              <div className="h-9 w-9 rounded-lg bg-brand/10 text-brand flex items-center justify-center">
+              <div className="h-9 w-9 rounded-lg bg-brand/10 text-[#014251] flex items-center justify-center">
                 <History className="h-5 w-5" />
               </div>
               <h4 className="text-base font-bold text-[var(--foreground)]">Historical Accuracy</h4>
@@ -387,7 +387,7 @@ export default function VerificationEnginePage() {
       {/* FAQ */}
       <Section variant="sky" className="border-b border-[var(--line)]">
         <Reveal className="mx-auto max-w-3xl text-center mb-12">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-brand mb-3">Common Questions</p>
+          <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#014251] mb-3">Common Questions</p>
           <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
             About The Verification Engine
           </h2>

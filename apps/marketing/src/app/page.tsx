@@ -3,14 +3,13 @@ import { Section, Card, SecondaryButton, FAQSection, TrustBadgeRow, KineticArrow
 import { Reveal, RevealGroup, RevealItem, FadeInOnLoad } from "@/components/Reveal";
 import { KineticHeading, AnimatedMetric } from "@/components/KineticText";
 import { AnimatedProgressBar } from "@/components/AnimatedProgressBar";
+import { ProblemGraphic } from "@/components/ProblemIllustrations";
 import { HeroParallax } from "@/components/HeroParallax";
 import { IntegrationBeams } from "@/components/IntegrationBeams";
 import { ConstellationHero } from "@/components/ConstellationHero";
 import { ShimmerButton } from "@/components/magicui/shimmer-button";
-import { DotPattern } from "@/components/magicui/dot-pattern";
 import { Marquee } from "@/components/magicui/marquee";
 import { MagicCard } from "@/components/magicui/magic-card";
-import { BorderBeam } from "@/components/magicui/border-beam";
 import { LiveVerificationShowcase } from "@/components/LiveVerificationShowcase";
 import { cardAccent } from "@/lib/palette";
 import { INSTALL_URL } from "@/lib/config";
@@ -19,9 +18,6 @@ import {
   Radar,
   MessagesSquare,
   TrendingUp,
-  HelpCircle,
-  ScrollText,
-  ShieldAlert,
   Code2,
   Rocket,
   Sparkles,
@@ -49,19 +45,19 @@ const INTEGRATIONS = [
   { icon: FileCheck2, label: "Stripe / Paystack" },
 ];
 
-const PROBLEMS = [
+const PROBLEMS: { variant: "tangle" | "score" | "audit"; title: string; body: string }[] = [
   {
-    icon: HelpCircle,
+    variant: "tangle",
     title: "Status is self-reported",
     body: "A standup update or a \"Done\" ticket is a claim, not a fact — and by the time it's wrong, it's expensive to find out.",
   },
   {
-    icon: ScrollText,
+    variant: "score",
     title: "Scores are a black box",
     body: "Most engineering-analytics tools show you a number with no way to check it. If you can't see the evidence, you're back to trusting a claim.",
   },
   {
-    icon: ShieldAlert,
+    variant: "audit",
     title: "Audits start from zero",
     body: "Cost capitalization, investor updates, client billing — every one of them means someone manually reconstructing what actually happened, again.",
   },
@@ -108,6 +104,7 @@ const FEATURES = [
   {
     icon: ShieldCheck,
     title: "Confidence Score",
+    eyebrow: "01 — Deterministic Audit",
     body: "A transparent 0–100 score per ticket computed from that ticket's own Evidence Ledger — with the evidence and formula breakdown always one click away.",
     mock: { label: "ENG-409", value: "90 / 100", note: "tests added, call-graph wired, SHA-256 hashed", progress: 90 },
     href: undefined,
@@ -115,6 +112,7 @@ const FEATURES = [
   {
     icon: Radar,
     title: "Claimed vs. Shipped",
+    eyebrow: "02 — Constructive Reconciliation",
     body: "Flags mismatches as questions, never accusations — 'ENG-123 is marked Done — I don't see tests added yet, did those land under a different commit?'",
     mock: { label: "ENG-123", value: "Flagged", note: "tests missing — landed under a different commit?", progress: 42 },
     href: "/features/claimed-vs-shipped",
@@ -122,6 +120,7 @@ const FEATURES = [
   {
     icon: MessagesSquare,
     title: "AI Repo Chat",
+    eyebrow: "03 — Grounded Retrieval",
     body: "Ask your codebase a plain question — 'did we ship the checkout redesign this week?' — answered with pgvector semantic retrieval and real diff citations.",
     mock: { label: "Query", value: "6 commits", note: "PR #412 merged Thu · 3 file citations", progress: 100 },
     href: undefined,
@@ -129,6 +128,7 @@ const FEATURES = [
   {
     icon: TrendingUp,
     title: "Confidence-Weighted Burndown",
+    eyebrow: "04 — Real Velocity",
     body: "A sprint burndown built from real Confidence Score history instead of self-reported percentages — a materially more honest read on sprint reality.",
     mock: { label: "Sprint 12", value: "68% verified", note: "confidence-weighted, not self-reported", progress: 68 },
     href: undefined,
@@ -168,97 +168,110 @@ const COMPARISON_MATRIX = [
 export default function HomePage() {
   return (
     <>
-      {/* Hero Section */}
+      {/* Editorial Asymmetric Split Hero on Light Paper (Kerny + Oxnod Swiss layout) */}
       <Section
         variant="default"
-        className="border-b border-[var(--line)] relative overflow-hidden"
-        innerClassName="pt-14 pb-20 sm:pt-20 sm:pb-24"
-        background={
-          <>
-            <ConstellationHero />
-            <DotPattern className="opacity-25 text-[var(--accent-neon)]" />
-          </>
-        }
+        className="relative overflow-hidden"
+        innerClassName="pt-12 pb-10 sm:pt-16 sm:pb-14"
+        background={<ConstellationHero />}
       >
-        <div className="mx-auto max-w-4xl text-center relative z-20">
-          <FadeInOnLoad delay={0.04}>
-            <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[var(--accent-neon)]/30 bg-[var(--accent-neon)]/10 px-4 py-1.5 font-mono text-xs font-semibold text-[var(--accent-text-safe)] shadow-[0_0_24px_rgba(79,184,196,0.16)]">
-              <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-              <span>EVIDENCE-BACKED ENGINEERING INTELLIGENCE</span>
-            </div>
-          </FadeInOnLoad>
-          <KineticHeading
-            as="h1"
-            immediate
-            delay={0.08}
-            text="What your team actually shipped —"
-            accentText="and proof it happened."
-            className="text-5xl font-extrabold tracking-tight text-[#eef5f5] sm:text-7xl !leading-[1.08]"
-          />
-          <FadeInOnLoad delay={0.18}>
-            <p className="mx-auto mt-8 max-w-2xl text-lg sm:text-xl text-[var(--text-muted)] leading-relaxed">
-              VeriSprint reads every commit and pull request in depth and turns raw code activity into a verified,
-              plain-language account of what was really built — reconciled against what was claimed in standups,
-              tickets, and status updates.
-            </p>
-          </FadeInOnLoad>
-          <FadeInOnLoad delay={0.24}>
-            <div className="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row relative z-20">
-              <Link href={INSTALL_URL} className="group w-full sm:w-auto">
-                <ShimmerButton
-                  background="linear-gradient(135deg, #6ad0db, #2f8b95)"
-                  className="w-full text-base sm:text-lg text-[#04201f] font-bold shadow-[0_0_50px_rgba(79,184,196,0.35)]"
-                >
-                  <span>Connect a repo, free</span>
-                  <KineticArrow className="h-4 w-4" />
-                </ShimmerButton>
-              </Link>
-              <SecondaryButton href="/how-it-works" className="w-full sm:w-auto text-base sm:text-lg px-9 py-3.5">
-                See how it works
-              </SecondaryButton>
-            </div>
-            <p className="mt-5 text-sm text-[var(--text-dim)]">
-              2-day free trial • No credit card • First Evidence Ledger the same day you connect
-            </p>
-            <div className="mx-auto mt-10 grid max-w-2xl grid-cols-3 gap-3 sm:gap-4">
-              <div className="obsidian-panel rounded-2xl px-4 py-3 text-center">
-                <p className="font-mono text-xl font-extrabold text-[var(--foreground)] sm:text-2xl">
-                  <AnimatedMetric value={100} suffix="%" />
-                </p>
-                <p className="mt-0.5 text-[11px] font-medium text-[var(--text-dim)]">Traceable to diffs</p>
-              </div>
-              <div className="obsidian-panel rounded-2xl px-4 py-3 text-center">
-                <p className="font-mono text-xl font-extrabold text-[var(--accent-text-safe)] sm:text-2xl">
-                  <AnimatedMetric value={0} suffix=" B" />
-                </p>
-                <p className="mt-0.5 text-[11px] font-medium text-[var(--text-dim)]">Used to train models</p>
-              </div>
-              <div className="obsidian-panel rounded-2xl px-4 py-3 text-center">
-                <p className="font-mono text-xl font-extrabold text-[var(--foreground)] sm:text-2xl">
-                  &lt; <AnimatedMetric value={450} suffix="ms" />
-                </p>
-                <p className="mt-0.5 text-[11px] font-medium text-[var(--text-dim)]">Webhook verification</p>
-              </div>
-            </div>
-          </FadeInOnLoad>
-        </div>
+        <div className="grid gap-10 lg:grid-cols-12 lg:items-end">
+          {/* Left Copy Column */}
+          <div className="lg:col-span-7">
+            <KineticHeading
+              as="h1"
+              immediate
+              delay={0.04}
+              text="What your team actually shipped —"
+              accentText="and proof it happened."
+              className="text-4xl font-medium tracking-[-0.04em] text-[#111111] sm:text-6xl lg:text-[72px] !leading-[1.02]"
+            />
+            <FadeInOnLoad delay={0.14}>
+              <p className="mt-6 max-w-xl text-base sm:text-lg text-[#52576b] leading-relaxed">
+                VeriSprint reads every commit and pull request in depth and turns raw code activity into a verified,
+                plain-language account of what was really built — reconciled against what was claimed in standups,
+                tickets, and status updates.
+              </p>
+            </FadeInOnLoad>
+          </div>
 
-        {/* Interactive Live Verification Workbench */}
-        <HeroParallax className="mx-auto mt-16 max-w-5xl relative z-10">
-          <LiveVerificationShowcase />
-        </HeroParallax>
+          {/* Right Bottom-Anchored Signup Cluster */}
+          <div className="lg:col-span-5 lg:pb-1">
+            <FadeInOnLoad delay={0.2}>
+              <div className="flex flex-col gap-4 rounded-3xl border border-[#e7e9f0] bg-white p-6 shadow-[0_8px_28px_rgba(170,169,193,0.14)]">
+                <div className="flex items-center gap-3.5">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#014251] text-white">
+                    <GitBranch className="h-5 w-5" strokeWidth={2} />
+                  </div>
+                  <div className="text-sm leading-snug text-[#52576b]">
+                    Works directly with{" "}
+                    <strong className="block text-[#111111] font-semibold">GitHub, Linear, Jira &amp; Slack</strong>
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-2.5 sm:flex-row">
+                  <Link href={INSTALL_URL} className="group flex-1">
+                    <ShimmerButton className="w-full py-3.5 text-sm sm:text-base">
+                      <span>Connect a repo, free</span>
+                      <KineticArrow className="h-4 w-4" />
+                    </ShimmerButton>
+                  </Link>
+                  <SecondaryButton href="/how-it-works" className="px-5 py-3.5 text-sm">
+                    How it works
+                  </SecondaryButton>
+                </div>
+
+                <p className="text-xs font-mono text-[#6f7589]">
+                  2-day free trial • No credit card • First Evidence Ledger same day
+                </p>
+              </div>
+            </FadeInOnLoad>
+          </div>
+        </div>
       </Section>
 
-      {/* Works-with marquee */}
-      <Section variant="default" className="border-b border-[var(--line)] bg-[#080f12] py-10" innerClassName="py-10">
+      {/* Saturated Mineral-Teal Showcase Stage (Kerny product-preview framing) */}
+      <section className="px-4 pb-16 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-7xl rounded-[32px] sm:rounded-[44px] bg-[#014251] px-4 py-8 sm:px-10 sm:py-14 relative overflow-hidden shadow-[0_24px_70px_-20px_rgba(1,66,81,0.35)]">
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-0 opacity-20 [background-image:linear-gradient(to_right,rgba(255,255,255,0.12)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.12)_1px,transparent_1px)] [background-size:48px_48px]"
+          />
+          <div className="relative z-10 mx-auto max-w-5xl">
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-3 text-white/90">
+              <p className="font-mono text-xs uppercase tracking-widest">Live Verification Workbench</p>
+              <div className="flex items-center gap-6 font-mono text-xs text-white/80">
+                <span>
+                  <AnimatedMetric value={100} suffix="%" className="font-bold text-white" /> traceable
+                </span>
+                <span>
+                  <AnimatedMetric value={0} suffix=" B" className="font-bold text-white" /> model training
+                </span>
+                <span>
+                  &lt; <AnimatedMetric value={450} suffix="ms" className="font-bold text-white" /> SLA
+                </span>
+              </div>
+            </div>
+            <HeroParallax>
+              <LiveVerificationShowcase />
+            </HeroParallax>
+          </div>
+        </div>
+      </section>
+
+      {/* Crisp White Oxnod Capabilities Ticker */}
+      <Section variant="default" className="border-y border-[var(--line)] bg-white" innerClassName="py-8">
         <Reveal>
-          <p className="mb-6 text-center text-xs font-mono font-semibold uppercase tracking-wider text-[var(--text-dim)]">
+          <p className="mb-5 text-center text-xs font-mono font-semibold uppercase tracking-widest text-[var(--text-dim)]">
             Works with the tools your engineering team runs on
           </p>
-          <Marquee durationSeconds={26}>
+          <Marquee durationSeconds={28}>
             {INTEGRATIONS.map((item) => (
-              <span key={item.label} className="flex shrink-0 items-center gap-2.5 rounded-full border border-white/[0.08] bg-white/[0.03] px-4 py-1.5 text-[var(--text-muted)]">
-                <item.icon className="h-4 w-4 text-[var(--accent-text-safe)]" strokeWidth={1.85} />
+              <span
+                key={item.label}
+                className="flex shrink-0 items-center gap-2.5 rounded-full border border-[var(--line)] bg-[#fafafc] px-4 py-1.5 text-[#52576b]"
+              >
+                <item.icon className="h-4 w-4 text-[#014251]" strokeWidth={1.85} />
                 <span className="whitespace-nowrap text-sm font-medium">{item.label}</span>
               </span>
             ))}
@@ -266,43 +279,134 @@ export default function HomePage() {
         </Reveal>
       </Section>
 
-      {/* Problem framing */}
-      <Section variant="sky" className="border-b border-[var(--line)]">
+      {/* Problem Framing with Animated Storytelling Vectors (Kerny problem-section) */}
+      <Section variant="default" className="border-b border-[var(--line)]">
         <Reveal className="mx-auto max-w-3xl text-center mb-14">
-          <p className="text-sm font-semibold uppercase tracking-wider font-mono text-[var(--accent-text-safe)] mb-3">
+          <p className="text-xs font-semibold uppercase tracking-widest font-mono text-[#0f766e] mb-3">
             Where &ldquo;basically done&rdquo; breaks down
           </p>
           <KineticHeading
             text="Every status update is a claim."
             accentText="Someone still has to check it."
-            className="text-4xl font-bold tracking-tight text-[var(--foreground)] sm:text-5xl"
+            className="text-3xl font-semibold tracking-[-0.03em] text-[#111111] sm:text-5xl"
           />
         </Reveal>
         <RevealGroup className="grid gap-6 md:grid-cols-3 mx-auto max-w-6xl">
-          {PROBLEMS.map((p, i) => {
-            const accent = cardAccent(i);
-            return (
-              <RevealItem key={p.title}>
-                <MagicCard className="h-full">
-                  <div className={`mb-4 flex h-11 w-11 items-center justify-center rounded-xl ${accent.bg} ${accent.text}`}>
-                    <p.icon className="h-5 w-5" strokeWidth={2} />
-                  </div>
-                  <h3 className="text-xl font-bold text-[var(--foreground)] mb-2">{p.title}</h3>
-                  <p className="text-[var(--text-muted)] leading-relaxed">{p.body}</p>
-                </MagicCard>
-              </RevealItem>
-            );
-          })}
+          {PROBLEMS.map((p) => (
+            <RevealItem key={p.title}>
+              <MagicCard className="h-full">
+                <ProblemGraphic variant={p.variant} />
+                <h3 className="text-xl font-semibold text-[#111111] mb-2">{p.title}</h3>
+                <p className="text-[var(--text-muted)] leading-relaxed">{p.body}</p>
+              </MagicCard>
+            </RevealItem>
+          ))}
         </RevealGroup>
       </Section>
 
-      {/* Integration flow */}
+      {/* High-Contrast Charcoal Sticky-Stacking Feature Showcase (Kerny features-section) */}
+      <Section variant="dark" className="bg-[#181a20] text-white overflow-x-clip">
+        <Reveal className="mx-auto max-w-3xl text-center mb-16">
+          <p className="text-xs font-semibold uppercase tracking-widest font-mono text-[#5ed0dc] mb-3">
+            Core Capabilities
+          </p>
+          <KineticHeading
+            text="Where human insight meets"
+            accentText="verifiable telemetry."
+            accentClassName="text-[#5ed0dc]"
+            className="text-3xl font-semibold tracking-[-0.03em] text-white sm:text-5xl"
+          />
+        </Reveal>
+
+        <div className="mx-auto max-w-5xl space-y-8">
+          {FEATURES.map((f, i) => (
+            <div
+              key={f.title}
+              style={{ top: `${88 + i * 16}px` }}
+              className="lg:sticky rounded-[32px] border border-white/10 bg-[#22252e] p-8 sm:p-11 shadow-[0_28px_70px_-16px_rgba(0,0,0,0.65)] transition-transform"
+            >
+              <div className="grid gap-8 lg:grid-cols-12 lg:items-center">
+                <div className="lg:col-span-6">
+                  <p className="font-mono text-xs font-semibold uppercase tracking-widest text-[#5ed0dc] mb-3">
+                    {f.eyebrow}
+                  </p>
+                  <div className="mb-4 inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-white/10 text-[#5ed0dc]">
+                    <f.icon className="h-5 w-5" strokeWidth={2} />
+                  </div>
+                  <h3 className="text-2xl sm:text-3xl font-semibold tracking-tight text-white mb-3">{f.title}</h3>
+                  <p className="text-[#b3b9ca] leading-relaxed">{f.body}</p>
+                  {f.href && (
+                    <Link href={f.href} className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-[#5ed0dc] hover:underline">
+                      <span>Learn more</span>
+                      <KineticArrow className="h-3.5 w-3.5" />
+                    </Link>
+                  )}
+                </div>
+
+                <div className="lg:col-span-6">
+                  <div className="rounded-2xl border border-white/10 bg-[#15171c] p-6 font-mono text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[#8e95aa] uppercase tracking-wider">{f.mock.label}</span>
+                      <span className="rounded-full bg-[#0d9488]/20 px-3 py-1 font-bold text-[#5ed0dc]">
+                        {f.mock.value}
+                      </span>
+                    </div>
+                    <AnimatedProgressBar progress={f.mock.progress} />
+                    <div className="mt-4 flex items-start gap-2.5 text-[#c7cddc]">
+                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#5ed0dc]" />
+                      <span>{f.mock.note}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </Section>
+
+      {/* Three Steps Back on Light Paper */}
       <Section variant="default" className="border-b border-[var(--line)]">
+        <Reveal className="mx-auto max-w-3xl text-center mb-14">
+          <p className="text-xs font-semibold uppercase tracking-widest font-mono text-[#0f766e] mb-3">
+            From a git push to a verified score
+          </p>
+          <KineticHeading
+            text="Three steps."
+            accentText="Nothing self-reported."
+            className="text-3xl font-semibold tracking-[-0.03em] text-[#111111] sm:text-5xl"
+          />
+        </Reveal>
+
+        <RevealGroup className="grid gap-6 md:grid-cols-3 mx-auto max-w-6xl">
+          {STEPS.map((step, i) => (
+            <RevealItem key={step.title}>
+              <MagicCard className="flex h-full flex-col justify-between">
+                <div>
+                  <span className="inline-flex rounded-full border border-[var(--line)] bg-[#fafafc] px-3 py-1 font-mono text-xs font-semibold text-[#014251]">
+                    0{i + 1}
+                  </span>
+                  <h3 className="mt-6 text-3xl font-bold text-[#111111]">{step.metric}</h3>
+                  <p className="mt-1 text-xs font-bold uppercase tracking-wider font-mono text-[#0f766e] mb-6">
+                    {step.metricLabel}
+                  </p>
+                </div>
+                <div>
+                  <h4 className="text-lg font-bold text-[#111111]">{step.title}</h4>
+                  <p className="mt-2.5 text-sm leading-relaxed text-[var(--text-muted)]">{step.body}</p>
+                </div>
+              </MagicCard>
+            </RevealItem>
+          ))}
+        </RevealGroup>
+      </Section>
+
+      {/* Integration Flow */}
+      <Section variant="sky" className="border-b border-[var(--line)]">
         <Reveal className="mx-auto max-w-3xl text-center mb-8">
-          <p className="text-sm font-semibold uppercase tracking-wider font-mono text-[var(--accent-text-safe)] mb-3">
+          <p className="text-xs font-semibold uppercase tracking-widest font-mono text-[#0f766e] mb-3">
             One connection, everywhere it needs to go
           </p>
-          <h2 className="text-4xl font-bold tracking-tight text-[var(--foreground)] sm:text-5xl">
+          <h2 className="text-3xl font-semibold tracking-[-0.03em] text-[#111111] sm:text-5xl">
             From your repo to your whole team&apos;s tools.
           </h2>
         </Reveal>
@@ -311,118 +415,16 @@ export default function HomePage() {
         </Reveal>
       </Section>
 
-      {/* Sticky Narrative + 3 Steps (Oxnod/Kerny editorial scroll cadence) */}
-      <Section variant="sky" className="border-b border-[var(--line)] overflow-x-clip">
-        <div className="mx-auto grid max-w-6xl gap-12 lg:grid-cols-12 lg:items-start">
-          <div className="lg:col-span-5 lg:sticky lg:top-28">
-            <Reveal>
-              <p className="text-sm font-semibold uppercase tracking-wider font-mono text-[var(--accent-text-safe)] mb-3">
-                From a git push to a verified score
-              </p>
-              <KineticHeading
-                text="Three steps."
-                accentText="Nothing self-reported."
-                className="text-4xl font-bold tracking-tight text-[var(--foreground)] sm:text-5xl !leading-[1.1]"
-              />
-              <p className="mt-5 text-base leading-relaxed text-[var(--text-muted)]">
-                Zero manual sprint spreadsheets or developer time-tracking forms. Push code like you always do — the
-                Evidence Ledger reconciles delivery automatically.
-              </p>
-              <div className="mt-8">
-                <SecondaryButton href="/how-it-works" className="px-6 py-3 text-sm">
-                  Explore full pipeline
-                  <KineticArrow className="h-3.5 w-3.5" />
-                </SecondaryButton>
-              </div>
-            </Reveal>
-          </div>
-
-          <RevealGroup className="grid gap-6 lg:col-span-7">
-            {STEPS.map((step, i) => (
-              <RevealItem key={step.title}>
-                <MagicCard className="relative overflow-hidden">
-                  {i === 2 && <BorderBeam size={240} duration={10} />}
-                  <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-start">
-                    <div className="sm:max-w-[200px] shrink-0">
-                      <span className="inline-flex rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[var(--text-dim)]">
-                        Step 0{i + 1}
-                      </span>
-                      <h3 className="mt-3 text-3xl font-extrabold text-[var(--foreground)]">{step.metric}</h3>
-                      <p className="mt-1 text-xs font-bold uppercase tracking-wider font-mono text-[var(--accent-text-safe)]">
-                        {step.metricLabel}
-                      </p>
-                    </div>
-                    <div className="flex-1 border-t border-[var(--line)] pt-4 sm:border-l sm:border-t-0 sm:pl-6 sm:pt-0">
-                      <h4 className="text-xl font-bold text-[var(--foreground)]">{step.title}</h4>
-                      <p className="mt-2.5 text-sm leading-relaxed text-[var(--text-muted)]">{step.body}</p>
-                    </div>
-                  </div>
-                </MagicCard>
-              </RevealItem>
-            ))}
-          </RevealGroup>
-        </div>
-      </Section>
-
-      {/* Interactive Features Bento */}
-      <Section variant="default" className="border-b border-[var(--line)]">
-        <Reveal className="mx-auto max-w-3xl text-center mb-16">
-          <p className="text-sm font-semibold uppercase tracking-wider font-mono text-[var(--accent-text-safe)] mb-3">
-            Core Capabilities
-          </p>
-          <KineticHeading
-            text="Where human insight meets"
-            accentText="verifiable telemetry"
-            className="text-4xl font-bold tracking-tight text-[var(--foreground)] sm:text-5xl"
-          />
-        </Reveal>
-
-        <RevealGroup className="grid gap-8 md:grid-cols-2 mx-auto max-w-6xl">
-          {FEATURES.map((f, i) => {
-            const accent = cardAccent(i);
-            return (
-              <RevealItem key={f.title}>
-                <MagicCard className="p-0 flex h-full flex-col">
-                  <div className="p-8 pb-0">
-                    <div className={`mb-4 flex h-11 w-11 items-center justify-center rounded-xl ${accent.bg} ${accent.text}`}>
-                      <f.icon className="h-5 w-5" strokeWidth={2} />
-                    </div>
-                    <h3 className="text-2xl font-bold text-[var(--foreground)] mb-3">{f.title}</h3>
-                    <p className="text-[var(--text-muted)] leading-relaxed">{f.body}</p>
-                    {f.href && (
-                      <Link href={f.href} className="mt-3 inline-block text-sm font-semibold text-[var(--accent-text-safe)] hover:underline">
-                        Learn more →
-                      </Link>
-                    )}
-                  </div>
-                  <div className="mt-8 flex-1 px-6 pt-4 pb-0 relative overflow-hidden flex items-end justify-center min-h-[195px]">
-                    <div className="w-full rounded-t-2xl border border-b-0 border-white/15 bg-[#060b0d]/95 p-5 font-mono text-xs shadow-2xl transition-transform duration-300 group-hover:-translate-y-1.5">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[var(--text-dim)] uppercase tracking-wider">{f.mock.label}</span>
-                        <span className={`rounded-full px-2.5 py-0.5 font-bold ${accent.bg} ${accent.text}`}>{f.mock.value}</span>
-                      </div>
-                      <AnimatedProgressBar progress={f.mock.progress} />
-                      <div className="mt-3 flex items-start gap-2 text-[var(--text-muted)]">
-                        <Check className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${accent.text}`} />
-                        <span>{f.mock.note}</span>
-                      </div>
-                    </div>
-                  </div>
-                </MagicCard>
-              </RevealItem>
-            );
-          })}
-        </RevealGroup>
-      </Section>
-
       {/* Differentiation Pillars */}
-      <Section variant="sky" className="border-b border-[var(--line)]">
-        <Reveal className="mx-auto max-w-3xl text-center mb-16">
-          <p className="text-sm font-semibold uppercase tracking-wider font-mono text-[var(--accent-text-safe)] mb-3">Why VeriSprint?</p>
-          <h2 className="text-4xl font-bold tracking-tight text-[var(--foreground)] sm:text-5xl">
-            Unlike legacy engineering intelligence tools, we verify the <span className="text-brand">truth</span>.
-          </h2>
-          <p className="mt-6 text-lg text-[var(--text-muted)] leading-relaxed">
+      <Section variant="default" className="border-b border-[var(--line)]">
+        <Reveal className="mx-auto max-w-3xl text-center mb-14">
+          <p className="text-xs font-semibold uppercase tracking-widest font-mono text-[#0f766e] mb-3">Why VeriSprint?</p>
+          <KineticHeading
+            text="Unlike legacy engineering analytics, we verify the"
+            accentText="truth."
+            className="text-3xl font-semibold tracking-[-0.03em] text-[#111111] sm:text-5xl"
+          />
+          <p className="mt-5 text-lg text-[var(--text-muted)] leading-relaxed">
             Legacy tools aggregate Git metrics into executive dashboards to track velocity. We inspect every commit and PR to verify whether the work is functionally finished.
           </p>
         </Reveal>
@@ -437,7 +439,7 @@ export default function HomePage() {
                     <div className={`mb-4 flex h-10 w-10 items-center justify-center rounded-xl ${accent.bg} ${accent.text}`}>
                       <pillar.icon className="h-5 w-5" strokeWidth={2} />
                     </div>
-                    <h4 className="text-xl font-bold text-[var(--foreground)] mb-2">{pillar.title}</h4>
+                    <h4 className="text-xl font-bold text-[#111111] mb-2">{pillar.title}</h4>
                     <p className="text-[var(--text-muted)] leading-relaxed flex-1">{pillar.body}</p>
                   </div>
                 </MagicCard>
@@ -448,43 +450,43 @@ export default function HomePage() {
       </Section>
 
       {/* Comparison Matrix */}
-      <Section variant="default" className="border-b border-[var(--line)]">
-        <Reveal className="mx-auto max-w-4xl text-center mb-16">
-          <p className="text-sm font-semibold uppercase tracking-wider font-mono text-[var(--accent-text-safe)] mb-3">Feature Parity</p>
-          <h2 className="text-4xl font-bold tracking-tight text-[var(--foreground)] sm:text-5xl">
+      <Section variant="sky" className="border-b border-[var(--line)]">
+        <Reveal className="mx-auto max-w-4xl text-center mb-14">
+          <p className="text-xs font-semibold uppercase tracking-widest font-mono text-[#0f766e] mb-3">Feature Parity</p>
+          <h2 className="text-3xl font-semibold tracking-[-0.03em] text-[#111111] sm:text-5xl">
             Everything you need, <br /> none of the fragmentation.
           </h2>
-          <p className="mt-6 text-lg text-[var(--text-muted)] leading-relaxed max-w-2xl mx-auto">
+          <p className="mt-5 text-lg text-[var(--text-muted)] leading-relaxed max-w-2xl mx-auto">
             Every headline capability across Jellyfish, LinearB, GitClear, Swarmia, and Allstacks has a real, working
-            home here — not a roadmap promise. See <Link href="/features" className="text-[var(--accent-text-safe)] underline">Features</Link>.
+            home here — not a roadmap promise. See <Link href="/features" className="text-[#014251] font-semibold underline">Features</Link>.
           </p>
         </Reveal>
 
         <Reveal className="mx-auto max-w-6xl overflow-x-auto">
-          <table className="w-full text-left border-collapse border border-[var(--line)] rounded-2xl overflow-hidden shadow-[0_0_50px_rgba(79,184,196,0.12)]">
+          <table className="w-full text-left border-collapse border border-[var(--line)] rounded-3xl overflow-hidden bg-white shadow-[0_8px_28px_rgba(170,169,193,0.14)]">
             <thead>
-              <tr className="bg-[#0a1316] border-b border-[var(--line)]">
-                <th className="py-4 px-6 font-mono text-sm text-[var(--text-muted)] w-1/3">Feature</th>
-                <th className="py-4 px-6 font-mono text-sm text-[var(--accent-text-safe)] border-x border-[var(--accent-neon)]/30 bg-[var(--accent-neon)]/10 text-center">VeriSprint</th>
-                <th className="py-4 px-4 font-mono text-xs text-[var(--text-dim)] text-center">Jellyfish</th>
-                <th className="py-4 px-4 font-mono text-xs text-[var(--text-dim)] text-center">LinearB</th>
-                <th className="py-4 px-4 font-mono text-xs text-[var(--text-dim)] text-center">GitClear</th>
-                <th className="py-4 px-4 font-mono text-xs text-[var(--text-dim)] text-center">Swarmia</th>
-                <th className="py-4 px-4 font-mono text-xs text-[var(--text-dim)] text-center">Allstacks</th>
+              <tr className="bg-[#f4f6fa] border-b border-[var(--line)]">
+                <th className="py-4 px-6 font-mono text-sm text-[#52576b] w-1/3">Feature</th>
+                <th className="py-4 px-6 font-mono text-sm font-bold text-white bg-[#014251] text-center">VeriSprint</th>
+                <th className="py-4 px-4 font-mono text-xs text-[#6f7589] text-center">Jellyfish</th>
+                <th className="py-4 px-4 font-mono text-xs text-[#6f7589] text-center">LinearB</th>
+                <th className="py-4 px-4 font-mono text-xs text-[#6f7589] text-center">GitClear</th>
+                <th className="py-4 px-4 font-mono text-xs text-[#6f7589] text-center">Swarmia</th>
+                <th className="py-4 px-4 font-mono text-xs text-[#6f7589] text-center">Allstacks</th>
               </tr>
             </thead>
-            <tbody className="bg-[var(--surface)] divide-y divide-[var(--line)]">
+            <tbody className="bg-white divide-y divide-[var(--line)]">
               {COMPARISON_MATRIX.map((row) => (
-                <tr key={row.feature} className="hover:bg-white/[0.03] transition-colors">
-                  <td className="py-3.5 px-6 text-sm text-[var(--text-muted)]">{row.feature}</td>
-                  <td className="py-3.5 px-6 text-center border-x border-[var(--accent-neon)]/30 bg-[var(--accent-neon)]/[0.07] text-[var(--foreground)]">
-                    {row.vs ? <Check className="mx-auto h-4 w-4 text-[var(--accent-text-safe)]" /> : <Minus className="mx-auto h-4 w-4 text-[var(--text-dim)]" />}
+                <tr key={row.feature} className="hover:bg-[#fafafc] transition-colors">
+                  <td className="py-3.5 px-6 text-sm text-[#111111] font-medium">{row.feature}</td>
+                  <td className="py-3.5 px-6 text-center border-x border-[#014251]/15 bg-[#eef5f6]">
+                    {row.vs ? <Check className="mx-auto h-4 w-4 text-[#014251]" strokeWidth={2.5} /> : <Minus className="mx-auto h-4 w-4 text-[#6f7589]" />}
                   </td>
-                  <td className="py-3.5 px-4 text-center text-[var(--text-dim)]">{row.jelly ? <Check className="mx-auto h-4 w-4 text-emerald-400" /> : <Minus className="mx-auto h-4 w-4 opacity-40" />}</td>
-                  <td className="py-3.5 px-4 text-center text-[var(--text-dim)]">{row.linear ? <Check className="mx-auto h-4 w-4 text-emerald-400" /> : <Minus className="mx-auto h-4 w-4 opacity-40" />}</td>
-                  <td className="py-3.5 px-4 text-center text-[var(--text-dim)]">{row.gitclear ? <Check className="mx-auto h-4 w-4 text-emerald-400" /> : <Minus className="mx-auto h-4 w-4 opacity-40" />}</td>
-                  <td className="py-3.5 px-4 text-center text-[var(--text-dim)]">{row.swarmia ? <Check className="mx-auto h-4 w-4 text-emerald-400" /> : <Minus className="mx-auto h-4 w-4 opacity-40" />}</td>
-                  <td className="py-3.5 px-4 text-center text-[var(--text-dim)]">{row.allstacks ? <Check className="mx-auto h-4 w-4 text-emerald-400" /> : <Minus className="mx-auto h-4 w-4 opacity-40" />}</td>
+                  <td className="py-3.5 px-4 text-center text-[#6f7589]">{row.jelly ? <Check className="mx-auto h-4 w-4 text-emerald-600" /> : <Minus className="mx-auto h-4 w-4 opacity-40" />}</td>
+                  <td className="py-3.5 px-4 text-center text-[#6f7589]">{row.linear ? <Check className="mx-auto h-4 w-4 text-emerald-600" /> : <Minus className="mx-auto h-4 w-4 opacity-40" />}</td>
+                  <td className="py-3.5 px-4 text-center text-[#6f7589]">{row.gitclear ? <Check className="mx-auto h-4 w-4 text-emerald-600" /> : <Minus className="mx-auto h-4 w-4 opacity-40" />}</td>
+                  <td className="py-3.5 px-4 text-center text-[#6f7589]">{row.swarmia ? <Check className="mx-auto h-4 w-4 text-emerald-600" /> : <Minus className="mx-auto h-4 w-4 opacity-40" />}</td>
+                  <td className="py-3.5 px-4 text-center text-[#6f7589]">{row.allstacks ? <Check className="mx-auto h-4 w-4 text-emerald-600" /> : <Minus className="mx-auto h-4 w-4 opacity-40" />}</td>
                 </tr>
               ))}
             </tbody>
@@ -493,9 +495,9 @@ export default function HomePage() {
       </Section>
 
       {/* Personas */}
-      <Section variant="sky" className="border-b border-[var(--line)]">
-        <Reveal className="mx-auto max-w-3xl text-center mb-16">
-          <h2 className="text-4xl font-bold tracking-tight text-[var(--foreground)] sm:text-5xl">Built for your role</h2>
+      <Section variant="default" className="border-b border-[var(--line)]">
+        <Reveal className="mx-auto max-w-3xl text-center mb-14">
+          <h2 className="text-3xl font-semibold tracking-[-0.03em] text-[#111111] sm:text-5xl">Built for your role</h2>
           <p className="mt-4 text-lg text-[var(--text-muted)]">Verification that serves the whole team, not just the VP of Engineering.</p>
         </Reveal>
         <RevealGroup className="grid gap-6 md:grid-cols-3 lg:grid-cols-6 mx-auto max-w-7xl">
@@ -507,11 +509,11 @@ export default function HomePage() {
                   <div className={`mb-3 flex h-10 w-10 items-center justify-center rounded-xl ${accent.bg} ${accent.text}`}>
                     <p.icon className="h-5 w-5" strokeWidth={2} />
                   </div>
-                  <h3 className="text-base font-bold text-[var(--foreground)] mb-2">{p.role}</h3>
+                  <h3 className="text-base font-bold text-[#111111] mb-2">{p.role}</h3>
                   <p className="text-xs text-[var(--text-muted)] mb-6 flex-1 leading-relaxed">{p.need}</p>
                   <div className="pt-3 border-t border-[var(--line)] mt-auto">
                     <p className="text-[10px] font-semibold text-[var(--text-dim)] uppercase mb-1">Key Feature</p>
-                    <p className={`text-xs font-bold ${accent.text}`}>{p.feature}</p>
+                    <p className="text-xs font-bold text-[#014251]">{p.feature}</p>
                   </div>
                 </Card>
               </RevealItem>
@@ -521,10 +523,10 @@ export default function HomePage() {
       </Section>
 
       {/* Why evidence, not testimonials */}
-      <Section variant="default" className="border-b border-[var(--line)]">
+      <Section variant="sky" className="border-b border-[var(--line)]">
         <Reveal className="mx-auto max-w-3xl text-center">
-          <p className="text-sm font-semibold uppercase tracking-wider font-mono text-[var(--accent-text-safe)] mb-3">Why no testimonials here</p>
-          <h2 className="text-4xl font-bold tracking-tight text-[var(--foreground)] sm:text-5xl">
+          <p className="text-xs font-semibold uppercase tracking-widest font-mono text-[#0f766e] mb-3">Why no testimonials here</p>
+          <h2 className="text-3xl font-semibold tracking-[-0.03em] text-[#111111] sm:text-5xl">
             We ask you to trust the evidence, <br className="hidden sm:block" /> not our word.
           </h2>
           <p className="mt-6 text-lg text-[var(--text-muted)] leading-relaxed">
@@ -545,10 +547,10 @@ export default function HomePage() {
       </Section>
 
       {/* FAQ */}
-      <Section variant="sky" className="border-b border-[var(--line)]">
+      <Section variant="default" className="border-b border-[var(--line)]">
         <Reveal className="mx-auto max-w-3xl text-center mb-12">
-          <p className="text-sm font-semibold uppercase tracking-wider font-mono text-[var(--accent-text-safe)] mb-3">Questions</p>
-          <h2 className="text-4xl font-bold tracking-tight text-[var(--foreground)] sm:text-5xl">Before you connect a repo</h2>
+          <p className="text-xs font-semibold uppercase tracking-widest font-mono text-[#0f766e] mb-3">Questions</p>
+          <h2 className="text-3xl font-semibold tracking-[-0.03em] text-[#111111] sm:text-5xl">Before you connect a repo</h2>
         </Reveal>
         <Reveal>
           <FAQSection
@@ -578,31 +580,26 @@ export default function HomePage() {
         </Reveal>
       </Section>
 
-      {/* Bottom CTA */}
-      <Section variant="dark" className="py-24 border-t border-[var(--line)]">
-        <Reveal className="mx-auto max-w-4xl text-center">
-          <div className="obsidian-panel relative overflow-hidden rounded-3xl px-6 py-16 sm:px-12 shadow-[0_0_80px_-20px_rgba(79,184,196,0.28)]">
-            <BorderBeam size={280} duration={12} />
-            <KineticHeading
-              text="Ship proof,"
-              accentText="not status theater."
-              className="text-4xl font-extrabold text-[var(--foreground)] sm:text-6xl mb-6 leading-tight"
-            />
-            <p className="text-xl text-[var(--text-muted)] mb-10 max-w-2xl mx-auto leading-relaxed">
-              Ready to see what your team actually shipped? Start your free trial today and get your first Evidence Ledger in minutes.
-            </p>
-            <Link href={INSTALL_URL} className="group inline-block">
-              <ShimmerButton
-                background="linear-gradient(135deg, #6ad0db, #2f8b95)"
-                className="text-lg px-10 py-3.5 text-[#04201f] font-bold shadow-[0_0_50px_rgba(79,184,196,0.35)]"
-              >
-                <span>Start for free</span>
-                <KineticArrow className="h-4 w-4" />
-              </ShimmerButton>
-            </Link>
-          </div>
+      {/* Bold Saturated Closing Banner (Kerny closing-section energy) */}
+      <section className="px-4 py-16 sm:px-6 lg:px-8">
+        <Reveal className="mx-auto max-w-6xl rounded-[36px] sm:rounded-[48px] bg-[#014251] px-6 py-20 sm:px-14 text-center text-white shadow-[0_28px_70px_-20px_rgba(1,66,81,0.4)]">
+          <KineticHeading
+            text="Ship proof,"
+            accentText="not status theater."
+            accentClassName="text-[#7ce0eb]"
+            className="text-4xl font-semibold tracking-[-0.03em] text-white sm:text-6xl mb-6 leading-tight"
+          />
+          <p className="text-lg sm:text-xl text-white/80 mb-10 max-w-2xl mx-auto leading-relaxed">
+            Ready to see what your team actually shipped? Start your free trial today and get your first Evidence Ledger in minutes.
+          </p>
+          <Link href={INSTALL_URL} className="group inline-block">
+            <ShimmerButton background="#ffffff" shimmerColor="rgba(1, 66, 81, 0.25)" className="text-base sm:text-lg px-10 py-3.5 !text-[#014251] font-bold shadow-lg">
+              <span>Start for free</span>
+              <KineticArrow className="h-4 w-4" />
+            </ShimmerButton>
+          </Link>
         </Reveal>
-      </Section>
+      </section>
     </>
   );
 }

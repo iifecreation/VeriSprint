@@ -201,7 +201,7 @@ export default function PlatformOverviewPage() {
                       <div>
                         <div className="flex items-center justify-between mb-4">
                           <span className="font-mono text-2xl font-black text-[var(--accent-text-safe)]/55">{step.step}</span>
-                          <span className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-0.5 text-[10px] font-mono text-[var(--text-dim)]">
+                          <span className="rounded-full border border-[var(--line)] bg-[#fafafc] px-2.5 py-0.5 text-[10px] font-mono text-[var(--text-dim)]">
                             {step.tag}
                           </span>
                         </div>
@@ -263,7 +263,7 @@ export default function PlatformOverviewPage() {
                           {prod.pitch}
                         </p>
 
-                        <div className="mt-6 rounded-xl border border-white/10 bg-[#060b0d]/80 p-4">
+                        <div className="mt-6 rounded-xl border border-[var(--line)] bg-[#fafafc] p-4">
                           <span className="block text-2xl font-bold font-mono text-[var(--foreground)]">{prod.stat.value}</span>
                           <span className="block text-xs text-[var(--text-dim)] mt-0.5">{prod.stat.label}</span>
                         </div>

@@ -40,13 +40,12 @@ const COLUMNS: { title: string; links: { href: string; label: string }[] }[] = [
 
 export function Footer() {
   return (
-    <footer className="relative border-t border-[var(--line)] bg-[#05090b] text-[var(--text-muted)]">
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[var(--accent-neon)]/40 to-transparent" aria-hidden />
+    <footer className="relative border-t border-[var(--line)] bg-white text-[var(--text-muted)]">
       <div className="mx-auto max-w-7xl px-6 py-16">
         <div className="grid grid-cols-2 gap-8 sm:grid-cols-4 lg:grid-cols-6">
           <div className="col-span-2 lg:col-span-2">
-            <Link href="/" className="flex items-center gap-2.5 text-xl font-bold text-[var(--foreground)] tracking-tight">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--accent-neon)]/15 ring-1 ring-[var(--accent-neon)]/30">
+            <Link href="/" className="flex items-center gap-2.5 text-xl font-bold text-[#111111] tracking-tight">
+              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#f2f4f8] ring-1 ring-[#e2e5ef]">
                 <img src="/verisprint-color-logo.svg" alt="VeriSprint Logo" className="h-5 w-5" />
               </div>
               VeriSprint
@@ -56,11 +55,11 @@ export function Footer() {
             </p>
             <Link
               href="/status"
-              className="mt-5 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3.5 py-1.5 font-mono text-[11px] text-[var(--text-muted)] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-all hover:border-[var(--accent-neon)]/40 hover:bg-white/[0.06] hover:text-[var(--foreground)]"
+              className="mt-5 inline-flex items-center gap-2 rounded-full border border-[var(--line)] bg-[#fafafc] px-3.5 py-1.5 font-mono text-[11px] text-[var(--text-muted)] transition-all hover:border-[#014251]/35 hover:bg-[#f2f4f8] hover:text-[#111111]"
             >
               <span className="relative flex h-2 w-2">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-60" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
               </span>
               <span>System Status &amp; Health</span>
             </Link>
@@ -71,7 +70,7 @@ export function Footer() {
               <ul className="mt-4 space-y-3 text-sm">
                 {col.links.map((link) => (
                   <li key={link.href}>
-                    <Link href={link.href} className="text-[var(--text-muted)] transition-colors hover:text-[var(--accent-text-safe)]">
+                    <Link href={link.href} className="text-[var(--text-muted)] transition-colors hover:text-[#014251]">
                       {link.label}
                     </Link>
                   </li>
@@ -82,7 +81,7 @@ export function Footer() {
         </div>
         <div className="mt-16 flex flex-col items-start justify-between gap-4 border-t border-[var(--line)] pt-8 text-sm text-[var(--text-dim)] sm:flex-row sm:items-center">
           <p>© {new Date().getFullYear()} VeriSprint. All rights reserved.</p>
-          <a href={`mailto:${CONTACT_EMAIL}`} className="transition-colors hover:text-[var(--foreground)]">
+          <a href={`mailto:${CONTACT_EMAIL}`} className="transition-colors hover:text-[#111111]">
             {CONTACT_EMAIL}
           </a>
         </div>

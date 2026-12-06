@@ -3,8 +3,8 @@
 import { useId, useState, type ReactNode } from "react";
 
 /**
- * Animated accordion item pairing Oxnod's morphing +/- crossbars with smooth
- * intrinsic-height CSS grid row expansion (`0fr` -> `1fr`), keeping FAQ
+ * Crisp studio accordion item pairing Oxnod's morphing +/- crossbars with
+ * smooth CSS grid-row intrinsic expansion (`0fr` -> `1fr`), keeping FAQ
  * content in the SSR DOM for search/SEO while skipping focus when collapsed.
  */
 export function AnimatedFAQItem({ question, answer }: { question: string; answer: ReactNode }) {
@@ -12,31 +12,27 @@ export function AnimatedFAQItem({ question, answer }: { question: string; answer
   const panelId = useId();
 
   return (
-    <div className="group border-b border-[var(--line)] transition-colors hover:border-[var(--accent-neon)]/30">
+    <div className="group border-b border-[var(--line)] last:border-b-0 transition-colors">
       <button
         type="button"
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full cursor-pointer items-center justify-between gap-4 py-6 text-left text-lg font-semibold text-[var(--foreground)] transition-colors hover:text-[var(--accent-text-safe)] focus-visible:outline-none"
+        className="flex w-full cursor-pointer items-center justify-between gap-4 py-6 text-left text-base sm:text-lg font-semibold text-[var(--foreground)] transition-colors hover:text-[var(--brand-deep)] focus-visible:outline-none"
       >
         <span>{question}</span>
         <span
           aria-hidden="true"
           className={`relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition-all duration-300 ${
             open
-              ? "border-[var(--accent-neon)]/50 bg-[var(--accent-neon)]/15 shadow-[0_0_16px_rgba(79,184,196,0.25)]"
-              : "border-white/10 bg-white/[0.04] group-hover:border-[var(--accent-neon)]/30"
+              ? "border-[#014251] bg-[#014251] text-white"
+              : "border-[var(--line-strong)] bg-[#fafafc] text-[var(--foreground)] group-hover:border-[#014251]/40"
           }`}
         >
-          <span
-            className={`absolute h-[1.5px] w-3 rounded-full transition-colors ${
-              open ? "bg-[var(--accent-text-safe)]" : "bg-[var(--text-muted)]"
-            }`}
-          />
+          <span className={`absolute h-[1.5px] w-3 rounded-full transition-colors ${open ? "bg-white" : "bg-[#111111]"}`} />
           <span
             className={`absolute h-3 w-[1.5px] rounded-full transition-all duration-300 ${
-              open ? "scale-y-0 rotate-90 bg-[var(--accent-text-safe)] opacity-0" : "scale-y-100 bg-[var(--text-muted)] opacity-100"
+              open ? "scale-y-0 rotate-90 bg-white opacity-0" : "scale-y-100 bg-[#111111] opacity-100"
             }`}
           />
         </span>
@@ -51,7 +47,7 @@ export function AnimatedFAQItem({ question, answer }: { question: string; answer
         }`}
       >
         <div className="min-h-0 overflow-hidden">
-          <div className="max-w-3xl pb-6 text-base leading-relaxed text-[var(--text-muted)]">{answer}</div>
+          <div className="max-w-3xl pb-6 text-sm sm:text-base leading-relaxed text-[var(--text-muted)]">{answer}</div>
         </div>
       </div>
     </div>

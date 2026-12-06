@@ -46,9 +46,9 @@ export function PipelineTimeline({ steps }: { steps: { title: ReactNode; body: R
       circleRefs.current.forEach((circle) => {
         if (!circle) return;
         gsap.to(circle, {
-          backgroundColor: "var(--accent-neon)",
-          borderColor: "var(--accent-neon)",
-          color: "#04201f",
+          backgroundColor: "#014251",
+          borderColor: "#014251",
+          color: "#ffffff",
           scale: 1.08,
           ease: "power2.out",
           scrollTrigger: {
@@ -81,11 +81,11 @@ export function PipelineTimeline({ steps }: { steps: { title: ReactNode; body: R
               ref={(el) => {
                 circleRefs.current[i] = el;
               }}
-              className="hidden md:flex flex-shrink-0 w-12 h-12 rounded-full bg-[var(--surface)] border border-brand/20 items-center justify-center shadow-sm relative z-10 text-brand font-bold"
+              className="hidden md:flex flex-shrink-0 w-12 h-12 rounded-full bg-white border border-[var(--line-strong)] items-center justify-center shadow-xs relative z-10 text-[#014251] font-bold"
             >
               {i + 1}
             </div>
-            <div className="flex-1 rounded-2xl border border-[var(--line)] bg-[linear-gradient(180deg,rgba(15,26,30,0.88)_0%,rgba(10,18,21,0.92)_100%)] p-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-all hover:border-[var(--accent-neon)]/35">
+            <div className="flex-1 studio-card rounded-2xl p-6 transition-all hover:border-[#014251]/35">
               <h3 className="text-lg font-bold text-[var(--foreground)] mb-2">{step.title}</h3>
               <p className="text-sm text-[var(--text-muted)] leading-relaxed">{step.body}</p>
             </div>

@@ -120,7 +120,7 @@ export default function EnterpriseCompliancePage() {
       {/* Private On-Prem LLM Architecture */}
       <Section variant="sky" id="private-llm" className="border-b border-[var(--line)]">
         <Reveal className="mx-auto max-w-3xl text-center mb-16">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-brand mb-3">Air-Gapped &amp; Private</p>
+          <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#014251] mb-3">Air-Gapped &amp; Private</p>
           <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
             Private / On-Premise LLM Inference
           </h2>
@@ -136,7 +136,7 @@ export default function EnterpriseCompliancePage() {
               <h3 className="text-xl font-bold text-[var(--foreground)] mt-1">OpenAI-Compatible Internal Endpoints</h3>
             </div>
             <div className="flex items-center gap-2">
-              <span className="rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 px-3 py-1 text-xs font-mono font-bold">
+              <span className="rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 px-3 py-1 text-xs font-mono font-bold">
                 Zero Data Egress Mode
               </span>
             </div>
@@ -144,7 +144,7 @@ export default function EnterpriseCompliancePage() {
 
           <div className="mt-6 grid gap-6 md:grid-cols-3">
             <div className="rounded-xl border border-[var(--line)] bg-[var(--background)]/60 p-5">
-              <div className="h-9 w-9 rounded-lg bg-brand/10 text-brand flex items-center justify-center mb-3">
+              <div className="h-9 w-9 rounded-lg bg-brand/10 text-[#014251] flex items-center justify-center mb-3">
                 <ServerCog className="h-5 w-5" />
               </div>
               <h4 className="text-sm font-bold text-[var(--foreground)]">vLLM &amp; Ollama</h4>
@@ -179,7 +179,7 @@ export default function EnterpriseCompliancePage() {
       {/* Exportable Audit Log */}
       <Section variant="default" className="border-b border-[var(--line)]">
         <Reveal className="mx-auto max-w-3xl text-center mb-16">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-brand mb-3">Regulatory Audit Trail</p>
+          <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#014251] mb-3">Regulatory Audit Trail</p>
           <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
             Exportable Audit Logs
           </h2>
@@ -202,7 +202,7 @@ export default function EnterpriseCompliancePage() {
               >
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="text-brand font-bold">{log.action}</span>
+                    <span className="text-[#014251] font-bold">{log.action}</span>
                     <span className="rounded bg-[var(--surface)] px-1.5 py-0.5 text-[10px] text-[var(--text-dim)]">
                       {log.role}
                     </span>
@@ -221,7 +221,7 @@ export default function EnterpriseCompliancePage() {
 
           <div className="mt-6 pt-4 border-t border-[var(--line)] flex items-center justify-between text-xs text-[var(--text-dim)]">
             <span>Exportable on demand via REST API or one-click CSV download for compliance reviews.</span>
-            <span className="text-brand font-mono font-semibold">Deleted on request; automated retention controls rolling out</span>
+            <span className="text-[#014251] font-mono font-semibold">Deleted on request; automated retention controls rolling out</span>
           </div>
         </div>
       </Section>
@@ -229,7 +229,7 @@ export default function EnterpriseCompliancePage() {
       {/* RBAC 5-Role Matrix */}
       <Section variant="sky" className="border-b border-[var(--line)]">
         <Reveal className="mx-auto max-w-3xl text-center mb-16">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-brand mb-3">Access Control</p>
+          <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#014251] mb-3">Access Control</p>
           <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
             5-Role Role-Based Access Control (RBAC)
           </h2>
@@ -259,7 +259,7 @@ export default function EnterpriseCompliancePage() {
       {/* Feature Lineup */}
       <Section variant="default" className="border-b border-[var(--line)]">
         <Reveal className="mx-auto max-w-3xl text-center mb-16">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-brand mb-3">Feature Lineup</p>
+          <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#014251] mb-3">Feature Lineup</p>
           <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
             Everything in Enterprise & Compliance
           </h2>
@@ -267,7 +267,7 @@ export default function EnterpriseCompliancePage() {
 
         <div className="mx-auto max-w-6xl grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
           <div className="obsidian-panel rounded-2xl p-6">
-            <div className="h-9 w-9 rounded-lg bg-brand/10 text-brand flex items-center justify-center mb-3">
+            <div className="h-9 w-9 rounded-lg bg-brand/10 text-[#014251] flex items-center justify-center mb-3">
               <KeyRound className="h-5 w-5" />
             </div>
             <h4 className="text-base font-bold text-[var(--foreground)]">SSO / SCIM</h4>
@@ -297,7 +297,7 @@ export default function EnterpriseCompliancePage() {
           </div>
 
           <div className="obsidian-panel rounded-2xl p-6">
-            <div className="h-9 w-9 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center mb-3">
+            <div className="h-9 w-9 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center mb-3">
               <ServerCog className="h-5 w-5" />
             </div>
             <h4 className="text-base font-bold text-[var(--foreground)]">Private / On-Prem LLM</h4>
@@ -311,7 +311,7 @@ export default function EnterpriseCompliancePage() {
       {/* FAQ */}
       <Section variant="sky" className="border-b border-[var(--line)]">
         <Reveal className="mx-auto max-w-3xl text-center mb-12">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-brand mb-3">Common Questions</p>
+          <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#014251] mb-3">Common Questions</p>
           <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
             About Enterprise & Compliance
           </h2>

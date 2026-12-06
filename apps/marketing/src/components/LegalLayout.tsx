@@ -25,7 +25,7 @@ export function LegalLayout({
       </Section>
       <Section>
         <div className="mx-auto max-w-3xl space-y-8 text-base leading-relaxed text-[var(--text-muted)] [&_h2]:mt-10 [&_h2]:text-xl [&_h2]:font-bold [&_h2]:text-[var(--foreground)] [&_h2]:mb-3 [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:space-y-2 [&_p]:leading-relaxed">
-          <div className="rounded-xl border border-amber-500/30 bg-amber-500/15 p-5 text-sm text-amber-400">
+          <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">
             <strong>Early-access notice:</strong> VeriSprint is a small, independent project, not an established
             company with in-house legal counsel — see{" "}
             <a href="/about" className="underline">

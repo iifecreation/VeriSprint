@@ -28,7 +28,7 @@ const WORKING_AGREEMENTS = [
     target: "< 400 lines",
     actual: "89% of PRs meet target",
     status: "Good",
-    statusColor: "text-emerald-400 bg-emerald-500/10 border-emerald-500/30",
+    statusColor: "text-emerald-800 bg-emerald-50 border-emerald-200",
     desc: "Small PRs get reviewed 3.2x faster with 50% fewer production rollbacks.",
   },
   {
@@ -36,7 +36,7 @@ const WORKING_AGREEMENTS = [
     target: "< 4 business hours",
     actual: "94% pickup rate",
     status: "Elite",
-    statusColor: "text-emerald-400 bg-emerald-500/10 border-emerald-500/30",
+    statusColor: "text-emerald-800 bg-emerald-50 border-emerald-200",
     desc: "First review comment provided promptly to prevent PR staleness and context decay.",
   },
   {
@@ -44,7 +44,7 @@ const WORKING_AGREEMENTS = [
     target: "Zero deploys after 4 PM",
     actual: "98% compliance",
     status: "Elite",
-    statusColor: "text-emerald-400 bg-emerald-500/10 border-emerald-500/30",
+    statusColor: "text-emerald-800 bg-emerald-50 border-emerald-200",
     desc: "No risky production changes entering the weekend, protecting on-call engineering sanity.",
   },
   {
@@ -52,7 +52,7 @@ const WORKING_AGREEMENTS = [
     target: "All new public routes",
     actual: "92% verified by diff analysis",
     status: "Good",
-    statusColor: "text-brand bg-brand/10 border-brand/30",
+    statusColor: "text-[#014251] bg-brand/10 border-brand/30",
     desc: "Enforced via the Evidence Ledger; highlights uncovered API routes automatically.",
   },
 ];
@@ -104,7 +104,7 @@ export default function TeamHealthPage() {
       {/* Anonymous Pulse Surveys */}
       <Section variant="sky" id="pulse-surveys" className="border-b border-[var(--line)]">
         <Reveal className="mx-auto max-w-3xl text-center mb-16">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-brand mb-3">Psychological Safety</p>
+          <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#014251] mb-3">Psychological Safety</p>
           <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
             Anonymous Pulse Surveys
           </h2>
@@ -120,7 +120,7 @@ export default function TeamHealthPage() {
               <h3 className="text-xl font-bold text-[var(--foreground)] mt-1">Platform Engineering Squad (14 Responses)</h3>
             </div>
             <div className="flex items-center gap-2">
-              <span className="rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 px-3 py-1 text-xs font-mono font-bold">
+              <span className="rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 px-3 py-1 text-xs font-mono font-bold">
                 k-Anonymity Verified (n ≥ 5)
               </span>
             </div>
@@ -131,7 +131,7 @@ export default function TeamHealthPage() {
             <div>
               <div className="flex justify-between text-xs font-semibold mb-2">
                 <span className="text-[var(--foreground)]">Is local CI build latency blocking your daily flow?</span>
-                <span className="text-rose-400 font-mono">72% Friction Reported</span>
+                <span className="text-rose-700 font-mono">72% Friction Reported</span>
               </div>
               <div className="h-2.5 w-full rounded-full bg-[var(--background)] overflow-hidden flex">
                 <div className="h-full bg-rose-400" style={{ width: "72%" }} />
@@ -146,7 +146,7 @@ export default function TeamHealthPage() {
             <div>
               <div className="flex justify-between text-xs font-semibold mb-2">
                 <span className="text-[var(--foreground)]">Do you have sufficient blocks of uninterrupted focus time?</span>
-                <span className="text-amber-400 font-mono">54% Adequate</span>
+                <span className="text-amber-700 font-mono">54% Adequate</span>
               </div>
               <div className="h-2.5 w-full rounded-full bg-[var(--background)] overflow-hidden flex">
                 <div className="h-full bg-emerald-400" style={{ width: "54%" }} />
@@ -161,7 +161,7 @@ export default function TeamHealthPage() {
             <div>
               <div className="flex justify-between text-xs font-semibold mb-2">
                 <span className="text-[var(--foreground)]">Do you feel psychologically safe discussing technical roadblocks?</span>
-                <span className="text-emerald-400 font-mono">92% Strongly Agree</span>
+                <span className="text-emerald-700 font-mono">92% Strongly Agree</span>
               </div>
               <div className="h-2.5 w-full rounded-full bg-[var(--background)] overflow-hidden flex">
                 <div className="h-full bg-emerald-400" style={{ width: "92%" }} />
@@ -174,7 +174,7 @@ export default function TeamHealthPage() {
           </div>
 
           <div className="mt-8 rounded-xl border border-[var(--line)] bg-[var(--background)]/60 p-4 flex items-center gap-3 text-xs text-[var(--text-dim)]">
-            <Lock className="h-4 w-4 text-brand shrink-0" />
+            <Lock className="h-4 w-4 text-[#014251] shrink-0" />
             <span>Zero user ID, email, or IP address stored. Responses are severed from identities before persistence.</span>
           </div>
         </div>
@@ -183,7 +183,7 @@ export default function TeamHealthPage() {
       {/* Living Working Agreements */}
       <Section variant="default" className="border-b border-[var(--line)]">
         <Reveal className="mx-auto max-w-3xl text-center mb-16">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-brand mb-3">Self-Monitoring Norms</p>
+          <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#014251] mb-3">Self-Monitoring Norms</p>
           <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
             Living Working Agreements
           </h2>
@@ -211,7 +211,7 @@ export default function TeamHealthPage() {
 
               <div className="mt-6 pt-4 border-t border-[var(--line)] flex items-center justify-between text-xs font-mono">
                 <span className="text-[var(--text-dim)]">Live Metric:</span>
-                <span className="text-brand font-bold">{wa.actual}</span>
+                <span className="text-[#014251] font-bold">{wa.actual}</span>
               </div>
             </div>
           ))}
@@ -221,7 +221,7 @@ export default function TeamHealthPage() {
       {/* Wellbeing & Burnout Signals */}
       <Section variant="sky" className="border-b border-[var(--line)]">
         <Reveal className="mx-auto max-w-3xl text-center mb-16">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-brand mb-3">Sustainable Pace</p>
+          <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#014251] mb-3">Sustainable Pace</p>
           <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
             Wellbeing &amp; Workload Balance
           </h2>
@@ -252,7 +252,7 @@ export default function TeamHealthPage() {
           </div>
 
           <div className="obsidian-panel rounded-2xl p-6 text-center">
-            <div className="h-10 w-10 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center mx-auto mb-4">
+            <div className="h-10 w-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center mx-auto mb-4">
               <Activity className="h-5 w-5" />
             </div>
             <h4 className="text-base font-bold text-[var(--foreground)]">Context Switching Index</h4>
@@ -266,7 +266,7 @@ export default function TeamHealthPage() {
       {/* Feature Grid */}
       <Section variant="default" className="border-b border-[var(--line)]">
         <Reveal className="mx-auto max-w-3xl text-center mb-16">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-brand mb-3">Feature Lineup</p>
+          <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#014251] mb-3">Feature Lineup</p>
           <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
             Everything in Team Health
           </h2>
@@ -274,7 +274,7 @@ export default function TeamHealthPage() {
 
         <div className="mx-auto max-w-5xl grid gap-6 sm:grid-cols-2">
           <div className="obsidian-panel rounded-2xl p-6">
-            <div className="h-9 w-9 rounded-lg bg-brand/10 text-brand flex items-center justify-center mb-3">
+            <div className="h-9 w-9 rounded-lg bg-brand/10 text-[#014251] flex items-center justify-center mb-3">
               <HeartHandshake className="h-5 w-5" />
             </div>
             <h4 className="text-base font-bold text-[var(--foreground)]">Pulse Surveys</h4>
@@ -284,7 +284,7 @@ export default function TeamHealthPage() {
           </div>
 
           <div className="obsidian-panel rounded-2xl p-6">
-            <div className="h-9 w-9 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center mb-3">
+            <div className="h-9 w-9 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center mb-3">
               <ScrollText className="h-5 w-5" />
             </div>
             <h4 className="text-base font-bold text-[var(--foreground)]">Working Agreements</h4>
@@ -298,7 +298,7 @@ export default function TeamHealthPage() {
       {/* FAQ */}
       <Section variant="sky" className="border-b border-[var(--line)]">
         <Reveal className="mx-auto max-w-3xl text-center mb-12">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-brand mb-3">Common Questions</p>
+          <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#014251] mb-3">Common Questions</p>
           <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
             About Team Health
           </h2>

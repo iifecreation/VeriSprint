@@ -27,7 +27,7 @@ const RADAR_ALERTS = [
   {
     type: "drift",
     severity: "High",
-    badgeColor: "bg-rose-500/10 text-rose-400 border-rose-500/30",
+    badgeColor: "bg-rose-50 text-rose-800 border-rose-200",
     title: "Silent Scope Creep Detected on ENG-512",
     meta: "Branch: feat/payment-retry | Ticket: Refactor Stripe Webhooks",
     desc: "PR #318 modified 6 unexpected database migration files (+340 LOC) outside the original payment gateway boundary without an estimate update.",
@@ -36,7 +36,7 @@ const RADAR_ALERTS = [
   {
     type: "orphan",
     severity: "Medium",
-    badgeColor: "bg-amber-500/10 text-amber-400 border-amber-500/30",
+    badgeColor: "bg-amber-50 text-amber-800 border-amber-200",
     title: "Unlinked Orphan Commits (6 Commits)",
     meta: "Author: @alex | Repo: acme/auth-service",
     desc: "Real engineering effort landed on main branch without a Jira or Linear issue link. Effort would otherwise go uncredited in sprint reports.",
@@ -121,7 +121,7 @@ export default function RiskAutomationPage() {
       {/* Interactive Risk Radar Feed */}
       <Section variant="sky" id="radar-feed" className="border-b border-[var(--line)]">
         <Reveal className="mx-auto max-w-3xl text-center mb-16">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-brand mb-3">Early Warning System</p>
+          <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#014251] mb-3">Early Warning System</p>
           <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
             The Proactive Risk Radar Feed
           </h2>
@@ -147,8 +147,8 @@ export default function RiskAutomationPage() {
                 <p className="mt-4 text-sm text-[var(--text-muted)] leading-relaxed">{alert.desc}</p>
 
                 <div className="mt-5 rounded-xl border border-[var(--line)] bg-[var(--background)]/70 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-                  <span className="text-brand font-mono font-semibold">{alert.action}</span>
-                  <button className="shrink-0 rounded-lg bg-brand/10 border border-brand/20 px-3 py-1.5 text-xs font-semibold text-brand hover:bg-brand hover:text-[#04201f] transition-all">
+                  <span className="text-[#014251] font-mono font-semibold">{alert.action}</span>
+                  <button className="shrink-0 rounded-lg bg-brand/10 border border-brand/20 px-3 py-1.5 text-xs font-semibold text-[#014251] hover:bg-brand hover:text-white transition-all">
                     Resolve in 1-Click
                   </button>
                 </div>
@@ -161,7 +161,7 @@ export default function RiskAutomationPage() {
       {/* PR AutoRoute & Code Ownership */}
       <Section variant="default" className="border-b border-[var(--line)]">
         <Reveal className="mx-auto max-w-3xl text-center mb-16">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-brand mb-3">Intelligent Routing</p>
+          <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#014251] mb-3">Intelligent Routing</p>
           <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
             PR AutoRoute: Real Git History, Not Titles
           </h2>
@@ -176,20 +176,20 @@ export default function RiskAutomationPage() {
               <span className="text-xs font-mono text-[var(--text-dim)] uppercase">Pull Request #412</span>
               <h3 className="text-xl font-bold text-[var(--foreground)] mt-1">Refactor Redis Distributed Lock Pipeline</h3>
             </div>
-            <span className="rounded-full bg-brand/10 border border-brand/20 px-3 py-1 text-xs font-mono text-brand font-bold">
+            <span className="rounded-full bg-brand/10 border border-brand/20 px-3 py-1 text-xs font-mono text-[#014251] font-bold">
               Suggested Reviewers (Evidence Context Match)
             </span>
           </div>
 
           <div className="mt-6 grid gap-4 sm:grid-cols-2">
             <div className="rounded-xl border border-[var(--line)] bg-[var(--background)]/60 p-5 flex items-start gap-4">
-              <div className="h-10 w-10 rounded-full bg-brand/20 text-brand font-bold flex items-center justify-center shrink-0">
+              <div className="h-10 w-10 rounded-full bg-brand/20 text-[#014251] font-bold flex items-center justify-center shrink-0">
                 SC
               </div>
               <div>
                 <div className="flex items-center gap-2">
                   <h4 className="text-sm font-bold text-[var(--foreground)]">@sarah (Staff Eng)</h4>
-                  <span className="text-[10px] font-mono text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded">
+                  <span className="text-[10px] font-mono text-emerald-800 bg-emerald-50 px-1.5 py-0.5 rounded">
                     94% File Match
                   </span>
                 </div>
@@ -222,7 +222,7 @@ export default function RiskAutomationPage() {
       {/* PR Workflow Automation Guardrails */}
       <Section variant="sky" className="border-b border-[var(--line)]">
         <Reveal className="mx-auto max-w-3xl text-center mb-16">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-brand mb-3">Safe Automation</p>
+          <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#014251] mb-3">Safe Automation</p>
           <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
             PR Automation with Strict Guardrails
           </h2>
@@ -239,19 +239,19 @@ export default function RiskAutomationPage() {
             >
               <div className="max-w-md">
                 <div className="flex items-center gap-2">
-                  <Workflow className="h-4 w-4 text-brand shrink-0" />
+                  <Workflow className="h-4 w-4 text-[#014251] shrink-0" />
                   <h4 className="text-base font-bold text-[var(--foreground)]">{rule.rule}</h4>
                 </div>
                 <p className="text-xs text-[var(--text-muted)] mt-1.5">
                   <strong className="text-[var(--foreground)]/80">Trigger:</strong> {rule.trigger}
                 </p>
-                <p className="text-xs text-brand font-medium mt-1">
+                <p className="text-xs text-[#014251] font-medium mt-1">
                   <strong>Outcome:</strong> {rule.outcome}
                 </p>
               </div>
 
               <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 px-4 py-3 shrink-0 md:max-w-xs">
-                <span className="text-[11px] font-mono font-bold text-emerald-400 uppercase block mb-1">
+                <span className="text-[11px] font-mono font-bold text-emerald-700 uppercase block mb-1">
                   Safety Guarantee
                 </span>
                 <p className="text-xs text-[var(--text-muted)] leading-snug">{rule.safety}</p>
@@ -261,7 +261,7 @@ export default function RiskAutomationPage() {
 
           {/* Safety Callout */}
           <div className="mt-8 obsidian-panel rounded-2xl p-6 md:p-8 flex items-start gap-4">
-            <div className="h-10 w-10 rounded-xl bg-brand/20 text-brand flex items-center justify-center shrink-0 mt-1">
+            <div className="h-10 w-10 rounded-xl bg-brand/20 text-[#014251] flex items-center justify-center shrink-0 mt-1">
               <Lock className="h-5 w-5" />
             </div>
             <div>
@@ -277,7 +277,7 @@ export default function RiskAutomationPage() {
       {/* Feature Grid */}
       <Section variant="default" className="border-b border-[var(--line)]">
         <Reveal className="mx-auto max-w-3xl text-center mb-16">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-brand mb-3">Full Feature Lineup</p>
+          <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#014251] mb-3">Full Feature Lineup</p>
           <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
             Everything in Risk & Automation
           </h2>
@@ -285,7 +285,7 @@ export default function RiskAutomationPage() {
 
         <div className="mx-auto max-w-6xl grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           <div className="obsidian-panel rounded-2xl p-6">
-            <div className="h-9 w-9 rounded-lg bg-rose-500/10 text-rose-400 flex items-center justify-center mb-3">
+            <div className="h-9 w-9 rounded-lg bg-rose-50 text-rose-700 flex items-center justify-center mb-3">
               <GitPullRequestArrow className="h-5 w-5" />
             </div>
             <h4 className="text-base font-bold text-[var(--foreground)]">Ticket Drift Detector</h4>
@@ -295,7 +295,7 @@ export default function RiskAutomationPage() {
           </div>
 
           <div className="obsidian-panel rounded-2xl p-6">
-            <div className="h-9 w-9 rounded-lg bg-amber-500/10 text-amber-400 flex items-center justify-center mb-3">
+            <div className="h-9 w-9 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center mb-3">
               <Link2 className="h-5 w-5" />
             </div>
             <h4 className="text-base font-bold text-[var(--foreground)]">Orphan Commit Detector</h4>
@@ -305,7 +305,7 @@ export default function RiskAutomationPage() {
           </div>
 
           <div className="obsidian-panel rounded-2xl p-6">
-            <div className="h-9 w-9 rounded-lg bg-brand/10 text-brand flex items-center justify-center mb-3">
+            <div className="h-9 w-9 rounded-lg bg-brand/10 text-[#014251] flex items-center justify-center mb-3">
               <Radar className="h-5 w-5" />
             </div>
             <h4 className="text-base font-bold text-[var(--foreground)]">Risk Radar</h4>
@@ -335,7 +335,7 @@ export default function RiskAutomationPage() {
           </div>
 
           <div className="obsidian-panel rounded-2xl p-6">
-            <div className="h-9 w-9 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center mb-3">
+            <div className="h-9 w-9 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center mb-3">
               <Workflow className="h-5 w-5" />
             </div>
             <h4 className="text-base font-bold text-[var(--foreground)]">PR Workflow Automation</h4>
@@ -349,7 +349,7 @@ export default function RiskAutomationPage() {
       {/* FAQ */}
       <Section variant="sky" className="border-b border-[var(--line)]">
         <Reveal className="mx-auto max-w-3xl text-center mb-12">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-brand mb-3">Common Questions</p>
+          <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#014251] mb-3">Common Questions</p>
           <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
             About Risk & Automation
           </h2>

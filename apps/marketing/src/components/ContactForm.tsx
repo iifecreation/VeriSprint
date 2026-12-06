@@ -53,14 +53,14 @@ export function ContactForm({ defaultReason = "other" }: { defaultReason?: (type
 
   if (status === "sent") {
     return (
-      <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/15 p-8 text-center">
-        <p className="text-lg font-bold text-emerald-300">Message sent.</p>
-        <p className="mt-2 text-sm text-emerald-200/90">
+      <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-8 text-center">
+        <p className="text-lg font-bold text-emerald-900">Message sent.</p>
+        <p className="mt-2 text-sm text-emerald-800">
           We read every one of these ourselves — expect a reply at the email you gave us, usually within a day.
         </p>
         <button
           onClick={() => setStatus("idle")}
-          className="mt-4 text-sm font-semibold text-emerald-300 underline hover:text-emerald-200"
+          className="mt-4 text-sm font-semibold text-emerald-900 underline hover:text-emerald-700"
         >
           Send another message
         </button>
@@ -116,11 +116,11 @@ export function ContactForm({ defaultReason = "other" }: { defaultReason?: (type
           placeholder="What can we help with?"
         />
       </div>
-      {error && <p className="text-sm text-rose-400">{error}</p>}
+      {error && <p className="text-sm text-rose-700">{error}</p>}
       <button
         type="submit"
         disabled={status === "sending"}
-        className="w-full rounded-full bg-brand px-6 py-3 text-sm font-bold text-[#04201f] transition-all hover:opacity-90 hover:scale-[1.01] disabled:opacity-50 disabled:hover:scale-100"
+        className="w-full rounded-full bg-[#111111] px-6 py-3 text-sm font-semibold text-white transition-all hover:bg-[#014251] disabled:opacity-50"
       >
         {status === "sending" ? "Sending…" : "Send message"}
       </button>

@@ -1,10 +1,9 @@
 @import "tailwindcss";
 
 /*
- * Dark Obsidian Developer SaaS Theme (#060b0d canvas, #0c1518 layered surfaces,
- * #4fb8c4 luminous teal brand accent, translucent specular borders).
- * Incorporates Lenis momentum compatibility, View Transitions, Scroll-Driven
- * Animations, @property spotlight masks, and intrinsic sizing per Modern Web Guidance.
+ * Editorial Light Studio & Selective Charcoal Contrast Theme
+ * (Inspired by Kerny.io #fafafc + Oxnod.webflow.io architectural light paper,
+ * paired with VeriSprint mineral teal #014251 / #0f766e and crisp #181a20 showcase bands).
  */
 @property --inner-size {
   syntax: "<length-percentage>";
@@ -19,32 +18,34 @@
 
 :root {
   interpolate-size: allow-keywords;
-  --background: #060b0d;
-  --background-alt: #0b1316;
-  --foreground: #eef5f5;
+  --background: #fafafc;
+  --background-alt: #f2f3f7;
+  --foreground: #111111;
 
-  --surface: #0c1518;
-  --surface-raised: #122025;
-  --text-muted: #9eb7b3;
-  --text-dim: #73908c;
-  --line: rgba(255, 255, 255, 0.09);
-  --line-strong: rgba(79, 184, 196, 0.28);
+  --surface: #ffffff;
+  --surface-raised: #f4f5f9;
+  --text-muted: #52576b;
+  --text-dim: #6f7589;
+  --line: #e7e9f0;
+  --line-strong: #d3d7e4;
 
-  --accent-neon: #4fb8c4;
-  --accent-neon-hover: #6ad0db;
-  --accent-text-safe: #5ed0dc;
-  --card-glass-bg: rgba(12, 21, 24, 0.74);
-  --card-glass-border: rgba(79, 184, 196, 0.22);
+  --brand-deep: #014251;
+  --accent-neon: #0d9488;
+  --accent-neon-hover: #0f766e;
+  --accent-text-safe: #0f766e;
+  --card-glass-bg: rgba(255, 255, 255, 0.92);
+  --card-glass-border: #e7e9f0;
 
-  --dark-bg: #040809;
-  --dark-card: #0d181b;
-  --dark-foreground: #eef5f5;
-  --dark-text-muted: #98b2ae;
+  --dark-bg: #181a20;
+  --dark-card: #22252e;
+  --dark-foreground: #ffffff;
+  --dark-text-muted: #a1a7b8;
   --dark-line: rgba(255, 255, 255, 0.1);
 }
 
 @theme inline {
-  --color-brand: #4fb8c4;
+  --color-brand: #0d9488;
+  --color-brand-deep: #014251;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-accent: var(--accent-neon);
@@ -59,7 +60,7 @@
 }
 
 html {
-  scroll-padding-top: 5.5rem;
+  scroll-padding-top: 6rem;
 }
 
 body {
@@ -67,45 +68,41 @@ body {
   color: var(--foreground);
   font-family: var(--font-sans), Arial, Helvetica, sans-serif;
   overflow-x: hidden;
-  color-scheme: dark;
+  color-scheme: light;
+  -webkit-font-smoothing: antialiased;
 }
 
-/* Subtle engineering grid background */
+/* Crisp Swiss/Oxnod architectural hairline grid on studio paper */
 .bg-grid-mesh {
   background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
-  background-size: 48px 48px;
+    linear-gradient(to right, rgba(17, 24, 39, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(17, 24, 39, 0.04) 1px, transparent 1px);
+  background-size: 64px 64px;
 }
 
-/* Translucent multi-layered glass cards with subtle top edge specular highlight */
-.glass-card {
-  background: linear-gradient(180deg, rgba(18, 32, 37, 0.78) 0%, rgba(10, 18, 21, 0.86) 100%);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid var(--card-glass-border);
+/* Crisp studio card matching Kerny ambient shadow geometry */
+.studio-card,
+.glass-card,
+.obsidian-panel {
+  background: #ffffff;
+  border: 1px solid var(--line);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 12px 40px -12px rgba(0, 0, 0, 0.65);
+    0 2px 6px rgba(170, 169, 193, 0.08),
+    0 14px 32px -12px rgba(170, 169, 193, 0.18);
 }
 
-.glass-nav {
-  background: rgba(6, 11, 13, 0.72);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  border-bottom: 1px solid var(--line);
+.studio-dark-panel {
+  background: #22252e;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: 0 24px 60px -16px rgba(0, 0, 0, 0.45);
 }
 
 .bg-sky-gradient {
-  background:
-    radial-gradient(ellipse 80% 50% at 50% 0%, rgba(79, 184, 196, 0.1) 0%, transparent 70%),
-    linear-gradient(180deg, #091114 0%, #060b0d 100%);
+  background: var(--background-alt);
 }
 
 .bg-dark-section {
-  background:
-    radial-gradient(ellipse 70% 50% at 50% 100%, rgba(79, 184, 196, 0.09) 0%, transparent 70%),
-    var(--dark-bg);
+  background: var(--dark-bg);
   color: var(--dark-foreground);
 }
 
@@ -114,9 +111,9 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent-neon);
+  outline: 2px solid var(--brand-deep);
   outline-offset: 2px;
-  border-radius: 4px;
+  border-radius: 6px;
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -172,34 +169,6 @@ body {
   }
 }
 
-@keyframes blob-drift-a {
-  0%, 100% { transform: translate(0, 0) scale(1); }
-  33% { transform: translate(4%, 6%) scale(1.08); }
-  66% { transform: translate(-3%, 3%) scale(0.96); }
-}
-
-@keyframes blob-drift-b {
-  0%, 100% { transform: translate(0, 0) scale(1); }
-  40% { transform: translate(-5%, -4%) scale(1.1); }
-  70% { transform: translate(3%, -2%) scale(0.94); }
-}
-
-@keyframes blob-drift-c {
-  0%, 100% { transform: translate(0, 0) scale(1); }
-  50% { transform: translate(2%, -5%) scale(1.05); }
-}
-
-@keyframes node-pulse {
-  0%, 100% { opacity: 0.45; transform: scale(1); }
-  50% { opacity: 1; transform: scale(1.35); }
-}
-
-@keyframes signal-flow {
-  to {
-    stroke-dashoffset: -48;
-  }
-}
-
 @keyframes marquee-scroll {
   from { transform: translateX(0); }
   to { transform: translateX(-50%); }
@@ -212,8 +181,8 @@ body {
 
 @keyframes scroll-panel-enter {
   from {
-    opacity: 0.55;
-    transform: translate3d(0, 18px, 0) scale(0.985);
+    opacity: 0.65;
+    transform: translate3d(0, 16px, 0) scale(0.99);
   }
   to {
     opacity: 1;
@@ -222,20 +191,11 @@ body {
 }
 
 @keyframes view-fade-out {
-  to { opacity: 0; transform: scale(0.992); }
+  to { opacity: 0; transform: scale(0.994); }
 }
 
 @keyframes view-fade-in {
   from { opacity: 0; transform: translateY(6px); }
-}
-
-/* Multi-layered obsidian surface with top specular highlight */
-.obsidian-panel {
-  background: linear-gradient(180deg, rgba(16, 28, 32, 0.88) 0%, rgba(9, 16, 19, 0.94) 100%);
-  border: 1px solid var(--line);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 18px 46px -20px rgba(0, 0, 0, 0.78);
 }
 
 /* Oxnod-style dual sliding arrow CTA micro-interaction */
@@ -265,19 +225,7 @@ button:hover .kinetic-arrow-clone {
   transform: translateX(0);
 }
 
-/* Smooth intrinsic height helper (Modern Web Guidance) */
-.intrinsic-expand {
-  block-size: 0;
-  overflow: hidden;
-  opacity: 0;
-  transition: block-size 0.36s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.28s ease;
-}
-.intrinsic-expand[data-open="true"] {
-  block-size: auto;
-  opacity: 1;
-}
-
-/* Lenis smooth scroll base classes */
+/* Lenis smooth scroll helpers */
 html.lenis,
 html.lenis body {
   height: auto;
@@ -292,31 +240,18 @@ html.lenis body {
   overflow: clip;
 }
 
-/* Opt-in continuous motion & View Transitions only when reduced motion is not requested */
 @media (prefers-reduced-motion: no-preference) {
   @view-transition {
     navigation: auto;
   }
 
   ::view-transition-old(root) {
-    animation: 0.22s ease-in both view-fade-out;
+    animation: 0.2s ease-in both view-fade-out;
   }
   ::view-transition-new(root) {
-    animation: 0.32s cubic-bezier(0.16, 1, 0.3, 1) both view-fade-in;
+    animation: 0.28s cubic-bezier(0.16, 1, 0.3, 1) both view-fade-in;
   }
 
-  .animate-blob-a { animation: blob-drift-a 18s ease-in-out infinite; }
-  .animate-blob-b { animation: blob-drift-b 22s ease-in-out infinite; }
-  .animate-blob-c { animation: blob-drift-c 26s ease-in-out infinite; }
-  .animate-node-pulse {
-    animation: node-pulse 4s ease-in-out infinite;
-    transform-origin: center;
-    transform-box: fill-box;
-  }
-  .animate-signal-flow {
-    stroke-dasharray: 6 10;
-    animation: signal-flow 3.2s linear infinite;
-  }
   .animate-marquee-scroll {
     animation: marquee-scroll var(--marquee-duration, 30s) linear infinite;
   }
@@ -334,7 +269,7 @@ html.lenis body {
     .scroll-panel-reveal {
       animation: scroll-panel-enter linear both;
       animation-timeline: view();
-      animation-range: entry 4% cover 26%;
+      animation-range: entry 4% cover 24%;
     }
   }
 }
@@ -342,7 +277,6 @@ html.lenis body {
 @media (prefers-reduced-motion: reduce) {
   .kinetic-arrow-primary,
   .kinetic-arrow-clone,
-  .intrinsic-expand,
   .scroll-panel-reveal {
     animation: none !important;
     transition: none !important;
