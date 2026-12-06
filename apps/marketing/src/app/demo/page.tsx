@@ -108,7 +108,7 @@ export default function DemoPage() {
         />
         <Reveal className="mt-10 flex flex-wrap items-center justify-center gap-4">
           <Link href={INSTALL_URL}>
-            <ShimmerButton background="linear-gradient(135deg, #74c9d3, #2f7d86)" className="text-base px-8 py-3 text-[#04201f] font-semibold">
+            <ShimmerButton background="linear-gradient(135deg, #6ad0db, #2f8b95)" className="text-base px-8 py-3 text-[#04201f] font-bold">
               Skip the demo, connect a repo
             </ShimmerButton>
           </Link>
@@ -134,7 +134,7 @@ export default function DemoPage() {
         <div className="mx-auto max-w-4xl space-y-6">
           {WALKTHROUGH.map((w, i) => (
             <Reveal key={w.step} delay={0.05 * i}>
-              <div className="flex flex-col gap-6 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 sm:flex-row sm:items-center md:p-8">
+              <div className="flex flex-col gap-6 rounded-2xl border border-[var(--line)] bg-[linear-gradient(180deg,rgba(15,26,30,0.88)_0%,rgba(10,18,21,0.92)_100%)] p-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-all hover:border-[var(--accent-neon)]/35 sm:flex-row sm:items-center md:p-8">
                 <div className="flex shrink-0 items-start gap-4 sm:w-64">
                   <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-neon)]/10 text-brand">
                     <w.icon className="h-5 w-5" strokeWidth={2} />
@@ -166,7 +166,7 @@ export default function DemoPage() {
         <RevealGroup className="mx-auto grid max-w-5xl gap-6 md:grid-cols-3">
           {SEATS.map((s) => (
             <RevealItem key={s.role}>
-              <div className="h-full rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-7">
+              <div className="h-full rounded-2xl border border-[var(--line)] bg-[linear-gradient(180deg,rgba(15,26,30,0.88)_0%,rgba(10,18,21,0.92)_100%)] p-7 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-all hover:-translate-y-0.5 hover:border-[var(--accent-neon)]/35">
                 <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--accent-neon)]/10 text-brand">
                   <s.icon className="h-5 w-5" strokeWidth={2} />
                 </div>

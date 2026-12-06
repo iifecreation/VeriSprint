@@ -98,14 +98,14 @@ export default function FeaturesPage() {
                   )}
                 </div>
                 <div className="flex-1 w-full">
-                  <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] shadow-md overflow-hidden font-mono">
-                    <div className="bg-[var(--background)] border-b border-[var(--line)] px-4 py-2 flex items-center gap-2">
+                  <div className="rounded-2xl border border-white/15 bg-[#091215]/95 shadow-[0_20px_50px_-15px_rgba(0,0,0,0.75)] overflow-hidden font-mono transition-all duration-300 hover:border-[var(--accent-neon)]/35">
+                    <div className="bg-[#060b0d] border-b border-[var(--line)] px-4 py-2.5 flex items-center gap-2">
                       <div className="flex gap-1.5">
-                        <div className="h-2.5 w-2.5 rounded-full bg-red-400/70" />
-                        <div className="h-2.5 w-2.5 rounded-full bg-yellow-400/70" />
-                        <div className="h-2.5 w-2.5 rounded-full bg-green-400/70" />
+                        <div className="h-2.5 w-2.5 rounded-full bg-rose-500/80" />
+                        <div className="h-2.5 w-2.5 rounded-full bg-amber-400/80" />
+                        <div className="h-2.5 w-2.5 rounded-full bg-emerald-400/80" />
                       </div>
-                      <span className="text-xs text-[var(--text-dim)] ml-2">{f.mock.label}</span>
+                      <span className="text-xs text-[var(--accent-text-safe)] ml-2">{f.mock.label}</span>
                     </div>
                     <div className="p-5 space-y-1.5 text-sm text-[var(--text-muted)]">
                       {f.mock.lines.map((line, li) => (
@@ -162,7 +162,7 @@ export default function FeaturesPage() {
                   const accent = cardAccent(i);
                   return (
                     <RevealItem key={item.title}>
-                      <div className="flex h-full gap-4 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-5 shadow-sm">
+                      <div className="flex h-full gap-4 rounded-2xl border border-[var(--line)] bg-[linear-gradient(180deg,rgba(15,26,30,0.88)_0%,rgba(10,18,21,0.92)_100%)] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-all hover:-translate-y-0.5 hover:border-[var(--accent-neon)]/35">
                         <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${accent.bg} ${accent.text}`}>
                           <item.icon className="h-4.5 w-4.5" strokeWidth={2} />
                         </div>
@@ -216,7 +216,7 @@ export default function FeaturesPage() {
           <p className="mt-4 text-[var(--text-muted)] text-lg">Connect a repo — the Free trial runs 2 days, no credit card required.</p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
             <Link href={INSTALL_URL} className="inline-block">
-              <ShimmerButton background="#4fb8c4" className="text-lg px-8 py-2">Connect a GitHub repo</ShimmerButton>
+              <ShimmerButton background="linear-gradient(135deg, #6ad0db, #2f8b95)" className="text-lg px-8 py-3 text-[#04201f] font-bold">Connect a GitHub repo</ShimmerButton>
             </Link>
             <Link href="/docs" className="text-sm font-semibold text-[var(--text-muted)] hover:text-[var(--foreground)] transition-colors">
               Not sure where to start? See the Help Center →

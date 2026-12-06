@@ -134,7 +134,7 @@ export default async function PricingPage() {
 
             return (
               <RevealItem key={tier.key}>
-                <Card className={`relative flex flex-col h-full bg-[var(--surface)] transition-all hover:shadow-lg ${tier.highlighted ? 'ring-2 ring-[var(--accent-neon)] shadow-[0_0_20px_rgba(101,163,13,0.15)] -translate-y-2' : 'shadow-sm'}`}>
+                <Card className={`relative flex flex-col h-full transition-all ${tier.highlighted ? "ring-2 ring-[var(--accent-neon)] shadow-[0_0_48px_rgba(79,184,196,0.22)] -translate-y-2" : ""}`}>
                   {tier.highlighted && (
                     <>
                       <BorderBeam size={250} duration={12} delay={9} />

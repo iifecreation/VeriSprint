@@ -19,6 +19,7 @@ export function PipelineTimeline({ steps }: { steps: { title: ReactNode; body: R
   const circleRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   useLayoutEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     gsap.registerPlugin(ScrollTrigger);
     const ctx = gsap.context(() => {
       if (!containerRef.current || !fillRef.current) return;
@@ -84,7 +85,7 @@ export function PipelineTimeline({ steps }: { steps: { title: ReactNode; body: R
             >
               {i + 1}
             </div>
-            <div className="flex-1 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-6 shadow-sm">
+            <div className="flex-1 rounded-2xl border border-[var(--line)] bg-[linear-gradient(180deg,rgba(15,26,30,0.88)_0%,rgba(10,18,21,0.92)_100%)] p-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-all hover:border-[var(--accent-neon)]/35">
               <h3 className="text-lg font-bold text-[var(--foreground)] mb-2">{step.title}</h3>
               <p className="text-sm text-[var(--text-muted)] leading-relaxed">{step.body}</p>
             </div>

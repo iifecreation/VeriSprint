@@ -27,6 +27,8 @@ export function HeroParallax({ children, className = "" }: { children: ReactNode
   const innerRef = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
     const ctx = gsap.context(() => {
       if (!outerRef.current || !innerRef.current) return;
 

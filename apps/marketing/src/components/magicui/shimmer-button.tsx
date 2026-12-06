@@ -22,7 +22,7 @@ export const ShimmerButton = React.forwardRef<
       shimmerSize = "0.05em",
       shimmerDuration = "3s",
       borderRadius = "100px",
-      background = "rgba(0, 0, 0, 1)",
+      background = "linear-gradient(135deg, #6ad0db, #2f8b95)",
       className,
       children,
       ...props
@@ -42,7 +42,7 @@ export const ShimmerButton = React.forwardRef<
           } as React.CSSProperties
         }
         className={cn(
-          "group relative z-0 flex cursor-pointer items-center justify-center overflow-hidden whitespace-nowrap border border-[var(--line)] px-8 py-3.5 text-[var(--foreground)] [background:var(--bg)] [border-radius:var(--radius)] transform-gpu transition-transform duration-300 ease-in-out active:translate-y-px hover:scale-105",
+          "group relative z-0 flex cursor-pointer items-center justify-center overflow-hidden whitespace-nowrap border border-white/20 px-8 py-3.5 text-[#04201f] font-bold shadow-[0_0_32px_rgba(79,184,196,0.28)] [background:var(--bg)] [border-radius:var(--radius)] transform-gpu transition-transform duration-300 ease-in-out active:translate-y-px hover:scale-[1.03]",
           className,
         )}
         ref={ref}
@@ -65,9 +65,9 @@ export const ShimmerButton = React.forwardRef<
         {/* Highlight */}
         <div
           className={cn(
-            "insert-0 absolute h-full w-full",
+            "inset-0 pointer-events-none absolute h-full w-full",
             "rounded-2xl px-8 py-3.5 text-base font-semibold",
-            "[box-shadow:0_0_40px_-10px_rgba(255,255,255,0.2)_inset]"
+            "[box-shadow:0_0_40px_-10px_rgba(255,255,255,0.28)_inset]"
           )}
         />
         {/* backdrop */}
