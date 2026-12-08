@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Section } from "@/components/ui";
 import { EditorialPageHero } from "@/components/PageBlocks";
+import { GsapTelemetrySignal } from "@/components/GsapMotion";
 import { CONTACT_EMAIL, INSTALL_URL } from "@/lib/config";
 import { MagicCard } from "@/components/magicui/magic-card";
 import { Reveal, RevealGroup, RevealItem } from "@/components/Reveal";
@@ -64,6 +65,18 @@ export default function SecurityPage() {
         }}
       />
       <Section>
+        <div className="mx-auto max-w-5xl mb-12">
+          <GsapTelemetrySignal
+            title="Zero-Trust Ingestion Perimeter"
+            caption="Least-Privilege Architecture"
+            stages={[
+              { code: "01 SCOPES", label: "Read-Only Ingestion", detail: "Contents & PRs read-only — cannot push code or alter branch settings." },
+              { code: "02 JWT", label: "Hard Tenant Boundary", detail: "Signed JWT scopes every Postgres & vector query server-side." },
+              { code: "03 RBAC", label: "5-Role Access Matrix", detail: "Strict least privilege with CSV-exportable audit logs." },
+              { code: "04 MODEL", label: "Self-Host Option", detail: "Optional OpenAI-compatible vLLM/Ollama routing in your VPC." },
+            ]}
+          />
+        </div>
         <RevealGroup className="mx-auto max-w-5xl grid gap-6 sm:grid-cols-2">
           {PRINCIPLES.map((p, i) => {
             const accent = cardAccent(i);

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Section, Card, CheckIcon, PrimaryButton, SecondaryButton } from "@/components/ui";
 import { EditorialPageHero, FAQBand, ClosingCTABanner } from "@/components/PageBlocks";
+import { GsapScrambleBadge, GsapTelemetrySignal } from "@/components/GsapMotion";
 import { INSTALL_URL, CONTACT_EMAIL, API_BASE_URL } from "@/lib/config";
 import { BorderBeam } from "@/components/magicui/border-beam";
 import { RevealGroup, RevealItem } from "@/components/Reveal";
@@ -154,7 +155,9 @@ export default async function PricingPage() {
                   <div className="mb-6 border-b border-[var(--line)] pb-6">
                     <h3 className="text-xl font-bold text-[var(--foreground)]">{tier.name}</h3>
                     <div className="mt-4 flex items-baseline gap-1">
-                      <p className="text-4xl font-extrabold text-[var(--foreground)] tracking-tight">{price}</p>
+                      <p className="text-4xl font-extrabold text-[var(--foreground)] tracking-tight">
+                        <GsapScrambleBadge text={price} />
+                      </p>
                     </div>
                     {priceNote && <p className="mt-2 text-xs font-medium text-[var(--text-dim)] uppercase tracking-wider font-mono">{priceNote}</p>}
                     <p className="mt-4 text-sm text-[var(--text-muted)] leading-relaxed">{tier.description}</p>
@@ -162,7 +165,7 @@ export default async function PricingPage() {
                   <ul className="flex-1 space-y-3 mb-8">
                     {tier.features.map((f) => (
                       <li key={f} className="flex gap-3 text-sm text-[var(--text-muted)]">
-                        <span className="flex-shrink-0 text-[var(--accent-neon)]"><CheckIcon /></span>
+                        <span className="flex-shrink-0 text-[#0f766e]"><CheckIcon /></span>
                         <span className="leading-relaxed">{f}</span>
                       </li>
                     ))}
@@ -179,6 +182,19 @@ export default async function PricingPage() {
             );
           })}
         </RevealGroup>
+
+        <div className="mx-auto max-w-6xl mt-14">
+          <GsapTelemetrySignal
+            title="Self-Serve Rollout Track"
+            caption="From Free Trial to Production Workspace"
+            stages={[
+              { code: "01 TRIAL", label: "Connect 1 Repo Free", detail: "Full Verification Engine & Confidence Scores free for 2 days." },
+              { code: "02 INVITE", label: "Role-Based Seats", detail: "Client Portal recipients are always free and never count as seats." },
+              { code: "03 BILLING", label: "Stripe or Paystack", detail: "Self-serve upgrade from Workspace Settings whenever you're ready." },
+              { code: "04 SCALE", label: "Enterprise Options", detail: "OIDC SSO, SCIM provisioning, and private VPC inference." },
+            ]}
+          />
+        </div>
       </Section>
 
       <FAQBand

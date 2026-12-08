@@ -2,8 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Section } from "@/components/ui";
 import { EditorialPageHero, SectionHeader, FAQBand } from "@/components/PageBlocks";
+import { PipelineTimeline } from "@/components/PipelineTimeline";
+import { GsapCascadeGrid, GsapScrambleBadge, GsapTelemetrySignal } from "@/components/GsapMotion";
+import { cardAccent } from "@/lib/palette";
 import { INSTALL_URL } from "@/lib/config";
-import { Reveal, RevealGroup, RevealItem } from "@/components/Reveal";
+import { Reveal } from "@/components/Reveal";
 import { ContactForm } from "@/components/ContactForm";
 import {
   GitCommit,
@@ -125,29 +128,48 @@ export default function DemoPage() {
           </p>
         </Reveal>
 
-        <div className="mx-auto max-w-4xl space-y-6">
-          {WALKTHROUGH.map((w, i) => (
-            <Reveal key={w.step} delay={0.05 * i}>
-              <div className="studio-card flex flex-col gap-6 rounded-2xl p-6 transition-all hover:border-[#cfd4e2] sm:flex-row sm:items-center md:p-8">
-                <div className="flex shrink-0 items-start gap-4 sm:w-64">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-neon)]/10 text-brand">
-                    <w.icon className="h-5 w-5" strokeWidth={2} />
+        <div className="mx-auto max-w-5xl mb-12">
+          <GsapTelemetrySignal
+            title="Live Pipeline Sequence"
+            caption="Static Illustrative Walkthrough"
+            stages={WALKTHROUGH.map((w) => ({
+              code: `STEP ${w.step}`,
+              label: w.title,
+              detail: w.mock.label,
+            }))}
+          />
+        </div>
+
+        <div className="mx-auto max-w-4xl">
+          <PipelineTimeline
+            steps={WALKTHROUGH.map((w, i) => {
+              const accent = cardAccent(i);
+              return {
+                title: (
+                  <span className="inline-flex items-center gap-3">
+                    <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${accent.bg} ${accent.text}`}>
+                      <w.icon className="h-4.5 w-4.5" strokeWidth={2} />
+                    </span>
+                    <span>
+                      <GsapScrambleBadge text={`Step ${w.step}`} className="mr-2 font-mono text-xs uppercase tracking-wider text-[var(--text-dim)]" />
+                      {w.title}
+                    </span>
+                  </span>
+                ),
+                body: (
+                  <div className="mt-3 flex flex-col gap-4 sm:flex-row sm:items-center">
+                    <p className="flex-1 text-sm leading-relaxed text-[var(--text-muted)]">{w.body}</p>
+                    <div className="w-full shrink-0 rounded-xl border border-[var(--line)] bg-[var(--background)] p-4 font-mono text-xs text-[var(--text-muted)] sm:w-72">
+                      <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-[var(--text-dim)]">{w.mock.label}</p>
+                      {w.mock.lines.map((line, li) => (
+                        <div key={li}>{line}</div>
+                      ))}
+                    </div>
                   </div>
-                  <div>
-                    <p className="text-xs font-mono font-bold uppercase tracking-wider text-[var(--text-dim)]">Step {w.step}</p>
-                    <h3 className="text-lg font-bold text-[var(--foreground)] leading-snug">{w.title}</h3>
-                  </div>
-                </div>
-                <p className="flex-1 text-sm leading-relaxed text-[var(--text-muted)]">{w.body}</p>
-                <div className="w-full shrink-0 rounded-xl border border-[var(--line)] bg-[var(--background)] p-4 font-mono text-xs text-[var(--text-muted)] sm:w-72">
-                  <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-[var(--text-dim)]">{w.mock.label}</p>
-                  {w.mock.lines.map((line, li) => (
-                    <div key={li}>{line}</div>
-                  ))}
-                </div>
-              </div>
-            </Reveal>
-          ))}
+                ),
+              };
+            })}
+          />
         </div>
       </Section>
 
@@ -158,19 +180,20 @@ export default function DemoPage() {
           title="What this looks like"
           accentText="for you specifically"
         />
-        <RevealGroup className="mx-auto grid max-w-5xl gap-6 md:grid-cols-3">
-          {SEATS.map((s) => (
-            <RevealItem key={s.role}>
-              <div className="studio-card h-full rounded-2xl p-7 transition-all hover:-translate-y-0.5 hover:border-[#cfd4e2]">
-                <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--accent-neon)]/10 text-brand">
+        <GsapCascadeGrid className="mx-auto grid max-w-5xl gap-6 md:grid-cols-3">
+          {SEATS.map((s, i) => {
+            const accent = cardAccent(i);
+            return (
+              <div key={s.role} className="studio-card h-full rounded-2xl p-7 transition-all hover:-translate-y-0.5 hover:border-[#cfd4e2]">
+                <div className={`mb-4 flex h-10 w-10 items-center justify-center rounded-xl ${accent.bg} ${accent.text}`}>
                   <s.icon className="h-5 w-5" strokeWidth={2} />
                 </div>
                 <h3 className="text-base font-bold text-[var(--foreground)] mb-2">{s.role}</h3>
                 <p className="text-sm leading-relaxed text-[var(--text-muted)]">{s.body}</p>
               </div>
-            </RevealItem>
-          ))}
-        </RevealGroup>
+            );
+          })}
+        </GsapCascadeGrid>
       </Section>
 
       <FAQBand

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Section, KineticArrow } from "@/components/ui";
 import { EditorialPageHero, SectionHeader, FAQBand, ClosingCTABanner } from "@/components/PageBlocks";
+import { GsapScrambleBadge } from "@/components/GsapMotion";
 import { PipelineTimeline } from "@/components/PipelineTimeline";
 import { INSTALL_URL, LOGIN_URL } from "@/lib/config";
 import { cardAccent } from "@/lib/palette";
@@ -259,8 +260,8 @@ export default function DocsPage() {
               </div>
               <h3 className="text-base font-bold text-[var(--foreground)]">Self-hosting the LLM analysis</h3>
               <p className="mt-2 text-sm text-[var(--text-muted)] leading-relaxed">
-                Set <code className="rounded bg-[#f4f5f9] border border-[#e7e9f0] px-1.5 py-0.5 text-xs font-mono text-[#111111]">LLM_PROVIDER=openai_compatible</code> and point{" "}
-                <code className="rounded bg-[#f4f5f9] border border-[#e7e9f0] px-1.5 py-0.5 text-xs font-mono text-[#111111]">ON_PREM_LLM_BASE_URL</code> at any OpenAI-compatible server
+                Set <code className="rounded bg-[#f4f5f9] border border-[#e7e9f0] px-1.5 py-0.5 text-xs font-mono text-[#111111]"><GsapScrambleBadge text="LLM_PROVIDER=openai_compatible" /></code> and point{" "}
+                <code className="rounded bg-[#f4f5f9] border border-[#e7e9f0] px-1.5 py-0.5 text-xs font-mono text-[#111111]"><GsapScrambleBadge text="ON_PREM_LLM_BASE_URL" /></code> at any OpenAI-compatible server
                 (vLLM, Ollama, LM Studio, text-generation-webui) to keep every commit and diff on infrastructure you control — the same
                 analysis pipeline, no third-party API call for any of it.
               </p>

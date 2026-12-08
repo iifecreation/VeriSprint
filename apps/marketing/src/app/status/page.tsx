@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Section, Card } from "@/components/ui";
 import { EditorialPageHero } from "@/components/PageBlocks";
+import { GsapCascadeGrid, GsapScrambleBadge } from "@/components/GsapMotion";
 import { API_BASE_URL, CONTACT_EMAIL, INSTALL_URL } from "@/lib/config";
 
 type CheckState = "checking" | "up" | "down";
@@ -102,11 +103,13 @@ export default function StatusPage() {
             </div>
           </Card>
 
-          <div className="space-y-4">
+          <GsapCascadeGrid className="space-y-4">
             {checks.map((check) => (
               <Card key={check.name} className="flex items-center justify-between gap-4">
                 <div>
-                  <p className="font-semibold text-[var(--foreground)]">{check.name}</p>
+                  <p className="font-semibold text-[var(--foreground)]">
+                    <GsapScrambleBadge text={check.name} />
+                  </p>
                   <p className="mt-1 text-sm text-[var(--text-dim)]">{check.description}</p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
@@ -115,7 +118,7 @@ export default function StatusPage() {
                 </div>
               </Card>
             ))}
-          </div>
+          </GsapCascadeGrid>
 
           <p className="mt-10 text-center text-sm text-[var(--text-dim)]">
             This page checks the API directly from your browser — if your network blocks outbound requests to our
