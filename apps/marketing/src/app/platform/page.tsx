@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Section, KineticArrow } from "@/components/ui";
 import { EditorialPageHero, FAQBand, ClosingCTABanner, VisualShowcaseBand } from "@/components/PageBlocks";
+import { GsapTelemetrySignal } from "@/components/GsapMotion";
 import { MagicCard } from "@/components/magicui/magic-card";
 import { BorderBeam } from "@/components/magicui/border-beam";
 import { AnimatedMetric } from "@/components/KineticText";
@@ -185,7 +186,16 @@ export default function PlatformOverviewPage() {
           </p>
         </Reveal>
 
-        <div className="mx-auto max-w-6xl">
+        <div className="mx-auto max-w-6xl space-y-8">
+          <GsapTelemetrySignal
+            title="Unified Pipeline Execution Signal"
+            caption="4-Stage DrawSVG Ingestion Trace"
+            stages={ARCHITECTURE_STEPS.map((s) => ({
+              code: `STAGE ${s.step}`,
+              label: s.name,
+              detail: s.metrics,
+            }))}
+          />
           <div className="grid gap-6 md:grid-cols-4 relative">
             {ARCHITECTURE_STEPS.map((step, i) => {
               const Icon = step.icon;

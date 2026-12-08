@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Section, Card, SecondaryButton, FAQSection, TrustBadgeRow, KineticArrow } from "@/components/ui";
 import { VisualShowcaseBand } from "@/components/PageBlocks";
+import { GsapParallaxFrame } from "@/components/GsapMotion";
 import { Reveal, RevealGroup, RevealItem, FadeInOnLoad } from "@/components/Reveal";
 import { KineticHeading, AnimatedMetric } from "@/components/KineticText";
 import { StickyShowcaseStack, type ShowcaseFeatureItem } from "@/components/StickyShowcaseStack";
@@ -379,14 +380,16 @@ export default function HomePage() {
             <RevealItem key={step.title}>
               <MagicCard className="flex h-full flex-col justify-between overflow-hidden !p-0">
                 <div className="border-b border-[var(--line)] bg-[#fafafc]">
-                  <Image
-                    src={step.image}
-                    alt={step.alt}
-                    width={800}
-                    height={560}
-                    unoptimized
-                    className="h-44 w-full object-cover"
-                  />
+                  <GsapParallaxFrame scrubShift={4}>
+                    <Image
+                      src={step.image}
+                      alt={step.alt}
+                      width={800}
+                      height={560}
+                      unoptimized
+                      className="h-44 w-full object-cover"
+                    />
+                  </GsapParallaxFrame>
                 </div>
                 <div className="flex flex-1 flex-col justify-between p-6">
                   <div>

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Section } from "@/components/ui";
 import { EditorialPageHero, SectionHeader, FAQBand, ClosingCTABanner } from "@/components/PageBlocks";
+import { GsapTelemetrySignal } from "@/components/GsapMotion";
 import { INSTALL_URL } from "@/lib/config";
 import { Reveal } from "@/components/Reveal";
 import { PipelineTimeline } from "@/components/PipelineTimeline";
@@ -64,6 +65,18 @@ export default function HowItWorksPage() {
       />
 
       <Section>
+        <div className="mx-auto max-w-5xl mb-14">
+          <GsapTelemetrySignal
+            title="Staged Verification Circuit"
+            caption="Scroll-linked signal propagation"
+            stages={[
+              { code: "01 WEBHOOK", label: "Sub-second Enqueue", detail: "Read-only GitHub webhook received and queued asynchronously." },
+              { code: "02 GATE", label: "Scope Filter", detail: "Fast classification pass routes ticket-linked diffs to deep analysis." },
+              { code: "03 PASS", label: "Deep Diff Context", detail: "LLM inspects full surrounding file context, tests, and call graph." },
+              { code: "04 LEDGER", label: "Deterministic Score", detail: "Cited Evidence Items aggregate into a 0–100 Confidence Score." },
+            ]}
+          />
+        </div>
         <div className="mx-auto max-w-3xl">
           <PipelineTimeline steps={PIPELINE.map((s) => ({ title: s.title, body: s.body }))} />
         </div>

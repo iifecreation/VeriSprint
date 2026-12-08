@@ -5,7 +5,8 @@ import type { ProductFeature } from "@/lib/products";
 import { cardAccent } from "@/lib/palette";
 import { KineticHeading } from "@/components/KineticText";
 import { HeroBackground } from "@/components/HeroBackground";
-import { Reveal, RevealGroup, RevealItem, FadeInOnLoad } from "@/components/Reveal";
+import { Reveal, FadeInOnLoad } from "@/components/Reveal";
+import { GsapCascadeGrid, GsapParallaxFrame, GsapScrambleBadge } from "@/components/GsapMotion";
 import { MagicCard } from "@/components/magicui/magic-card";
 import { ShimmerButton } from "@/components/magicui/shimmer-button";
 import { FAQSection, KineticArrow, Section, SecondaryButton } from "@/components/ui";
@@ -65,7 +66,7 @@ export function EditorialPageHero({
             <FadeInOnLoad delay={0.02}>
               <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-[var(--line-strong)] bg-white px-3.5 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-[#014251] shadow-xs">
                 <span className="h-1.5 w-1.5 rounded-full bg-[#0d9488]" aria-hidden />
-                <span>{eyebrow}</span>
+                <GsapScrambleBadge text={eyebrow} />
               </p>
             </FadeInOnLoad>
           )}
@@ -110,18 +111,20 @@ export function EditorialPageHero({
                 <div className="studio-card overflow-hidden rounded-3xl">
                   {media && (
                     <div className="relative overflow-hidden border-b border-[var(--line)] bg-[#fafafc]">
-                      <Image
-                        src={media.src}
-                        alt={media.alt}
-                        width={800}
-                        height={560}
-                        unoptimized
-                        priority
-                        className="h-56 w-full object-cover sm:h-64"
-                      />
+                      <GsapParallaxFrame scrubShift={4}>
+                        <Image
+                          src={media.src}
+                          alt={media.alt}
+                          width={800}
+                          height={560}
+                          unoptimized
+                          priority
+                          className="h-56 w-full object-cover sm:h-64"
+                        />
+                      </GsapParallaxFrame>
                       {media.caption && (
-                        <span className="absolute bottom-3 left-3 rounded-full border border-[#e7e9f0] bg-white/90 px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#014251] backdrop-blur-xs">
-                          {media.caption}
+                        <span className="absolute bottom-3 left-3 z-10 rounded-full border border-[#e7e9f0] bg-white/90 px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#014251] backdrop-blur-xs">
+                          <GsapScrambleBadge text={media.caption} />
                         </span>
                       )}
                     </div>
@@ -227,25 +230,23 @@ export function FeatureGridSection({
   return (
     <Section variant={variant} className="border-b border-[var(--line)]">
       <SectionHeader eyebrow={eyebrow} title={title} accentText={accentText} subtitle={subtitle} />
-      <RevealGroup className={`mx-auto max-w-6xl grid gap-6 ${gridCols}`}>
+      <GsapCascadeGrid className={`mx-auto max-w-6xl grid gap-6 ${gridCols}`}>
         {features.map((item, i) => {
           const accent = cardAccent(i);
           const Icon = item.icon;
           return (
-            <RevealItem key={item.title}>
-              <MagicCard className="h-full">
-                <div className="flex h-full flex-col">
-                  <div className={`mb-4 flex h-10 w-10 items-center justify-center rounded-xl ${accent.bg} ${accent.text}`}>
-                    <Icon className="h-5 w-5" strokeWidth={2} />
-                  </div>
-                  <h3 className="text-lg font-semibold text-[#111111] mb-2">{item.title}</h3>
-                  <p className="text-sm leading-relaxed text-[var(--text-muted)] flex-1">{item.body}</p>
+            <MagicCard key={item.title} className="h-full">
+              <div className="flex h-full flex-col">
+                <div className={`mb-4 flex h-10 w-10 items-center justify-center rounded-xl ${accent.bg} ${accent.text}`}>
+                  <Icon className="h-5 w-5" strokeWidth={2} />
                 </div>
-              </MagicCard>
-            </RevealItem>
+                <h3 className="text-lg font-semibold text-[#111111] mb-2">{item.title}</h3>
+                <p className="text-sm leading-relaxed text-[var(--text-muted)] flex-1">{item.body}</p>
+              </div>
+            </MagicCard>
           );
         })}
-      </RevealGroup>
+      </GsapCascadeGrid>
     </Section>
   );
 }
@@ -337,17 +338,19 @@ export function VisualShowcaseBand({
 
         <Reveal delay={0.1} className={`lg:col-span-6 ${reverse ? "lg:order-1" : ""}`}>
           <div className="studio-card overflow-hidden rounded-3xl bg-[#fafafc]">
-            <Image
-              src={media.src}
-              alt={media.alt}
-              width={800}
-              height={560}
-              unoptimized
-              className="h-72 w-full object-cover sm:h-80"
-            />
+            <GsapParallaxFrame scrubShift={6}>
+              <Image
+                src={media.src}
+                alt={media.alt}
+                width={800}
+                height={560}
+                unoptimized
+                className="h-72 w-full object-cover sm:h-80"
+              />
+            </GsapParallaxFrame>
             {media.caption && (
               <div className="border-t border-[var(--line)] bg-white px-5 py-3 font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--text-dim)]">
-                {media.caption}
+                <GsapScrambleBadge text={media.caption} />
               </div>
             )}
           </div>

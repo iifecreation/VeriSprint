@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Section } from "@/components/ui";
 import { EditorialPageHero, SectionHeader, FAQBand, ClosingCTABanner } from "@/components/PageBlocks";
+import { InteractivePlatformExplorer } from "@/components/InteractivePlatformExplorer";
 import { INSTALL_URL } from "@/lib/config";
 import { Reveal, RevealGroup, RevealItem } from "@/components/Reveal";
 import { cardAccent } from "@/lib/palette";
@@ -118,6 +119,17 @@ export default function FeaturesPage() {
           ))}
           </div>
         </div>
+      </Section>
+
+      {/* Interactive GSAP Flip Capability Explorer */}
+      <Section variant="sky" className="border-y border-[var(--line)]">
+        <SectionHeader
+          eyebrow="Filter by Product Pillar"
+          title="Every capability in one"
+          accentText="live matrix"
+          subtitle="Filter across all 39 capabilities by product pillar — each item reads directly from verified commit activity."
+        />
+        <InteractivePlatformExplorer />
       </Section>
 
       {/* Six products */}
