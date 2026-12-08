@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Section } from "@/components/ui";
 import { EditorialPageHero, SectionHeader, FAQBand, ClosingCTABanner } from "@/components/PageBlocks";
+import { GsapScrambleBadge, GsapTelemetrySignal } from "@/components/GsapMotion";
+import { cardAccent } from "@/lib/palette";
 import { MagicCard } from "@/components/magicui/magic-card";
 import { Reveal, RevealGroup, RevealItem } from "@/components/Reveal";
 import { INSTALL_URL } from "@/lib/config";
@@ -78,7 +80,7 @@ export default function ClaimedVsShippedPage() {
         <div className="obsidian-panel mx-auto max-w-3xl rounded-2xl overflow-hidden">
           <div className="bg-[var(--background)] border-b border-[var(--line)] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <span className="rounded-md bg-brand/15 px-2.5 py-1 text-xs font-mono font-bold text-brand">ENG-123</span>
+              <GsapScrambleBadge text="ENG-123" className="rounded-md bg-brand/15 px-2.5 py-1 text-xs font-mono font-bold text-brand" />
               <span className="rounded-full bg-amber-50 text-amber-800 border border-amber-200 px-2.5 py-0.5 text-[11px] font-semibold">
                 Marked Done in Linear
               </span>
@@ -118,25 +120,39 @@ export default function ClaimedVsShippedPage() {
 
       {/* Mismatch types */}
       <Section variant="default" className="border-b border-[var(--line)]">
-        <Reveal className="mx-auto max-w-3xl text-center mb-16">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-brand mb-3">Four shapes, not one bucket</p>
-          <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">What actually triggers a flag</h2>
-          <p className="mt-4 text-base text-[var(--text-muted)] leading-relaxed">
-            &ldquo;Mismatch&rdquo; isn&apos;t one generic check — it&apos;s whichever of these four actually happened, named specifically in the flag itself.
-          </p>
-        </Reveal>
-        <RevealGroup className="mx-auto grid max-w-5xl gap-6 sm:grid-cols-2">
-          {MISMATCH_TYPES.map((m) => (
-            <RevealItem key={m.title}>
-              <MagicCard className="h-full">
-                <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--accent-neon)]/15 text-[var(--accent-text-safe)]">
-                  <m.icon className="h-5 w-5" strokeWidth={2} />
-                </div>
-                <h3 className="text-lg font-bold text-[var(--foreground)] mb-2">{m.title}</h3>
-                <p className="text-sm leading-relaxed text-[var(--text-muted)]">{m.body}</p>
-              </MagicCard>
-            </RevealItem>
-          ))}
+        <div className="mx-auto max-w-5xl mb-14">
+          <GsapTelemetrySignal
+            title="Reconciliation Verification Loop"
+            caption="4-Step DrawSVG Mismatch Pipeline"
+            stages={[
+              { code: "01 STATUS", label: "Ticket Moved Done", detail: "Jira/Linear state transition event triggers verification lookup." },
+              { code: "02 DIFF", label: "Ledger Inspected", detail: "Linked commits and PR diffs checked against acceptance criteria." },
+              { code: "03 FLAG", label: "Specific Question", detail: "Exact uncovered path or key mismatch framed non-judgmentally." },
+              { code: "04 PARITY", label: "Shared Visibility", detail: "Identical wording surfaced to developer and PM — zero secret penalties." },
+            ]}
+          />
+        </div>
+        <SectionHeader
+          eyebrow="Four shapes, not one bucket"
+          title="What actually"
+          accentText="triggers a flag"
+          subtitle="Mismatch isn't one generic check — it's whichever of these four actually happened, named specifically in the flag itself."
+        />
+        <RevealGroup className="mx-auto max-w-5xl grid gap-6 sm:grid-cols-2">
+          {MISMATCH_TYPES.map((m, i) => {
+            const accent = cardAccent(i);
+            return (
+              <RevealItem key={m.title}>
+                <MagicCard className="h-full">
+                  <div className={`mb-4 flex h-10 w-10 items-center justify-center rounded-xl ${accent.bg} ${accent.text}`}>
+                    <m.icon className="h-5 w-5" strokeWidth={2} />
+                  </div>
+                  <h3 className="text-lg font-bold text-[var(--foreground)] mb-2">{m.title}</h3>
+                  <p className="text-sm leading-relaxed text-[var(--text-muted)]">{m.body}</p>
+                </MagicCard>
+              </RevealItem>
+            );
+          })}
         </RevealGroup>
       </Section>
 

@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import { Section } from "@/components/ui";
 import { EditorialPageHero, ClosingCTABanner } from "@/components/PageBlocks";
+import { PipelineTimeline } from "@/components/PipelineTimeline";
 import { INSTALL_URL } from "@/lib/config";
-import { MagicCard } from "@/components/magicui/magic-card";
-import { RevealGroup, RevealItem } from "@/components/Reveal";
 import { Rocket, TrendingUp, Sparkles } from "lucide-react";
 
 export const metadata: Metadata = { title: "Changelog — VeriSprint" };
@@ -78,28 +77,30 @@ export default function ChangelogPage() {
         }}
       />
       <Section>
-        <RevealGroup className="mx-auto max-w-3xl space-y-12">
-          {RELEASES.map((release) => (
-            <RevealItem key={release.version}>
-              <MagicCard className="relative overflow-hidden h-auto flex flex-col">
-                <div className="flex items-center gap-3 border-b border-[var(--line)] pb-4 mb-4">
-                  <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${release.accentBg} ${release.accentText}`}>
-                    <release.icon className="h-5 w-5" strokeWidth={2} />
-                  </div>
-                  <h2 className="text-xl font-bold text-[var(--foreground)]">{release.version}</h2>
-                </div>
-                <ul className="space-y-3">
+        <div className="mx-auto max-w-3xl">
+          <PipelineTimeline
+            steps={RELEASES.map((release) => ({
+              title: (
+                <span className="inline-flex items-center gap-3">
+                  <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${release.accentBg} ${release.accentText}`}>
+                    <release.icon className="h-4.5 w-4.5" strokeWidth={2} />
+                  </span>
+                  <span>{release.version}</span>
+                </span>
+              ),
+              body: (
+                <ul className="mt-3 space-y-2.5 border-t border-[var(--line)] pt-4">
                   {release.items.map((item) => (
-                    <li key={item} className="flex gap-3 text-sm text-[var(--text-muted)]">
-                      <span className={`mt-0.5 ${release.accentText}`}>●</span>
+                    <li key={item} className="flex gap-2.5 text-sm text-[var(--text-muted)]">
+                      <span className={`mt-0.5 shrink-0 ${release.accentText}`}>●</span>
                       <span className="leading-relaxed">{item}</span>
                     </li>
                   ))}
                 </ul>
-              </MagicCard>
-            </RevealItem>
-          ))}
-        </RevealGroup>
+              ),
+            }))}
+          />
+        </div>
       </Section>
 
       <ClosingCTABanner

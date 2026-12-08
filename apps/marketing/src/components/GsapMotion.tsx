@@ -332,3 +332,135 @@ export function GsapTelemetrySignal({
     </div>
   );
 }
+
+/**
+ * GSAP ScrollTrigger horizontal progress fill — animates scaleX from 0 to 1
+ * on viewport entry while respecting reduced motion and background tabs.
+ */
+export function GsapBarFill({
+  className = "",
+  widthPct,
+  delay = 0,
+  title,
+}: {
+  className?: string;
+  widthPct: string;
+  delay?: number;
+  title?: string;
+}) {
+  const barRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    if (prefersReducedMotion()) return;
+    gsap.registerPlugin(ScrollTrigger);
+
+    const ctx = gsap.context(() => {
+      if (!barRef.current) return;
+      const tween = gsap.fromTo(
+        barRef.current,
+        { scaleX: 0 },
+        {
+          scaleX: 1,
+          duration: 0.85,
+          delay,
+          ease: "power3.out",
+          transformOrigin: "left center",
+          scrollTrigger: {
+            trigger: barRef.current,
+            start: "top 92%",
+            once: true,
+          },
+        }
+      );
+
+      const snapIfHidden = () => {
+        if (document.hidden) tween.progress(1);
+      };
+      document.addEventListener("visibilitychange", snapIfHidden);
+      snapIfHidden();
+
+      return () => document.removeEventListener("visibilitychange", snapIfHidden);
+    }, barRef);
+
+    return () => ctx.revert();
+  }, [delay]);
+
+  return (
+    <div
+      ref={barRef}
+      title={title}
+      style={{ width: widthPct, transformOrigin: "left center" }}
+      className={`h-full ${className}`}
+    />
+  );
+}
+
+/**
+ * Animated radial gauge built with GSAP DrawSVGPlugin + ScrollTrigger.
+ */
+export function GsapConfidenceRing({
+  score,
+  size = 56,
+}: {
+  score: number;
+  size?: number;
+}) {
+  const ringRef = useRef<SVGCircleElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    if (prefersReducedMotion()) return;
+    gsap.registerPlugin(ScrollTrigger, DrawSVGPlugin);
+
+    const ctx = gsap.context(() => {
+      if (!ringRef.current || !rootRef.current) return;
+      const clamped = Math.max(0, Math.min(100, score));
+      const tween = gsap.fromTo(
+        ringRef.current,
+        { drawSVG: "0%" },
+        {
+          drawSVG: `0% ${clamped}%`,
+          duration: 1.05,
+          ease: "power3.out",
+          scrollTrigger: {
+            trigger: rootRef.current,
+            start: "top 90%",
+            once: true,
+          },
+        }
+      );
+
+      const snapIfHidden = () => {
+        if (document.hidden) tween.progress(1);
+      };
+      document.addEventListener("visibilitychange", snapIfHidden);
+      snapIfHidden();
+
+      return () => document.removeEventListener("visibilitychange", snapIfHidden);
+    }, rootRef);
+
+    return () => ctx.revert();
+  }, [score]);
+
+  return (
+    <div ref={rootRef} className="relative shrink-0" style={{ width: size, height: size }}>
+      <svg viewBox="0 0 36 36" className="h-full w-full -rotate-90" aria-hidden>
+        <circle cx="18" cy="18" r="14" fill="none" stroke="#e2e6f0" strokeWidth="3.2" />
+        <circle
+          ref={ringRef}
+          cx="18"
+          cy="18"
+          r="14"
+          fill="none"
+          stroke="#014251"
+          strokeWidth="3.2"
+          strokeLinecap="round"
+        />
+      </svg>
+      <span className="absolute inset-0 flex items-center justify-center font-mono text-xs font-bold text-[#014251]">
+        {score}%
+      </span>
+    </div>
+  );
+}
+

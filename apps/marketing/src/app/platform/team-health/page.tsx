@@ -7,6 +7,7 @@ import {
   FeatureGridSection,
   SectionHeader,
 } from "@/components/PageBlocks";
+import { GsapBarFill, GsapCascadeGrid } from "@/components/GsapMotion";
 import { PlatformSubNav, PlatformPagination } from "@/components/PlatformNav";
 import { getProduct } from "@/lib/products";
 import { INSTALL_URL } from "@/lib/config";
@@ -113,8 +114,8 @@ export default function TeamHealthPage() {
                 <span className="text-rose-700 font-mono">72% Friction Reported</span>
               </div>
               <div className="h-2.5 w-full rounded-full bg-[var(--background)] overflow-hidden flex">
-                <div className="h-full bg-rose-400" style={{ width: "72%" }} />
-                <div className="h-full bg-emerald-400" style={{ width: "28%" }} />
+                <GsapBarFill className="bg-rose-500" widthPct="72%" />
+                <GsapBarFill className="bg-emerald-500" widthPct="28%" delay={0.12} />
               </div>
               <span className="text-[11px] text-[var(--text-dim)] mt-1 block">
                 Correlated with 48-minute GitHub Actions test execution in backend service.
@@ -128,8 +129,8 @@ export default function TeamHealthPage() {
                 <span className="text-amber-700 font-mono">54% Adequate</span>
               </div>
               <div className="h-2.5 w-full rounded-full bg-[var(--background)] overflow-hidden flex">
-                <div className="h-full bg-emerald-400" style={{ width: "54%" }} />
-                <div className="h-full bg-amber-400" style={{ width: "46%" }} />
+                <GsapBarFill className="bg-emerald-500" widthPct="54%" />
+                <GsapBarFill className="bg-amber-400" widthPct="46%" delay={0.12} />
               </div>
               <span className="text-[11px] text-[var(--text-dim)] mt-1 block">
                 Correlated with meeting overload on Tuesdays and Thursdays.
@@ -143,8 +144,8 @@ export default function TeamHealthPage() {
                 <span className="text-emerald-700 font-mono">92% Strongly Agree</span>
               </div>
               <div className="h-2.5 w-full rounded-full bg-[var(--background)] overflow-hidden flex">
-                <div className="h-full bg-emerald-400" style={{ width: "92%" }} />
-                <div className="h-full bg-brand" style={{ width: "8%" }} />
+                <GsapBarFill className="bg-emerald-500" widthPct="92%" />
+                <GsapBarFill className="bg-[#014251]" widthPct="8%" delay={0.12} />
               </div>
               <span className="text-[11px] text-[var(--text-dim)] mt-1 block">
                 High team safety score correlates with constructive standup reconciliation.
@@ -168,7 +169,7 @@ export default function TeamHealthPage() {
           subtitle="Team-authored engineering standards that monitor themselves. When an agreement drifts, the team sees it together in the sprint retro, not via a manager reprimand."
         />
 
-        <div className="mx-auto max-w-5xl grid gap-6 sm:grid-cols-2">
+        <GsapCascadeGrid className="mx-auto max-w-5xl grid gap-6 sm:grid-cols-2">
           {WORKING_AGREEMENTS.map((wa) => (
             <div
               key={wa.name}
@@ -191,7 +192,7 @@ export default function TeamHealthPage() {
               </div>
             </div>
           ))}
-        </div>
+        </GsapCascadeGrid>
       </Section>
 
       {/* Wellbeing & Burnout Signals */}

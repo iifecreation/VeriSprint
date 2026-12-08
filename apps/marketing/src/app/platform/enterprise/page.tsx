@@ -7,6 +7,7 @@ import {
   FeatureGridSection,
   SectionHeader,
 } from "@/components/PageBlocks";
+import { GsapCascadeGrid, GsapScrambleBadge, GsapTelemetrySignal } from "@/components/GsapMotion";
 import { PlatformSubNav, PlatformPagination } from "@/components/PlatformNav";
 import { getProduct } from "@/lib/products";
 import {
@@ -107,6 +108,19 @@ export default function EnterpriseCompliancePage() {
           subtitle="For defense, healthcare, and financial services customers who cannot send diffs to external cloud APIs: run the entire VeriSprint analysis pipeline against self-hosted models in your own VPC."
         />
 
+        <div className="mx-auto max-w-5xl mb-8">
+          <GsapTelemetrySignal
+            title="Private VPC Inference Topology"
+            caption="Zero External Model Egress"
+            stages={[
+              { code: "01 INGEST", label: "Signed Webhook", detail: "Tenant-scoped GitHub App event validated in your VPC." },
+              { code: "02 QUEUE", label: "Isolated Worker", detail: "Scoped Postgres + Redis job bound to workspace tenant ID." },
+              { code: "03 MODEL", label: "Local vLLM / Ollama", detail: "OpenAI-compatible endpoint runs inside your firewall." },
+              { code: "04 AUDIT", label: "Immutable Log", detail: "Exportable CSV trail records every config & role event." },
+            ]}
+          />
+        </div>
+
         <div className="mx-auto max-w-5xl obsidian-panel rounded-2xl p-8">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-6 border-b border-[var(--line)] gap-4">
             <div>
@@ -169,7 +183,7 @@ export default function EnterpriseCompliancePage() {
             <span className="text-brand">SOC 2: roadmap item — not yet certified</span>
           </div>
 
-          <div className="mt-4 space-y-3 font-mono text-xs">
+          <GsapCascadeGrid className="mt-4 space-y-3 font-mono text-xs">
             {AUDIT_LOG_SAMPLES.map((log) => (
               <div
                 key={log.timestamp}
@@ -188,11 +202,11 @@ export default function EnterpriseCompliancePage() {
                 </div>
 
                 <div className="text-right text-[11px] text-[var(--text-dim)] shrink-0">
-                  <div>{log.timestamp}</div>
+                  <GsapScrambleBadge text={log.timestamp} />
                 </div>
               </div>
             ))}
-          </div>
+          </GsapCascadeGrid>
 
           <div className="mt-6 pt-4 border-t border-[var(--line)] flex items-center justify-between text-xs text-[var(--text-dim)]">
             <span>Exportable on demand via REST API or one-click CSV download for compliance reviews.</span>
@@ -210,7 +224,7 @@ export default function EnterpriseCompliancePage() {
           subtitle="Granular permissions that map naturally to your engineering hierarchy and external audit requirements."
         />
 
-        <div className="mx-auto max-w-5xl space-y-4">
+        <GsapCascadeGrid className="mx-auto max-w-5xl space-y-4">
           {RBAC_ROLES.map((r) => (
             <div
               key={r.role}
@@ -225,7 +239,7 @@ export default function EnterpriseCompliancePage() {
               </div>
             </div>
           ))}
-        </div>
+        </GsapCascadeGrid>
       </Section>
 
       <FeatureGridSection

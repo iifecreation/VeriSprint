@@ -7,7 +7,7 @@ import {
   FeatureGridSection,
   SectionHeader,
 } from "@/components/PageBlocks";
-import { Reveal } from "@/components/Reveal";
+import { GsapCascadeGrid, GsapConfidenceRing, GsapScrambleBadge } from "@/components/GsapMotion";
 import { PlatformSubNav, PlatformPagination } from "@/components/PlatformNav";
 import { getProduct } from "@/lib/products";
 import { INSTALL_URL } from "@/lib/config";
@@ -125,9 +125,10 @@ export default function VerificationEnginePage() {
           <div className="bg-[var(--background)] border-b border-[var(--line)] p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
               <div className="flex items-center gap-3">
-                <span className="rounded-md bg-brand/15 px-2.5 py-1 text-xs font-mono font-bold text-brand">
-                  ENG-409
-                </span>
+                <GsapScrambleBadge
+                  text="ENG-409"
+                  className="rounded-md bg-brand/15 px-2.5 py-1 text-xs font-mono font-bold text-brand"
+                />
                 <span className="text-xs text-[var(--text-dim)] font-mono">repo: acme/billing-service</span>
                 <span className="rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-0.5 text-[11px] font-semibold">
                   PR #312 Merged
@@ -143,9 +144,7 @@ export default function VerificationEnginePage() {
                 <span className="block text-[11px] font-mono text-[var(--text-dim)] uppercase">Confidence Score</span>
                 <span className="block text-2xl font-bold font-mono text-brand">88 / 100</span>
               </div>
-              <div className="h-10 w-10 rounded-full bg-brand/20 flex items-center justify-center text-[#014251] font-bold text-sm">
-                88%
-              </div>
+              <GsapConfidenceRing score={88} size={58} />
             </div>
           </div>
 
@@ -158,7 +157,7 @@ export default function VerificationEnginePage() {
               <span className="text-xs text-[#014251] font-mono font-semibold">Net Confidence Rationale: +88 pts</span>
             </div>
 
-            <div className="space-y-4">
+            <GsapCascadeGrid className="space-y-4">
               {EVIDENCE_ITEMS.map((item) => (
                 <div
                   key={item.file}
@@ -182,41 +181,36 @@ export default function VerificationEnginePage() {
                   </pre>
                 </div>
               ))}
-            </div>
+            </GsapCascadeGrid>
           </div>
         </div>
       </Section>
 
       {/* The Confidence Formula */}
       <Section variant="default" className="border-b border-[var(--line)]">
-        <Reveal className="mx-auto max-w-3xl text-center mb-16">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#014251] mb-3">Transparent Rationale</p>
-          <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
-            How the Confidence Score Is Judged
-          </h2>
-          <p className="mt-4 text-base text-[var(--text-muted)] leading-relaxed">
-            Other tools display an arbitrary &ldquo;health score&rdquo; and refuse to explain it. Every VeriSprint score is judged against the stored evidence below it, and the plain-English reasoning behind each judgment is always visible next to the number.
-          </p>
-        </Reveal>
+        <SectionHeader
+          eyebrow="Transparent Rationale"
+          title="How the Confidence Score"
+          accentText="Is Judged"
+          subtitle="Other tools display an arbitrary health score and refuse to explain it. Every VeriSprint score is judged against the stored evidence below it, and the plain-English reasoning behind each judgment is always visible next to the number."
+        />
 
-        <div className="mx-auto max-w-5xl grid gap-6 sm:grid-cols-2">
+        <GsapCascadeGrid className="mx-auto max-w-5xl grid gap-6 sm:grid-cols-2">
           {FORMULA_PILLARS.map((col, idx) => (
-            <Reveal key={col.title} delay={0.05 * idx}>
-              <div className="h-full obsidian-panel rounded-2xl p-7 flex flex-col justify-between">
-                <div>
-                  <div className="flex items-center justify-between mb-3">
-                    <span className="text-xs font-mono uppercase tracking-wider text-[#014251] font-bold">Pillar 0{idx + 1}</span>
-                    <span className="rounded-full bg-[#eef5f6] border border-[#cde0e4] px-2.5 py-0.5 text-xs font-mono font-bold text-brand">
-                      {col.weight}
-                    </span>
-                  </div>
-                  <h3 className="text-xl font-bold text-[var(--foreground)]">{col.title}</h3>
-                  <p className="mt-3 text-sm text-[var(--text-muted)] leading-relaxed">{col.desc}</p>
+            <div key={col.title} className="h-full obsidian-panel rounded-2xl p-7 flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between mb-3">
+                  <span className="text-xs font-mono uppercase tracking-wider text-[#014251] font-bold">Pillar 0{idx + 1}</span>
+                  <span className="rounded-full bg-[#eef5f6] border border-[#cde0e4] px-2.5 py-0.5 text-xs font-mono font-bold text-brand">
+                    {col.weight}
+                  </span>
                 </div>
+                <h3 className="text-xl font-bold text-[var(--foreground)]">{col.title}</h3>
+                <p className="mt-3 text-sm text-[var(--text-muted)] leading-relaxed">{col.desc}</p>
               </div>
-            </Reveal>
+            </div>
           ))}
-        </div>
+        </GsapCascadeGrid>
 
         {/* Honest Disclosure Callout */}
         <div className="mx-auto max-w-5xl mt-12">
@@ -236,15 +230,12 @@ export default function VerificationEnginePage() {
 
       {/* Claimed vs Shipped & Accuracy */}
       <Section variant="sky" className="border-b border-[var(--line)]">
-        <Reveal className="mx-auto max-w-3xl text-center mb-16">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#014251] mb-3">Say vs. Show</p>
-          <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
-            Claimed vs. Shipped Reconciliation
-          </h2>
-          <p className="mt-4 text-base text-[var(--text-muted)] leading-relaxed">
-            When a ticket is marked Done in Jira or Linear but the git commits don&apos;t back it up, VeriSprint raises a constructive question, never an accusation.
-          </p>
-        </Reveal>
+        <SectionHeader
+          eyebrow="Say vs. Show"
+          title="Claimed vs. Shipped"
+          accentText="Reconciliation"
+          subtitle="When a ticket is marked Done in Jira or Linear but the git commits don't back it up, VeriSprint raises a constructive question, never an accusation."
+        />
 
         <div className="mx-auto max-w-5xl grid gap-8 md:grid-cols-2">
           {/* Mismatch Flag Example */}

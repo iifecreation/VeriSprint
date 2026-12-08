@@ -7,7 +7,7 @@ import {
   FeatureGridSection,
   SectionHeader,
 } from "@/components/PageBlocks";
-import { Reveal } from "@/components/Reveal";
+import { GsapCascadeGrid, GsapScrambleBadge, GsapTelemetrySignal } from "@/components/GsapMotion";
 import { PlatformSubNav, PlatformPagination } from "@/components/PlatformNav";
 import { getProduct } from "@/lib/products";
 import { INSTALL_URL } from "@/lib/config";
@@ -101,51 +101,59 @@ export default function RiskAutomationPage() {
 
       {/* Interactive Risk Radar Feed */}
       <Section variant="sky" id="radar-feed" className="border-b border-[var(--line)]">
+        <div className="mx-auto max-w-5xl mb-14">
+          <GsapTelemetrySignal
+            title="Proactive Anomaly Detection Loop"
+            caption="Continuous Drift & Orphan Signal"
+            stages={[
+              { code: "01 DRIFT", label: "Scope Expansion", detail: "Compares new diff modules against baseline ticket criteria." },
+              { code: "02 ORPHAN", label: "Unlinked Work", detail: "Catches substantial refactoring landing outside any tracked sprint." },
+              { code: "03 ROUTE", label: "History Owner", detail: "Scores git blame depth to suggest qualified file reviewers." },
+              { code: "04 NUDGE", label: "Calm Escalation", detail: "Posts actionable triage context before standup deadlines." },
+            ]}
+          />
+        </div>
         <SectionHeader
           eyebrow="Early Warning System"
-          title="The Proactive Risk Radar Feed"
+          title="The Proactive"
+          accentText="Risk Radar Feed"
           subtitle="Surfaces hidden risks days before standup retrospectives. Here is what an active sprint feed looks like:"
         />
 
-        <div className="mx-auto max-w-5xl space-y-5">
+        <GsapCascadeGrid className="mx-auto max-w-5xl space-y-5">
           {RADAR_ALERTS.map((alert) => (
-            <Reveal key={alert.title}>
-              <div className="obsidian-panel rounded-2xl p-6 md:p-7 shadow-sm hover:border-brand/40 transition-all">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--line)]/60">
-                  <div className="flex items-center gap-3">
-                    <span className={`text-xs font-mono font-bold border rounded-md px-2.5 py-0.5 ${alert.badgeColor}`}>
-                      {alert.severity} Priority
-                    </span>
-                    <h3 className="text-base font-bold text-[var(--foreground)]">{alert.title}</h3>
-                  </div>
-                  <span className="text-xs font-mono text-[var(--text-dim)]">{alert.meta}</span>
+            <div key={alert.title} className="obsidian-panel rounded-2xl p-6 md:p-7 shadow-sm hover:border-brand/40 transition-all">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--line)]/60">
+                <div className="flex items-center gap-3">
+                  <span className={`text-xs font-mono font-bold border rounded-md px-2.5 py-0.5 ${alert.badgeColor}`}>
+                    {alert.severity} Priority
+                  </span>
+                  <h3 className="text-base font-bold text-[var(--foreground)]">{alert.title}</h3>
                 </div>
-
-                <p className="mt-4 text-sm text-[var(--text-muted)] leading-relaxed">{alert.desc}</p>
-
-                <div className="mt-5 rounded-xl border border-[var(--line)] bg-[var(--background)]/70 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-                  <span className="text-[#014251] font-mono font-semibold">{alert.action}</span>
-                  <button className="shrink-0 rounded-lg bg-[#eef5f6] border border-[#cde0e4] px-3 py-1.5 text-xs font-semibold text-[#014251] hover:bg-brand hover:text-white transition-all">
-                    Resolve in 1-Click
-                  </button>
-                </div>
+                <GsapScrambleBadge text={alert.meta} className="text-xs font-mono text-[var(--text-dim)]" />
               </div>
-            </Reveal>
+
+              <p className="mt-4 text-sm text-[var(--text-muted)] leading-relaxed">{alert.desc}</p>
+
+              <div className="mt-5 rounded-xl border border-[var(--line)] bg-[var(--background)]/70 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                <span className="text-[#014251] font-mono font-semibold">{alert.action}</span>
+                <span className="shrink-0 rounded-lg bg-[#eef5f6] border border-[#cde0e4] px-3 py-1.5 font-mono text-xs font-semibold text-[#014251]">
+                  1-Click Triage Ready
+                </span>
+              </div>
+            </div>
           ))}
-        </div>
+        </GsapCascadeGrid>
       </Section>
 
       {/* PR AutoRoute & Code Ownership */}
       <Section variant="default" className="border-b border-[var(--line)]">
-        <Reveal className="mx-auto max-w-3xl text-center mb-16">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#014251] mb-3">Intelligent Routing</p>
-          <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
-            PR AutoRoute: Real Git History, Not Titles
-          </h2>
-          <p className="mt-4 text-base text-[var(--text-muted)] leading-relaxed">
-            Stop routing code reviews to whoever happens to be senior or listed in an outdated CODEOWNERS file. AutoRoute checks who actually committed code to the touched files recently.
-          </p>
-        </Reveal>
+        <SectionHeader
+          eyebrow="Intelligent Routing"
+          title="PR AutoRoute:"
+          accentText="Real Git History, Not Titles"
+          subtitle="Stop routing code reviews to whoever happens to be senior or listed in an outdated CODEOWNERS file. AutoRoute checks who actually committed code to the touched files recently."
+        />
 
         <div className="mx-auto max-w-5xl obsidian-panel rounded-2xl p-8">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-[var(--line)]">
@@ -198,17 +206,14 @@ export default function RiskAutomationPage() {
 
       {/* PR Workflow Automation Guardrails */}
       <Section variant="sky" className="border-b border-[var(--line)]">
-        <Reveal className="mx-auto max-w-3xl text-center mb-16">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#014251] mb-3">Safe Automation</p>
-          <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
-            PR Automation with Strict Guardrails
-          </h2>
-          <p className="mt-4 text-base text-[var(--text-muted)] leading-relaxed">
-            Automate labels and safe non-functional changes without ever compromising security or branch protection.
-          </p>
-        </Reveal>
+        <SectionHeader
+          eyebrow="Safe Automation"
+          title="PR Automation with"
+          accentText="Strict Guardrails"
+          subtitle="Automate labels and safe non-functional changes without ever compromising security or branch protection."
+        />
 
-        <div className="mx-auto max-w-5xl space-y-4">
+        <GsapCascadeGrid className="mx-auto max-w-5xl space-y-4">
           {AUTOMATION_RULES.map((rule) => (
             <div
               key={rule.rule}
@@ -235,18 +240,18 @@ export default function RiskAutomationPage() {
               </div>
             </div>
           ))}
+        </GsapCascadeGrid>
 
-          {/* Safety Callout */}
-          <div className="mt-8 obsidian-panel rounded-2xl p-6 md:p-8 flex items-start gap-4">
-            <div className="h-10 w-10 rounded-xl bg-brand/20 text-[#014251] flex items-center justify-center shrink-0 mt-1">
-              <Lock className="h-5 w-5" />
-            </div>
-            <div>
-              <h4 className="text-base font-bold text-[var(--foreground)]">Zero Branch Protection Bypass</h4>
-              <p className="mt-2 text-sm text-[var(--text-muted)] leading-relaxed">
-                VeriSprint automation can never override GitHub branch protection rules, dismiss required reviews, or bypass mandatory status checks. If a repo requires 2 human approvals, VeriSprint leaves that requirement 100% intact.
-              </p>
-            </div>
+        {/* Safety Callout */}
+        <div className="mx-auto max-w-5xl mt-8 obsidian-panel rounded-2xl p-6 md:p-8 flex items-start gap-4">
+          <div className="h-10 w-10 rounded-xl bg-brand/20 text-[#014251] flex items-center justify-center shrink-0 mt-1">
+            <Lock className="h-5 w-5" />
+          </div>
+          <div>
+            <h4 className="text-base font-bold text-[var(--foreground)]">Zero Branch Protection Bypass</h4>
+            <p className="mt-2 text-sm text-[var(--text-muted)] leading-relaxed">
+              VeriSprint automation can never override GitHub branch protection rules, dismiss required reviews, or bypass mandatory status checks. If a repo requires 2 human approvals, VeriSprint leaves that requirement 100% intact.
+            </p>
           </div>
         </div>
       </Section>

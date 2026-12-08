@@ -7,6 +7,7 @@ import {
   FeatureGridSection,
   SectionHeader,
 } from "@/components/PageBlocks";
+import { GsapBarFill, GsapCascadeGrid } from "@/components/GsapMotion";
 import { Reveal } from "@/components/Reveal";
 import { PlatformSubNav, PlatformPagination } from "@/components/PlatformNav";
 import { getProduct } from "@/lib/products";
@@ -61,10 +62,10 @@ const CYCLE_TIME_STAGES = [
 ];
 
 const INVESTMENT_CATEGORIES = [
-  { category: "New Value", pct: "44%", color: "bg-brand", desc: "Customer-facing net-new capabilities & revenue features" },
-  { category: "Feature Enhancements", pct: "26%", color: "bg-blue-400", desc: "Iterative improvements to existing active workflows" },
-  { category: "Developer Experience", pct: "18%", color: "bg-purple-400", desc: "Internal tooling, test framework speedups, CI performance" },
-  { category: "KTLO & Maintenance", pct: "12%", color: "bg-amber-400", desc: "Dependency upgrades, security patches, bug fixes" },
+  { category: "New Value", pct: "44%", color: "bg-[#014251]", desc: "Customer-facing net-new capabilities & revenue features" },
+  { category: "Feature Enhancements", pct: "26%", color: "bg-[#0f766e]", desc: "Iterative improvements to existing active workflows" },
+  { category: "Developer Experience", pct: "18%", color: "bg-[#0284c7]", desc: "Internal tooling, test framework speedups, CI performance" },
+  { category: "KTLO & Maintenance", pct: "12%", color: "bg-[#d97706]", desc: "Dependency upgrades, security patches, bug fixes" },
 ];
 
 export default function TeamIntelligencePage() {
@@ -102,7 +103,7 @@ export default function TeamIntelligencePage() {
         />
 
         <div className="mx-auto max-w-6xl">
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          <GsapCascadeGrid className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {DORA_METRICS.map((metric) => (
               <div
                 key={metric.name}
@@ -123,21 +124,18 @@ export default function TeamIntelligencePage() {
                 </p>
               </div>
             ))}
-          </div>
+          </GsapCascadeGrid>
         </div>
       </Section>
 
       {/* PR Cycle Time 4-Phase Waterfall */}
       <Section variant="default" className="border-b border-[var(--line)]">
-        <Reveal className="mx-auto max-w-3xl text-center mb-16">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#014251] mb-3">Granular Efficiency</p>
-          <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
-            4-Stage PR Cycle Time Waterfall
-          </h2>
-          <p className="mt-4 text-base text-[var(--text-muted)] leading-relaxed">
-            Diagnose bottlenecks where they actually happen: Coding, Pickup, Review, or Deployment. Every metric benchmarked into Elite, Good, Fair, and Needs-Focus bands.
-          </p>
-        </Reveal>
+        <SectionHeader
+          eyebrow="Granular Efficiency"
+          title="4-Stage PR Cycle Time"
+          accentText="Waterfall"
+          subtitle="Diagnose bottlenecks where they actually happen: Coding, Pickup, Review, or Deployment. Every metric benchmarked into Elite, Good, Fair, and Needs-Focus bands."
+        />
 
         <div className="mx-auto max-w-5xl obsidian-panel rounded-2xl p-8">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-6 border-b border-[var(--line)] gap-4">
@@ -155,13 +153,13 @@ export default function TeamIntelligencePage() {
           {/* Visual Bar Waterfall */}
           <div className="mt-8">
             <div className="h-4 w-full rounded-full bg-[var(--background)] overflow-hidden flex">
-              <div className="h-full bg-brand" style={{ width: "31%" }} title="Coding (31%)" />
-              <div className="h-full bg-blue-400" style={{ width: "16%" }} title="Pickup (16%)" />
-              <div className="h-full bg-purple-400" style={{ width: "38%" }} title="Review (38%)" />
-              <div className="h-full bg-emerald-400" style={{ width: "15%" }} title="Deploy (15%)" />
+              <GsapBarFill className="bg-[#014251]" widthPct="31%" delay={0} title="Coding (31%)" />
+              <GsapBarFill className="bg-[#0f766e]" widthPct="16%" delay={0.08} title="Pickup (16%)" />
+              <GsapBarFill className="bg-[#0284c7]" widthPct="38%" delay={0.16} title="Review (38%)" />
+              <GsapBarFill className="bg-emerald-500" widthPct="15%" delay={0.24} title="Deploy (15%)" />
             </div>
 
-            <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <GsapCascadeGrid className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {CYCLE_TIME_STAGES.map((stage) => (
                 <div key={stage.stage} className="rounded-xl border border-[var(--line)] bg-[var(--background)]/60 p-4">
                   <div className="flex items-center justify-between">
@@ -175,22 +173,19 @@ export default function TeamIntelligencePage() {
                   </div>
                 </div>
               ))}
-            </div>
+            </GsapCascadeGrid>
           </div>
         </div>
       </Section>
 
       {/* Investment Profile & R&D Capitalization */}
       <Section variant="sky" className="border-b border-[var(--line)]">
-        <Reveal className="mx-auto max-w-3xl text-center mb-16">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#014251] mb-3">Executive Alignment</p>
-          <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
-            Investment Profiling & Cost Capitalization
-          </h2>
-          <p className="mt-4 text-base text-[var(--text-muted)] leading-relaxed">
-            Know where engineering payroll actually goes: New Value vs. Feature Enhancements vs. Developer Experience vs. KTLO. Generate audit-ready ASC 350-40 reports automatically.
-          </p>
-        </Reveal>
+        <SectionHeader
+          eyebrow="Executive Alignment"
+          title="Investment Profiling &"
+          accentText="Cost Capitalization"
+          subtitle="Know where engineering payroll actually goes: New Value vs. Feature Enhancements vs. Developer Experience vs. KTLO. Generate audit-ready ASC 350-40 reports automatically."
+        />
 
         <div className="mx-auto max-w-5xl grid gap-8 md:grid-cols-2">
           {/* Investment Profile */}
@@ -205,14 +200,14 @@ export default function TeamIntelligencePage() {
             </p>
 
             <div className="mt-6 space-y-4">
-              {INVESTMENT_CATEGORIES.map((cat) => (
+              {INVESTMENT_CATEGORIES.map((cat, idx) => (
                 <div key={cat.category}>
                   <div className="flex items-center justify-between text-xs font-semibold mb-1">
                     <span className="text-[var(--foreground)]">{cat.category}</span>
                     <span className="font-mono text-[#014251] font-bold">{cat.pct}</span>
                   </div>
                   <div className="h-2 w-full rounded-full bg-[var(--background)] overflow-hidden">
-                    <div className={`h-full ${cat.color} rounded-full`} style={{ width: cat.pct }} />
+                    <GsapBarFill className={`${cat.color} rounded-full`} widthPct={cat.pct} delay={idx * 0.08} />
                   </div>
                   <p className="text-[11px] text-[var(--text-dim)] mt-1">{cat.desc}</p>
                 </div>

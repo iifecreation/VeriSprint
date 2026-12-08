@@ -7,6 +7,7 @@ import {
   FeatureGridSection,
   SectionHeader,
 } from "@/components/PageBlocks";
+import { GsapCascadeGrid, GsapScrambleBadge, GsapTelemetrySignal } from "@/components/GsapMotion";
 import { Reveal } from "@/components/Reveal";
 import { PlatformSubNav, PlatformPagination } from "@/components/PlatformNav";
 import { getProduct } from "@/lib/products";
@@ -176,29 +177,36 @@ export default function CommunicationReportingPage() {
 
       {/* Audience Translation Matrix */}
       <Section variant="default" className="border-b border-[var(--line)]">
-        <Reveal className="mx-auto max-w-3xl text-center mb-16">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#014251] mb-3">Multi-Stakeholder Sync</p>
-          <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
-            Tailored Reporting for Every Audience
-          </h2>
-          <p className="mt-4 text-base text-[var(--text-muted)] leading-relaxed">
-            One single evidence stream, formatted appropriately for four distinct stakeholders.
-          </p>
-        </Reveal>
-
-        <div className="mx-auto max-w-6xl grid gap-6 sm:grid-cols-2">
-          {AUDIENCES.map((aud, i) => (
-            <Reveal key={aud.role} delay={0.06 * i}>
-              <div className="h-full obsidian-panel rounded-2xl p-7 flex flex-col justify-between">
-                <div>
-                  <span className="text-xs font-mono uppercase tracking-wider text-[#014251] font-bold">{aud.role}</span>
-                  <h3 className="text-xl font-bold text-[var(--foreground)] mt-2">{aud.format}</h3>
-                  <p className="mt-3 text-sm text-[var(--text-muted)] leading-relaxed">{aud.desc}</p>
-                </div>
-              </div>
-            </Reveal>
-          ))}
+        <div className="mx-auto max-w-6xl mb-14">
+          <GsapTelemetrySignal
+            title="Multi-Stakeholder Translation Engine"
+            caption="One Ledger → 4 Formatted Views"
+            stages={[
+              { code: "01 DEV", label: "Auto Standups", detail: "Personal commit & PR evidence pre-drafted before standup." },
+              { code: "02 PM", label: "Sprint Rollup", detail: "Ticket-by-ticket delivery signal with uncovered gaps named." },
+              { code: "03 CLIENT", label: "Proof Portal", detail: "White-labeled read-only billing receipts with zero code exposure." },
+              { code: "04 AGENT", label: "MCP Tools", detail: "Signed codebase context queried straight from Claude or Cursor." },
+            ]}
+          />
         </div>
+        <SectionHeader
+          eyebrow="Multi-Stakeholder Sync"
+          title="Tailored Reporting"
+          accentText="for Every Audience"
+          subtitle="One single evidence stream, formatted appropriately for four distinct stakeholders."
+        />
+
+        <GsapCascadeGrid className="mx-auto max-w-6xl grid gap-6 sm:grid-cols-2">
+          {AUDIENCES.map((aud) => (
+            <div key={aud.role} className="h-full obsidian-panel rounded-2xl p-7 flex flex-col justify-between">
+              <div>
+                <span className="text-xs font-mono uppercase tracking-wider text-[#014251] font-bold">{aud.role}</span>
+                <h3 className="text-xl font-bold text-[var(--foreground)] mt-2">{aud.format}</h3>
+                <p className="mt-3 text-sm text-[var(--text-muted)] leading-relaxed">{aud.desc}</p>
+              </div>
+            </div>
+          ))}
+        </GsapCascadeGrid>
       </Section>
 
       {/* Client Proof of Work Portal Spotlight */}
@@ -220,9 +228,10 @@ export default function CommunicationReportingPage() {
               <h3 className="text-xl font-bold text-[var(--foreground)] mt-1">Acme Corp — Milestone Delivery Rollup</h3>
             </div>
             <div className="flex items-center gap-2">
-              <span className="rounded-full bg-[#eef5f6] border border-[#cde0e4] px-3 py-1 text-xs font-mono text-[#014251] font-bold">
-                Tokenized Read-Only Link
-              </span>
+              <GsapScrambleBadge
+                text="Tokenized Read-Only Link"
+                className="rounded-full bg-[#eef5f6] border border-[#cde0e4] px-3 py-1 text-xs font-mono text-[#014251] font-bold"
+              />
             </div>
           </div>
 
