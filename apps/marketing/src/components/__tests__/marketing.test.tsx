@@ -3,8 +3,13 @@ import { describe, expect, it, vi } from "vitest";
 import SecurityPage from "@/app/security/page";
 import PlatformPage from "@/app/platform/page";
 import EnterpriseCompliancePage from "@/app/platform/enterprise/page";
+import HowItWorksPage from "@/app/how-it-works/page";
+import VerificationEnginePage from "@/app/platform/verification-engine/page";
+import TeamIntelligencePage from "@/app/platform/team-intelligence/page";
 import { Nav } from "@/components/Nav";
 import { LiveVerificationShowcase } from "@/components/LiveVerificationShowcase";
+import { InteractivePlatformExplorer } from "@/components/InteractivePlatformExplorer";
+import { EditorialPageHero, VisualShowcaseBand } from "@/components/PageBlocks";
 import { PageHeader, Section } from "@/components/ui";
 
 vi.mock("next/navigation", () => ({
@@ -69,5 +74,61 @@ describe("marketing product & security claim accuracy", () => {
     const { container } = render(<EnterpriseCompliancePage />);
     expect(container.textContent).toMatch(/OIDC single sign-on/i);
     expect(container.textContent).toMatch(/SAML 2\.0 is not yet implemented/i);
+  });
+});
+
+describe("reusable studio blocks, visual assets & GSAP interactive explorer", () => {
+  it("filters all 39 capabilities accurately in InteractivePlatformExplorer", () => {
+    render(<InteractivePlatformExplorer />);
+    expect(screen.getByText("Showing 39 capabilities")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: /The Verification Engine \(5\)/i }));
+    expect(screen.getByText("Showing 5 capabilities")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: /Team Health \(2\)/i }));
+    expect(screen.getByText("Showing 2 capabilities")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: /All \(39\)/i }));
+    expect(screen.getByText("Showing 39 capabilities")).toBeInTheDocument();
+  });
+
+  it("renders EditorialPageHero and VisualShowcaseBand studio artwork assets", () => {
+    render(
+      <>
+        <EditorialPageHero
+          eyebrow="Test Eyebrow"
+          title="Built for"
+          accentText="verification."
+          subtitle="Hero subtitle copy."
+          media={{ src: "/images/hero-evidence-sculpture.jpg", alt: "Hero sculpture render", caption: "Studio Asset" }}
+        />
+        <VisualShowcaseBand
+          eyebrow="Architecture"
+          title="Clean visual"
+          subtitle="Band narrative."
+          media={{ src: "/images/platform-ecosystem.svg", alt: "Ecosystem diagram" }}
+          highlights={["Read-only scopes", "Zero training egress"]}
+        />
+      </>,
+    );
+
+    expect(screen.getByRole("heading", { name: "Built for verification." })).toBeInTheDocument();
+    expect(screen.getByAltText("Hero sculpture render")).toHaveAttribute("src", "/images/hero-evidence-sculpture.jpg");
+    expect(screen.getByAltText("Ecosystem diagram")).toHaveAttribute("src", "/images/platform-ecosystem.svg");
+    expect(screen.getByText("Read-only scopes")).toBeInTheDocument();
+  });
+
+  it("renders HowItWorksPage, VerificationEnginePage, and TeamIntelligencePage telemetry views", () => {
+    const { container: howContainer } = render(<HowItWorksPage />);
+    expect(howContainer.textContent).toMatch(/Staged Verification Circuit/i);
+    expect(howContainer.textContent).toMatch(/7\. Standups, reports, and digests draft themselves/i);
+
+    const { container: veContainer } = render(<VerificationEnginePage />);
+    expect(veContainer.textContent).toMatch(/ENG-409/);
+    expect(veContainer.textContent).toMatch(/88 \/ 100/);
+
+    const { container: tiContainer } = render(<TeamIntelligencePage />);
+    expect(tiContainer.textContent).toMatch(/11\.0 Hours Total Cycle Time/i);
+    expect(tiContainer.textContent).toMatch(/New Value/);
   });
 });
