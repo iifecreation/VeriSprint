@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import { CONTACT_EMAIL } from "@/lib/config";
 
 const COLUMNS: { title: string; links: { href: string; label: string }[] }[] = [
@@ -46,7 +47,7 @@ export function Footer() {
           <div className="col-span-2 lg:col-span-2">
             <Link href="/" className="flex items-center gap-2.5 text-xl font-bold text-[#111111] tracking-tight">
               <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#f2f4f8] ring-1 ring-[#e2e5ef]">
-                <img src="/verisprint-color-logo.svg" alt="VeriSprint Logo" className="h-5 w-5" />
+                <Image src="/verisprint-color-logo.svg" alt="VeriSprint Logo" width={20} height={20} className="h-5 w-5" />
               </div>
               VeriSprint
             </Link>

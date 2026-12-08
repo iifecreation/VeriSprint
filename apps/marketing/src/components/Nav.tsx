@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
@@ -160,7 +161,7 @@ export function Nav() {
             onClick={() => setMobileOpen(false)}
           >
             <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#f2f4f8] ring-1 ring-[#e2e5ef] transition-transform duration-200 group-hover:scale-105">
-              <img src="/verisprint-color-logo.svg" alt="VeriSprint Logo" className="h-5 w-5" />
+              <Image src="/verisprint-color-logo.svg" alt="VeriSprint Logo" width={20} height={20} className="h-5 w-5" priority />
             </div>
             <span>VeriSprint</span>
           </Link>
