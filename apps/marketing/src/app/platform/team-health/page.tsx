@@ -70,6 +70,11 @@ export default function TeamHealthPage() {
         title="Team"
         accentText="Health"
         subtitle="Developer experience signals correlated with real delivery data, and team norms that track themselves instead of living in a dusty wiki nobody reads."
+        media={{
+          src: "/images/team-intelligence-visual.svg",
+          alt: "Aggregate developer pulse and working-agreement compliance telemetry curves",
+          caption: "Anonymous Telemetry",
+        }}
         stat={{
           eyebrow: "Survey Privacy Guarantee",
           value: "100%",

@@ -52,6 +52,11 @@ export default function SecurityPage() {
         subtitle="We're an early-access product and don't yet hold formal certifications like SOC 2 — here's exactly what the architecture does today, plainly stated."
         primaryCta={{ label: "Ask a security question", href: `mailto:${CONTACT_EMAIL}` }}
         secondaryCta={{ label: "Install read-only app", href: INSTALL_URL }}
+        media={{
+          src: "/images/security-vault-visual.svg",
+          alt: "Concentric zero-trust rings and brushed aluminum vault surrounding a mineral-teal tenant boundary",
+          caption: "Scoped Read-Only Architecture",
+        }}
         stat={{
           eyebrow: "Default Scopes",
           value: "Read-Only Ingestion",

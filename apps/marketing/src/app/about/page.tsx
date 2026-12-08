@@ -17,6 +17,11 @@ export default function AboutPage() {
         subtitle="The story behind building a new way to measure engineering work without the overhead."
         primaryCta={{ label: "Connect a repo, free", href: INSTALL_URL }}
         secondaryCta={{ label: "Talk to us", href: "/contact" }}
+        media={{
+          src: "/images/hero-evidence-sculpture.jpg",
+          alt: "Precision frosted glass prisms and mineral-teal block representing evidence-grounded engineering",
+          caption: "Code Truth Over Status Reconstruction",
+        }}
         stat={{
           eyebrow: "Built for Engineering Reality",
           value: "Evidence > Guesswork",

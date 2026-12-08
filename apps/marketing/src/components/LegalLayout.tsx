@@ -20,6 +20,11 @@ export function LegalLayout({
         eyebrow={eyebrow}
         title={title}
         subtitle={`Effective ${effectiveDate}. Written plainly to describe what VeriSprint collects and how workspaces are governed today.`}
+        media={{
+          src: "/images/security-vault-visual.svg",
+          alt: "Architectural tenant boundary rings and brushed aluminum governance frame",
+          caption: `Governance & Terms · Effective ${effectiveDate}`,
+        }}
         secondaryCta={{ label: "Security & Trust", href: "/security" }}
       />
       <Section>

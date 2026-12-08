@@ -61,11 +61,16 @@ export default function ChangelogPage() {
     <>
       <EditorialPageHero
         eyebrow="Release History"
-        title="What&apos;s"
+        title="What's"
         accentText="shipped."
         subtitle="We release updates continuously. Here is the major historical log across v1.0 through v3.0."
         primaryCta={{ label: "Connect a repo, free", href: INSTALL_URL }}
         secondaryCta={{ label: "Check platform modules", href: "/platform" }}
+        media={{
+          src: "/images/platform-ecosystem.svg",
+          alt: "Six interlocking modular VeriSprint product layers across releases v1.0 through v3.0",
+          caption: "Continuous Releases • v1.0 → v3.0",
+        }}
         stat={{
           eyebrow: "Latest Milestone",
           value: "v3.0 Expansion",
@@ -98,7 +103,7 @@ export default function ChangelogPage() {
       </Section>
 
       <ClosingCTABanner
-        title="See what&apos;s live"
+        title="See what's live"
         accentText="on your own code"
         subtitle="Connect any GitHub repository for a free 2-day trial — no credit card required."
         primaryCta={{ label: "Connect GitHub repo", href: INSTALL_URL }}

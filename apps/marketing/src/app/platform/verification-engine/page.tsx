@@ -98,6 +98,11 @@ export default function VerificationEnginePage() {
         title="The Verification"
         accentText="Engine"
         subtitle="The judgment layer every other product is built on — turns raw git commits into a defensible, evidence-backed account of what is actually done."
+        media={{
+          src: "/images/hero-evidence-sculpture.jpg",
+          alt: "Frosted glass prisms framing the mineral-teal Verification Engine core",
+          caption: "Evidence Ledger Architecture",
+        }}
         stat={{
           eyebrow: "Confidence Score Metric",
           value: "0–100",

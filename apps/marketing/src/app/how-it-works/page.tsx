@@ -51,6 +51,11 @@ export default function HowItWorksPage() {
         subtitle="No step in this pipeline invents data. A failure at any stage surfaces honestly — as a missing score or a visible error — instead of producing a plausible-looking fallback."
         primaryCta={{ label: "Connect a GitHub repo", href: INSTALL_URL }}
         secondaryCta={{ label: "Read the docs", href: "/docs" }}
+        media={{
+          src: "/images/pipeline-architecture.jpg",
+          alt: "Sequential studio pipeline blocks moving from raw code through an optical teal lens into verified ledger tiles",
+          caption: "Git Push → Evidence Pipeline",
+        }}
         stat={{
           eyebrow: "7 Pipeline Stages",
           value: "0 Guessed Scores",

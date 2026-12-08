@@ -85,6 +85,11 @@ export default function RiskAutomationPage() {
         title="Risk &"
         accentText="Automation"
         subtitle="Catches the invisible failure modes no status meeting surfaces — quietly grown scope, unlinked work, stalled reviews — before they become missed deadlines, while automating PR busywork safely."
+        media={{
+          src: "/images/risk-automation-visual.jpg",
+          alt: "Concentric matte off-white rings framing a mineral-teal optical sensor with an amber anomaly pin",
+          caption: "Early Anomaly Sensor",
+        }}
         stat={{
           eyebrow: "Real-Time Risk Detectors",
           value: "3 Watchers",

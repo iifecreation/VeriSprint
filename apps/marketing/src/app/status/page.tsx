@@ -75,6 +75,11 @@ export default function StatusPage() {
         subtitle="Live checks against the same endpoints our own infrastructure monitors — not a manually-updated claim."
         primaryCta={{ label: "Report an issue", href: `mailto:${CONTACT_EMAIL}` }}
         secondaryCta={{ label: "Connect a repo", href: INSTALL_URL }}
+        media={{
+          src: "/images/risk-automation-visual.jpg",
+          alt: "Optical telemetry sensor probe reflecting live /health and /health/ready endpoint probes",
+          caption: "Live /health & /health/ready Probes",
+        }}
         stat={{
           eyebrow: "Current Status",
           value: anyChecking ? "Checking…" : allUp ? "All Systems Up" : "Partial Disruption",

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Section, KineticArrow } from "@/components/ui";
-import { EditorialPageHero, FAQBand, ClosingCTABanner } from "@/components/PageBlocks";
+import { EditorialPageHero, FAQBand, ClosingCTABanner, VisualShowcaseBand } from "@/components/PageBlocks";
 import { MagicCard } from "@/components/magicui/magic-card";
 import { BorderBeam } from "@/components/magicui/border-beam";
 import { AnimatedMetric } from "@/components/KineticText";
@@ -151,6 +151,26 @@ export default function PlatformOverviewPage() {
             </div>
           </div>
         }
+      />
+
+      {/* Platform Ecosystem Visual */}
+      <VisualShowcaseBand
+        eyebrow="Unified Ecosystem"
+        title="Six modular products,"
+        accentText="zero duplicated ingestion"
+        subtitle="Connect GitHub once and power your Verification Engine, Team Intelligence, Risk Radar, Reporting Portals, Team Health, and Enterprise Governance from a single source of verified diff evidence."
+        media={{
+          src: "/images/platform-ecosystem.svg",
+          alt: "Exploded isometric architecture of six modular VeriSprint products anchored by a mineral-teal Verification Engine",
+          caption: "6 Modules · 1 Shared Evidence Ledger",
+        }}
+        highlights={[
+          "100% cited evidence trail",
+          "Read-only webhook ingestion",
+          "39 integrated platform capabilities",
+          "Single-tenant boundary isolation",
+        ]}
+        cta={{ label: "Inspect the Verification Engine", href: "/platform/verification-engine" }}
       />
 
       {/* The Single Engine Architecture */}

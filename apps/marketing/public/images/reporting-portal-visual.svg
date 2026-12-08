@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 560" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="800" y2="560" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fafafc"/>
+      <stop offset="100%" stop-color="#f1f4f9"/>
+    </linearGradient>
+    <filter id="shadow" x="-15%" y="-15%" width="130%" height="140%">
+      <feDropShadow dx="0" dy="18" stdDeviation="16" flood-color="#111827" flood-opacity="0.11"/>
+    </filter>
+  </defs>
+
+  <rect width="800" height="560" fill="url(#bg)"/>
+
+  <!-- Back Sheet -->
+  <g filter="url(#shadow)" transform="rotate(-4 400 280)">
+    <rect x="200" y="96" width="400" height="360" rx="24" fill="#eef1f6" stroke="#d5dce9" stroke-width="1.5"/>
+  </g>
+
+  <!-- Middle Sheet -->
+  <g filter="url(#shadow)" transform="rotate(2 400 280)">
+    <rect x="200" y="96" width="400" height="360" rx="24" fill="#f9fafc" stroke="#d5dce9" stroke-width="1.5"/>
+  </g>
+
+  <!-- Front Crisp Folio Sheet -->
+  <g filter="url(#shadow)">
+    <rect x="190" y="92" width="420" height="376" rx="26" fill="#ffffff" stroke="#dfe4ef" stroke-width="1.5"/>
+    <!-- Mineral Teal Binder Clasp -->
+    <rect x="330" y="74" width="140" height="34" rx="17" fill="#014251"/>
+    <circle cx="352" cy="91" r="4" fill="#7ce0eb"/>
+    <circle cx="448" cy="91" r="4" fill="#7ce0eb"/>
+
+    <!-- Abstract Proof Layout Lines -->
+    <rect x="234" y="148" width="120" height="14" rx="7" fill="#014251"/>
+    <rect x="234" y="176" width="240" height="10" rx="5" fill="#cbd5e1"/>
+
+    <!-- Verification Rows -->
+    <rect x="234" y="216" width="332" height="56" rx="14" fill="#f8fafc" stroke="#e2e8f0"/>
+    <circle cx="264" cy="244" r="11" fill="#ecfdf5" stroke="#10b981" stroke-width="1.5"/>
+    <path d="M259 244 L263 248 L270 240" stroke="#059669" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="290" y="234" width="142" height="10" rx="5" fill="#334155"/>
+    <rect x="290" y="250" width="96" height="8" rx="4" fill="#94a3b8"/>
+    <rect x="492" y="234" width="54" height="20" rx="10" fill="#e6f3f5"/>
+
+    <rect x="234" y="288" width="332" height="56" rx="14" fill="#f8fafc" stroke="#e2e8f0"/>
+    <circle cx="264" cy="316" r="11" fill="#ecfdf5" stroke="#10b981" stroke-width="1.5"/>
+    <path d="M259 316 L263 320 L270 312" stroke="#059669" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="290" y="306" width="166" height="10" rx="5" fill="#334155"/>
+    <rect x="290" y="322" width="112" height="8" rx="4" fill="#94a3b8"/>
+    <rect x="492" y="306" width="54" height="20" rx="10" fill="#e6f3f5"/>
+
+    <!-- Signed Verification Seal Disc -->
+    <circle cx="534" cy="404" r="32" fill="#014251"/>
+    <circle cx="534" cy="404" r="24" fill="none" stroke="#7ce0eb" stroke-opacity="0.5" stroke-width="1.5" stroke-dasharray="3 3"/>
+    <path d="M524 404 L531 411 L545 396" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

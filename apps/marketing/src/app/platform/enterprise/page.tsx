@@ -85,6 +85,11 @@ export default function EnterpriseCompliancePage() {
         title="Enterprise &"
         accentText="Compliance"
         subtitle="What security reviews and regulated enterprise customers demand — SSO, SCIM 2.0 provisioning, exportable audit trails, and private on-premise LLMs on infrastructure you control."
+        media={{
+          src: "/images/security-vault-visual.svg",
+          alt: "Brushed aluminum shield rings framing a mineral-teal tenant-isolated vault core",
+          caption: "Tenant Isolation Vault",
+        }}
         stat={{
           eyebrow: "Code Privacy Commitment",
           value: "0 Bytes",

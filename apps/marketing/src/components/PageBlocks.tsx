@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import type { ProductFeature } from "@/lib/products";
 import { cardAccent } from "@/lib/palette";
@@ -17,6 +18,12 @@ export type HeroStatCard = {
   note: string;
 };
 
+export type HeroMedia = {
+  src: string;
+  alt: string;
+  caption?: string;
+};
+
 /**
  * Reusable asymmetric two-column Swiss editorial hero matching the homepage
  * aesthetic across every internal route (`HeroBackground` architectural rails,
@@ -28,6 +35,7 @@ export function EditorialPageHero({
   accentText,
   subtitle,
   stat,
+  media,
   primaryCta,
   secondaryCta,
   rightSlot,
@@ -37,11 +45,12 @@ export function EditorialPageHero({
   accentText?: string;
   subtitle?: string;
   stat?: HeroStatCard;
+  media?: HeroMedia;
   primaryCta?: HeroCta;
   secondaryCta?: HeroCta;
   rightSlot?: ReactNode;
 }) {
-  const hasRightRail = Boolean(stat || primaryCta || secondaryCta || rightSlot);
+  const hasRightRail = Boolean(stat || media || primaryCta || secondaryCta || rightSlot);
 
   return (
     <Section
@@ -50,7 +59,7 @@ export function EditorialPageHero({
       innerClassName="pt-10 pb-14 sm:pt-14 sm:pb-18"
       background={<HeroBackground />}
     >
-      <div className={hasRightRail ? "grid gap-10 lg:grid-cols-12 lg:items-end" : "mx-auto max-w-4xl"}>
+      <div className={hasRightRail ? "grid gap-10 lg:grid-cols-12 lg:items-center" : "mx-auto max-w-4xl"}>
         <div className={hasRightRail ? "lg:col-span-7" : ""}>
           {eyebrow && (
             <FadeInOnLoad delay={0.02}>
@@ -73,37 +82,79 @@ export function EditorialPageHero({
               <p className="mt-5 max-w-2xl text-base sm:text-lg leading-relaxed text-[var(--text-muted)]">{subtitle}</p>
             </FadeInOnLoad>
           )}
+          {(primaryCta || secondaryCta) && media && (
+            <FadeInOnLoad delay={0.2}>
+              <div className="mt-8 flex flex-wrap items-center gap-3">
+                {primaryCta && (
+                  <Link href={primaryCta.href} className="group">
+                    <ShimmerButton className="px-7 py-3.5 text-sm sm:text-base">
+                      <span>{primaryCta.label}</span>
+                      <KineticArrow className="h-4 w-4" />
+                    </ShimmerButton>
+                  </Link>
+                )}
+                {secondaryCta && (
+                  <SecondaryButton href={secondaryCta.href} className="px-6 py-3.5 text-sm sm:text-base">
+                    {secondaryCta.label}
+                  </SecondaryButton>
+                )}
+              </div>
+            </FadeInOnLoad>
+          )}
         </div>
 
         {hasRightRail && (
           <div className="lg:col-span-5">
             {rightSlot ?? (
               <FadeInOnLoad delay={0.18}>
-                <div className="studio-card rounded-3xl p-6 space-y-5">
-                  {stat && (
-                    <div className={primaryCta || secondaryCta ? "border-b border-[var(--line)] pb-4" : ""}>
-                      <span className="block font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--text-dim)]">
-                        {stat.eyebrow}
-                      </span>
-                      <p className="mt-1.5 font-mono text-4xl font-bold text-[#111111]">{stat.value}</p>
-                      <p className="mt-1.5 text-sm leading-snug text-[var(--text-muted)]">{stat.note}</p>
+                <div className="studio-card overflow-hidden rounded-3xl">
+                  {media && (
+                    <div className="relative overflow-hidden border-b border-[var(--line)] bg-[#fafafc]">
+                      <Image
+                        src={media.src}
+                        alt={media.alt}
+                        width={800}
+                        height={560}
+                        unoptimized
+                        priority
+                        className="h-56 w-full object-cover sm:h-64"
+                      />
+                      {media.caption && (
+                        <span className="absolute bottom-3 left-3 rounded-full border border-[#e7e9f0] bg-white/90 px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#014251] backdrop-blur-xs">
+                          {media.caption}
+                        </span>
+                      )}
                     </div>
                   )}
 
-                  {(primaryCta || secondaryCta) && (
-                    <div className="flex flex-col gap-2.5 sm:flex-row">
-                      {primaryCta && (
-                        <Link href={primaryCta.href} className="group flex-1">
-                          <ShimmerButton className="w-full py-3 text-sm">
-                            <span>{primaryCta.label}</span>
-                            <KineticArrow className="h-4 w-4" />
-                          </ShimmerButton>
-                        </Link>
+                  {(stat || (!media && (primaryCta || secondaryCta))) && (
+                    <div className="space-y-5 p-6">
+                      {stat && (
+                        <div className={!media && (primaryCta || secondaryCta) ? "border-b border-[var(--line)] pb-4" : ""}>
+                          <span className="block font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--text-dim)]">
+                            {stat.eyebrow}
+                          </span>
+                          <p className="mt-1.5 font-mono text-3xl sm:text-4xl font-bold text-[#111111]">{stat.value}</p>
+                          <p className="mt-1.5 text-sm leading-snug text-[var(--text-muted)]">{stat.note}</p>
+                        </div>
                       )}
-                      {secondaryCta && (
-                        <SecondaryButton href={secondaryCta.href} className="px-5 py-3 text-sm">
-                          {secondaryCta.label}
-                        </SecondaryButton>
+
+                      {!media && (primaryCta || secondaryCta) && (
+                        <div className="flex flex-col gap-2.5 sm:flex-row">
+                          {primaryCta && (
+                            <Link href={primaryCta.href} className="group flex-1">
+                              <ShimmerButton className="w-full py-3 text-sm">
+                                <span>{primaryCta.label}</span>
+                                <KineticArrow className="h-4 w-4" />
+                              </ShimmerButton>
+                            </Link>
+                          )}
+                          {secondaryCta && (
+                            <SecondaryButton href={secondaryCta.href} className="px-5 py-3 text-sm">
+                              {secondaryCta.label}
+                            </SecondaryButton>
+                          )}
+                        </div>
                       )}
                     </div>
                   )}
@@ -219,6 +270,89 @@ export function FAQBand({
       <Reveal>
         <FAQSection items={items} />
       </Reveal>
+    </Section>
+  );
+}
+
+/**
+ * Editorial asymmetric split visual band featuring studio photography or
+ * architectural vector artwork paired with structured narrative points.
+ */
+export function VisualShowcaseBand({
+  eyebrow,
+  title,
+  accentText,
+  subtitle,
+  media,
+  highlights,
+  cta,
+  variant = "default",
+  reverse = false,
+}: {
+  eyebrow: string;
+  title: string;
+  accentText?: string;
+  subtitle: string;
+  media: HeroMedia;
+  highlights?: readonly string[];
+  cta?: HeroCta;
+  variant?: "default" | "sky";
+  reverse?: boolean;
+}) {
+  return (
+    <Section variant={variant} className="border-b border-[var(--line)]">
+      <div className="mx-auto grid max-w-6xl items-center gap-10 lg:grid-cols-12">
+        <Reveal className={`lg:col-span-6 ${reverse ? "lg:order-2" : ""}`}>
+          <p className="mb-3 font-mono text-xs font-semibold uppercase tracking-widest text-[#0f766e]">
+            {eyebrow}
+          </p>
+          <KineticHeading
+            text={title}
+            accentText={accentText}
+            className="text-3xl font-semibold tracking-[-0.03em] text-[#111111] sm:text-4xl !leading-[1.08]"
+          />
+          <p className="mt-4 text-base leading-relaxed text-[var(--text-muted)]">{subtitle}</p>
+          {highlights && highlights.length > 0 && (
+            <ul className="mt-6 grid gap-2.5 sm:grid-cols-2">
+              {highlights.map((item) => (
+                <li
+                  key={item}
+                  className="flex items-center gap-2 rounded-xl border border-[var(--line)] bg-white px-3.5 py-2.5 text-xs font-semibold text-[#111111]"
+                >
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#0d9488]" aria-hidden />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {cta && (
+            <div className="mt-7">
+              <Link href={cta.href} className="group inline-flex items-center gap-2 text-sm font-bold text-[#014251] hover:underline">
+                <span>{cta.label}</span>
+                <KineticArrow className="h-4 w-4" />
+              </Link>
+            </div>
+          )}
+        </Reveal>
+
+        <Reveal delay={0.1} className={`lg:col-span-6 ${reverse ? "lg:order-1" : ""}`}>
+          <div className="studio-card overflow-hidden rounded-3xl bg-[#fafafc]">
+            <Image
+              src={media.src}
+              alt={media.alt}
+              width={800}
+              height={560}
+              unoptimized
+              className="h-72 w-full object-cover sm:h-80"
+            />
+            {media.caption && (
+              <div className="border-t border-[var(--line)] bg-white px-5 py-3 font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--text-dim)]">
+                {media.caption}
+              </div>
+            )}
+          </div>
+        </Reveal>
+      </div>
     </Section>
   );
 }

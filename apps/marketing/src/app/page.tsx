@@ -1,5 +1,7 @@
+import Image from "next/image";
 import Link from "next/link";
 import { Section, Card, SecondaryButton, FAQSection, TrustBadgeRow, KineticArrow } from "@/components/ui";
+import { VisualShowcaseBand } from "@/components/PageBlocks";
 import { Reveal, RevealGroup, RevealItem, FadeInOnLoad } from "@/components/Reveal";
 import { KineticHeading, AnimatedMetric } from "@/components/KineticText";
 import { StickyShowcaseStack, type ShowcaseFeatureItem } from "@/components/StickyShowcaseStack";
@@ -82,18 +84,24 @@ const STEPS = [
     body: "Install the GitHub App — ingestion uses read-only scopes (Contents, Metadata, Pull requests). Its optional PR workflow automation also requests Pull requests and Issues write, for auto-labeling and doc-review comments only; analysis never needs write access.",
     metric: "Read-by-default",
     metricLabel: "GitHub App scopes",
+    image: "/images/pipeline-architecture.jpg",
+    alt: "Sequential studio pipeline blocks moving along a precision metallic rail",
   },
   {
     title: "Every commit becomes evidence",
     body: "Each diff is checked for tests added, TODOs, dead code, and call-graph context — logged as a structured, inspectable Evidence Item, not a one-line summary.",
     metric: "Cited",
     metricLabel: "Every judgment, traceable",
+    image: "/images/hero-evidence-sculpture.jpg",
+    alt: "Frosted-glass triangular prisms framing a mineral-teal verification core",
   },
   {
     title: "A real Confidence Score",
     body: "Tickets get a 0–100 score computed deterministically from their own Evidence Ledger, with the plain-English rationale always visible next to the number.",
     metric: "0–100",
     metricLabel: "Formula-backed & auditable",
+    image: "/images/claimed-vs-shipped-visual.svg",
+    alt: "Optical alignment prism reconciling claimed tickets against delivered code",
   },
 ];
 
@@ -369,25 +377,57 @@ export default function HomePage() {
         <RevealGroup className="grid gap-6 md:grid-cols-3 mx-auto max-w-6xl">
           {STEPS.map((step, i) => (
             <RevealItem key={step.title}>
-              <MagicCard className="flex h-full flex-col justify-between">
-                <div>
-                  <span className="inline-flex rounded-full border border-[var(--line)] bg-[#fafafc] px-3 py-1 font-mono text-xs font-semibold text-[#014251]">
-                    0{i + 1}
-                  </span>
-                  <h3 className="mt-6 text-3xl font-bold text-[#111111]">{step.metric}</h3>
-                  <p className="mt-1 text-xs font-bold uppercase tracking-wider font-mono text-[#0f766e] mb-6">
-                    {step.metricLabel}
-                  </p>
+              <MagicCard className="flex h-full flex-col justify-between overflow-hidden !p-0">
+                <div className="border-b border-[var(--line)] bg-[#fafafc]">
+                  <Image
+                    src={step.image}
+                    alt={step.alt}
+                    width={800}
+                    height={560}
+                    unoptimized
+                    className="h-44 w-full object-cover"
+                  />
                 </div>
-                <div>
-                  <h4 className="text-lg font-bold text-[#111111]">{step.title}</h4>
-                  <p className="mt-2.5 text-sm leading-relaxed text-[var(--text-muted)]">{step.body}</p>
+                <div className="flex flex-1 flex-col justify-between p-6">
+                  <div>
+                    <span className="inline-flex rounded-full border border-[var(--line)] bg-[#fafafc] px-3 py-1 font-mono text-xs font-semibold text-[#014251]">
+                      0{i + 1}
+                    </span>
+                    <h3 className="mt-4 text-3xl font-bold text-[#111111]">{step.metric}</h3>
+                    <p className="mt-1 text-xs font-bold uppercase tracking-wider font-mono text-[#0f766e] mb-5">
+                      {step.metricLabel}
+                    </p>
+                  </div>
+                  <div>
+                    <h4 className="text-lg font-bold text-[#111111]">{step.title}</h4>
+                    <p className="mt-2.5 text-sm leading-relaxed text-[var(--text-muted)]">{step.body}</p>
+                  </div>
                 </div>
               </MagicCard>
             </RevealItem>
           ))}
         </RevealGroup>
       </Section>
+
+      {/* Architectural Visual Proof Band */}
+      <VisualShowcaseBand
+        eyebrow="Hardware-Grade Architecture"
+        title="Inspect every stage,"
+        accentText="not just the summary"
+        subtitle="VeriSprint treats source verification like precision instrumentation: immutable commit evidence on one side, auditable team velocity, risk radar, and client portals on the other — all backed by a tenant-isolated architecture."
+        media={{
+          src: "/images/risk-automation-visual.jpg",
+          alt: "Concentric matte off-white rings framing a deep mineral-teal optical sensor detecting drift early",
+          caption: "Early drift detection & deterministic evidence pipeline",
+        }}
+        highlights={[
+          "Read-only default GitHub scopes",
+          "Bring-your-own OpenAI-compatible LLM",
+          "Reconciled commit-to-ticket ledger",
+          "Signed, revocable client proof links",
+        ]}
+        cta={{ label: "Explore the full pipeline", href: "/how-it-works" }}
+      />
 
       {/* Integration Flow */}
       <Section variant="sky" className="border-b border-[var(--line)]">

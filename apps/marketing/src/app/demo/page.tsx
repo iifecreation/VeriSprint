@@ -97,6 +97,11 @@ export default function DemoPage() {
         subtitle="A step-by-step walkthrough of exactly what VeriSprint shows you after a commit lands — plus a real way to book 20 minutes and run it against your own code."
         primaryCta={{ label: "Skip the demo, connect a repo", href: INSTALL_URL }}
         secondaryCta={{ label: "Book a live walkthrough", href: "#book-a-walkthrough" }}
+        media={{
+          src: "/images/hero-evidence-sculpture.jpg",
+          alt: "Frosted-glass prisms and mineral-teal core sculpture illustrating real diff evidence",
+          caption: "Static Walkthrough + Live 20-Min Session",
+        }}
         stat={{
           eyebrow: "20-Min Session",
           value: "Real Repo Output",

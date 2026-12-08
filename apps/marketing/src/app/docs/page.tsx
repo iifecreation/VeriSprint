@@ -100,6 +100,11 @@ export default function DocsPage() {
         subtitle="A real step-by-step flow, not a feature list — start here, then jump to the guide for your role."
         primaryCta={{ label: "Connect a GitHub repo", href: INSTALL_URL }}
         secondaryCta={{ label: "Sign in to workspace", href: LOGIN_URL }}
+        media={{
+          src: "/images/pipeline-architecture.jpg",
+          alt: "Sequential pipeline blocks illustrating onboarding from GitHub install to Evidence Ledger",
+          caption: "5-Minute Onboarding Flow",
+        }}
         stat={{
           eyebrow: "5-Step Onboarding",
           value: "< 5 Minutes",

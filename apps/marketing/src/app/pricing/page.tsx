@@ -113,6 +113,11 @@ export default async function PricingPage() {
             ? "Every workspace gets a free 2-day trial, no credit card required. Team and Growth are self-serve — connect a repo, then subscribe from Settings whenever you're ready."
             : "Every workspace gets a free 2-day trial, no credit card required. We're in early access, so paid tiers are confirmed directly with our team at launch — the ranges below are our stated pricing direction, not a placeholder."
         }
+        media={{
+          src: "/images/reporting-portal-visual.svg",
+          alt: "Stacked verified report folio sheets held with a mineral-teal clasp and proof seal",
+          caption: "2-Day Free Trial • No Card Required",
+        }}
         stat={{
           eyebrow: "Free Trial Included",
           value: "2 Days • $0",

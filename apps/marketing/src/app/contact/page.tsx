@@ -27,6 +27,11 @@ export default function ContactPage() {
         subtitle="We're a small team — every message below lands directly with the people building this, not a ticket queue."
         primaryCta={{ label: "Connect a repo, free", href: INSTALL_URL }}
         secondaryCta={{ label: "Send an email", href: `mailto:${CONTACT_EMAIL}` }}
+        media={{
+          src: "/images/reporting-portal-visual.svg",
+          alt: "Stacked studio folio artifacts with mineral-teal clasp and seal",
+          caption: "Direct Engineering Support",
+        }}
         stat={{
           eyebrow: "Response Time",
           value: "Same Business Day",

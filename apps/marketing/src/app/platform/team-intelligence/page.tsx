@@ -79,6 +79,11 @@ export default function TeamIntelligencePage() {
         title="Team"
         accentText="Intelligence"
         subtitle="The engineering metrics Jellyfish, LinearB, and Allstacks sell — DORA, git efficiency, investment allocation, and delivery forecasting — computed from your real Evidence Ledger instead of a secondary data pipeline."
+        media={{
+          src: "/images/team-intelligence-visual.svg",
+          alt: "Stepped frosted glass telemetry columns and smooth velocity trend curve",
+          caption: "DORA & Velocity Analytics",
+        }}
         stat={{
           eyebrow: "DORA & Efficiency Grounding",
           value: "4 DORA",

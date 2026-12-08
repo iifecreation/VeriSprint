@@ -57,6 +57,11 @@ export default function CommunicationReportingPage() {
         title="Communication &"
         accentText="Reporting"
         subtitle="The same verification engine translated for every audience that needs to hear it: developers who hate typing standups, PMs tracking sprint progress, investors needing one summary paragraph, and AI agents querying codebase context."
+        media={{
+          src: "/images/reporting-portal-visual.svg",
+          alt: "Archival verified proof-of-work folio bound in mineral teal with a stamped verification seal",
+          caption: "Verified Proof Artifacts",
+        }}
         stat={{
           eyebrow: "Synthesized Outputs",
           value: "7 Formats",
