@@ -99,36 +99,52 @@ const STEPS = [
 
 const FEATURES: ShowcaseFeatureItem[] = [
   {
-    iconKey: "shield",
-    title: "Confidence Score",
-    eyebrow: "01 — Deterministic Audit",
-    body: "A transparent 0–100 score per ticket computed from that ticket's own Evidence Ledger — with the evidence and formula breakdown always one click away.",
-    mock: { label: "ENG-409", value: "90 / 100", note: "tests added, call-graph wired, SHA-256 hashed", progress: 90 },
-    href: undefined,
+    iconKey: "verification",
+    title: "The Verification Engine",
+    eyebrow: "Product 1 of 6 • Foundation",
+    body: "Turns raw commits into an inspectable Evidence Ledger, deterministic 0–100 Confidence Scores, Code Health Signals, Code Provenance, and constructive Claimed vs. Shipped reconciliation.",
+    highlights: ["Evidence Ledger", "Confidence Score", "Claimed vs. Shipped", "Code Provenance", "Code Health"],
+    href: "/platform/verification-engine",
   },
   {
-    iconKey: "radar",
-    title: "Claimed vs. Shipped",
-    eyebrow: "02 — Constructive Reconciliation",
-    body: "Flags mismatches as questions, never accusations — 'ENG-123 is marked Done — I don't see tests added yet, did those land under a different commit?'",
-    mock: { label: "ENG-123", value: "Flagged", note: "tests missing — landed under a different commit?", progress: 42 },
-    href: "/features/claimed-vs-shipped",
+    iconKey: "intelligence",
+    title: "Team Intelligence",
+    eyebrow: "Product 2 of 6 • Metrics & Forecasting",
+    body: "The DORA, Git efficiency, investment allocation, OKR goals, cost capitalization, AI tool spend ROI, and delivery forecast engine — computed from the exact same verified commits.",
+    highlights: ["DORA Panel", "Git Efficiency", "Investment Allocation", "Cost Capitalization", "Delivery Forecast", "Team Goals"],
+    href: "/platform/team-intelligence",
   },
   {
-    iconKey: "chat",
-    title: "AI Repo Chat",
-    eyebrow: "03 — Grounded Retrieval",
-    body: "Ask your codebase a plain question — 'did we ship the checkout redesign this week?' — answered with pgvector semantic retrieval and real diff citations.",
-    mock: { label: "Query", value: "6 commits", note: "PR #412 merged Thu · 3 file citations", progress: 100 },
-    href: undefined,
+    iconKey: "risk",
+    title: "Risk & Automation",
+    eyebrow: "Product 3 of 6 • Early Warning & PR Workflows",
+    body: "Surfaces silent scope creep, unlinked orphan commits, stalled PR reviews, and anomalous activity drops — plus safe PR labeling, auto-approval on trivial docs/tests, and file-history reviewer routing.",
+    highlights: ["Ticket Drift Detector", "Orphan Commits", "Risk Radar", "Blocker Nudge Bot", "PR AutoRoute", "PR Workflow Automation"],
+    href: "/platform/risk-automation",
   },
   {
-    iconKey: "trend",
-    title: "Confidence-Weighted Burndown",
-    eyebrow: "04 — Real Velocity",
-    body: "A sprint burndown built from real Confidence Score history instead of self-reported percentages — a materially more honest read on sprint reality.",
-    mock: { label: "Sprint 12", value: "68% verified", note: "confidence-weighted, not self-reported", progress: 68 },
-    href: undefined,
+    iconKey: "reporting",
+    title: "Communication & Reporting",
+    eyebrow: "Product 4 of 6 • AI Chat, MCP & Portals",
+    body: "The single Evidence Ledger translated for every stakeholder: AI Repo Chat with diff citations, Claude & Cursor MCP server, Client Proof-of-Work Portals, standup drafts, and investor updates.",
+    highlights: ["AI Repo Chat", "MCP Server", "Client Proof Portal", "Auto Standups", "Investor Updates", "Onboarding Docs"],
+    href: "/platform/reporting",
+  },
+  {
+    iconKey: "health",
+    title: "Team Health",
+    eyebrow: "Product 5 of 6 • Developer Experience",
+    body: "Short, strictly anonymous pulse surveys paired with team-authored Working Agreements (PR size caps, review SLAs) tracked automatically against real delivery telemetry.",
+    highlights: ["Anonymous Pulse Surveys", "Working Agreements", "Friction Correlation"],
+    href: "/platform/team-health",
+  },
+  {
+    iconKey: "enterprise",
+    title: "Enterprise & Compliance",
+    eyebrow: "Product 6 of 6 • Governance & Private AI",
+    body: "Built for strict security reviews with OIDC SSO & SCIM provisioning, 5-role RBAC, exportable audit logs, open integration scaffolding, and private VPC / on-premise LLM routing.",
+    highlights: ["OIDC SSO + SCIM", "Audit Trail Exports", "5-Role RBAC", "Private / On-Prem LLM", "Open Integrations"],
+    href: "/platform/enterprise",
   },
 ];
 
@@ -301,21 +317,40 @@ export default function HomePage() {
         </RevealGroup>
       </Section>
 
-      {/* High-Contrast Charcoal Sticky-Stacking Feature Showcase (Kerny features-section) */}
+      {/* High-Contrast Charcoal Sticky-Stacking Feature Showcase (All 6 Products) */}
       <Section variant="dark" allowSticky className="bg-[#181a20] text-white">
         <Reveal className="mx-auto max-w-3xl text-center mb-16">
           <p className="text-xs font-semibold uppercase tracking-widest font-mono text-[#5ed0dc] mb-3">
-            Core Capabilities
+            Core Capabilities • Six Products
           </p>
           <KineticHeading
-            text="Where human insight meets"
-            accentText="verifiable telemetry."
+            text="All six platform pillars, powered by one"
+            accentText="Evidence Ledger."
             accentClassName="text-[#5ed0dc]"
             className="text-3xl font-semibold tracking-[-0.03em] text-white sm:text-5xl"
           />
+          <p className="mt-4 text-base sm:text-lg text-[#9aa1b4]">
+            Scroll through every product area built on our verification core — 39 capabilities with zero data silos.
+          </p>
         </Reveal>
 
         <StickyShowcaseStack items={FEATURES} />
+
+        <div className="mt-14 flex flex-wrap items-center justify-center gap-4">
+          <Link
+            href="/features"
+            className="group inline-flex items-center gap-2 rounded-full bg-white px-7 py-3 text-sm font-bold text-[#111318] transition-all hover:-translate-y-0.5 hover:bg-[#7ce0eb]"
+          >
+            <span>Compare all 39 features</span>
+            <KineticArrow className="h-4 w-4" />
+          </Link>
+          <Link
+            href="/platform"
+            className="inline-flex items-center rounded-full border border-white/20 px-7 py-3 text-sm font-semibold text-white transition-all hover:border-white/40 hover:bg-white/[0.06]"
+          >
+            View platform architecture
+          </Link>
+        </div>
       </Section>
 
       {/* Three Steps Back on Light Paper */}
