@@ -145,7 +145,6 @@ function CardVisual({ item }: { item: ShowcaseFeatureItem }) {
 
       <svg viewBox="0 0 320 96" className="h-24 w-full overflow-visible" aria-hidden>
         <line x1="8" y1="84" x2="312" y2="84" stroke="rgba(255,255,255,0.1)" strokeWidth="1" />
-        {/* Self-reported linear claim */}
         <path
           d="M 12 16 L 110 38 L 210 56 L 308 78"
           fill="none"
@@ -153,7 +152,6 @@ function CardVisual({ item }: { item: ShowcaseFeatureItem }) {
           strokeWidth="2"
           strokeDasharray="4 4"
         />
-        {/* Verified confidence velocity */}
         <motion.path
           d="M 12 16 C 72 22, 128 32, 175 46 C 228 62, 268 72, 308 78"
           fill="none"
@@ -194,22 +192,30 @@ function DeckCard({
   const prefersReduced = useReducedMotion();
   const Icon = ICONS[item.iconKey];
 
-  // Scroll-linked physical card-deck cascade driven by the outer runway progress
   const stepStart = index / total;
   const targetScale = 1 - (total - 1 - index) * 0.045;
   const scale = useTransform(progress, [stepStart, 1], [1, targetScale]);
-  const overlayOpacity = useTransform(progress, [stepStart, 1], [0, index === total - 1 ? 0 : 0.24]);
+  const overlayOpacity = useTransform(progress, [stepStart, 1], [0, index === total - 1 ? 0 : 0.28]);
 
   return (
     <div
-      style={{ top: `${92 + index * 24}px` }}
-      className="lg:sticky pt-2"
+      style={{
+        top: `${96 + index * 22}px`,
+        zIndex: 10 + index,
+      }}
+      className="sticky mb-[18vh] sm:mb-[22vh] last:mb-0"
     >
       <motion.article
         style={prefersReduced ? undefined : { scale }}
-        className="relative origin-top overflow-hidden rounded-[32px] border border-white/12 bg-[#1f222b] p-7 sm:p-11 shadow-[0_28px_80px_-18px_rgba(0,0,0,0.75)]"
+        className="relative origin-top overflow-hidden rounded-[32px] border border-white/15 bg-[#1f222b] p-7 sm:p-11 shadow-[0_-12px_40px_-10px_rgba(0,0,0,0.6),0_32px_80px_-20px_rgba(0,0,0,0.85)]"
       >
-        {/* Subtle depth dim as subsequent deck cards stack over top */}
+        {/* Top subtle edge sheen */}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-[#5ed0dc]/40 to-transparent"
+        />
+
+        {/* Progressive depth dim as subsequent cards stack over top */}
         {!prefersReduced && (
           <motion.div
             aria-hidden
@@ -268,12 +274,10 @@ export function StickyShowcaseStack({ items }: { items: ShowcaseFeatureItem[] })
   });
 
   return (
-    <div ref={containerRef} className="relative mx-auto max-w-5xl pb-10">
-      <div className="space-y-12 lg:space-y-[26vh]">
-        {items.map((item, i) => (
-          <DeckCard key={item.title} item={item} index={i} total={items.length} progress={scrollYProgress} />
-        ))}
-      </div>
+    <div ref={containerRef} className="relative mx-auto max-w-5xl pb-8">
+      {items.map((item, i) => (
+        <DeckCard key={item.title} item={item} index={i} total={items.length} progress={scrollYProgress} />
+      ))}
     </div>
   );
 }

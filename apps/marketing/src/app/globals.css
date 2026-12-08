@@ -67,7 +67,7 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans), Arial, Helvetica, sans-serif;
-  overflow-x: hidden;
+  overflow-x: clip;
   color-scheme: light;
   -webkit-font-smoothing: antialiased;
 }

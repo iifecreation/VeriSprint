@@ -11,6 +11,7 @@ export function Section({
   innerClassName,
   background,
   id,
+  allowSticky = false,
 }: {
   children: ReactNode;
   className?: string;
@@ -18,6 +19,7 @@ export function Section({
   innerClassName?: string;
   background?: ReactNode;
   id?: string;
+  allowSticky?: boolean;
 }) {
   const bgClass =
     variant === "sky"
@@ -26,7 +28,7 @@ export function Section({
       ? "bg-dark-section"
       : "bg-[var(--background)]";
   return (
-    <section id={id} className={`relative overflow-hidden ${bgClass} ${className}`}>
+    <section id={id} className={`relative ${allowSticky ? "overflow-x-clip" : "overflow-hidden"} ${bgClass} ${className}`}>
       {background}
       <div className={`mx-auto max-w-7xl px-6 relative z-10 ${innerClassName ?? "py-20 sm:py-24"}`}>{children}</div>
     </section>

@@ -302,7 +302,7 @@ export default function HomePage() {
       </Section>
 
       {/* High-Contrast Charcoal Sticky-Stacking Feature Showcase (Kerny features-section) */}
-      <Section variant="dark" className="bg-[#181a20] text-white overflow-x-clip">
+      <Section variant="dark" allowSticky className="bg-[#181a20] text-white">
         <Reveal className="mx-auto max-w-3xl text-center mb-16">
           <p className="text-xs font-semibold uppercase tracking-widest font-mono text-[#5ed0dc] mb-3">
             Core Capabilities
