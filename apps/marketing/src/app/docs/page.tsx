@@ -3,7 +3,6 @@ import Link from "next/link";
 import { PageHeader, Section, FAQSection, KineticArrow } from "@/components/ui";
 import { PipelineTimeline } from "@/components/PipelineTimeline";
 import { INSTALL_URL, LOGIN_URL } from "@/lib/config";
-import { DotPattern } from "@/components/magicui/dot-pattern";
 import { HeroBackground } from "@/components/HeroBackground";
 import { MagicCard } from "@/components/magicui/magic-card";
 import { ShimmerButton } from "@/components/magicui/shimmer-button";
@@ -96,12 +95,7 @@ export default function DocsPage() {
       <Section
         variant="default"
         className="bg-[var(--background)] pb-16 border-b border-[var(--line)] relative overflow-hidden"
-        background={
-          <>
-            <HeroBackground />
-            <DotPattern className="opacity-40" />
-          </>
-        }
+        background={<HeroBackground />}
       >
         <PageHeader
           title="How to actually connect and use VeriSprint."

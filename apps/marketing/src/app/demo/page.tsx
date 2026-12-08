@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Section, PageHeader, FAQSection, SecondaryButton, KineticArrow } from "@/components/ui";
-import { DotPattern } from "@/components/magicui/dot-pattern";
 import { HeroBackground } from "@/components/HeroBackground";
 import { ShimmerButton } from "@/components/magicui/shimmer-button";
 import { Reveal, RevealGroup, RevealItem } from "@/components/Reveal";
@@ -95,12 +94,7 @@ export default function DemoPage() {
       <Section
         variant="default"
         className="bg-[var(--background)] pb-16 border-b border-[var(--line)] relative overflow-hidden"
-        background={
-          <>
-            <HeroBackground />
-            <DotPattern className="opacity-40" />
-          </>
-        }
+        background={<HeroBackground />}
       >
         <PageHeader
           title="See it before you connect a repo."

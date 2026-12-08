@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { PageHeader, Section } from "@/components/ui";
-import { DotPattern } from "@/components/magicui/dot-pattern";
 import { MagicCard } from "@/components/magicui/magic-card";
 import { RevealGroup, RevealItem } from "@/components/Reveal";
 import { HeroBackground } from "@/components/HeroBackground";
@@ -62,12 +61,7 @@ export default function ChangelogPage() {
       <Section
         variant="default"
         className="bg-[var(--background)] pb-16 border-b border-[var(--line)] relative overflow-hidden"
-        background={
-          <>
-            <HeroBackground />
-            <DotPattern className="opacity-40" />
-          </>
-        }
+        background={<HeroBackground />}
       >
         <PageHeader title="What's shipped." subtitle="We release updates constantly. Here is the major historical log." />
       </Section>

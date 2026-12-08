@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Section, PageHeader, FAQSection, SecondaryButton } from "@/components/ui";
-import { DotPattern } from "@/components/magicui/dot-pattern";
 import { HeroBackground } from "@/components/HeroBackground";
 import { ShimmerButton } from "@/components/magicui/shimmer-button";
 import { Reveal } from "@/components/Reveal";
@@ -83,12 +82,7 @@ export default function RiskAutomationPage() {
       <Section
         variant="default"
         className="bg-[var(--background)] pb-20 border-b border-[var(--line)] relative overflow-hidden"
-        background={
-          <>
-            <HeroBackground />
-            <DotPattern className="opacity-35" />
-          </>
-        }
+        background={<HeroBackground />}
       >
         <div className="mx-auto max-w-4xl text-center relative z-20">
           <p className="inline-flex items-center rounded-full border border-[var(--line-strong)] bg-white px-4 py-1.5 text-xs font-mono font-semibold uppercase tracking-wider text-[#014251] shadow-xs mb-6">

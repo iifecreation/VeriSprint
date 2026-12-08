@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { PageHeader, Section } from "@/components/ui";
 import { CONTACT_EMAIL } from "@/lib/config";
-import { DotPattern } from "@/components/magicui/dot-pattern";
 import { MagicCard } from "@/components/magicui/magic-card";
 import { Reveal, RevealGroup, RevealItem } from "@/components/Reveal";
 import { HeroBackground } from "@/components/HeroBackground";
@@ -24,12 +23,7 @@ export default function ContactPage() {
       <Section
         variant="default"
         className="bg-[var(--background)] pb-16 border-b border-[var(--line)] relative overflow-hidden"
-        background={
-          <>
-            <HeroBackground />
-            <DotPattern className="opacity-40" />
-          </>
-        }
+        background={<HeroBackground />}
       >
         <PageHeader
           title="Talk to us"

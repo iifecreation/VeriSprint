@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { PageHeader, Section, FAQSection, KineticArrow } from "@/components/ui";
 import { INSTALL_URL } from "@/lib/config";
 import Link from "next/link";
-import { DotPattern } from "@/components/magicui/dot-pattern";
 import { HeroBackground } from "@/components/HeroBackground";
 import { ShimmerButton } from "@/components/magicui/shimmer-button";
 import { Reveal } from "@/components/Reveal";
@@ -50,12 +49,7 @@ export default function HowItWorksPage() {
       <Section
         variant="default"
         className="bg-[var(--background)] pb-16 border-b border-[var(--line)] relative overflow-hidden"
-        background={
-          <>
-            <HeroBackground />
-            <DotPattern className="opacity-40" />
-          </>
-        }
+        background={<HeroBackground />}
       >
         <PageHeader
           title="From a git push to a defensible Confidence Score."
