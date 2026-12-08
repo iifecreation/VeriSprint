@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { PageHeader, Section, Card, CheckIcon, PrimaryButton, SecondaryButton, FAQSection } from "@/components/ui";
+import { Section, Card, CheckIcon, PrimaryButton, SecondaryButton } from "@/components/ui";
+import { EditorialPageHero, FAQBand, ClosingCTABanner } from "@/components/PageBlocks";
 import { INSTALL_URL, CONTACT_EMAIL, API_BASE_URL } from "@/lib/config";
 import { BorderBeam } from "@/components/magicui/border-beam";
-import { Reveal, RevealGroup, RevealItem } from "@/components/Reveal";
-import { HeroBackground } from "@/components/HeroBackground";
+import { RevealGroup, RevealItem } from "@/components/Reveal";
 
 export const metadata: Metadata = {
   title: "Pricing — VeriSprint",
@@ -104,21 +104,24 @@ export default async function PricingPage() {
 
   return (
     <>
-      <Section
-        variant="default"
-        className="bg-[var(--background)] pb-16 border-b border-[var(--line)] relative overflow-hidden"
-        background={<HeroBackground />}
-      >
-        <PageHeader
-          title="Start free. Upgrade when you need more repos or reporting."
-          subtitle={
-            anyLive
-              ? "Every workspace gets a free 2-day trial, no credit card required. Team and Growth are self-serve — connect a repo, then subscribe from Settings whenever you're ready."
-              : "Every workspace gets a free 2-day trial, no credit card required. We're in early access, so paid tiers are confirmed directly with our team at launch — the ranges below are our stated pricing direction, not a placeholder."
-          }
-        />
-      </Section>
-      <Section className="bg-[var(--background)]">
+      <EditorialPageHero
+        eyebrow="Simple Per-Developer Plans"
+        title="Start free. Upgrade when you need"
+        accentText="more repos or reporting."
+        subtitle={
+          anyLive
+            ? "Every workspace gets a free 2-day trial, no credit card required. Team and Growth are self-serve — connect a repo, then subscribe from Settings whenever you're ready."
+            : "Every workspace gets a free 2-day trial, no credit card required. We're in early access, so paid tiers are confirmed directly with our team at launch — the ranges below are our stated pricing direction, not a placeholder."
+        }
+        stat={{
+          eyebrow: "Free Trial Included",
+          value: "2 Days • $0",
+          note: "Full Verification Engine, Claimed vs. Shipped, standup drafts, and Client Portal on 1 repo — no credit card required.",
+        }}
+        primaryCta={{ label: "Start 2-Day Free Trial", href: INSTALL_URL }}
+        secondaryCta={{ label: "View Plan Tiers ↓", href: "#plans" }}
+      />
+      <Section id="plans" className="bg-[var(--background)]">
         <RevealGroup className="mx-auto max-w-7xl grid gap-6 lg:grid-cols-5">
           {TIERS.map((tier) => {
             const live = livePlans[tier.key];
@@ -173,49 +176,41 @@ export default async function PricingPage() {
         </RevealGroup>
       </Section>
 
-      <Section variant="default">
-        <Reveal className="mx-auto max-w-3xl text-center mb-12">
-          <p className="text-sm font-semibold uppercase tracking-wider font-mono text-brand mb-3">Pricing FAQ</p>
-          <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">Before you talk to us</h2>
-        </Reveal>
-        <FAQSection
-          items={[
-            {
-              question: "What counts as a \"developer\" seat?",
-              answer: "Anyone with a Developer, Manager, or Workspace Admin role in a workspace. The read-only Client Portal role — used for external clients checking a proof-of-work link — is never counted as a seat.",
-            },
-            {
-              question: "How long does the Free trial last?",
-              answer: "2 days from the moment you connect a repo — no credit card required to start. That's enough to see a real Evidence Ledger and Confidence Score on your own commits. After the trial, pick Team or Growth from Settings → Plan & Billing to keep going.",
-            },
-            {
-              question: "Do Phase 2/3 features cost extra on top of a tier?",
-              answer: "No — every feature listed under a tier is included at that tier's price once your workspace is provisioned. There's no separate metered add-on pricing beyond the named tiers above (Agency and Enterprise are the exception, priced as their own add-ons).",
-            },
-            {
-              question: "How does self-serve billing work?",
-              answer: "Connect a repo first (that's what creates your workspace), then subscribe from Settings → Plan & Billing whenever you're ready. You can pay by card via Stripe, or via Paystack if your business is based somewhere Stripe doesn't support payouts to.",
-            },
-            {
-              question: "Is there a discount for annual billing?",
-              answer: "Not decided yet publicly — ask when you reach out and we'll tell you where that stands.",
-            },
-          ]}
-        />
-      </Section>
+      <FAQBand
+        eyebrow="Pricing FAQ"
+        title="Before you talk to us"
+        variant="sky"
+        items={[
+          {
+            question: "What counts as a \"developer\" seat?",
+            answer: "Anyone with a Developer, Manager, or Workspace Admin role in a workspace. The read-only Client Portal role — used for external clients checking a proof-of-work link — is never counted as a seat.",
+          },
+          {
+            question: "How long does the Free trial last?",
+            answer: "2 days from the moment you connect a repo — no credit card required to start. That's enough to see a real Evidence Ledger and Confidence Score on your own commits. After the trial, pick Team or Growth from Settings → Plan & Billing to keep going.",
+          },
+          {
+            question: "Do Phase 2/3 features cost extra on top of a tier?",
+            answer: "No — every feature listed under a tier is included at that tier's price once your workspace is provisioned. There's no separate metered add-on pricing beyond the named tiers above (Agency and Enterprise are the exception, priced as their own add-ons).",
+          },
+          {
+            question: "How does self-serve billing work?",
+            answer: "Connect a repo first (that's what creates your workspace), then subscribe from Settings → Plan & Billing whenever you're ready. You can pay by card via Stripe, or via Paystack if your business is based somewhere Stripe doesn't support payouts to.",
+          },
+          {
+            question: "Is there a discount for annual billing?",
+            answer: "Not decided yet publicly — ask when you reach out and we'll tell you where that stands.",
+          },
+        ]}
+      />
 
-      <Section variant="default" className="bg-[var(--background)] border-t border-[var(--line)]">
-        <Reveal className="mx-auto max-w-2xl text-center">
-          <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight">Questions about a plan?</h2>
-          <p className="mt-4 text-[var(--text-muted)] text-lg">
-            Email{" "}
-            <a href={`mailto:${CONTACT_EMAIL}`} className="font-medium text-brand hover:text-brand transition-colors">
-              {CONTACT_EMAIL}
-            </a>{" "}
-            and we&apos;ll get back to you.
-          </p>
-        </Reveal>
-      </Section>
+      <ClosingCTABanner
+        title="Questions about"
+        accentText="a plan?"
+        subtitle={`Email ${CONTACT_EMAIL} or connect a repo to explore the full Evidence Ledger free for 2 days.`}
+        primaryCta={{ label: "Connect a repo, free", href: INSTALL_URL }}
+        secondaryCta={{ label: "Talk to our team", href: "/contact" }}
+      />
     </>
   );
 }

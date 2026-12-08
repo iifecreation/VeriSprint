@@ -1,20 +1,19 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { Section, PageHeader, FAQSection, SecondaryButton } from "@/components/ui";
-import { HeroBackground } from "@/components/HeroBackground";
-import { ShimmerButton } from "@/components/magicui/shimmer-button";
+import { Section } from "@/components/ui";
+import {
+  ClosingCTABanner,
+  EditorialPageHero,
+  FAQBand,
+  FeatureGridSection,
+  SectionHeader,
+} from "@/components/PageBlocks";
 import { Reveal } from "@/components/Reveal";
 import { PlatformSubNav, PlatformPagination } from "@/components/PlatformNav";
+import { getProduct } from "@/lib/products";
 import { INSTALL_URL } from "@/lib/config";
 import {
   MessagesSquare,
   Plug,
-  FileSliders,
-  ClipboardList,
-  FileClock,
-  PieChart,
-  FileText,
-  ChartNoAxesGantt,
 } from "lucide-react";
 
 export const metadata: Metadata = {
@@ -47,55 +46,33 @@ const AUDIENCES = [
 ];
 
 export default function CommunicationReportingPage() {
+  const product = getProduct("reporting")!;
+
   return (
     <>
       <PlatformSubNav />
 
-      {/* Hero */}
-      <Section
-        variant="default"
-        className="bg-[var(--background)] pb-20 border-b border-[var(--line)] relative overflow-hidden"
-        background={<HeroBackground />}
-      >
-        <div className="mx-auto max-w-4xl text-center relative z-20">
-          <p className="inline-flex items-center rounded-full border border-[var(--line-strong)] bg-white px-4 py-1.5 text-xs font-mono font-semibold uppercase tracking-wider text-[#014251] shadow-xs mb-6">
-            Product 4 of 6 — Multi-Audience Translation
-          </p>
-          <PageHeader
-            title="Communication & Reporting"
-            subtitle="The same verification engine translated for every audience that needs to hear it: developers who hate typing standups, PMs tracking sprint progress, investors needing one summary paragraph, and AI agents querying codebase context."
-          />
-
-          <div className="mx-auto mt-8 max-w-md obsidian-panel rounded-2xl p-6 shadow-sm text-center">
-            <span className="text-xs font-mono uppercase tracking-wider text-[var(--text-dim)]">Synthesized Outputs</span>
-            <p className="text-5xl font-bold font-mono text-[var(--foreground)] mt-2">7 Formats</p>
-            <p className="mt-2 text-sm text-[var(--text-dim)] leading-snug">
-              Report and digest types generated from one underlying Evidence Ledger — every claim traced to stored evidence.
-            </p>
-          </div>
-
-          <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
-            <Link href={INSTALL_URL}>
-              <ShimmerButton className="text-base px-8 py-3">
-                Try Auto-Drafted Standups
-              </ShimmerButton>
-            </Link>
-            <SecondaryButton href="#repo-chat">Explore AI Repo Chat & MCP ↓</SecondaryButton>
-          </div>
-        </div>
-      </Section>
+      <EditorialPageHero
+        eyebrow="Product 4 of 6 — Multi-Audience Translation"
+        title="Communication &"
+        accentText="Reporting"
+        subtitle="The same verification engine translated for every audience that needs to hear it: developers who hate typing standups, PMs tracking sprint progress, investors needing one summary paragraph, and AI agents querying codebase context."
+        stat={{
+          eyebrow: "Synthesized Outputs",
+          value: "7 Formats",
+          note: "Report and digest types generated from one underlying Evidence Ledger — every claim traced to stored evidence.",
+        }}
+        primaryCta={{ label: "Try Auto-Drafted Standups", href: INSTALL_URL }}
+        secondaryCta={{ label: "Explore AI Repo Chat & MCP ↓", href: "#repo-chat" }}
+      />
 
       {/* Interactive AI Repo Chat & MCP */}
       <Section variant="sky" id="repo-chat" className="border-b border-[var(--line)]">
-        <Reveal className="mx-auto max-w-3xl text-center mb-16">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#014251] mb-3">Conversational Ground Truth</p>
-          <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
-            AI Repo Chat & MCP Server
-          </h2>
-          <p className="mt-4 text-base text-[var(--text-muted)] leading-relaxed">
-            Ask your codebase plain questions in Slack, the dashboard, or directly inside Cursor and Claude Desktop via our Model Context Protocol (MCP) server.
-          </p>
-        </Reveal>
+        <SectionHeader
+          eyebrow="Conversational Ground Truth"
+          title="AI Repo Chat & MCP Server"
+          subtitle="Ask your codebase plain questions in Slack, the dashboard, or directly inside Cursor and Claude Desktop via our Model Context Protocol (MCP) server."
+        />
 
         <div className="mx-auto max-w-5xl grid gap-8 lg:grid-cols-2 items-stretch">
           {/* Repo Chat Demo */}
@@ -266,152 +243,44 @@ export default function CommunicationReportingPage() {
         </div>
       </Section>
 
-      {/* Feature Grid */}
-      <Section variant="default" className="border-b border-[var(--line)]">
-        <Reveal className="mx-auto max-w-3xl text-center mb-16">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#014251] mb-3">Feature Lineup</p>
-          <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
-            Everything in Communication & Reporting
-          </h2>
-        </Reveal>
+      <FeatureGridSection
+        title="Everything in Communication & Reporting"
+        features={product.features}
+        variant="default"
+        columns={3}
+      />
 
-        <div className="mx-auto max-w-6xl grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="obsidian-panel rounded-2xl p-6">
-            <div className="h-9 w-9 rounded-lg bg-brand/10 text-[#014251] flex items-center justify-center mb-3">
-              <MessagesSquare className="h-5 w-5" />
-            </div>
-            <h4 className="text-base font-bold text-[var(--foreground)]">AI Repo Chat</h4>
-            <p className="mt-2 text-xs text-[var(--text-muted)] leading-relaxed">
-              Ask your codebase questions in Slack or the web dashboard, answered with citations back to real commits.
-            </p>
-          </div>
-
-          <div className="obsidian-panel rounded-2xl p-6">
-            <div className="h-9 w-9 rounded-lg bg-blue-500/10 text-blue-400 flex items-center justify-center mb-3">
-              <Plug className="h-5 w-5" />
-            </div>
-            <h4 className="text-base font-bold text-[var(--foreground)]">MCP Server</h4>
-            <p className="mt-2 text-xs text-[var(--text-muted)] leading-relaxed">
-              Connect Cursor or Claude Desktop directly to your Evidence Ledger via rotatable workspace token.
-            </p>
-          </div>
-
-          <div className="obsidian-panel rounded-2xl p-6">
-            <div className="h-9 w-9 rounded-lg bg-purple-500/10 text-purple-400 flex items-center justify-center mb-3">
-              <ClipboardList className="h-5 w-5" />
-            </div>
-            <h4 className="text-base font-bold text-[var(--foreground)]">Auto-Drafted Standups</h4>
-            <p className="mt-2 text-xs text-[var(--text-muted)] leading-relaxed">
-              A daily summary drafted from real commits for developers to review and post without typing from memory.
-            </p>
-          </div>
-
-          <div className="obsidian-panel rounded-2xl p-6">
-            <div className="h-9 w-9 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center mb-3">
-              <FileClock className="h-5 w-5" />
-            </div>
-            <h4 className="text-base font-bold text-[var(--foreground)]">Visual Changelog</h4>
-            <p className="mt-2 text-xs text-[var(--text-muted)] leading-relaxed">
-              Merged PRs and commits grouped by day into an automatic activity timeline, not a manually written page.
-            </p>
-          </div>
-
-          <div className="obsidian-panel rounded-2xl p-6">
-            <div className="h-9 w-9 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center mb-3">
-              <PieChart className="h-5 w-5" />
-            </div>
-            <h4 className="text-base font-bold text-[var(--foreground)]">Investor Update Generator</h4>
-            <p className="mt-2 text-xs text-[var(--text-muted)] leading-relaxed">
-              Auto-drafts the &ldquo;what we built&rdquo; section of investor updates, sourced from verified commits.
-            </p>
-          </div>
-
-          <div className="obsidian-panel rounded-2xl p-6">
-            <div className="h-9 w-9 rounded-lg bg-teal-50 text-teal-700 flex items-center justify-center mb-3">
-              <FileText className="h-5 w-5" />
-            </div>
-            <h4 className="text-base font-bold text-[var(--foreground)]">Onboarding Doc Generator</h4>
-            <p className="mt-2 text-xs text-[var(--text-muted)] leading-relaxed">
-              Turns codebase structure and recent git history into living onboarding documentation for new hires.
-            </p>
-          </div>
-
-          <div className="obsidian-panel rounded-2xl p-6">
-            <div className="h-9 w-9 rounded-lg bg-rose-50 text-rose-700 flex items-center justify-center mb-3">
-              <ChartNoAxesGantt className="h-5 w-5" />
-            </div>
-            <h4 className="text-base font-bold text-[var(--foreground)]">Confidence Burndown</h4>
-            <p className="mt-2 text-xs text-[var(--text-muted)] leading-relaxed">
-              A sprint burndown built from real Confidence Score history rather than self-reported completion percentages.
-            </p>
-          </div>
-
-          <div className="obsidian-panel rounded-2xl p-6">
-            <div className="h-9 w-9 rounded-lg bg-blue-400/10 text-blue-300 flex items-center justify-center mb-3">
-              <FileSliders className="h-5 w-5" />
-            </div>
-            <h4 className="text-base font-bold text-[var(--foreground)]">Modular Report Builder</h4>
-            <p className="mt-2 text-xs text-[var(--text-muted)] leading-relaxed">
-              Pick exactly which sections go into custom executive reports, deterministically assembled without LLM drift.
-            </p>
-          </div>
-        </div>
-      </Section>
-
-      {/* FAQ */}
-      <Section variant="sky" className="border-b border-[var(--line)]">
-        <Reveal className="mx-auto max-w-3xl text-center mb-12">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#014251] mb-3">Common Questions</p>
-          <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
-            About Communication & Reporting
-          </h2>
-        </Reveal>
-        <Reveal>
-          <FAQSection
-            items={[
-              {
-                question: "Does AI Repo Chat send code to public OpenAI or Anthropic models?",
-                answer:
-                  "By default, queries are processed with strict zero-data-retention APIs. Enterprise workspaces can point Repo Chat at private, VPC-hosted models (such as vLLM or Ollama) so no data ever leaves internal infrastructure.",
-              },
-              {
-                question: "Can developers edit their standup before posting to Slack?",
-                answer:
-                  "Yes. Standups are auto-drafted as suggestions. Developers can review, edit, or append personal notes in the web dashboard or via Slack ephemeral message before publishing.",
-              },
-              {
-                question: "How does the Client Portal ensure proprietary code isn't exposed?",
-                answer:
-                  "The Client Portal renders high-level milestone descriptions, verified test passing statuses, and delivery dates. Raw git diffs, commit hashes, and internal code comments are completely scrubbed.",
-              },
-            ]}
-          />
-        </Reveal>
-      </Section>
+      <FAQBand
+        title="About Communication & Reporting"
+        variant="sky"
+        items={[
+          {
+            question: "Does AI Repo Chat send code to public OpenAI or Anthropic models?",
+            answer:
+              "By default, queries are processed with strict zero-data-retention APIs. Enterprise workspaces can point Repo Chat at private, VPC-hosted models (such as vLLM or Ollama) so no data ever leaves internal infrastructure.",
+          },
+          {
+            question: "Can developers edit their standup before posting to Slack?",
+            answer:
+              "Yes. Standups are auto-drafted as suggestions. Developers can review, edit, or append personal notes in the web dashboard or via Slack ephemeral message before publishing.",
+          },
+          {
+            question: "How does the Client Portal ensure proprietary code isn't exposed?",
+            answer:
+              "The Client Portal renders high-level milestone descriptions, verified test passing statuses, and delivery dates. Raw git diffs, commit hashes, and internal code comments are completely scrubbed.",
+          },
+        ]}
+      />
 
       <PlatformPagination currentSlug="reporting" />
 
-      {/* CTA */}
-      <Section variant="default">
-        <Reveal className="mx-auto max-w-2xl text-center">
-          <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight">
-            Automate Standups and Stakeholder Reporting
-          </h2>
-          <p className="mt-4 text-[var(--text-muted)] text-lg">
-            Connect a repo — free tier includes standup drafting and the Client Portal.
-          </p>
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
-            <Link href={INSTALL_URL}>
-              <ShimmerButton className="text-lg px-8 py-2">
-                Get Started Free
-              </ShimmerButton>
-            </Link>
-            <Link href="/pricing" className="text-sm font-semibold text-[var(--text-muted)] hover:text-[var(--foreground)] transition-colors">
-              View Pricing Tiers →
-            </Link>
-          </div>
-        </Reveal>
-      </Section>
+      <ClosingCTABanner
+        title="Automate Standups and"
+        accentText="Stakeholder Reporting"
+        subtitle="Connect a repo — free tier includes standup drafting and the Client Portal."
+        primaryCta={{ label: "Get Started Free", href: INSTALL_URL }}
+        secondaryCta={{ label: "View Pricing Tiers", href: "/pricing" }}
+      />
     </>
   );
 }

@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Section, PageHeader, FAQSection, SecondaryButton, KineticArrow } from "@/components/ui";
-import { HeroBackground } from "@/components/HeroBackground";
-import { ShimmerButton } from "@/components/magicui/shimmer-button";
+import { Section } from "@/components/ui";
+import { EditorialPageHero, SectionHeader, FAQBand } from "@/components/PageBlocks";
+import { INSTALL_URL } from "@/lib/config";
 import { Reveal, RevealGroup, RevealItem } from "@/components/Reveal";
 import { ContactForm } from "@/components/ContactForm";
-import { INSTALL_URL } from "@/lib/config";
 import {
   GitCommit,
   FileCode2,
@@ -91,34 +90,29 @@ const SEATS = [
 export default function DemoPage() {
   return (
     <>
-      <Section
-        variant="default"
-        className="bg-[var(--background)] pb-16 border-b border-[var(--line)] relative overflow-hidden"
-        background={<HeroBackground />}
-      >
-        <PageHeader
-          title="See it before you connect a repo."
-          subtitle="A step-by-step walkthrough of exactly what VeriSprint shows you after a commit lands — plus a real way to book 20 minutes and run it against your own code."
-        />
-        <Reveal className="mt-10 flex flex-wrap items-center justify-center gap-4">
-          <Link href={INSTALL_URL} className="group">
-            <ShimmerButton className="text-base px-8 py-3">
-              <span>Skip the demo, connect a repo</span>
-              <KineticArrow />
-            </ShimmerButton>
-          </Link>
-          <SecondaryButton href="#book-a-walkthrough">Book a live walkthrough</SecondaryButton>
-        </Reveal>
-      </Section>
+      <EditorialPageHero
+        eyebrow="Interactive Walkthrough"
+        title="See it before you"
+        accentText="connect a repo."
+        subtitle="A step-by-step walkthrough of exactly what VeriSprint shows you after a commit lands — plus a real way to book 20 minutes and run it against your own code."
+        primaryCta={{ label: "Skip the demo, connect a repo", href: INSTALL_URL }}
+        secondaryCta={{ label: "Book a live walkthrough", href: "#book-a-walkthrough" }}
+        stat={{
+          eyebrow: "20-Min Session",
+          value: "Real Repo Output",
+          note: "Zero slide decks — connect a disposable or real repo and inspect live evidence.",
+        }}
+      />
 
       {/* Illustrative walkthrough — honestly labeled, since this is the one
           page on the site built specifically to show "what you'd see." */}
       <Section variant="default">
-        <Reveal className="mx-auto max-w-3xl text-center mb-6">
-          <p className="text-sm font-semibold uppercase tracking-wider font-mono text-brand mb-3">What actually happens after a push</p>
-          <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">From commit to a number you can check</h2>
-        </Reveal>
-        <Reveal className="mx-auto mb-14 flex max-w-xl items-start gap-2.5 rounded-lg obsidian-panel px-4 py-3 text-left">
+        <SectionHeader
+          eyebrow="What actually happens after a push"
+          title="From commit to a number"
+          accentText="you can check"
+        />
+        <Reveal className="mx-auto mb-14 flex max-w-xl items-start gap-2.5 rounded-xl border border-[#e7e9f0] bg-[#ffffff] px-4 py-3 text-left shadow-xs">
           <Info className="mt-0.5 h-4 w-4 shrink-0 text-[var(--text-dim)]" />
           <p className="text-xs text-[var(--text-dim)] leading-relaxed">
             Illustrative example, not a live connected repo — file names, scores, and tickets below are stand-ins for the real
@@ -154,10 +148,11 @@ export default function DemoPage() {
 
       {/* Per-seat view — same honesty discipline as the walkthrough above. */}
       <Section variant="sky" className="border-y border-[var(--line)]">
-        <Reveal className="mx-auto max-w-3xl text-center mb-14">
-          <p className="text-sm font-semibold uppercase tracking-wider font-mono text-brand mb-3">Same evidence, different seat</p>
-          <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">What this looks like for you specifically</h2>
-        </Reveal>
+        <SectionHeader
+          eyebrow="Same evidence, different seat"
+          title="What this looks like"
+          accentText="for you specifically"
+        />
         <RevealGroup className="mx-auto grid max-w-5xl gap-6 md:grid-cols-3">
           {SEATS.map((s) => (
             <RevealItem key={s.role}>
@@ -173,40 +168,35 @@ export default function DemoPage() {
         </RevealGroup>
       </Section>
 
-      {/* FAQ */}
-      <Section variant="default">
-        <Reveal className="mx-auto max-w-3xl text-center mb-12">
-          <p className="text-sm font-semibold uppercase tracking-wider font-mono text-brand mb-3">Before you book</p>
-          <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">Questions about the demo</h2>
-        </Reveal>
-        <FAQSection
-          items={[
-            {
-              question: "Is this page connected to a real repo?",
-              answer: "No — the walkthrough above is a static, clearly-labeled illustration of the real pipeline, not a live sandbox. The fastest way to see your own real Evidence Ledger is to connect a repo directly on the Free tier, which takes less time than a call.",
-            },
-            {
-              question: "What happens on a live walkthrough call?",
-              answer: "Someone from the team connects a repo you choose (yours, or a disposable public one if you'd rather not share access on a first call) and walks through the Evidence Ledger, Confidence Score, and claimed-vs-shipped reconciliation on real output — 20 minutes, no slide deck.",
-            },
-            {
-              question: "Do I need to talk to anyone to just try it myself?",
-              answer: "No. Connect a repo and the first Evidence Ledger starts appearing on your next push — the Free trial runs 2 days with no credit card required. The walkthrough call exists for teams who'd rather see it guided first.",
-            },
-          ]}
-        />
-      </Section>
+      <FAQBand
+        eyebrow="Before you book"
+        title="Questions about the demo"
+        items={[
+          {
+            question: "Is this page connected to a real repo?",
+            answer: "No — the walkthrough above is a static, clearly-labeled illustration of the real pipeline, not a live sandbox. The fastest way to see your own real Evidence Ledger is to connect a repo directly on the Free tier, which takes less time than a call.",
+          },
+          {
+            question: "What happens on a live walkthrough call?",
+            answer: "Someone from the team connects a repo you choose (yours, or a disposable public one if you'd rather not share access on a first call) and walks through the Evidence Ledger, Confidence Score, and claimed-vs-shipped reconciliation on real output — 20 minutes, no slide deck.",
+          },
+          {
+            question: "Do I need to talk to anyone to just try it myself?",
+            answer: "No. Connect a repo and the first Evidence Ledger starts appearing on your next push — the Free trial runs 2 days with no credit card required. The walkthrough call exists for teams who'd rather see it guided first.",
+          },
+        ]}
+      />
 
       {/* Real, backend-connected lead form — not a mailto link. */}
-      <Section variant="default" id="book-a-walkthrough" className="bg-[var(--background)] border-t border-[var(--line)]">
+      <Section variant="sky" id="book-a-walkthrough" className="border-t border-[var(--line)]">
         <Reveal className="mx-auto max-w-lg">
-          <div className="text-center mb-8">
-            <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight">Book a live walkthrough</h2>
-            <p className="mt-4 text-[var(--text-muted)] text-lg leading-relaxed">
-              Tell us a bit about what you&apos;d want to see and we&apos;ll reply to set up 20 minutes — usually within a day.
-            </p>
-          </div>
-          <div className="obsidian-panel rounded-2xl p-6 md:p-8">
+          <SectionHeader
+            eyebrow="20-Minute Walkthrough"
+            title="Book a live"
+            accentText="walkthrough"
+            subtitle="Tell us a bit about what you'd want to see and we'll reply to set up 20 minutes — usually within a day."
+          />
+          <div className="studio-card rounded-2xl p-6 md:p-8 shadow-sm">
             <ContactForm defaultReason="demo_request" />
           </div>
         </Reveal>

@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
-import { PageHeader, Section } from "@/components/ui";
+import { Section } from "@/components/ui";
+import { EditorialPageHero, ClosingCTABanner } from "@/components/PageBlocks";
+import { INSTALL_URL } from "@/lib/config";
 import { MagicCard } from "@/components/magicui/magic-card";
 import { RevealGroup, RevealItem } from "@/components/Reveal";
-import { HeroBackground } from "@/components/HeroBackground";
 import { Rocket, TrendingUp, Sparkles } from "lucide-react";
 
 export const metadata: Metadata = { title: "Changelog — VeriSprint" };
@@ -58,13 +59,19 @@ const RELEASES = [
 export default function ChangelogPage() {
   return (
     <>
-      <Section
-        variant="default"
-        className="bg-[var(--background)] pb-16 border-b border-[var(--line)] relative overflow-hidden"
-        background={<HeroBackground />}
-      >
-        <PageHeader title="What's shipped." subtitle="We release updates constantly. Here is the major historical log." />
-      </Section>
+      <EditorialPageHero
+        eyebrow="Release History"
+        title="What&apos;s"
+        accentText="shipped."
+        subtitle="We release updates continuously. Here is the major historical log across v1.0 through v3.0."
+        primaryCta={{ label: "Connect a repo, free", href: INSTALL_URL }}
+        secondaryCta={{ label: "Check platform modules", href: "/platform" }}
+        stat={{
+          eyebrow: "Latest Milestone",
+          value: "v3.0 Expansion",
+          note: "Client Proof-of-Work Portal, OIDC SSO + SCIM, Value Stream Mapping, and Cost Capitalization.",
+        }}
+      />
       <Section>
         <RevealGroup className="mx-auto max-w-3xl space-y-12">
           {RELEASES.map((release) => (
@@ -89,6 +96,14 @@ export default function ChangelogPage() {
           ))}
         </RevealGroup>
       </Section>
+
+      <ClosingCTABanner
+        title="See what&apos;s live"
+        accentText="on your own code"
+        subtitle="Connect any GitHub repository for a free 2-day trial — no credit card required."
+        primaryCta={{ label: "Connect GitHub repo", href: INSTALL_URL }}
+        secondaryCta={{ label: "View Pricing", href: "/pricing" }}
+      />
     </>
   );
 }

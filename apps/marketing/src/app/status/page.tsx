@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { PageHeader, Section, Card } from "@/components/ui";
-import { API_BASE_URL, CONTACT_EMAIL } from "@/lib/config";
-import { HeroBackground } from "@/components/HeroBackground";
+import { Section, Card } from "@/components/ui";
+import { EditorialPageHero } from "@/components/PageBlocks";
+import { API_BASE_URL, CONTACT_EMAIL, INSTALL_URL } from "@/lib/config";
 
 type CheckState = "checking" | "up" | "down";
 
@@ -68,19 +68,22 @@ export default function StatusPage() {
 
   return (
     <>
-      <Section
-        variant="default"
-        className="bg-[var(--background)] pb-16 border-b border-[var(--line)] relative overflow-hidden"
-        background={<HeroBackground />}
-      >
-        <PageHeader
-          title="System status"
-          subtitle="Live checks against the same endpoints our own infrastructure monitors — not a manually-updated claim."
-        />
-      </Section>
+      <EditorialPageHero
+        eyebrow="Live Probes"
+        title="System"
+        accentText="status"
+        subtitle="Live checks against the same endpoints our own infrastructure monitors — not a manually-updated claim."
+        primaryCta={{ label: "Report an issue", href: `mailto:${CONTACT_EMAIL}` }}
+        secondaryCta={{ label: "Connect a repo", href: INSTALL_URL }}
+        stat={{
+          eyebrow: "Current Status",
+          value: anyChecking ? "Checking…" : allUp ? "All Systems Up" : "Partial Disruption",
+          note: "Polls /health and /health/ready directly from your browser every 30 seconds.",
+        }}
+      />
       <Section>
         <div className="mx-auto max-w-2xl">
-          <Card className={`mb-8 flex items-center gap-4 ${allUp ? "border-emerald-500/30 bg-emerald-500/15" : anyChecking ? "" : "border-rose-500/30 bg-rose-500/15"}`}>
+          <Card className={`mb-8 flex items-center gap-4 ${allUp ? "border-emerald-200 bg-emerald-50" : anyChecking ? "" : "border-rose-200 bg-rose-50"}`}>
             <Dot state={anyChecking ? "checking" : allUp ? "up" : "down"} />
             <div>
               <p className="font-bold text-[var(--foreground)]">

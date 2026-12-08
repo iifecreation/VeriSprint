@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import { PageHeader, Section } from "@/components/ui";
-import { CONTACT_EMAIL } from "@/lib/config";
-import { HeroBackground } from "@/components/HeroBackground";
+import { Section } from "@/components/ui";
+import { EditorialPageHero, ClosingCTABanner } from "@/components/PageBlocks";
+import { CONTACT_EMAIL, INSTALL_URL } from "@/lib/config";
 import { MagicCard } from "@/components/magicui/magic-card";
 import { Reveal } from "@/components/Reveal";
 
@@ -10,15 +10,19 @@ export const metadata: Metadata = { title: "About — VeriSprint" };
 export default function AboutPage() {
   return (
     <>
-      <Section
-        variant="default"
-        className="bg-[var(--background)] pb-14 border-b border-[var(--line)] relative overflow-hidden"
-        background={<HeroBackground />}
-      >
-        <div className="w-full relative z-10">
-          <PageHeader title="Why VeriSprint exists" subtitle="The story behind building a new way to measure engineering work without the overhead." />
-        </div>
-      </Section>
+      <EditorialPageHero
+        eyebrow="Independent & Early-Access"
+        title="Why VeriSprint"
+        accentText="exists"
+        subtitle="The story behind building a new way to measure engineering work without the overhead."
+        primaryCta={{ label: "Connect a repo, free", href: INSTALL_URL }}
+        secondaryCta={{ label: "Talk to us", href: "/contact" }}
+        stat={{
+          eyebrow: "Built for Engineering Reality",
+          value: "Evidence > Guesswork",
+          note: "Replacing performative sprint points and manual standups with verified code facts.",
+        }}
+      />
       <Section>
         <Reveal>
           <MagicCard className="mx-auto max-w-3xl flex flex-col h-full text-lg leading-relaxed text-[var(--text-muted)]">
@@ -53,6 +57,14 @@ export default function AboutPage() {
           </MagicCard>
         </Reveal>
       </Section>
+
+      <ClosingCTABanner
+        title="Try it on a real"
+        accentText="repository"
+        subtitle="Free 2-day trial on any GitHub repo with no credit card required."
+        primaryCta={{ label: "Connect GitHub repo", href: INSTALL_URL }}
+        secondaryCta={{ label: "Read how it works", href: "/how-it-works" }}
+      />
     </>
   );
 }

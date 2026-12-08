@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { Section, PageHeader, FAQSection, SecondaryButton } from "@/components/ui";
-import { HeroBackground } from "@/components/HeroBackground";
-import { ShimmerButton } from "@/components/magicui/shimmer-button";
-import { Reveal } from "@/components/Reveal";
-import { PlatformSubNav, PlatformPagination } from "@/components/PlatformNav";
+import { Section } from "@/components/ui";
 import {
-  KeyRound,
-  FileCheck2,
-  Cable,
+  ClosingCTABanner,
+  EditorialPageHero,
+  FAQBand,
+  FeatureGridSection,
+  SectionHeader,
+} from "@/components/PageBlocks";
+import { PlatformSubNav, PlatformPagination } from "@/components/PlatformNav";
+import { getProduct } from "@/lib/products";
+import {
   ServerCog,
   Database,
   Cpu,
@@ -73,55 +74,33 @@ const RBAC_ROLES = [
 ];
 
 export default function EnterpriseCompliancePage() {
+  const product = getProduct("enterprise")!;
+
   return (
     <>
       <PlatformSubNav />
 
-      {/* Hero */}
-      <Section
-        variant="default"
-        className="bg-[var(--background)] pb-20 border-b border-[var(--line)] relative overflow-hidden"
-        background={<HeroBackground />}
-      >
-        <div className="mx-auto max-w-4xl text-center relative z-20">
-          <p className="inline-flex items-center rounded-full border border-[var(--line-strong)] bg-white px-4 py-1.5 text-xs font-mono font-semibold uppercase tracking-wider text-[#014251] shadow-xs mb-6">
-            Product 6 of 6 — Enterprise Security & Compliance
-          </p>
-          <PageHeader
-            title="Enterprise & Compliance"
-            subtitle="What security reviews and regulated enterprise customers demand — SSO, SCIM 2.0 provisioning, exportable audit trails, and private on-premise LLMs on infrastructure you control."
-          />
-
-          <div className="mx-auto mt-8 max-w-md obsidian-panel rounded-2xl p-6 shadow-sm text-center">
-            <span className="text-xs font-mono uppercase tracking-wider text-[var(--text-dim)]">Code Privacy Commitment</span>
-            <p className="text-5xl font-bold font-mono text-[var(--foreground)] mt-2">0 Bytes</p>
-            <p className="mt-2 text-sm text-[var(--text-dim)] leading-snug">
-              Of your code is ever retained or used to train any third-party artificial intelligence model.
-            </p>
-          </div>
-
-          <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
-            <Link href="/contact">
-              <ShimmerButton className="text-base px-8 py-3">
-                Talk to Enterprise Security
-              </ShimmerButton>
-            </Link>
-            <SecondaryButton href="#private-llm">Review Private LLM Architecture ↓</SecondaryButton>
-          </div>
-        </div>
-      </Section>
+      <EditorialPageHero
+        eyebrow="Product 6 of 6 — Enterprise Security & Compliance"
+        title="Enterprise &"
+        accentText="Compliance"
+        subtitle="What security reviews and regulated enterprise customers demand — SSO, SCIM 2.0 provisioning, exportable audit trails, and private on-premise LLMs on infrastructure you control."
+        stat={{
+          eyebrow: "Code Privacy Commitment",
+          value: "0 Bytes",
+          note: "Of your code is ever retained or used to train any third-party artificial intelligence model.",
+        }}
+        primaryCta={{ label: "Talk to Enterprise Security", href: "/contact" }}
+        secondaryCta={{ label: "Review Private LLM Architecture ↓", href: "#private-llm" }}
+      />
 
       {/* Private On-Prem LLM Architecture */}
       <Section variant="sky" id="private-llm" className="border-b border-[var(--line)]">
-        <Reveal className="mx-auto max-w-3xl text-center mb-16">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#014251] mb-3">Air-Gapped &amp; Private</p>
-          <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
-            Private / On-Premise LLM Inference
-          </h2>
-          <p className="mt-4 text-base text-[var(--text-muted)] leading-relaxed">
-            For defense, healthcare, and financial services customers who cannot send diffs to external cloud APIs: run the entire VeriSprint analysis pipeline against self-hosted models in your own VPC.
-          </p>
-        </Reveal>
+        <SectionHeader
+          eyebrow="Air-Gapped & Private"
+          title="Private / On-Premise LLM Inference"
+          subtitle="For defense, healthcare, and financial services customers who cannot send diffs to external cloud APIs: run the entire VeriSprint analysis pipeline against self-hosted models in your own VPC."
+        />
 
         <div className="mx-auto max-w-5xl obsidian-panel rounded-2xl p-8">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-6 border-b border-[var(--line)] gap-4">
@@ -148,7 +127,7 @@ export default function EnterpriseCompliancePage() {
             </div>
 
             <div className="rounded-xl border border-[var(--line)] bg-[var(--background)]/60 p-5">
-              <div className="h-9 w-9 rounded-lg bg-blue-500/10 text-blue-400 flex items-center justify-center mb-3">
+              <div className="h-9 w-9 rounded-lg bg-sky-50 text-sky-700 flex items-center justify-center mb-3">
                 <Database className="h-5 w-5" />
               </div>
               <h4 className="text-sm font-bold text-[var(--foreground)]">Azure OpenAI Private Link</h4>
@@ -158,7 +137,7 @@ export default function EnterpriseCompliancePage() {
             </div>
 
             <div className="rounded-xl border border-[var(--line)] bg-[var(--background)]/60 p-5">
-              <div className="h-9 w-9 rounded-lg bg-purple-500/10 text-purple-400 flex items-center justify-center mb-3">
+              <div className="h-9 w-9 rounded-lg bg-indigo-50 text-indigo-700 flex items-center justify-center mb-3">
                 <Cpu className="h-5 w-5" />
               </div>
               <h4 className="text-sm font-bold text-[var(--foreground)]">Private Inference, Local Data</h4>
@@ -172,15 +151,12 @@ export default function EnterpriseCompliancePage() {
 
       {/* Exportable Audit Log */}
       <Section variant="default" className="border-b border-[var(--line)]">
-        <Reveal className="mx-auto max-w-3xl text-center mb-16">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#014251] mb-3">Regulatory Audit Trail</p>
-          <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
-            Exportable Audit Logs
-          </h2>
-          <p className="mt-4 text-base text-[var(--text-muted)] leading-relaxed">
-            Every privileged action — report exports, feature flag toggles, role assignments, and SCIM synchronization — is recorded with actor identity and timestamp, and exportable on demand.
-          </p>
-        </Reveal>
+        <SectionHeader
+          eyebrow="Regulatory Audit Trail"
+          title="Exportable"
+          accentText="Audit Logs"
+          subtitle="Every privileged action — report exports, feature flag toggles, role assignments, and SCIM synchronization — is recorded with actor identity and timestamp, and exportable on demand."
+        />
 
         <div className="mx-auto max-w-5xl obsidian-panel rounded-2xl p-6 md:p-8">
           <div className="flex items-center justify-between pb-4 border-b border-[var(--line)] text-xs font-mono text-[var(--text-dim)]">
@@ -222,15 +198,12 @@ export default function EnterpriseCompliancePage() {
 
       {/* RBAC 5-Role Matrix */}
       <Section variant="sky" className="border-b border-[var(--line)]">
-        <Reveal className="mx-auto max-w-3xl text-center mb-16">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#014251] mb-3">Access Control</p>
-          <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
-            5-Role Role-Based Access Control (RBAC)
-          </h2>
-          <p className="mt-4 text-base text-[var(--text-muted)] leading-relaxed">
-            Granular permissions that map naturally to your engineering hierarchy and external audit requirements.
-          </p>
-        </Reveal>
+        <SectionHeader
+          eyebrow="Access Control"
+          title="5-Role Role-Based"
+          accentText="Access Control (RBAC)"
+          subtitle="Granular permissions that map naturally to your engineering hierarchy and external audit requirements."
+        />
 
         <div className="mx-auto max-w-5xl space-y-4">
           {RBAC_ROLES.map((r) => (
@@ -250,112 +223,44 @@ export default function EnterpriseCompliancePage() {
         </div>
       </Section>
 
-      {/* Feature Lineup */}
-      <Section variant="default" className="border-b border-[var(--line)]">
-        <Reveal className="mx-auto max-w-3xl text-center mb-16">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#014251] mb-3">Feature Lineup</p>
-          <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
-            Everything in Enterprise & Compliance
-          </h2>
-        </Reveal>
+      <FeatureGridSection
+        title="Everything in Enterprise & Compliance"
+        features={product.features}
+        variant="default"
+        columns={2}
+      />
 
-        <div className="mx-auto max-w-6xl grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="obsidian-panel rounded-2xl p-6">
-            <div className="h-9 w-9 rounded-lg bg-brand/10 text-[#014251] flex items-center justify-center mb-3">
-              <KeyRound className="h-5 w-5" />
-            </div>
-            <h4 className="text-base font-bold text-[var(--foreground)]">SSO / SCIM</h4>
-            <p className="mt-2 text-xs text-[var(--text-muted)] leading-relaxed">
-              Enterprise single sign-on plus SCIM 2.0 user provisioning for Okta, Azure AD, and Google Workspace.
-            </p>
-          </div>
-
-          <div className="obsidian-panel rounded-2xl p-6">
-            <div className="h-9 w-9 rounded-lg bg-blue-500/10 text-blue-400 flex items-center justify-center mb-3">
-              <FileCheck2 className="h-5 w-5" />
-            </div>
-            <h4 className="text-base font-bold text-[var(--foreground)]">Compliance & Audit Trail</h4>
-            <p className="mt-2 text-xs text-[var(--text-muted)] leading-relaxed">
-              An exportable, timestamped record tying every privileged action to its actor for regulatory proof of process.
-            </p>
-          </div>
-
-          <div className="obsidian-panel rounded-2xl p-6">
-            <div className="h-9 w-9 rounded-lg bg-purple-500/10 text-purple-400 flex items-center justify-center mb-3">
-              <Cable className="h-5 w-5" />
-            </div>
-            <h4 className="text-base font-bold text-[var(--foreground)]">Open Integration Framework</h4>
-            <p className="mt-2 text-xs text-[var(--text-muted)] leading-relaxed">
-              Live sync for GitHub, Linear, Jira, and Slack, plus configuration storage scaffolding for PagerDuty and Datadog.
-            </p>
-          </div>
-
-          <div className="obsidian-panel rounded-2xl p-6">
-            <div className="h-9 w-9 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center mb-3">
-              <ServerCog className="h-5 w-5" />
-            </div>
-            <h4 className="text-base font-bold text-[var(--foreground)]">Private / On-Prem LLM</h4>
-            <p className="mt-2 text-xs text-[var(--text-muted)] leading-relaxed">
-              Point analysis at self-hosted, OpenAI-compatible models on infrastructure you fully own and control.
-            </p>
-          </div>
-        </div>
-      </Section>
-
-      {/* FAQ */}
-      <Section variant="sky" className="border-b border-[var(--line)]">
-        <Reveal className="mx-auto max-w-3xl text-center mb-12">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#014251] mb-3">Common Questions</p>
-          <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
-            About Enterprise & Compliance
-          </h2>
-        </Reveal>
-        <Reveal>
-          <FAQSection
-            items={[
-              {
-                question: "Which identity providers are supported for SSO and SCIM?",
-                answer:
-                  "VeriSprint supports OIDC single sign-on with Okta, Microsoft Entra ID (Azure AD), Google Workspace, OneLogin, and PingIdentity, with automated user provisioning via SCIM 2.0. SAML 2.0 is not yet implemented.",
-              },
-              {
-                question: "Do you offer custom BAA or DPA agreements?",
-                answer:
-                  "Enterprise plans include custom Data Processing Agreements (DPAs) with Standard Contractual Clauses (SCCs). We don't yet hold formal certifications like SOC 2 — it's a roadmap item — so instead of certification claims we document plainly what the architecture does today.",
-              },
-              {
-                question: "Can we keep code from ever leaving our infrastructure?",
-                answer:
-                  "Yes. You can point the entire analysis pipeline at self-hosted, OpenAI-compatible models (vLLM, Ollama, LM Studio) so diffs and evidence stay on infrastructure you control, and we'll walk through hosting and data-flow options for your environment in a security review.",
-              },
-            ]}
-          />
-        </Reveal>
-      </Section>
+      <FAQBand
+        title="About Enterprise & Compliance"
+        variant="sky"
+        items={[
+          {
+            question: "Which identity providers are supported for SSO and SCIM?",
+            answer:
+              "VeriSprint supports OIDC single sign-on with Okta, Microsoft Entra ID (Azure AD), Google Workspace, OneLogin, and PingIdentity, with automated user provisioning via SCIM 2.0. SAML 2.0 is not yet implemented.",
+          },
+          {
+            question: "Do you offer custom BAA or DPA agreements?",
+            answer:
+              "Enterprise plans include custom Data Processing Agreements (DPAs) with Standard Contractual Clauses (SCCs). We don't yet hold formal certifications like SOC 2 — it's a roadmap item — so instead of certification claims we document plainly what the architecture does today.",
+          },
+          {
+            question: "Can we keep code from ever leaving our infrastructure?",
+            answer:
+              "Yes. You can point the entire analysis pipeline at self-hosted, OpenAI-compatible models (vLLM, Ollama, LM Studio) so diffs and evidence stay on infrastructure you control, and we'll walk through hosting and data-flow options for your environment in a security review.",
+          },
+        ]}
+      />
 
       <PlatformPagination currentSlug="enterprise" />
 
-      {/* CTA */}
-      <Section variant="default">
-        <Reveal className="mx-auto max-w-2xl text-center">
-          <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight">
-            Schedule an Enterprise Security Review
-          </h2>
-          <p className="mt-4 text-[var(--text-muted)] text-lg">
-            Speak with our engineering leadership and review our architectural trust documentation.
-          </p>
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
-            <Link href="/contact">
-              <ShimmerButton className="text-lg px-8 py-2">
-                Contact Enterprise Sales
-              </ShimmerButton>
-            </Link>
-            <Link href="/security" className="text-sm font-semibold text-[var(--text-muted)] hover:text-[var(--foreground)] transition-colors">
-              View Security & Trust Center →
-            </Link>
-          </div>
-        </Reveal>
-      </Section>
+      <ClosingCTABanner
+        title="Schedule an Enterprise"
+        accentText="Security Review"
+        subtitle="Speak with our engineering leadership and review our architectural trust documentation."
+        primaryCta={{ label: "Contact Enterprise Sales", href: "/contact" }}
+        secondaryCta={{ label: "View Security & Trust Center", href: "/security" }}
+      />
     </>
   );
 }

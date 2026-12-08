@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { PageHeader, Section, FAQSection, KineticArrow } from "@/components/ui";
+import { Section, KineticArrow } from "@/components/ui";
+import { EditorialPageHero, SectionHeader, FAQBand, ClosingCTABanner } from "@/components/PageBlocks";
 import { PipelineTimeline } from "@/components/PipelineTimeline";
 import { INSTALL_URL, LOGIN_URL } from "@/lib/config";
-import { HeroBackground } from "@/components/HeroBackground";
+import { cardAccent } from "@/lib/palette";
 import { MagicCard } from "@/components/magicui/magic-card";
 import { ShimmerButton } from "@/components/magicui/shimmer-button";
 import { Reveal, RevealGroup, RevealItem } from "@/components/Reveal";
@@ -92,29 +93,33 @@ const ROLE_GUIDES = [
 export default function DocsPage() {
   return (
     <>
-      <Section
-        variant="default"
-        className="bg-[var(--background)] pb-16 border-b border-[var(--line)] relative overflow-hidden"
-        background={<HeroBackground />}
-      >
-        <PageHeader
-          title="How to actually connect and use VeriSprint."
-          subtitle="A real step-by-step flow, not a feature list — start here, then jump to the guide for your role."
-        />
-      </Section>
+      <EditorialPageHero
+        eyebrow="Help Center & Docs"
+        title="How to actually connect and use"
+        accentText="VeriSprint."
+        subtitle="A real step-by-step flow, not a feature list — start here, then jump to the guide for your role."
+        primaryCta={{ label: "Connect a GitHub repo", href: INSTALL_URL }}
+        secondaryCta={{ label: "Sign in to workspace", href: LOGIN_URL }}
+        stat={{
+          eyebrow: "5-Step Onboarding",
+          value: "< 5 Minutes",
+          note: "Install the read-only GitHub App, invite your team, and watch evidence arrive on the next push.",
+        }}
+      />
 
       {/* Getting started — the numbered flow */}
       <Section>
-        <Reveal className="mx-auto max-w-3xl text-center mb-12">
-          <p className="text-sm font-semibold uppercase tracking-wider font-mono text-brand mb-3">Start here</p>
-          <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">From nothing to your first Evidence Ledger</h2>
-        </Reveal>
+        <SectionHeader
+          eyebrow="Start here"
+          title="From nothing to your first"
+          accentText="Evidence Ledger"
+        />
         <div className="mx-auto max-w-3xl">
           <PipelineTimeline
             steps={GETTING_STARTED.map((step) => ({
               title: (
                 <span className="inline-flex items-center gap-2.5">
-                  <step.icon className="h-4 w-4 text-[var(--accent-text-safe)]" strokeWidth={2.2} />
+                  <step.icon className="h-4 w-4 text-brand" strokeWidth={2.2} />
                   <span>{step.title}</span>
                 </span>
               ),
@@ -136,33 +141,38 @@ export default function DocsPage() {
       </Section>
 
       {/* Role guides */}
-      <Section variant="default" className="bg-[var(--background)] border-y border-[var(--line)]">
-        <Reveal className="mx-auto max-w-3xl text-center mb-12">
-          <p className="text-sm font-semibold uppercase tracking-wider font-mono text-brand mb-3">Guides by role</p>
-          <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">Where to look first, for you specifically</h2>
-        </Reveal>
+      <Section variant="sky" className="border-y border-[var(--line)]">
+        <SectionHeader
+          eyebrow="Guides by role"
+          title="Where to look first,"
+          accentText="for you specifically"
+        />
         <RevealGroup className="mx-auto grid max-w-6xl gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {ROLE_GUIDES.map((g) => (
-            <RevealItem key={g.role}>
-              <MagicCard className="flex h-full flex-col">
-                <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--accent-neon)]/15 text-brand">
-                  <g.icon className="h-5 w-5" strokeWidth={2} />
-                </div>
-                <h3 className="text-lg font-bold text-[var(--foreground)]">{g.role}</h3>
-                <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-[var(--text-dim)]">Start at: {g.start}</p>
-                <p className="mt-3 text-sm text-[var(--text-muted)] leading-relaxed flex-1">{g.body}</p>
-              </MagicCard>
-            </RevealItem>
-          ))}
+          {ROLE_GUIDES.map((g, i) => {
+            const accent = cardAccent(i);
+            return (
+              <RevealItem key={g.role}>
+                <MagicCard className="flex h-full flex-col">
+                  <div className={`mb-4 flex h-10 w-10 items-center justify-center rounded-lg ${accent.bg} ${accent.text}`}>
+                    <g.icon className="h-5 w-5" strokeWidth={2} />
+                  </div>
+                  <h3 className="text-lg font-bold text-[var(--foreground)]">{g.role}</h3>
+                  <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-[var(--text-dim)]">Start at: {g.start}</p>
+                  <p className="mt-3 text-sm text-[var(--text-muted)] leading-relaxed flex-1">{g.body}</p>
+                </MagicCard>
+              </RevealItem>
+            );
+          })}
         </RevealGroup>
       </Section>
 
       {/* Account help */}
       <Section>
-        <Reveal className="mx-auto max-w-3xl text-center mb-12">
-          <p className="text-sm font-semibold uppercase tracking-wider font-mono text-brand mb-3">Account help</p>
-          <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">Sign-in, invites, and access</h2>
-        </Reveal>
+        <SectionHeader
+          eyebrow="Account help"
+          title="Sign-in, invites,"
+          accentText="and access"
+        />
         <RevealGroup className="mx-auto grid max-w-4xl gap-6 sm:grid-cols-2">
           <RevealItem>
             <MagicCard className="h-full">
@@ -205,15 +215,16 @@ export default function DocsPage() {
       </Section>
 
       {/* Enterprise / integration extras */}
-      <Section variant="default" className="bg-[var(--background)] border-y border-[var(--line)]">
-        <Reveal className="mx-auto max-w-3xl text-center mb-12">
-          <p className="text-sm font-semibold uppercase tracking-wider font-mono text-brand mb-3">Beyond the basics</p>
-          <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">Integrations, SSO, and self-hosting</h2>
-        </Reveal>
+      <Section variant="sky" className="border-y border-[var(--line)]">
+        <SectionHeader
+          eyebrow="Beyond the basics"
+          title="Integrations, SSO,"
+          accentText="and self-hosting"
+        />
         <RevealGroup className="mx-auto grid max-w-5xl gap-6 sm:grid-cols-2">
           <RevealItem>
             <MagicCard className="h-full">
-              <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--accent-neon)]/10 text-brand">
+              <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-lg bg-[#e6f3f5] text-[#014251]">
                 <Cable className="h-4.5 w-4.5" strokeWidth={2} />
               </div>
               <h3 className="text-base font-bold text-[var(--foreground)]">Open Integration Framework</h3>
@@ -226,7 +237,7 @@ export default function DocsPage() {
           </RevealItem>
           <RevealItem>
             <MagicCard className="h-full">
-              <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--accent-neon)]/10 text-brand">
+              <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
                 <KeyRound className="h-4.5 w-4.5" strokeWidth={2} />
               </div>
               <h3 className="text-base font-bold text-[var(--foreground)]">SSO &amp; SCIM (Enterprise)</h3>
@@ -238,13 +249,13 @@ export default function DocsPage() {
           </RevealItem>
           <RevealItem>
             <MagicCard className="h-full sm:col-span-2">
-              <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--accent-neon)]/10 text-brand">
+              <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-lg bg-amber-50 text-amber-700">
                 <ServerCog className="h-4.5 w-4.5" strokeWidth={2} />
               </div>
               <h3 className="text-base font-bold text-[var(--foreground)]">Self-hosting the LLM analysis</h3>
               <p className="mt-2 text-sm text-[var(--text-muted)] leading-relaxed">
-                Set <code className="rounded bg-[var(--surface-raised)] px-1.5 py-0.5 text-xs">LLM_PROVIDER=openai_compatible</code> and point{" "}
-                <code className="rounded bg-[var(--surface-raised)] px-1.5 py-0.5 text-xs">ON_PREM_LLM_BASE_URL</code> at any OpenAI-compatible server
+                Set <code className="rounded bg-[#f4f5f9] border border-[#e7e9f0] px-1.5 py-0.5 text-xs font-mono text-[#111111]">LLM_PROVIDER=openai_compatible</code> and point{" "}
+                <code className="rounded bg-[#f4f5f9] border border-[#e7e9f0] px-1.5 py-0.5 text-xs font-mono text-[#111111]">ON_PREM_LLM_BASE_URL</code> at any OpenAI-compatible server
                 (vLLM, Ollama, LM Studio, text-generation-webui) to keep every commit and diff on infrastructure you control — the same
                 analysis pipeline, no third-party API call for any of it.
               </p>
@@ -254,34 +265,36 @@ export default function DocsPage() {
       </Section>
 
       {/* FAQ */}
-      <Section>
-        <Reveal className="mx-auto max-w-3xl text-center mb-12">
-          <p className="text-sm font-semibold uppercase tracking-wider font-mono text-brand mb-3">Still stuck?</p>
-          <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">Frequently asked</h2>
-        </Reveal>
-        <Reveal>
-          <FAQSection
-            items={[
-              {
-                question: "I connected a repo but don't see any data yet.",
-                answer: "Nothing is backfilled retroactively — evidence only starts appearing from the next push after you connect. If it's been a while since anyone pushed, push something small (even a comment change) to see the pipeline run.",
-              },
-              {
-                question: "A Phase 2/3 feature I read about isn't showing up.",
-                answer: "Most of the deeper features (DORA, Analytics, Pulse Surveys, Investment Allocation, and the rest) sit behind per-workspace feature flags, off by default — these are turned on platform-side, not by a Workspace Admin, so contact us and we'll flip it on for your workspace.",
-              },
-              {
-                question: "Can I remove a connected repo?",
-                answer: "Yes — uninstalling repos from the GitHub App (via GitHub's own App settings) stops new analysis for them immediately; existing Evidence Ledger history stays intact unless you delete the workspace entirely.",
-              },
-              {
-                question: "Who can invite people to my workspace?",
-                answer: "Only a Workspace Admin can send invites, change roles, or remove people — from Settings → Team. Every one of those actions is written to the audit trail with who did it and when.",
-              },
-            ]}
-          />
-        </Reveal>
-      </Section>
+      <FAQBand
+        eyebrow="Still stuck?"
+        title="Frequently asked"
+        items={[
+          {
+            question: "I connected a repo but don't see any data yet.",
+            answer: "Nothing is backfilled retroactively — evidence only starts appearing from the next push after you connect. If it's been a while since anyone pushed, push something small (even a comment change) to see the pipeline run.",
+          },
+          {
+            question: "A Phase 2/3 feature I read about isn't showing up.",
+            answer: "Most of the deeper features (DORA, Analytics, Pulse Surveys, Investment Allocation, and the rest) sit behind per-workspace feature flags, off by default — these are turned on platform-side, not by a Workspace Admin, so contact us and we'll flip it on for your workspace.",
+          },
+          {
+            question: "Can I remove a connected repo?",
+            answer: "Yes — uninstalling repos from the GitHub App (via GitHub's own App settings) stops new analysis for them immediately; existing Evidence Ledger history stays intact unless you delete the workspace entirely.",
+          },
+          {
+            question: "Who can invite people to my workspace?",
+            answer: "Only a Workspace Admin can send invites, change roles, or remove people — from Settings → Team. Every one of those actions is written to the audit trail with who did it and when.",
+          },
+        ]}
+      />
+
+      <ClosingCTABanner
+        title="Ready to connect"
+        accentText="your first repo?"
+        subtitle="2-day free trial with read-only GitHub ingestion — zero credit card required."
+        primaryCta={{ label: "Connect GitHub repo", href: INSTALL_URL }}
+        secondaryCta={{ label: "Talk to us", href: "/contact" }}
+      />
     </>
   );
 }

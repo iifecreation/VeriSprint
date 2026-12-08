@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
-import { PageHeader, Section, FAQSection, KineticArrow } from "@/components/ui";
+import { Section } from "@/components/ui";
+import { EditorialPageHero, SectionHeader, FAQBand, ClosingCTABanner } from "@/components/PageBlocks";
 import { INSTALL_URL } from "@/lib/config";
-import Link from "next/link";
-import { HeroBackground } from "@/components/HeroBackground";
-import { ShimmerButton } from "@/components/magicui/shimmer-button";
 import { Reveal } from "@/components/Reveal";
 import { PipelineTimeline } from "@/components/PipelineTimeline";
 
@@ -46,16 +44,19 @@ const PIPELINE = [
 export default function HowItWorksPage() {
   return (
     <>
-      <Section
-        variant="default"
-        className="bg-[var(--background)] pb-16 border-b border-[var(--line)] relative overflow-hidden"
-        background={<HeroBackground />}
-      >
-        <PageHeader
-          title="From a git push to a defensible Confidence Score."
-          subtitle="No step in this pipeline invents data. A failure at any stage surfaces honestly — as a missing score or a visible error — instead of producing a plausible-looking fallback."
-        />
-      </Section>
+      <EditorialPageHero
+        eyebrow="Evidence Pipeline"
+        title="From a git push to a defensible"
+        accentText="Confidence Score."
+        subtitle="No step in this pipeline invents data. A failure at any stage surfaces honestly — as a missing score or a visible error — instead of producing a plausible-looking fallback."
+        primaryCta={{ label: "Connect a GitHub repo", href: INSTALL_URL }}
+        secondaryCta={{ label: "Read the docs", href: "/docs" }}
+        stat={{
+          eyebrow: "7 Pipeline Stages",
+          value: "0 Guessed Scores",
+          note: "Read-only webhook ingestion, staged LLM analysis, and deterministic ledger persistence.",
+        }}
+      />
 
       <Section>
         <div className="mx-auto max-w-3xl">
@@ -66,12 +67,13 @@ export default function HowItWorksPage() {
       {/* Proof of mechanism — a real example, not decoration. Shows the
           actual shape of an Evidence Item and how it rolls up into a score,
           the single highest-leverage visual for an evidence-first pitch. */}
-      <Section variant="default" className="bg-[var(--background)] border-y border-[var(--line)]">
-        <Reveal className="mx-auto max-w-3xl text-center mb-12">
-          <p className="text-sm font-semibold uppercase tracking-wider font-mono text-brand mb-3">A real example</p>
-          <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">One ticket, from commit to score</h2>
-          <p className="mt-4 text-[var(--text-muted)] text-lg">Not a mockup of made-up numbers — this is the actual shape of the data at each stage.</p>
-        </Reveal>
+      <Section variant="sky" className="border-y border-[var(--line)]">
+        <SectionHeader
+          eyebrow="A real example"
+          title="One ticket, from"
+          accentText="commit to score"
+          subtitle="Not a mockup of made-up numbers — this is the actual shape of the data at each stage."
+        />
         <Reveal className="mx-auto max-w-3xl">
           <div className="rounded-3xl border border-[#e7e9f0] bg-[#181a20] shadow-[0_24px_60px_-16px_rgba(17,24,39,0.2)] overflow-hidden font-mono text-sm">
             <div className="bg-[#111318] border-b border-white/10 text-[#b5bccd] px-5 py-3 flex items-center justify-between">
@@ -99,44 +101,32 @@ export default function HowItWorksPage() {
         </Reveal>
       </Section>
 
-      {/* FAQ */}
-      <Section variant="default">
-        <Reveal className="mx-auto max-w-3xl text-center mb-12">
-          <p className="text-sm font-semibold uppercase tracking-wider font-mono text-brand mb-3">Questions about the pipeline</p>
-          <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">How it actually runs</h2>
-        </Reveal>
-        <FAQSection
-          items={[
-            {
-              question: "How long after I push does a score update?",
-              answer: "Ingestion is triggered by the webhook the moment GitHub delivers it — typically seconds. The full LLM analysis pass for a ticket-linked commit usually completes within a couple of minutes, depending on diff size and current queue depth.",
-            },
-            {
-              question: "What happens if the LLM call fails?",
-              answer: "The job is retried through the queue's normal retry policy; if it keeps failing, the failure is logged as a visible error rather than silently skipped, and never falls back to a guessed or placeholder score.",
-            },
-            {
-              question: "Can I run this against a self-hosted LLM instead of the Claude API?",
-              answer: "Yes — set LLM_PROVIDER to point at any OpenAI-compatible server (vLLM, Ollama, LM Studio, and similar) and every step in this pipeline runs unchanged against your own infrastructure instead. See Security for why that option exists.",
-            },
-          ]}
-        />
-      </Section>
+      <FAQBand
+        eyebrow="Questions about the pipeline"
+        title="How it actually runs"
+        items={[
+          {
+            question: "How long after I push does a score update?",
+            answer: "Ingestion is triggered by the webhook the moment GitHub delivers it — typically seconds. The full LLM analysis pass for a ticket-linked commit usually completes within a couple of minutes, depending on diff size and current queue depth.",
+          },
+          {
+            question: "What happens if the LLM call fails?",
+            answer: "The job is retried through the queue's normal retry policy; if it keeps failing, the failure is logged as a visible error rather than silently skipped, and never falls back to a guessed or placeholder score.",
+          },
+          {
+            question: "Can I run this against a self-hosted LLM instead of the Claude API?",
+            answer: "Yes — set LLM_PROVIDER to point at any OpenAI-compatible server (vLLM, Ollama, LM Studio, and similar) and every step in this pipeline runs unchanged against your own infrastructure instead. See Security for why that option exists.",
+          },
+        ]}
+      />
 
-      <Section variant="default" className="bg-[var(--background)] border-t border-[var(--line)]">
-        <Reveal className="mx-auto max-w-2xl text-center">
-          <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight">See it on your own repo</h2>
-          <p className="mt-4 text-[var(--text-muted)] text-lg">Connect a repo and the first evidence starts appearing on the next push.</p>
-          <div className="mt-8 flex justify-center">
-            <Link href={INSTALL_URL} className="group inline-block">
-              <ShimmerButton className="text-lg px-8 py-3">
-                <span>Connect a GitHub repo</span>
-                <KineticArrow />
-              </ShimmerButton>
-            </Link>
-          </div>
-        </Reveal>
-      </Section>
+      <ClosingCTABanner
+        title="See it on your"
+        accentText="own repo"
+        subtitle="Connect a repo and the first evidence starts appearing on the next push."
+        primaryCta={{ label: "Connect a GitHub repo", href: INSTALL_URL }}
+        secondaryCta={{ label: "See walkthrough", href: "/demo" }}
+      />
     </>
   );
 }

@@ -1,19 +1,19 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { Section, PageHeader, FAQSection, SecondaryButton } from "@/components/ui";
-import { HeroBackground } from "@/components/HeroBackground";
-import { ShimmerButton } from "@/components/magicui/shimmer-button";
+import { Section } from "@/components/ui";
+import {
+  ClosingCTABanner,
+  EditorialPageHero,
+  FAQBand,
+  FeatureGridSection,
+  SectionHeader,
+} from "@/components/PageBlocks";
 import { Reveal } from "@/components/Reveal";
 import { PlatformSubNav, PlatformPagination } from "@/components/PlatformNav";
+import { getProduct } from "@/lib/products";
 import { INSTALL_URL } from "@/lib/config";
 import {
-  Radar,
-  GitPullRequestArrow,
-  Link2,
-  BellRing,
   Workflow,
   Lock,
-  UserCheck,
 } from "lucide-react";
 
 export const metadata: Metadata = {
@@ -44,7 +44,7 @@ const RADAR_ALERTS = [
   {
     type: "blocker",
     severity: "Low",
-    badgeColor: "bg-blue-500/10 text-blue-400 border-blue-500/30",
+    badgeColor: "bg-indigo-50 text-indigo-800 border-indigo-200",
     title: "Stalled Review Bottleneck on PR #284",
     meta: "Waiting on: @marcus | Idle Time: 52 Hours",
     desc: "PR touched core API handlers and has been waiting on first review. Blocker Nudge prepared for #team-core Slack channel.",
@@ -74,55 +74,33 @@ const AUTOMATION_RULES = [
 ];
 
 export default function RiskAutomationPage() {
+  const product = getProduct("risk-automation")!;
+
   return (
     <>
       <PlatformSubNav />
 
-      {/* Hero */}
-      <Section
-        variant="default"
-        className="bg-[var(--background)] pb-20 border-b border-[var(--line)] relative overflow-hidden"
-        background={<HeroBackground />}
-      >
-        <div className="mx-auto max-w-4xl text-center relative z-20">
-          <p className="inline-flex items-center rounded-full border border-[var(--line-strong)] bg-white px-4 py-1.5 text-xs font-mono font-semibold uppercase tracking-wider text-[#014251] shadow-xs mb-6">
-            Product 3 of 6 — Early Warning & Safe Automation
-          </p>
-          <PageHeader
-            title="Risk & Automation"
-            subtitle="Catches the invisible failure modes no status meeting surfaces — quietly grown scope, unlinked work, stalled reviews — before they become missed deadlines, while automating PR busywork safely."
-          />
-
-          <div className="mx-auto mt-8 max-w-md obsidian-panel rounded-2xl p-6 shadow-sm text-center">
-            <span className="text-xs font-mono uppercase tracking-wider text-[var(--text-dim)]">Real-Time Risk Detectors</span>
-            <p className="text-5xl font-bold font-mono text-[var(--foreground)] mt-2">3 Watchers</p>
-            <p className="mt-2 text-sm text-[var(--text-dim)] leading-snug">
-              Continuous detectors watching every git push: drift, orphan work, and stalled PR reviews.
-            </p>
-          </div>
-
-          <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
-            <Link href={INSTALL_URL}>
-              <ShimmerButton className="text-base px-8 py-3">
-                Enable Risk Detectors
-              </ShimmerButton>
-            </Link>
-            <SecondaryButton href="#radar-feed">Inspect Live Risk Radar ↓</SecondaryButton>
-          </div>
-        </div>
-      </Section>
+      <EditorialPageHero
+        eyebrow="Product 3 of 6 — Early Warning & Safe Automation"
+        title="Risk &"
+        accentText="Automation"
+        subtitle="Catches the invisible failure modes no status meeting surfaces — quietly grown scope, unlinked work, stalled reviews — before they become missed deadlines, while automating PR busywork safely."
+        stat={{
+          eyebrow: "Real-Time Risk Detectors",
+          value: "3 Watchers",
+          note: "Continuous detectors watching every git push: drift, orphan work, and stalled PR reviews.",
+        }}
+        primaryCta={{ label: "Enable Risk Detectors", href: INSTALL_URL }}
+        secondaryCta={{ label: "Inspect Live Risk Radar ↓", href: "#radar-feed" }}
+      />
 
       {/* Interactive Risk Radar Feed */}
       <Section variant="sky" id="radar-feed" className="border-b border-[var(--line)]">
-        <Reveal className="mx-auto max-w-3xl text-center mb-16">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#014251] mb-3">Early Warning System</p>
-          <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
-            The Proactive Risk Radar Feed
-          </h2>
-          <p className="mt-4 text-base text-[var(--text-muted)] leading-relaxed">
-            Surfaces hidden risks days before standup retrospectives. Here is what an active sprint feed looks like:
-          </p>
-        </Reveal>
+        <SectionHeader
+          eyebrow="Early Warning System"
+          title="The Proactive Risk Radar Feed"
+          subtitle="Surfaces hidden risks days before standup retrospectives. Here is what an active sprint feed looks like:"
+        />
 
         <div className="mx-auto max-w-5xl space-y-5">
           {RADAR_ALERTS.map((alert) => (
@@ -194,13 +172,13 @@ export default function RiskAutomationPage() {
             </div>
 
             <div className="rounded-xl border border-[var(--line)] bg-[var(--background)]/60 p-5 flex items-start gap-4">
-              <div className="h-10 w-10 rounded-full bg-blue-500/20 text-blue-400 font-bold flex items-center justify-center shrink-0">
+              <div className="h-10 w-10 rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200 font-bold flex items-center justify-center shrink-0">
                 DL
               </div>
               <div>
                 <div className="flex items-center gap-2">
                   <h4 className="text-sm font-bold text-[var(--foreground)]">@david (Backend Eng)</h4>
-                  <span className="text-[10px] font-mono text-blue-400 bg-blue-500/10 px-1.5 py-0.5 rounded">
+                  <span className="text-[10px] font-mono text-indigo-800 bg-indigo-50 border border-indigo-200 px-1.5 py-0.5 rounded">
                     78% File Match
                   </span>
                 </div>
@@ -268,137 +246,49 @@ export default function RiskAutomationPage() {
         </div>
       </Section>
 
-      {/* Feature Grid */}
-      <Section variant="default" className="border-b border-[var(--line)]">
-        <Reveal className="mx-auto max-w-3xl text-center mb-16">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#014251] mb-3">Full Feature Lineup</p>
-          <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
-            Everything in Risk & Automation
-          </h2>
-        </Reveal>
+      <FeatureGridSection
+        title="Everything in Risk & Automation"
+        features={product.features}
+        variant="default"
+        columns={3}
+      />
 
-        <div className="mx-auto max-w-6xl grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          <div className="obsidian-panel rounded-2xl p-6">
-            <div className="h-9 w-9 rounded-lg bg-rose-50 text-rose-700 flex items-center justify-center mb-3">
-              <GitPullRequestArrow className="h-5 w-5" />
-            </div>
-            <h4 className="text-base font-bold text-[var(--foreground)]">Ticket Drift Detector</h4>
-            <p className="mt-2 text-xs text-[var(--text-muted)] leading-relaxed">
-              Catches when a ticket&apos;s real scope quietly expands in the code without a re-estimation or ticket update.
-            </p>
-          </div>
-
-          <div className="obsidian-panel rounded-2xl p-6">
-            <div className="h-9 w-9 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center mb-3">
-              <Link2 className="h-5 w-5" />
-            </div>
-            <h4 className="text-base font-bold text-[var(--foreground)]">Orphan Commit Detector</h4>
-            <p className="mt-2 text-xs text-[var(--text-muted)] leading-relaxed">
-              Surfaces real work that was pushed without a ticket link, offering a 1-click retroactive link so effort gets credited.
-            </p>
-          </div>
-
-          <div className="obsidian-panel rounded-2xl p-6">
-            <div className="h-9 w-9 rounded-lg bg-brand/10 text-[#014251] flex items-center justify-center mb-3">
-              <Radar className="h-5 w-5" />
-            </div>
-            <h4 className="text-base font-bold text-[var(--foreground)]">Risk Radar</h4>
-            <p className="mt-2 text-xs text-[var(--text-muted)] leading-relaxed">
-              A proactive alert feed extending drift and orphan detectors into an early warning system for slipping deadlines.
-            </p>
-          </div>
-
-          <div className="obsidian-panel rounded-2xl p-6">
-            <div className="h-9 w-9 rounded-lg bg-blue-500/10 text-blue-400 flex items-center justify-center mb-3">
-              <BellRing className="h-5 w-5" />
-            </div>
-            <h4 className="text-base font-bold text-[var(--foreground)]">Blocker Nudge Bot</h4>
-            <p className="mt-2 text-xs text-[var(--text-muted)] leading-relaxed">
-              Gentle Slack pings when a PR or review has stalled, so stuck work gets unstuck before it becomes a missed sprint.
-            </p>
-          </div>
-
-          <div className="obsidian-panel rounded-2xl p-6">
-            <div className="h-9 w-9 rounded-lg bg-purple-500/10 text-purple-400 flex items-center justify-center mb-3">
-              <UserCheck className="h-5 w-5" />
-            </div>
-            <h4 className="text-base font-bold text-[var(--foreground)]">PR AutoRoute</h4>
-            <p className="mt-2 text-xs text-[var(--text-muted)] leading-relaxed">
-              Suggests reviewers based on who actually has recent commit history in the touched files, not static guess lists.
-            </p>
-          </div>
-
-          <div className="obsidian-panel rounded-2xl p-6">
-            <div className="h-9 w-9 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center mb-3">
-              <Workflow className="h-5 w-5" />
-            </div>
-            <h4 className="text-base font-bold text-[var(--foreground)]">PR Workflow Automation</h4>
-            <p className="mt-2 text-xs text-[var(--text-muted)] leading-relaxed">
-              Auto-labels PRs the moment they open and safely auto-approves narrow non-functional changes like documentation.
-            </p>
-          </div>
-        </div>
-      </Section>
-
-      {/* FAQ */}
-      <Section variant="sky" className="border-b border-[var(--line)]">
-        <Reveal className="mx-auto max-w-3xl text-center mb-12">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#014251] mb-3">Common Questions</p>
-          <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
-            About Risk & Automation
-          </h2>
-        </Reveal>
-        <Reveal>
-          <FAQSection
-            items={[
-              {
-                question: "Can PR AutoRoute assign reviewers automatically?",
-                answer:
-                  "Yes, if configured. By default it suggests reviewers in the PR comment or Slack notification. When auto-assignment is enabled, it adds requested reviewers directly to the GitHub PR thread.",
-              },
-              {
-                question: "How does the Ticket Drift Detector know scope expanded?",
-                answer:
-                  "When an engineer marks a ticket in progress, VeriSprint scans the ticket acceptance criteria and initial diff. If later commits introduce new database schemas or unrelated services without an updated ticket description or estimate, drift is flagged.",
-              },
-              {
-                question: "Does the Blocker Nudge Bot spam public channels?",
-                answer:
-                  "No. Nudges are sent as direct Slack messages or threaded replies to the assigned reviewer after a customizable idle threshold (default: 36 business hours).",
-              },
-              {
-                question: "What permissions does PR Workflow Automation need?",
-                answer:
-                  "Auto-labeling and auto-reviewing require the GitHub App 'Pull requests: Write' permission. This feature is off by default and requires explicit permission acceptance by a repository administrator.",
-              },
-            ]}
-          />
-        </Reveal>
-      </Section>
+      <FAQBand
+        title="About Risk & Automation"
+        variant="sky"
+        items={[
+          {
+            question: "Can PR AutoRoute assign reviewers automatically?",
+            answer:
+              "Yes, if configured. By default it suggests reviewers in the PR comment or Slack notification. When auto-assignment is enabled, it adds requested reviewers directly to the GitHub PR thread.",
+          },
+          {
+            question: "How does the Ticket Drift Detector know scope expanded?",
+            answer:
+              "When an engineer marks a ticket in progress, VeriSprint scans the ticket acceptance criteria and initial diff. If later commits introduce new database schemas or unrelated services without an updated ticket description or estimate, drift is flagged.",
+          },
+          {
+            question: "Does the Blocker Nudge Bot spam public channels?",
+            answer:
+              "No. Nudges are sent as direct Slack messages or threaded replies to the assigned reviewer after a customizable idle threshold (default: 36 business hours).",
+          },
+          {
+            question: "What permissions does PR Workflow Automation need?",
+            answer:
+              "Auto-labeling and auto-reviewing require the GitHub App 'Pull requests: Write' permission. This feature is off by default and requires explicit permission acceptance by a repository administrator.",
+          },
+        ]}
+      />
 
       <PlatformPagination currentSlug="risk-automation" />
 
-      {/* CTA */}
-      <Section variant="default">
-        <Reveal className="mx-auto max-w-2xl text-center">
-          <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight">
-            Stop Silent Scope Creep Before Sprint End
-          </h2>
-          <p className="mt-4 text-[var(--text-muted)] text-lg">
-            Turn on continuous risk detection for your connected repositories today.
-          </p>
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
-            <Link href={INSTALL_URL}>
-              <ShimmerButton className="text-lg px-8 py-2">
-                Connect GitHub Repo
-              </ShimmerButton>
-            </Link>
-            <Link href="/pricing" className="text-sm font-semibold text-[var(--text-muted)] hover:text-[var(--foreground)] transition-colors">
-              Compare Features & Plans →
-            </Link>
-          </div>
-        </Reveal>
-      </Section>
+      <ClosingCTABanner
+        title="Stop Silent Scope Creep"
+        accentText="Before Sprint End"
+        subtitle="Turn on continuous risk detection for your connected repositories today."
+        primaryCta={{ label: "Connect GitHub Repo", href: INSTALL_URL }}
+        secondaryCta={{ label: "Compare Features & Plans", href: "/pricing" }}
+      />
     </>
   );
 }

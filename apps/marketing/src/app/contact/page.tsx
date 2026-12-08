@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { PageHeader, Section } from "@/components/ui";
-import { CONTACT_EMAIL } from "@/lib/config";
+import { Section } from "@/components/ui";
+import { EditorialPageHero } from "@/components/PageBlocks";
+import { CONTACT_EMAIL, INSTALL_URL } from "@/lib/config";
 import { MagicCard } from "@/components/magicui/magic-card";
 import { Reveal, RevealGroup, RevealItem } from "@/components/Reveal";
-import { HeroBackground } from "@/components/HeroBackground";
 import { ContactForm } from "@/components/ContactForm";
 import { cardAccent } from "@/lib/palette";
 import { Building2, ShieldQuestion, FlagTriangleRight, MessageCircleQuestion } from "lucide-react";
@@ -20,16 +20,19 @@ const REASONS = [
 export default function ContactPage() {
   return (
     <>
-      <Section
-        variant="default"
-        className="bg-[var(--background)] pb-16 border-b border-[var(--line)] relative overflow-hidden"
-        background={<HeroBackground />}
-      >
-        <PageHeader
-          title="Talk to us"
-          subtitle="We're a small team — every message below lands directly with the people building this, not a ticket queue."
-        />
-      </Section>
+      <EditorialPageHero
+        eyebrow="Direct Line"
+        title="Talk"
+        accentText="to us"
+        subtitle="We're a small team — every message below lands directly with the people building this, not a ticket queue."
+        primaryCta={{ label: "Connect a repo, free", href: INSTALL_URL }}
+        secondaryCta={{ label: "Send an email", href: `mailto:${CONTACT_EMAIL}` }}
+        stat={{
+          eyebrow: "Response Time",
+          value: "Same Business Day",
+          note: "Replies come directly from the engineers building and operating VeriSprint.",
+        }}
+      />
       <Section>
         <div className="mx-auto max-w-4xl">
           <RevealGroup className="grid gap-6 md:grid-cols-2">
@@ -50,8 +53,8 @@ export default function ContactPage() {
           </RevealGroup>
 
           <Reveal delay={0.15}>
-            <MagicCard className="mt-12 text-[var(--foreground)] shadow-[0_0_50px_rgba(79,184,196,0.24)] relative overflow-hidden">
-              <p className="text-center text-sm font-semibold text-[var(--text-dim)] uppercase tracking-wider font-mono">Send us a message</p>
+            <div className="studio-card mt-12 rounded-2xl p-6 md:p-10 shadow-sm text-[var(--foreground)] relative overflow-hidden">
+              <p className="text-center text-xs font-bold text-brand uppercase tracking-widest font-mono">Send us a message</p>
               <div className="mx-auto mt-6 max-w-lg">
                 <ContactForm />
               </div>
@@ -64,7 +67,7 @@ export default function ContactPage() {
                   .
                 </p>
               </div>
-            </MagicCard>
+            </div>
           </Reveal>
         </div>
       </Section>

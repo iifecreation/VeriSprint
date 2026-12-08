@@ -1,14 +1,16 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { Section, PageHeader, FAQSection, SecondaryButton } from "@/components/ui";
-import { HeroBackground } from "@/components/HeroBackground";
-import { ShimmerButton } from "@/components/magicui/shimmer-button";
-import { Reveal } from "@/components/Reveal";
+import { Section } from "@/components/ui";
+import {
+  ClosingCTABanner,
+  EditorialPageHero,
+  FAQBand,
+  FeatureGridSection,
+  SectionHeader,
+} from "@/components/PageBlocks";
 import { PlatformSubNav, PlatformPagination } from "@/components/PlatformNav";
+import { getProduct } from "@/lib/products";
 import { INSTALL_URL } from "@/lib/config";
 import {
-  HeartHandshake,
-  ScrollText,
   Lock,
   Activity,
   Moon,
@@ -57,55 +59,33 @@ const WORKING_AGREEMENTS = [
 ];
 
 export default function TeamHealthPage() {
+  const product = getProduct("team-health")!;
+
   return (
     <>
       <PlatformSubNav />
 
-      {/* Hero */}
-      <Section
-        variant="default"
-        className="bg-[var(--background)] pb-20 border-b border-[var(--line)] relative overflow-hidden"
-        background={<HeroBackground />}
-      >
-        <div className="mx-auto max-w-4xl text-center relative z-20">
-          <p className="inline-flex items-center rounded-full border border-[var(--line-strong)] bg-white px-4 py-1.5 text-xs font-mono font-semibold uppercase tracking-wider text-[#014251] shadow-xs mb-6">
-            Product 5 of 6 — Culture & Developer Experience
-          </p>
-          <PageHeader
-            title="Team Health"
-            subtitle="Developer experience signals correlated with real delivery data, and team norms that track themselves instead of living in a dusty wiki nobody reads."
-          />
-
-          <div className="mx-auto mt-8 max-w-md obsidian-panel rounded-2xl p-6 shadow-sm text-center">
-            <span className="text-xs font-mono uppercase tracking-wider text-[var(--text-dim)]">Survey Privacy Guarantee</span>
-            <p className="text-5xl font-bold font-mono text-[var(--foreground)] mt-2">100%</p>
-            <p className="mt-2 text-sm text-[var(--text-dim)] leading-snug">
-              Anonymous — no survey response is ever traceable to an individual, even in audit logs.
-            </p>
-          </div>
-
-          <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
-            <Link href={INSTALL_URL}>
-              <ShimmerButton className="text-base px-8 py-3">
-                Setup Working Agreements
-              </ShimmerButton>
-            </Link>
-            <SecondaryButton href="#pulse-surveys">Explore Anonymous Pulse ↓</SecondaryButton>
-          </div>
-        </div>
-      </Section>
+      <EditorialPageHero
+        eyebrow="Product 5 of 6 — Culture & Developer Experience"
+        title="Team"
+        accentText="Health"
+        subtitle="Developer experience signals correlated with real delivery data, and team norms that track themselves instead of living in a dusty wiki nobody reads."
+        stat={{
+          eyebrow: "Survey Privacy Guarantee",
+          value: "100%",
+          note: "Anonymous — no survey response is ever traceable to an individual, even in audit logs.",
+        }}
+        primaryCta={{ label: "Setup Working Agreements", href: INSTALL_URL }}
+        secondaryCta={{ label: "Explore Anonymous Pulse ↓", href: "#pulse-surveys" }}
+      />
 
       {/* Anonymous Pulse Surveys */}
       <Section variant="sky" id="pulse-surveys" className="border-b border-[var(--line)]">
-        <Reveal className="mx-auto max-w-3xl text-center mb-16">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#014251] mb-3">Psychological Safety</p>
-          <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
-            Anonymous Pulse Surveys
-          </h2>
-          <p className="mt-4 text-base text-[var(--text-muted)] leading-relaxed">
-            Engineers only give honest feedback when they know it cannot be weaponized. VeriSprint keeps survey responses anonymous and reports results only in aggregate across the squad.
-          </p>
-        </Reveal>
+        <SectionHeader
+          eyebrow="Psychological Safety"
+          title="Anonymous Pulse Surveys"
+          subtitle="Engineers only give honest feedback when they know it cannot be weaponized. VeriSprint keeps survey responses anonymous and reports results only in aggregate across the squad."
+        />
 
         <div className="mx-auto max-w-5xl obsidian-panel rounded-2xl p-8">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-6 border-b border-[var(--line)] gap-4">
@@ -176,15 +156,12 @@ export default function TeamHealthPage() {
 
       {/* Living Working Agreements */}
       <Section variant="default" className="border-b border-[var(--line)]">
-        <Reveal className="mx-auto max-w-3xl text-center mb-16">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#014251] mb-3">Self-Monitoring Norms</p>
-          <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
-            Living Working Agreements
-          </h2>
-          <p className="mt-4 text-base text-[var(--text-muted)] leading-relaxed">
-            Team-authored engineering standards that monitor themselves. When an agreement drifts, the team sees it together in the sprint retro, not via a manager reprimand.
-          </p>
-        </Reveal>
+        <SectionHeader
+          eyebrow="Self-Monitoring Norms"
+          title="Living Working"
+          accentText="Agreements"
+          subtitle="Team-authored engineering standards that monitor themselves. When an agreement drifts, the team sees it together in the sprint retro, not via a manager reprimand."
+        />
 
         <div className="mx-auto max-w-5xl grid gap-6 sm:grid-cols-2">
           {WORKING_AGREEMENTS.map((wa) => (
@@ -214,19 +191,16 @@ export default function TeamHealthPage() {
 
       {/* Wellbeing & Burnout Signals */}
       <Section variant="sky" className="border-b border-[var(--line)]">
-        <Reveal className="mx-auto max-w-3xl text-center mb-16">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#014251] mb-3">Sustainable Pace</p>
-          <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
-            Wellbeing &amp; Workload Balance
-          </h2>
-          <p className="mt-4 text-base text-[var(--text-muted)] leading-relaxed">
-            Spot burnout indicators early — late-night commit spikes, weekend activity, and excessive context switching across repos.
-          </p>
-        </Reveal>
+        <SectionHeader
+          eyebrow="Sustainable Pace"
+          title="Wellbeing &"
+          accentText="Workload Balance"
+          subtitle="Spot burnout indicators early — late-night commit spikes, weekend activity, and excessive context switching across repos."
+        />
 
         <div className="mx-auto max-w-5xl grid gap-8 md:grid-cols-3">
           <div className="obsidian-panel rounded-2xl p-6 text-center">
-            <div className="h-10 w-10 rounded-xl bg-purple-500/10 text-purple-400 flex items-center justify-center mx-auto mb-4">
+            <div className="h-10 w-10 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 flex items-center justify-center mx-auto mb-4">
               <Moon className="h-5 w-5" />
             </div>
             <h4 className="text-base font-bold text-[var(--foreground)]">Off-Hours Activity</h4>
@@ -236,7 +210,7 @@ export default function TeamHealthPage() {
           </div>
 
           <div className="obsidian-panel rounded-2xl p-6 text-center">
-            <div className="h-10 w-10 rounded-xl bg-blue-500/10 text-blue-400 flex items-center justify-center mx-auto mb-4">
+            <div className="h-10 w-10 rounded-xl bg-sky-50 text-sky-700 border border-sky-200 flex items-center justify-center mx-auto mb-4">
               <Clock className="h-5 w-5" />
             </div>
             <h4 className="text-base font-bold text-[var(--foreground)]">Focus Time Blocks</h4>
@@ -257,92 +231,44 @@ export default function TeamHealthPage() {
         </div>
       </Section>
 
-      {/* Feature Grid */}
-      <Section variant="default" className="border-b border-[var(--line)]">
-        <Reveal className="mx-auto max-w-3xl text-center mb-16">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#014251] mb-3">Feature Lineup</p>
-          <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
-            Everything in Team Health
-          </h2>
-        </Reveal>
+      <FeatureGridSection
+        title="Everything in Team Health"
+        features={product.features}
+        variant="default"
+        columns={2}
+      />
 
-        <div className="mx-auto max-w-5xl grid gap-6 sm:grid-cols-2">
-          <div className="obsidian-panel rounded-2xl p-6">
-            <div className="h-9 w-9 rounded-lg bg-brand/10 text-[#014251] flex items-center justify-center mb-3">
-              <HeartHandshake className="h-5 w-5" />
-            </div>
-            <h4 className="text-base font-bold text-[var(--foreground)]">Pulse Surveys</h4>
-            <p className="mt-2 text-xs text-[var(--text-muted)] leading-relaxed">
-              Short, genuinely anonymous developer-experience check-ins — no response is ever traceable back to an individual.
-            </p>
-          </div>
-
-          <div className="obsidian-panel rounded-2xl p-6">
-            <div className="h-9 w-9 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center mb-3">
-              <ScrollText className="h-5 w-5" />
-            </div>
-            <h4 className="text-base font-bold text-[var(--foreground)]">Working Agreements</h4>
-            <p className="mt-2 text-xs text-[var(--text-muted)] leading-relaxed">
-              Team-authored norms — PR size limits, review SLAs — written by the team and tracked automatically.
-            </p>
-          </div>
-        </div>
-      </Section>
-
-      {/* FAQ */}
-      <Section variant="sky" className="border-b border-[var(--line)]">
-        <Reveal className="mx-auto max-w-3xl text-center mb-12">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#014251] mb-3">Common Questions</p>
-          <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
-            About Team Health
-          </h2>
-        </Reveal>
-        <Reveal>
-          <FAQSection
-            items={[
-              {
-                question: "Can an admin see who submitted a specific survey answer?",
-                answer:
-                  "No. Survey answers are anonymous: they are reported only in aggregate, aren't stored with identifying details, and aren't linked to individual performance or review data.",
-              },
-              {
-                question: "Can teams define custom working agreements?",
-                answer:
-                  "Yes. While we provide standard industry templates (PR size caps, review turnaround times), teams can create custom agreements evaluated against any Evidence Ledger or git metric.",
-              },
-              {
-                question: "Does Team Health send notifications to HR or management?",
-                answer:
-                  "No. Wellbeing nudges and pulse results are shared within the squad itself to facilitate retro discussions, never forwarded to HR as disciplinary reports.",
-              },
-            ]}
-          />
-        </Reveal>
-      </Section>
+      <FAQBand
+        title="About Team Health"
+        variant="sky"
+        items={[
+          {
+            question: "Can an admin see who submitted a specific survey answer?",
+            answer:
+              "No. Survey answers are anonymous: they are reported only in aggregate, aren't stored with identifying details, and aren't linked to individual performance or review data.",
+          },
+          {
+            question: "Can teams define custom working agreements?",
+            answer:
+              "Yes. While we provide standard industry templates (PR size caps, review turnaround times), teams can create custom agreements evaluated against any Evidence Ledger or git metric.",
+          },
+          {
+            question: "Does Team Health send notifications to HR or management?",
+            answer:
+              "No. Wellbeing nudges and pulse results are shared within the squad itself to facilitate retro discussions, never forwarded to HR as disciplinary reports.",
+          },
+        ]}
+      />
 
       <PlatformPagination currentSlug="team-health" />
 
-      {/* CTA */}
-      <Section variant="default">
-        <Reveal className="mx-auto max-w-2xl text-center">
-          <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight">
-            Protect Engineering Sanity and High Standards
-          </h2>
-          <p className="mt-4 text-[var(--text-muted)] text-lg">
-            Empower your team with living working agreements and anonymous developer pulse surveys.
-          </p>
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
-            <Link href={INSTALL_URL}>
-              <ShimmerButton className="text-lg px-8 py-2">
-                Get Started Free
-              </ShimmerButton>
-            </Link>
-            <Link href="/pricing" className="text-sm font-semibold text-[var(--text-muted)] hover:text-[var(--foreground)] transition-colors">
-              Explore Pricing Plans →
-            </Link>
-          </div>
-        </Reveal>
-      </Section>
+      <ClosingCTABanner
+        title="Protect Engineering Sanity"
+        accentText="and High Standards"
+        subtitle="Empower your team with living working agreements and anonymous developer pulse surveys."
+        primaryCta={{ label: "Get Started Free", href: INSTALL_URL }}
+        secondaryCta={{ label: "Explore Pricing Plans", href: "/pricing" }}
+      />
     </>
   );
 }

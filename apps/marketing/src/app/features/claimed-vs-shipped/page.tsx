@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { Section, PageHeader, FAQSection, SecondaryButton, KineticArrow } from "@/components/ui";
+import { Section } from "@/components/ui";
+import { EditorialPageHero, SectionHeader, FAQBand, ClosingCTABanner } from "@/components/PageBlocks";
 import { MagicCard } from "@/components/magicui/magic-card";
-import { HeroBackground } from "@/components/HeroBackground";
-import { ShimmerButton } from "@/components/magicui/shimmer-button";
 import { Reveal, RevealGroup, RevealItem } from "@/components/Reveal";
 import { INSTALL_URL } from "@/lib/config";
 import {
@@ -50,50 +48,27 @@ const MISMATCH_TYPES = [
 export default function ClaimedVsShippedPage() {
   return (
     <>
-      {/* Hero */}
-      <Section
-        variant="default"
-        className="bg-[var(--background)] pb-20 border-b border-[var(--line)] relative overflow-hidden"
-        background={<HeroBackground />}
-      >
-        <div className="mx-auto max-w-4xl text-center relative z-20">
-          <p className="inline-flex items-center rounded-full border border-[var(--line-strong)] bg-white px-4 py-1.5 text-xs font-mono font-semibold uppercase tracking-wider text-[#014251] shadow-xs mb-6">
-            Flagship Feature — Built on the Verification Engine
-          </p>
-          <PageHeader
-            title="Claimed vs. Shipped"
-            subtitle="When a ticket says Done and the Evidence Ledger disagrees, VeriSprint raises a specific, answerable question — never a silent score penalty, never an accusation."
-          />
-
-          <div className="obsidian-panel mx-auto mt-8 max-w-md rounded-2xl p-6 text-center">
-            <span className="text-xs font-mono uppercase tracking-wider text-[var(--text-dim)]">Every flag, phrased as</span>
-            <p className="text-3xl font-bold font-mono text-[var(--accent-text-safe)] mt-2">a question</p>
-            <p className="mt-2 text-sm text-[var(--text-dim)] leading-snug">
-              Never a downgrade the developer finds out about later, and never shown to a PM without the same context the developer sees.
-            </p>
-          </div>
-
-          <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
-            <Link href={INSTALL_URL} className="group">
-              <ShimmerButton className="text-base px-8 py-3">
-                <span>Connect a repo, free</span>
-                <KineticArrow />
-              </ShimmerButton>
-            </Link>
-            <SecondaryButton href="#example">See a real flag ↓</SecondaryButton>
-          </div>
-        </div>
-      </Section>
+      <EditorialPageHero
+        eyebrow="Flagship Feature — Built on the Verification Engine"
+        title="Claimed vs."
+        accentText="Shipped"
+        subtitle="When a ticket says Done and the Evidence Ledger disagrees, VeriSprint raises a specific, answerable question — never a silent score penalty, never an accusation."
+        stat={{
+          eyebrow: "Every flag, phrased as",
+          value: "a question",
+          note: "Never a downgrade the developer finds out about later, and never shown to a PM without the same context the developer sees.",
+        }}
+        primaryCta={{ label: "Connect a repo, free", href: INSTALL_URL }}
+        secondaryCta={{ label: "See a real flag ↓", href: "#example" }}
+      />
 
       {/* A real example */}
       <Section variant="sky" id="example" className="border-b border-[var(--line)]">
-        <Reveal className="mx-auto max-w-3xl text-center mb-16">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-brand mb-3">Not a hypothetical</p>
-          <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">What a flag actually looks like</h2>
-          <p className="mt-4 text-base text-[var(--text-muted)] leading-relaxed">
-            Same wording a developer and a PM both see — there is no separate, softer version shown to either side.
-          </p>
-        </Reveal>
+        <SectionHeader
+          eyebrow="Not a hypothetical"
+          title="What a flag actually looks like"
+          subtitle="Same wording a developer and a PM both see — there is no separate, softer version shown to either side."
+        />
 
         <div className="obsidian-panel mx-auto max-w-3xl rounded-2xl overflow-hidden">
           <div className="bg-[var(--background)] border-b border-[var(--line)] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -191,56 +166,37 @@ export default function ClaimedVsShippedPage() {
         </div>
       </Section>
 
-      {/* FAQ */}
-      <Section variant="default" className="border-b border-[var(--line)]">
-        <Reveal className="mx-auto max-w-3xl text-center mb-12">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-brand mb-3">Common questions</p>
-          <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">About reconciliation</h2>
-        </Reveal>
-        <Reveal>
-          <FAQSection
-            items={[
-              {
-                question: "Can a developer dismiss a flag themselves?",
-                answer: "Yes — a one-click \"link additional evidence\" response (a separate PR, an external CI run, an RFC) resolves it immediately and recalculates the score. Nobody has to wait on a manager to clear it.",
-              },
-              {
-                question: "Does a flag ever go to a manager before the developer sees it?",
-                answer: "No. It posts to the same standup channel everyone's already in, at the same time, visible to everyone — there's no private escalation path that happens first.",
-              },
-              {
-                question: "What if the acceptance criteria were genuinely ambiguous?",
-                answer: "The flag names the specific gap it found (e.g. \"no test file touched\"), so the response is usually just clarifying the criteria in the thread — most flags resolve in one reply, not a dispute.",
-              },
-              {
-                question: "Does this replace a PM reviewing the actual PR?",
-                answer: "No — it surfaces what's worth a human's attention instead of requiring someone to check every ticket manually. A PM still makes the judgment call; VeriSprint just stops the obvious mismatches from going unnoticed.",
-              },
-            ]}
-          />
-        </Reveal>
-      </Section>
+      <FAQBand
+        eyebrow="Common questions"
+        title="About reconciliation"
+        variant="default"
+        items={[
+          {
+            question: "Can a developer dismiss a flag themselves?",
+            answer: "Yes — a one-click \"link additional evidence\" response (a separate PR, an external CI run, an RFC) resolves it immediately and recalculates the score. Nobody has to wait on a manager to clear it.",
+          },
+          {
+            question: "Does a flag ever go to a manager before the developer sees it?",
+            answer: "No. It posts to the same standup channel everyone's already in, at the same time, visible to everyone — there's no private escalation path that happens first.",
+          },
+          {
+            question: "What if the acceptance criteria were genuinely ambiguous?",
+            answer: "The flag names the specific gap it found (e.g. \"no test file touched\"), so the response is usually just clarifying the criteria in the thread — most flags resolve in one reply, not a dispute.",
+          },
+          {
+            question: "Does this replace a PM reviewing the actual PR?",
+            answer: "No — it surfaces what's worth a human's attention instead of requiring someone to check every ticket manually. A PM still makes the judgment call; VeriSprint just stops the obvious mismatches from going unnoticed.",
+          },
+        ]}
+      />
 
-      {/* CTA */}
-      <Section variant="default">
-        <Reveal className="mx-auto max-w-2xl text-center">
-          <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight">See your own claimed-vs-shipped gap</h2>
-          <p className="mt-4 text-[var(--text-muted)] text-lg">
-            Connect a repo — reconciliation runs on every ticket from the first push, no setup beyond that.
-          </p>
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
-            <Link href={INSTALL_URL} className="group">
-              <ShimmerButton className="text-lg px-8 py-2.5">
-                <span>Connect a GitHub Repo</span>
-                <KineticArrow />
-              </ShimmerButton>
-            </Link>
-            <Link href="/features" className="text-sm font-semibold text-[var(--text-muted)] hover:text-[var(--foreground)] transition-colors">
-              ← Back to all features
-            </Link>
-          </div>
-        </Reveal>
-      </Section>
+      <ClosingCTABanner
+        title="See your own"
+        accentText="claimed-vs-shipped gap"
+        subtitle="Connect a repo — reconciliation runs on every ticket from the first push, no setup beyond that."
+        primaryCta={{ label: "Connect a GitHub Repo", href: INSTALL_URL }}
+        secondaryCta={{ label: "Back to all features", href: "/features" }}
+      />
     </>
   );
 }

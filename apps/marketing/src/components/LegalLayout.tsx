@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
-import { PageHeader, Section } from "@/components/ui";
+import { Section } from "@/components/ui";
+import { EditorialPageHero } from "@/components/PageBlocks";
 import { CONTACT_EMAIL } from "@/lib/config";
-import { HeroBackground } from "@/components/HeroBackground";
 
 export function LegalLayout({
+  eyebrow = "Legal",
   title,
   effectiveDate,
   children,
@@ -15,14 +16,12 @@ export function LegalLayout({
 }) {
   return (
     <>
-      <Section
-        variant="default"
-        className="bg-[var(--background)] pb-12 pt-20 border-b border-[var(--line)]"
-        background={<HeroBackground />}
-      >
-        <PageHeader title={title} />
-        <p className="mx-auto -mt-2 max-w-2xl text-center text-sm text-[var(--text-dim)]">Effective {effectiveDate}</p>
-      </Section>
+      <EditorialPageHero
+        eyebrow={eyebrow}
+        title={title}
+        subtitle={`Effective ${effectiveDate}. Written plainly to describe what VeriSprint collects and how workspaces are governed today.`}
+        secondaryCta={{ label: "Security & Trust", href: "/security" }}
+      />
       <Section>
         <div className="mx-auto max-w-3xl space-y-8 text-base leading-relaxed text-[var(--text-muted)] [&_h2]:mt-10 [&_h2]:text-xl [&_h2]:font-bold [&_h2]:text-[var(--foreground)] [&_h2]:mb-3 [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:space-y-2 [&_p]:leading-relaxed">
           <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">

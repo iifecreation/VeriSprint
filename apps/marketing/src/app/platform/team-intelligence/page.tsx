@@ -1,18 +1,17 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { Section, PageHeader, FAQSection, SecondaryButton } from "@/components/ui";
-import { HeroBackground } from "@/components/HeroBackground";
-import { ShimmerButton } from "@/components/magicui/shimmer-button";
+import { Section } from "@/components/ui";
+import {
+  ClosingCTABanner,
+  EditorialPageHero,
+  FAQBand,
+  FeatureGridSection,
+  SectionHeader,
+} from "@/components/PageBlocks";
 import { Reveal } from "@/components/Reveal";
 import { PlatformSubNav, PlatformPagination } from "@/components/PlatformNav";
+import { getProduct } from "@/lib/products";
 import { INSTALL_URL } from "@/lib/config";
 import {
-  BarChart3,
-  Gauge,
-  Coins,
-  Compass,
-  Layers,
-  Milestone,
   Sparkles,
   TrendingUp,
 } from "lucide-react";
@@ -69,55 +68,33 @@ const INVESTMENT_CATEGORIES = [
 ];
 
 export default function TeamIntelligencePage() {
+  const product = getProduct("team-intelligence")!;
+
   return (
     <>
       <PlatformSubNav />
 
-      {/* Hero */}
-      <Section
-        variant="default"
-        className="bg-[var(--background)] pb-20 border-b border-[var(--line)] relative overflow-hidden"
-        background={<HeroBackground />}
-      >
-        <div className="mx-auto max-w-4xl text-center relative z-20">
-          <p className="inline-flex items-center rounded-full border border-[var(--line-strong)] bg-white px-4 py-1.5 text-xs font-mono font-semibold uppercase tracking-wider text-[#014251] shadow-xs mb-6">
-            Product 2 of 6 — Competitor Parity & Beyond
-          </p>
-          <PageHeader
-            title="Team Intelligence"
-            subtitle="The engineering metrics Jellyfish, LinearB, and Allstacks sell — DORA, git efficiency, investment allocation, and delivery forecasting — computed from your real Evidence Ledger instead of a secondary data pipeline."
-          />
-
-          <div className="mx-auto mt-8 max-w-md obsidian-panel rounded-2xl p-6 shadow-sm text-center">
-            <span className="text-xs font-mono uppercase tracking-wider text-[var(--text-dim)]">DORA & Efficiency Grounding</span>
-            <p className="text-5xl font-bold font-mono text-[var(--foreground)] mt-2">4 DORA</p>
-            <p className="mt-2 text-sm text-[var(--text-dim)] leading-snug">
-              Standard metrics benchmarked against your own team&apos;s history and real industry percentiles.
-            </p>
-          </div>
-
-          <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
-            <Link href={INSTALL_URL}>
-              <ShimmerButton className="text-base px-8 py-3">
-                Unlock Team Intelligence
-              </ShimmerButton>
-            </Link>
-            <SecondaryButton href="#dora-panel">View DORA & Benchmarks ↓</SecondaryButton>
-          </div>
-        </div>
-      </Section>
+      <EditorialPageHero
+        eyebrow="Product 2 of 6 — Competitor Parity & Beyond"
+        title="Team"
+        accentText="Intelligence"
+        subtitle="The engineering metrics Jellyfish, LinearB, and Allstacks sell — DORA, git efficiency, investment allocation, and delivery forecasting — computed from your real Evidence Ledger instead of a secondary data pipeline."
+        stat={{
+          eyebrow: "DORA & Efficiency Grounding",
+          value: "4 DORA",
+          note: "Standard metrics benchmarked against your own team's history and real industry percentiles.",
+        }}
+        primaryCta={{ label: "Unlock Team Intelligence", href: INSTALL_URL }}
+        secondaryCta={{ label: "View DORA & Benchmarks ↓", href: "#dora-panel" }}
+      />
 
       {/* DORA Metrics Panel */}
       <Section variant="sky" id="dora-panel" className="border-b border-[var(--line)]">
-        <Reveal className="mx-auto max-w-3xl text-center mb-16">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#014251] mb-3">Industry Benchmarks</p>
-          <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
-            Live DORA Metrics Grounded in Commits
-          </h2>
-          <p className="mt-4 text-base text-[var(--text-muted)] leading-relaxed">
-            Other tools calculate DORA from self-reported Jira status transitions. VeriSprint measures real release commits, deployment webhooks, and incident commits directly.
-          </p>
-        </Reveal>
+        <SectionHeader
+          eyebrow="Industry Benchmarks"
+          title="Live DORA Metrics Grounded in Commits"
+          subtitle="Other tools calculate DORA from self-reported Jira status transitions. VeriSprint measures real release commits, deployment webhooks, and incident commits directly."
+        />
 
         <div className="mx-auto max-w-6xl">
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
@@ -292,7 +269,7 @@ export default function TeamIntelligencePage() {
         <div className="mx-auto max-w-5xl grid gap-8 md:grid-cols-2">
           {/* AI Contribution */}
           <div className="obsidian-panel rounded-2xl p-7">
-            <div className="flex items-center gap-2 text-purple-400 mb-3">
+            <div className="flex items-center gap-2 text-indigo-700 mb-3">
               <Sparkles className="h-5 w-5" />
               <span className="text-xs font-mono font-bold uppercase tracking-wider">AI Contribution Tracker</span>
             </div>
@@ -304,7 +281,7 @@ export default function TeamIntelligencePage() {
             <div className="mt-5 rounded-xl border border-[var(--line)] bg-[var(--background)]/80 p-4 space-y-2.5 font-mono text-xs">
               <div className="flex justify-between">
                 <span className="text-[var(--text-muted)]">Self-Disclosed AI Commits:</span>
-                <span className="text-purple-300 font-bold">34.2%</span>
+                <span className="text-indigo-700 font-bold">34.2%</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-[var(--text-muted)]">Verified Test Ratio on AI PRs:</span>
@@ -346,137 +323,49 @@ export default function TeamIntelligencePage() {
         </div>
       </Section>
 
-      {/* Feature Grid */}
-      <Section variant="sky" className="border-b border-[var(--line)]">
-        <Reveal className="mx-auto max-w-3xl text-center mb-16">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#014251] mb-3">Full Feature Lineup</p>
-          <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
-            Everything in Team Intelligence
-          </h2>
-        </Reveal>
+      <FeatureGridSection
+        title="Everything in Team Intelligence"
+        features={product.features}
+        variant="sky"
+        columns={3}
+      />
 
-        <div className="mx-auto max-w-6xl grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          <div className="obsidian-panel rounded-2xl p-6">
-            <div className="h-9 w-9 rounded-lg bg-brand/10 text-[#014251] flex items-center justify-center mb-3">
-              <BarChart3 className="h-5 w-5" />
-            </div>
-            <h4 className="text-base font-bold text-[var(--foreground)]">DORA Metrics Panel</h4>
-            <p className="mt-2 text-xs text-[var(--text-muted)] leading-relaxed">
-              Deployment frequency, lead time for changes, change failure rate, and restore time benchmarked against your history.
-            </p>
-          </div>
-
-          <div className="obsidian-panel rounded-2xl p-6">
-            <div className="h-9 w-9 rounded-lg bg-blue-500/10 text-blue-400 flex items-center justify-center mb-3">
-              <Gauge className="h-5 w-5" />
-            </div>
-            <h4 className="text-base font-bold text-[var(--foreground)]">Git Efficiency Metrics</h4>
-            <p className="mt-2 text-xs text-[var(--text-muted)] leading-relaxed">
-              PR size, cycle time broken into 4 stages, merge frequency, review depth, rework rate, and refactor rate.
-            </p>
-          </div>
-
-          <div className="obsidian-panel rounded-2xl p-6">
-            <div className="h-9 w-9 rounded-lg bg-purple-500/10 text-purple-400 flex items-center justify-center mb-3">
-              <Coins className="h-5 w-5" />
-            </div>
-            <h4 className="text-base font-bold text-[var(--foreground)]">Investment Profile</h4>
-            <p className="mt-2 text-xs text-[var(--text-muted)] leading-relaxed">
-              Commit volume classified into New Value, Feature Enhancements, Dev Experience, and KTLO without manual surveys.
-            </p>
-          </div>
-
-          <div className="obsidian-panel rounded-2xl p-6">
-            <div className="h-9 w-9 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center mb-3">
-              <Compass className="h-5 w-5" />
-            </div>
-            <h4 className="text-base font-bold text-[var(--foreground)]">Delivery Risk & Capacity Accuracy</h4>
-            <p className="mt-2 text-xs text-[var(--text-muted)] leading-relaxed">
-              Active sprint postures (On Track, Scope Creep, Overcommitted) with planning accuracy percentages.
-            </p>
-          </div>
-
-          <div className="obsidian-panel rounded-2xl p-6">
-            <div className="h-9 w-9 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center mb-3">
-              <Layers className="h-5 w-5" />
-            </div>
-            <h4 className="text-base font-bold text-[var(--foreground)]">Team & Service Segmentation</h4>
-            <p className="mt-2 text-xs text-[var(--text-muted)] leading-relaxed">
-              Scope DORA or efficiency metrics by named Teams (GitHub groups) or named Services (multi-repo clusters).
-            </p>
-          </div>
-
-          <div className="obsidian-panel rounded-2xl p-6">
-            <div className="h-9 w-9 rounded-lg bg-teal-50 text-teal-700 flex items-center justify-center mb-3">
-              <Milestone className="h-5 w-5" />
-            </div>
-            <h4 className="text-base font-bold text-[var(--foreground)]">Team Goals (OKR Cascade)</h4>
-            <p className="mt-2 text-xs text-[var(--text-muted)] leading-relaxed">
-              Set targets on real metrics with automated progress tracking and proactive alerts when a goal is at risk.
-            </p>
-          </div>
-        </div>
-      </Section>
-
-      {/* FAQ */}
-      <Section variant="default" className="border-b border-[var(--line)]">
-        <Reveal className="mx-auto max-w-3xl text-center mb-12">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#014251] mb-3">Common Questions</p>
-          <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
-            About Team Intelligence
-          </h2>
-        </Reveal>
-        <Reveal>
-          <FAQSection
-            items={[
-              {
-                question: "How is Team Intelligence enabled in our workspace?",
-                answer:
-                  "Team Intelligence sits behind a per-workspace feature flag. By default it is off until a Workspace Admin enables it in Settings. This ensures your organization rolls out engineering metrics intentionally with full team alignment.",
-              },
-              {
-                question: "Do you require Jira or Linear integration for DORA metrics?",
-                answer:
-                  "No. VeriSprint calculates standard DORA deployment frequency and change failure rates directly from GitHub release tags, pull request merges, and deployment webhooks. Issue tracker integrations enhance investment classification but are not required for DORA.",
-              },
-              {
-                question: "Can we export R&D Capitalization reports for auditors?",
-                answer:
-                  "Yes. All Cost Capitalization reports can be exported as timestamped PDFs or CSVs with full commit hashes and file references, so your finance team can support ASC 350-40 documentation requirements.",
-              },
-              {
-                question: "Are individual engineers stack-ranked against each other?",
-                answer:
-                  "Never. VeriSprint does not provide developer stack-ranking boards. Metrics are aggregated at the Team, Service, and Repository levels to empower continuous improvement rather than individual competition.",
-              },
-            ]}
-          />
-        </Reveal>
-      </Section>
+      <FAQBand
+        title="About Team Intelligence"
+        variant="default"
+        items={[
+          {
+            question: "How is Team Intelligence enabled in our workspace?",
+            answer:
+              "Team Intelligence sits behind a per-workspace feature flag. By default it is off until a Workspace Admin enables it in Settings. This ensures your organization rolls out engineering metrics intentionally with full team alignment.",
+          },
+          {
+            question: "Do you require Jira or Linear integration for DORA metrics?",
+            answer:
+              "No. VeriSprint calculates standard DORA deployment frequency and change failure rates directly from GitHub release tags, pull request merges, and deployment webhooks. Issue tracker integrations enhance investment classification but are not required for DORA.",
+          },
+          {
+            question: "Can we export R&D Capitalization reports for auditors?",
+            answer:
+              "Yes. All Cost Capitalization reports can be exported as timestamped PDFs or CSVs with full commit hashes and file references, so your finance team can support ASC 350-40 documentation requirements.",
+          },
+          {
+            question: "Are individual engineers stack-ranked against each other?",
+            answer:
+              "Never. VeriSprint does not provide developer stack-ranking boards. Metrics are aggregated at the Team, Service, and Repository levels to empower continuous improvement rather than individual competition.",
+          },
+        ]}
+      />
 
       <PlatformPagination currentSlug="team-intelligence" />
 
-      {/* CTA */}
-      <Section variant="default">
-        <Reveal className="mx-auto max-w-2xl text-center">
-          <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight">
-            See Your Team&apos;s DORA Metrics Today
-          </h2>
-          <p className="mt-4 text-[var(--text-muted)] text-lg">
-            Connect your repository and get automated benchmarks in under 3 minutes.
-          </p>
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
-            <Link href={INSTALL_URL}>
-              <ShimmerButton className="text-lg px-8 py-2">
-                Start Free with GitHub
-              </ShimmerButton>
-            </Link>
-            <Link href="/pricing" className="text-sm font-semibold text-[var(--text-muted)] hover:text-[var(--foreground)] transition-colors">
-              Explore Pricing Plans →
-            </Link>
-          </div>
-        </Reveal>
-      </Section>
+      <ClosingCTABanner
+        title="See Your Team's"
+        accentText="DORA Metrics Today"
+        subtitle="Connect your repository and get automated benchmarks in under 3 minutes."
+        primaryCta={{ label: "Start Free with GitHub", href: INSTALL_URL }}
+        secondaryCta={{ label: "Explore Pricing Plans", href: "/pricing" }}
+      />
     </>
   );
 }

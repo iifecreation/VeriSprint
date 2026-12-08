@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { PageHeader, Section, FAQSection, KineticArrow } from "@/components/ui";
+import { Section } from "@/components/ui";
+import { EditorialPageHero, SectionHeader, FAQBand, ClosingCTABanner } from "@/components/PageBlocks";
 import { INSTALL_URL } from "@/lib/config";
-import { HeroBackground } from "@/components/HeroBackground";
-import { ShimmerButton } from "@/components/magicui/shimmer-button";
 import { Reveal, RevealGroup, RevealItem } from "@/components/Reveal";
 import { cardAccent } from "@/lib/palette";
 import { PRODUCTS } from "@/lib/products";
@@ -54,26 +53,27 @@ const SPOTLIGHT = [
 export default function FeaturesPage() {
   return (
     <>
-      <Section
-        variant="default"
-        className="bg-[var(--background)] pb-16 border-b border-[var(--line)] relative overflow-hidden"
-        background={<HeroBackground />}
-      >
-        <PageHeader
-          title="Six products. One evidence source."
-          subtitle="Nothing here is a self-reported field. If VeriSprint shows you a number, it can show you the evidence behind it — five signature features below in depth, then all six product areas."
-        />
-      </Section>
+      <EditorialPageHero
+        eyebrow="39 Capabilities • Six Products"
+        title="Six products."
+        accentText="One evidence source."
+        subtitle="Nothing here is a self-reported field. If VeriSprint shows you a number, it can show you the evidence behind it — five signature features below in depth, then all six product areas."
+        stat={{
+          eyebrow: "Complete Platform",
+          value: "6 Pillars",
+          note: "Verification, Team Intelligence, Risk & Automation, Reporting & MCP, Team Health, and Enterprise Security.",
+        }}
+        primaryCta={{ label: "Connect a GitHub repo", href: INSTALL_URL }}
+        secondaryCta={{ label: "View Platform Hub ↓", href: "#spotlight" }}
+      />
 
-      {/* Spotlight: the five features that make VeriSprint's own case, each
-          given the heading + paragraph + proof treatment instead of a
-          one-line card. */}
-      <Section variant="default">
+      {/* Spotlight: the five features that make VeriSprint's own case */}
+      <Section variant="default" id="spotlight">
         <div className="mx-auto max-w-5xl">
-          <Reveal className="mb-16 text-center">
-            <p className="text-sm font-semibold uppercase tracking-wider font-mono text-brand mb-3">Look under the hood</p>
-            <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">Five features that make VeriSprint&apos;s own case</h2>
-          </Reveal>
+          <SectionHeader
+            eyebrow="Look under the hood"
+            title="Five features that make VeriSprint's own case"
+          />
           <div className="space-y-16">
           {SPOTLIGHT.map((f, i) => (
             <Reveal key={f.title} delay={0.05 * i}>
@@ -174,53 +174,37 @@ export default function FeaturesPage() {
         ))}
       </div>
 
-      {/* FAQ */}
-      <Section variant="default">
-        <Reveal className="mx-auto max-w-3xl text-center mb-12">
-          <p className="text-sm font-semibold uppercase tracking-wider font-mono text-brand mb-3">Common questions</p>
-          <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">About the feature set</h2>
-        </Reveal>
-        <Reveal>
-          <FAQSection
-            items={[
-              {
-                question: "Do I need to enable every product above?",
-                answer: "No. Team Intelligence, Risk & Automation (beyond the drift/orphan detectors), Team Health, and Enterprise features sit behind per-workspace feature flags, off by default — a Workspace Admin turns each one on individually as it's needed.",
-              },
-              {
-                question: "Which of these work without a paid plan?",
-                answer: "The Free trial includes the full Verification Engine (Evidence Ledger, Confidence Score, Claimed vs. Shipped), auto-drafted standups, and the Client Proof-of-Work Portal for one repo, for 2 days. See Pricing for what each paid tier unlocks.",
-              },
-              {
-                question: "Is the Delivery Forecast a trained ML model?",
-                answer: "No — it's a real statistical projection: a linear extrapolation of a sprint's own confidence-weighted velocity so far. VeriSprint doesn't yet have the volume of historical sprint data a trained model would need to avoid overfitting on a handful of examples, so this stays a transparent trend line rather than an opaque prediction, and says so.",
-              },
-              {
-                question: "New here — where do I actually start?",
-                answer: "The Help Center walks through connecting a repo and using VeriSprint day-to-day, with a separate guide for each role (PM, developer, agency owner, founder).",
-              },
-            ]}
-          />
-        </Reveal>
-      </Section>
+      <FAQBand
+        eyebrow="Common questions"
+        title="About the feature set"
+        variant="default"
+        items={[
+          {
+            question: "Do I need to enable every product above?",
+            answer: "No. Team Intelligence, Risk & Automation (beyond the drift/orphan detectors), Team Health, and Enterprise features sit behind per-workspace feature flags, off by default — a Workspace Admin turns each one on individually as it's needed.",
+          },
+          {
+            question: "Which of these work without a paid plan?",
+            answer: "The Free trial includes the full Verification Engine (Evidence Ledger, Confidence Score, Claimed vs. Shipped), auto-drafted standups, and the Client Proof-of-Work Portal for one repo, for 2 days. See Pricing for what each paid tier unlocks.",
+          },
+          {
+            question: "Is the Delivery Forecast a trained ML model?",
+            answer: "No — it's a real statistical projection: a linear extrapolation of a sprint's own confidence-weighted velocity so far. VeriSprint doesn't yet have the volume of historical sprint data a trained model would need to avoid overfitting on a handful of examples, so this stays a transparent trend line rather than an opaque prediction, and says so.",
+          },
+          {
+            question: "New here — where do I actually start?",
+            answer: "The Help Center walks through connecting a repo and using VeriSprint day-to-day, with a separate guide for each role (PM, developer, agency owner, founder).",
+          },
+        ]}
+      />
 
-      <Section variant="default" className="bg-[var(--background)] border-t border-[var(--line)]">
-        <Reveal className="mx-auto max-w-2xl text-center">
-          <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight">See it against your own commits</h2>
-          <p className="mt-4 text-[var(--text-muted)] text-lg">Connect a repo — the Free trial runs 2 days, no credit card required.</p>
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
-            <Link href={INSTALL_URL} className="group inline-block">
-              <ShimmerButton className="text-lg px-8 py-3">
-                <span>Connect a GitHub repo</span>
-                <KineticArrow />
-              </ShimmerButton>
-            </Link>
-            <Link href="/docs" className="text-sm font-semibold text-[var(--text-muted)] hover:text-[var(--foreground)] transition-colors">
-              Not sure where to start? See the Help Center →
-            </Link>
-          </div>
-        </Reveal>
-      </Section>
+      <ClosingCTABanner
+        title="See it against your"
+        accentText="own commits"
+        subtitle="Connect a repo — the Free trial runs 2 days, no credit card required."
+        primaryCta={{ label: "Connect a GitHub repo", href: INSTALL_URL }}
+        secondaryCta={{ label: "Read Help Center", href: "/docs" }}
+      />
     </>
   );
 }

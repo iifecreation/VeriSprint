@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Section, PageHeader, FAQSection, SecondaryButton, KineticArrow } from "@/components/ui";
+import { Section, KineticArrow } from "@/components/ui";
+import { EditorialPageHero, FAQBand, ClosingCTABanner } from "@/components/PageBlocks";
 import { MagicCard } from "@/components/magicui/magic-card";
 import { BorderBeam } from "@/components/magicui/border-beam";
-import { AnimatedMetric, KineticHeading } from "@/components/KineticText";
-import { HeroBackground } from "@/components/HeroBackground";
-import { ShimmerButton } from "@/components/magicui/shimmer-button";
+import { AnimatedMetric } from "@/components/KineticText";
 import { Reveal, RevealGroup, RevealItem } from "@/components/Reveal";
 import { PlatformSubNav } from "@/components/PlatformNav";
 import { INSTALL_URL } from "@/lib/config";
@@ -117,59 +116,42 @@ export default function PlatformOverviewPage() {
     <>
       <PlatformSubNav />
 
-      {/* Hero Section */}
-      <Section
-        variant="default"
-        className="bg-[var(--background)] pb-20 border-b border-[var(--line)] relative overflow-hidden"
-        background={<HeroBackground />}
-      >
-        <div className="mx-auto max-w-4xl text-center relative z-20">
-          <p className="inline-flex items-center rounded-full border border-[var(--line-strong)] bg-white px-4 py-1.5 text-xs font-mono font-semibold uppercase tracking-wider text-[#014251] shadow-xs mb-6">
-            The VeriSprint Architecture
-          </p>
-          <PageHeader
-            title="One Evidence Engine. Six Transformative Products."
-            subtitle="VeriSprint replaces disconnected metrics dashboards, noisy Slack bots, and manual sprint spreadsheets with a single evidence pipeline grounded in real commits."
-          />
-
-          <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
-            <Link href={INSTALL_URL} className="group">
-              <ShimmerButton className="text-base px-8 py-3">
-                <span>Connect a GitHub Repo</span>
-                <KineticArrow />
-              </ShimmerButton>
-            </Link>
-            <SecondaryButton href="#pillars">Explore the 6 Pillars ↓</SecondaryButton>
-          </div>
-
-          <div className="mt-12 grid grid-cols-2 sm:grid-cols-4 gap-4 text-left">
-            <div className="obsidian-panel rounded-xl p-4">
-              <p className="text-2xl font-bold text-[var(--foreground)] font-mono">
+      <EditorialPageHero
+        eyebrow="The VeriSprint Architecture"
+        title="One Evidence Engine."
+        accentText="Six Transformative Products."
+        subtitle="VeriSprint replaces disconnected metrics dashboards, noisy Slack bots, and manual sprint spreadsheets with a single evidence pipeline grounded in real commits."
+        primaryCta={{ label: "Connect a GitHub Repo", href: INSTALL_URL }}
+        secondaryCta={{ label: "Explore the 6 Pillars ↓", href: "#pillars" }}
+        rightSlot={
+          <div className="grid grid-cols-2 gap-3.5 text-left">
+            <div className="studio-card rounded-2xl p-4">
+              <p className="text-2xl font-bold text-[#111111] font-mono">
                 <AnimatedMetric value={100} suffix="%" />
               </p>
               <p className="text-xs text-[var(--text-dim)] mt-1">Traceable to real diffs</p>
             </div>
-            <div className="obsidian-panel rounded-xl p-4">
-              <p className="text-2xl font-bold text-[var(--accent-text-safe)] font-mono">
+            <div className="studio-card rounded-2xl p-4">
+              <p className="text-2xl font-bold text-[#014251] font-mono">
                 <AnimatedMetric value={0} suffix=" Bytes" />
               </p>
               <p className="text-xs text-[var(--text-dim)] mt-1">Used to train AI models</p>
             </div>
-            <div className="obsidian-panel rounded-xl p-4">
-              <p className="text-2xl font-bold text-[var(--foreground)] font-mono">
+            <div className="studio-card rounded-2xl p-4">
+              <p className="text-2xl font-bold text-[#111111] font-mono">
                 &lt; <AnimatedMetric value={450} suffix="ms" />
               </p>
               <p className="text-xs text-[var(--text-dim)] mt-1">Webhook processing SLA</p>
             </div>
-            <div className="obsidian-panel rounded-xl p-4">
-              <p className="text-2xl font-bold text-[var(--accent-text-safe)] font-mono">
+            <div className="studio-card rounded-2xl p-4">
+              <p className="text-2xl font-bold text-[#014251] font-mono">
                 <AnimatedMetric value={1} suffix=" Pipeline" />
               </p>
               <p className="text-xs text-[var(--text-dim)] mt-1">Zero duplicate data silos</p>
             </div>
           </div>
-        </div>
-      </Section>
+        }
+      />
 
       {/* The Single Engine Architecture */}
       <Section variant="sky" className="border-b border-[var(--line)]">
@@ -388,64 +370,41 @@ export default function PlatformOverviewPage() {
         </div>
       </Section>
 
-      {/* Common Platform Questions */}
-      <Section variant="sky" className="border-b border-[var(--line)]">
-        <Reveal className="mx-auto max-w-3xl text-center mb-12">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-brand mb-3">Frequently Asked Questions</p>
-          <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
-            Platform Architecture & Privacy
-          </h2>
-        </Reveal>
-        <Reveal>
-          <FAQSection
-            items={[
-              {
-                question: "Do you ever train AI models on our code or commit history?",
-                answer:
-                  "Never. We have strict zero-data-retention and zero-training commitments with our LLM inference providers. Furthermore, Enterprise workspaces can route all analysis through private, self-hosted LLM gateways inside their own VPC (such as vLLM or Ollama).",
-              },
-              {
-                question: "What permissions does the VeriSprint GitHub App require?",
-                answer:
-                  "Core ingestion is read-only: Contents, Metadata, and Pull requests read. The App also requests Pull requests and Issues write scopes, which are used only for its PR workflow automation (auto-labeling, documentation review comments) — write access is never needed for ingestion or analysis itself.",
-              },
-              {
-                question: "How does VeriSprint avoid weaponizing metrics against engineers?",
-                answer:
-                  "By enforcing strict two-way transparency: every developer has immediate access to the exact Evidence Ledger, confidence ratings, and standup flags visible to management. Mismatches are phrased as constructive inquiries in private standup digests rather than public blame boards.",
-              },
-              {
-                question: "Can we start with one repo and expand later?",
-                answer:
-                  "Yes. The Free trial includes the complete Verification Engine and Client Portal for one repository for 2 days, no credit card required. Multi-repo services, team segmentation, and advanced DORA metrics can be toggled on per-workspace whenever your team is ready.",
-              },
-            ]}
-          />
-        </Reveal>
-      </Section>
+      <FAQBand
+        eyebrow="Frequently Asked Questions"
+        title="Platform Architecture & Privacy"
+        variant="sky"
+        items={[
+          {
+            question: "Do you ever train AI models on our code or commit history?",
+            answer:
+              "Never. We have strict zero-data-retention and zero-training commitments with our LLM inference providers. Furthermore, Enterprise workspaces can route all analysis through private, self-hosted LLM gateways inside their own VPC (such as vLLM or Ollama).",
+          },
+          {
+            question: "What permissions does the VeriSprint GitHub App require?",
+            answer:
+              "Core ingestion is read-only: Contents, Metadata, and Pull requests read. The App also requests Pull requests and Issues write scopes, which are used only for its PR workflow automation (auto-labeling, documentation review comments) — write access is never needed for ingestion or analysis itself.",
+          },
+          {
+            question: "How does VeriSprint avoid weaponizing metrics against engineers?",
+            answer:
+              "By enforcing strict two-way transparency: every developer has immediate access to the exact Evidence Ledger, confidence ratings, and standup flags visible to management. Mismatches are phrased as constructive inquiries in private standup digests rather than public blame boards.",
+          },
+          {
+            question: "Can we start with one repo and expand later?",
+            answer:
+              "Yes. The Free trial includes the complete Verification Engine and Client Portal for one repository for 2 days, no credit card required. Multi-repo services, team segmentation, and advanced DORA metrics can be toggled on per-workspace whenever your team is ready.",
+          },
+        ]}
+      />
 
-      {/* CTA Section */}
-      <Section variant="default">
-        <Reveal className="mx-auto max-w-3xl text-center">
-          <KineticHeading
-            text="See Your Own Commits"
-            accentText="Verified in 3 Minutes"
-            className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl"
-          />
-          <p className="mt-4 text-lg text-[var(--text-muted)]">
-            Connect a GitHub repository — no credit card, no sales calls, no complex installation scripts.
-          </p>
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
-            <Link href={INSTALL_URL} className="group">
-              <ShimmerButton className="text-base px-8 py-3">
-                <span>Connect GitHub Repo Now</span>
-                <KineticArrow />
-              </ShimmerButton>
-            </Link>
-            <SecondaryButton href="/pricing">View Pricing & Plans</SecondaryButton>
-          </div>
-        </Reveal>
-      </Section>
+      <ClosingCTABanner
+        title="See Your Own Commits"
+        accentText="Verified in 3 Minutes"
+        subtitle="Connect a GitHub repository — no credit card, no sales calls, no complex installation scripts."
+        primaryCta={{ label: "Connect GitHub Repo Now", href: INSTALL_URL }}
+        secondaryCta={{ label: "View Pricing & Plans", href: "/pricing" }}
+      />
     </>
   );
 }
