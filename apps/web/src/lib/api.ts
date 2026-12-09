@@ -661,7 +661,7 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
       res = await doFetch(path, init, newToken);
     } else if (typeof window !== "undefined") {
       clearTokens();
-      window.location.href = "/login";
+      window.location.replace("/login");
     }
   }
   // 402 = the workspace's trial ended and it isn't on a paid plan (see
@@ -670,7 +670,7 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   // calls billing/pricing endpoints, which are never gated, so this never
   // becomes a redirect loop.
   if (res.status === 402 && typeof window !== "undefined" && window.location.pathname !== "/subscribe") {
-    window.location.href = "/subscribe";
+    window.location.replace("/subscribe");
   }
   if (!res.ok) {
     throw new Error(`API ${path} failed: ${res.status} ${await res.text()}`);

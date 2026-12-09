@@ -235,12 +235,12 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
         res = await doFetch(path, init, newToken);
       } else if (typeof window !== "undefined") {
         clearTokens();
-        window.location.href = "/login";
+        window.location.replace("/login");
       }
     } catch {
       if (typeof window !== "undefined") {
         clearTokens();
-        window.location.href = "/login";
+        window.location.replace("/login");
       }
     }
   }
