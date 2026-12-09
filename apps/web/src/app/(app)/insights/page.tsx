@@ -579,6 +579,9 @@ function GoalRow({ goal, parentName, onDeleted }: { goal: TeamGoal; parentName?:
 
 function GoalsPanel({ workspaceId }: { workspaceId: string }) {
   const [goals, setGoals] = useState<TeamGoal[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [name, setName] = useState("");
   const [metricKey, setMetricKey] = useState(GOAL_METRIC_KEYS[0]);
@@ -586,40 +589,79 @@ function GoalsPanel({ workspaceId }: { workspaceId: string }) {
   const [parentGoalId, setParentGoalId] = useState("");
   const [periodStart, setPeriodStart] = useState(daysAgoISO(0));
   const [periodEnd, setPeriodEnd] = useState(daysAgoISO(-90));
+  const [reloadKey, setReloadKey] = useState(0);
 
   function reload() {
-    api.listTeamGoals(workspaceId).then(setGoals).catch(() => setGoals([]));
+    setReloadKey((k) => k + 1);
   }
-  useEffect(reload, [workspaceId]);
+
+  useEffect(() => {
+    queueMicrotask(() => {
+      setLoading(true);
+      setLoadError(null);
+      api
+        .listTeamGoals(workspaceId)
+        .then(setGoals)
+        .catch(() => setLoadError("Couldn't load team goals."))
+        .finally(() => setLoading(false));
+    });
+  }, [workspaceId, reloadKey]);
 
   async function create() {
     if (!name || !targetValue) return;
-    await api.createTeamGoal({
-      name,
-      metric_key: metricKey,
-      target_value: parseFloat(targetValue),
-      period_start: `${periodStart}T00:00:00Z`,
-      period_end: `${periodEnd}T23:59:59Z`,
-      parent_goal_id: parentGoalId || null,
-    });
-    setName("");
-    setTargetValue("");
-    setParentGoalId("");
-    setShowForm(false);
-    reload();
+    setActionError(null);
+    try {
+      await api.createTeamGoal({
+        name,
+        metric_key: metricKey,
+        target_value: parseFloat(targetValue),
+        period_start: `${periodStart}T00:00:00Z`,
+        period_end: `${periodEnd}T23:59:59Z`,
+        parent_goal_id: parentGoalId || null,
+      });
+      setName("");
+      setTargetValue("");
+      setParentGoalId("");
+      setShowForm(false);
+      reload();
+    } catch {
+      setActionError("Couldn't create team goal — check the target value and try again.");
+    }
   }
 
   async function remove(goalId: string) {
-    await api.deleteTeamGoal(goalId);
-    reload();
+    setActionError(null);
+    try {
+      await api.deleteTeamGoal(goalId);
+      reload();
+    } catch {
+      setActionError("Couldn't delete team goal.");
+    }
   }
+
+  if (loading) return <PanelBodySkeleton />;
+  if (loadError) return <div className="mt-2"><ErrorState message={loadError} onRetry={reload} /></div>;
 
   const topLevel = goals.filter((g) => !g.parent_goal_id);
   const childrenOf = (id: string) => goals.filter((g) => g.parent_goal_id === id);
   const goalById = Object.fromEntries(goals.map((g) => [g.id, g]));
+  const breachingCount = goals.filter((g) => g.is_breaching).length;
 
   return (
     <div>
+      {actionError && (
+        <div className="mb-3">
+          <ErrorState title="Goal update failed" message={actionError} />
+        </div>
+      )}
+      {goals.length > 0 && (
+        <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
+          <Badge tone={breachingCount === 0 ? "success" : "warning"}>
+            {goals.length - breachingCount}/{goals.length} on track
+          </Badge>
+          {breachingCount > 0 && <Badge tone="danger">{breachingCount} off track</Badge>}
+        </div>
+      )}
       {goals.length === 0 && <p className="text-xs text-[var(--text-dim)]">No goals set yet.</p>}
       {topLevel.map((g) => (
         <div key={g.id}>

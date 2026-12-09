@@ -96,6 +96,7 @@ function PulseSurveysSection({ workspaceId, canManage }: { workspaceId: string; 
   const [respondScore, setRespondScore] = useState<Record<string, number>>({});
   const [responded, setResponded] = useState<Record<string, boolean>>({});
   const [status, setStatus] = useState<"idle" | "error">("idle");
+  const [createError, setCreateError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -117,9 +118,14 @@ function PulseSurveysSection({ workspaceId, canManage }: { workspaceId: string; 
 
   async function handleCreate() {
     if (!question.trim()) return;
-    await api.createPulseSurvey({ question: question.trim() });
-    setQuestion("");
-    await refresh();
+    setCreateError(null);
+    try {
+      await api.createPulseSurvey({ question: question.trim() });
+      setQuestion("");
+      await refresh();
+    } catch {
+      setCreateError("Couldn't create pulse survey.");
+    }
   }
 
   async function handleRespond(surveyId: string) {
@@ -155,6 +161,12 @@ function PulseSurveysSection({ workspaceId, canManage }: { workspaceId: string; 
             Send survey
           </PrimaryButton>
         </Card>
+      )}
+
+      {createError && (
+        <div className="mt-3">
+          <ErrorState title="Create survey failed" message={createError} />
+        </div>
       )}
 
       {status === "error" && (
@@ -223,6 +235,7 @@ function WorkingAgreementsSection({ workspaceId, canManage }: { workspaceId: str
   const [agreements, setAgreements] = useState<WorkingAgreement[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [editingTitle, setEditingTitle] = useState<string | null>(null);
@@ -247,11 +260,16 @@ function WorkingAgreementsSection({ workspaceId, canManage }: { workspaceId: str
 
   async function handleSave() {
     if (!title.trim() || !body.trim()) return;
-    await api.upsertWorkingAgreement(title.trim(), { body_markdown: body.trim() });
-    setTitle("");
-    setBody("");
-    setEditingTitle(null);
-    await refresh();
+    setSaveError(null);
+    try {
+      await api.upsertWorkingAgreement(title.trim(), { body_markdown: body.trim() });
+      setTitle("");
+      setBody("");
+      setEditingTitle(null);
+      await refresh();
+    } catch {
+      setSaveError("Couldn't save working agreement.");
+    }
   }
 
   function startEdit(a: WorkingAgreement) {
@@ -297,6 +315,7 @@ function WorkingAgreementsSection({ workspaceId, canManage }: { workspaceId: str
       )}
 
       <div className="mt-4 space-y-3">
+        {saveError && <ErrorState title="Save failed" message={saveError} />}
         {loading && <TicketListSkeleton count={2} />}
         {!loading && error && <ErrorState title="Couldn't load agreements" message={error} onRetry={refresh} />}
         {!loading && !error && agreements.length === 0 && (
