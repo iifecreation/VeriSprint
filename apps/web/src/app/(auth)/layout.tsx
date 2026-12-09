@@ -8,7 +8,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
       <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-5">
         <a href={MARKETING_URL} className="inline-flex items-center gap-2.5 text-lg font-bold tracking-tight text-[var(--foreground)]">
           <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--line)] bg-white shadow-xs">
-            <Image src="/verisprint-color-logo.svg" alt="VeriSprint logo" width={22} height={22} className="h-5 w-5" />
+            <Image src="/verisprint-color-logo.svg" alt="VeriSprint logo" width={24} height={22} className="h-5 w-auto" />
           </span>
           <span>VeriSprint</span>
         </a>

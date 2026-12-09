@@ -47,7 +47,7 @@ export default function LoginPage() {
     <div className="mx-auto flex min-h-[75vh] max-w-sm flex-col justify-center px-6 py-10">
       <div className="animate-fade-in-up rounded-3xl glass-card p-8">
         <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--line)] bg-white shadow-xs">
-          <Image src="/verisprint-color-logo.svg" alt="VeriSprint logo" width={26} height={26} className="h-6 w-6" />
+          <Image src="/verisprint-color-logo.svg" alt="VeriSprint logo" width={28} height={26} className="h-6 w-auto" />
         </span>
           <h1 className="mt-4 text-2xl font-bold text-[var(--foreground)]">Sign in</h1>
           <p className="mt-1 text-sm text-[var(--text-muted)]">Use your workspace email/password, or continue with GitHub.</p>
@@ -98,7 +98,7 @@ export default function LoginPage() {
 
           <a
             href={`${API_BASE_URL}/auth/github/login`}
-            className="mt-4 flex w-full items-center justify-center gap-2 rounded-full border border-[var(--line-strong)] bg-[var(--surface)] px-4 py-2.5 text-sm font-semibold text-[var(--foreground)] transition-colors hover:bg-[var(--background)]"
+            className="mt-4 flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-4 text-sm font-semibold text-[var(--foreground)] shadow-2xs transition-colors hover:bg-[var(--background)]"
           >
             Continue with GitHub
           </a>

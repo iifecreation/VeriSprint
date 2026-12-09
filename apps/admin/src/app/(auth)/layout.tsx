@@ -29,7 +29,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
       {/* Top Header */}
       <header className="mx-auto w-full max-w-7xl flex items-center justify-between">
         <Link href="/login" className="flex items-center gap-2.5">
-          <Image src="/verisprint-color-logo.svg" alt="VeriSprint Logo" width={32} height={32} className="h-8 w-8" />
+          <Image src="/verisprint-color-logo.svg" alt="VeriSprint Logo" width={34} height={32} className="h-8 w-auto" />
           <span className="font-bold text-lg tracking-tight text-[var(--foreground)]">VeriSprint</span>
           <span className="rounded-full bg-[#eef5f6] border border-[#cde0e4] px-2.5 py-0.5 text-[10px] font-mono font-bold uppercase text-[#014251]">
             Control Plane

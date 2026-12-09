@@ -427,7 +427,7 @@ export function AdminShell({ children, title, description, actions }: AdminShell
               <div>
                 <div className="flex items-center justify-between pb-4 border-b border-[var(--line)]">
                   <div className="flex items-center gap-2">
-                    <Image src="/verisprint-color-logo.svg" alt="VeriSprint Logo" width={28} height={28} className="h-7 w-7" />
+                    <Image src="/verisprint-color-logo.svg" alt="VeriSprint Logo" width={30} height={28} className="h-7 w-auto" />
                     <span className="font-bold text-sm">Operator Console</span>
                   </div>
                   <button onClick={() => setMobileMenuOpen(false)} className="p-1 text-[var(--text-dim)]">
