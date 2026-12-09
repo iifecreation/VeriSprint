@@ -96,7 +96,7 @@ export default function SubscribePage() {
       <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-5">
         <a href={MARKETING_URL} className="inline-flex items-center gap-2.5 text-lg font-bold tracking-tight text-[var(--foreground)]">
           <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--line)] bg-white shadow-xs">
-            <Image src="/verisprint-color-logo.svg" alt="VeriSprint logo" width={22} height={22} className="h-5 w-5" />
+            <Image src="/verisprint-color-logo.svg" alt="VeriSprint logo" width={24} height={22} className="h-5 w-auto" />
           </span>
           <span>VeriSprint</span>
         </a>
@@ -121,18 +121,43 @@ export default function SubscribePage() {
       </header>
 
       <div className="mx-auto flex max-w-5xl flex-col items-center px-6 py-10 sm:py-14">
+        {sub?.has_active_access && (
+          <div className="mb-8 flex w-full flex-col items-start justify-between gap-4 rounded-2xl border border-emerald-200 bg-emerald-50/90 px-5 py-4 text-left shadow-xs sm:flex-row sm:items-center">
+            <div>
+              <p className="text-sm font-semibold text-emerald-950">Your workspace access is active</p>
+              <p className="mt-0.5 text-xs text-emerald-800">
+                {sub.plan_tier === "free" && sub.trial_ends_at
+                  ? `Your free trial is active until ${new Date(sub.trial_ends_at).toLocaleDateString()}. You can jump straight into your dashboard now or upgrade anytime below.`
+                  : "Your subscription is active. You have full access to your VeriSprint dashboard."}
+              </p>
+            </div>
+            <Link
+              href="/dashboard"
+              className="inline-flex shrink-0 items-center justify-center rounded-full bg-[#014251] px-5 py-2 text-sm font-semibold text-white shadow-xs transition-all hover:-translate-y-0.5 hover:bg-[#025b6f]"
+            >
+              Go to dashboard →
+            </Link>
+          </div>
+        )}
+
         <FadeIn className="flex flex-col items-center text-center">
           <span className="inline-flex h-12 w-12 items-center justify-center rounded-xl border border-[var(--line)] bg-white shadow-xs">
-            <Image src="/verisprint-color-logo.svg" alt="VeriSprint logo" width={28} height={28} className="h-7 w-7" />
+            <Image src="/verisprint-color-logo.svg" alt="VeriSprint logo" width={30} height={28} className="h-7 w-auto" />
           </span>
 
           <h1 className="mt-5 text-3xl font-bold tracking-tight text-[var(--foreground)] sm:text-4xl">
-            {trialEnded ? "Your free trial has ended" : "Choose a plan to continue"}
+            {trialEnded
+              ? "Your free trial has ended"
+              : sub?.has_active_access
+                ? "Manage your VeriSprint plan"
+                : "Choose a plan to continue"}
           </h1>
           <p className="mx-auto mt-3 max-w-lg text-sm leading-relaxed text-[var(--text-muted)] sm:text-base">
             {trialEnded
               ? "Every real feature you connected a repo for is still here — pick a plan below to pick up right where you left off."
-              : "Subscribe any time from here or from Settings → Plan & Billing."}
+              : sub?.has_active_access
+                ? "Your workspace is active — upgrade below whenever you are ready, or head back to your dashboard."
+                : "Subscribe any time from here or from Settings → Plan & Billing."}
           </p>
 
           <div className="mt-6 inline-flex rounded-full border border-[var(--line-strong)] bg-white p-1 shadow-xs">
