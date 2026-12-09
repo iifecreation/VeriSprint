@@ -1,12 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Target } from "lucide-react";
+import { AlertTriangle, Target, Users } from "lucide-react";
 import { api, type AccuracyPoint } from "@/lib/api";
 import { RepoPicker } from "@/components/RepoPicker";
 import { TableSkeleton } from "@/components/Skeletons";
 import { FadeIn } from "@/components/Reveal";
-import { Badge, ConnectRepoPrompt, DataTableWrapper, EmptyState, ErrorState, MetricBar, PageContainer, PageHeader } from "@/components/ui";
+import { Badge, ConnectRepoPrompt, DataTableWrapper, EmptyState, ErrorState, MetricBar, PageContainer, PageHeader, StatCard } from "@/components/ui";
 
 /** Historical Accuracy Score (spec Phase 2) — calibration, not punishment. */
 export default function AccuracyPage() {
@@ -71,54 +71,83 @@ export default function AccuracyPage() {
         </div>
       )}
 
-      {!loading && !error && points.length > 0 && (
-        <FadeIn className="mt-8">
-          <DataTableWrapper label="Historical accuracy calibration table">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-[var(--line)] text-left font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--text-dim)]">
-                  <th className="px-5 py-3.5">Month</th>
-                  <th className="px-5 py-3.5">Engineer</th>
-                  <th className="px-5 py-3.5">Tickets</th>
-                  <th className="px-5 py-3.5">Open flags</th>
-                  <th className="px-5 py-3.5">Avg. confidence</th>
-                  <th className="px-5 py-3.5">Accuracy</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--line)]">
-                {points.map((p, i) => (
-                  <tr key={i} className="transition-colors hover:bg-[#fafbfd]">
-                    <td className="px-5 py-3.5 font-mono text-xs font-medium text-[var(--foreground)]">{p.month}</td>
-                    <td className="px-5 py-3.5 font-mono text-xs text-[var(--text-muted)]">@{p.person_github_login}</td>
-                    <td className="px-5 py-3.5 tabular-nums text-[var(--text-muted)]">{p.tickets_completed}</td>
-                    <td className="px-5 py-3.5 tabular-nums">
-                      {p.tickets_with_unresolved_flags > 0 ? (
-                        <Badge tone="warning">{p.tickets_with_unresolved_flags}</Badge>
-                      ) : (
-                        <span className="text-[var(--text-dim)]">0</span>
-                      )}
-                    </td>
-                    <td className="px-5 py-3.5 tabular-nums text-[var(--text-muted)]">{p.avg_confidence_score ?? "—"}</td>
-                    <td className="px-5 py-3.5">
-                      <div className="flex items-center gap-3">
-                        <div className="w-20">
-                          <MetricBar
-                            value={p.accuracy_pct}
-                            tone={p.accuracy_pct >= 80 ? "success" : p.accuracy_pct >= 60 ? "warning" : "danger"}
-                          />
-                        </div>
-                        <span className="font-mono text-xs font-bold tabular-nums text-[var(--foreground)]">
-                          {p.accuracy_pct}%
-                        </span>
-                      </div>
-                    </td>
+      {!loading && !error && points.length > 0 && (() => {
+        const avgAccuracy = Math.round(points.reduce((acc, p) => acc + p.accuracy_pct, 0) / points.length);
+        const totalOpenFlags = points.reduce((acc, p) => acc + p.tickets_with_unresolved_flags, 0);
+        const uniqueEngineers = new Set(points.map((p) => p.person_github_login)).size;
+
+        return (
+          <FadeIn className="mt-8 space-y-6">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <StatCard
+                label="Average calibration accuracy"
+                value={`${avgAccuracy}%`}
+                progress={avgAccuracy}
+                icon={<Target className="h-4 w-4" aria-hidden />}
+                hint={`Across ${points.length} monthly engineer slice(s)`}
+              />
+              <StatCard
+                label="Engineers tracked"
+                value={uniqueEngineers}
+                icon={<Users className="h-4 w-4" aria-hidden />}
+                hint="Distinct contributors in window"
+              />
+              <StatCard
+                label="Open drift flags"
+                value={totalOpenFlags}
+                accent={totalOpenFlags > 0}
+                icon={<AlertTriangle className="h-4 w-4" aria-hidden />}
+                hint="Tickets closed with unresolved claims"
+              />
+            </div>
+
+            <DataTableWrapper label="Historical accuracy calibration table">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-[var(--line)] text-left font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--text-dim)]">
+                    <th className="px-5 py-3.5">Month</th>
+                    <th className="px-5 py-3.5">Engineer</th>
+                    <th className="px-5 py-3.5">Tickets</th>
+                    <th className="px-5 py-3.5">Open flags</th>
+                    <th className="px-5 py-3.5">Avg. confidence</th>
+                    <th className="px-5 py-3.5">Accuracy</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </DataTableWrapper>
-        </FadeIn>
-      )}
+                </thead>
+                <tbody className="divide-y divide-[var(--line)]">
+                  {points.map((p, i) => (
+                    <tr key={i} className="transition-colors hover:bg-[#fafbfd]">
+                      <td className="px-5 py-3.5 font-mono text-xs font-medium text-[var(--foreground)]">{p.month}</td>
+                      <td className="px-5 py-3.5 font-mono text-xs text-[var(--text-muted)]">@{p.person_github_login}</td>
+                      <td className="px-5 py-3.5 tabular-nums text-[var(--text-muted)]">{p.tickets_completed}</td>
+                      <td className="px-5 py-3.5 tabular-nums">
+                        {p.tickets_with_unresolved_flags > 0 ? (
+                          <Badge tone="warning">{p.tickets_with_unresolved_flags}</Badge>
+                        ) : (
+                          <span className="text-[var(--text-dim)]">0</span>
+                        )}
+                      </td>
+                      <td className="px-5 py-3.5 tabular-nums text-[var(--text-muted)]">{p.avg_confidence_score ?? "—"}</td>
+                      <td className="px-5 py-3.5">
+                        <div className="flex items-center gap-3">
+                          <div className="w-20">
+                            <MetricBar
+                              value={p.accuracy_pct}
+                              tone={p.accuracy_pct >= 80 ? "success" : p.accuracy_pct >= 60 ? "warning" : "danger"}
+                            />
+                          </div>
+                          <span className="font-mono text-xs font-bold tabular-nums text-[var(--foreground)]">
+                            {p.accuracy_pct}%
+                          </span>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </DataTableWrapper>
+          </FadeIn>
+        );
+      })()}
     </PageContainer>
   );
 }

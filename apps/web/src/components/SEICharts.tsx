@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { AlertCircle, Calendar, CheckCircle2, Clock, Flame, Layers, ShieldCheck, Zap } from "lucide-react";
-import type { BenchmarkedValue, DORAMetrics, EfficiencyReport, InvestmentProfileReport } from "@/lib/api";
+import type { AllocationEntry, BenchmarkedValue, DORAMetrics, EfficiencyReport, InvestmentProfileReport } from "@/lib/api";
 import { Badge, Card, Input } from "./ui";
 
 const BAND_STYLE: Record<
@@ -364,6 +364,56 @@ export function DeliveryRiskMatrix({ activeQuadrant }: { activeQuadrant: string 
           </div>
         );
       })}
+    </div>
+  );
+}
+
+const ALLOCATION_PALETTE = [
+  { bar: "bg-[#014251]", dot: "bg-[#014251]" },
+  { bar: "bg-sky-500", dot: "bg-sky-500" },
+  { bar: "bg-emerald-500", dot: "bg-emerald-500" },
+  { bar: "bg-amber-500", dot: "bg-amber-500" },
+  { bar: "bg-violet-500", dot: "bg-violet-500" },
+];
+
+export function AllocationDistributionBar({ entries, title = "Commit Distribution by Repository" }: { entries: AllocationEntry[]; title?: string }) {
+  const totalCommits = entries.reduce((acc, e) => acc + e.commit_count, 0);
+  const top = entries[0] ?? null;
+
+  return (
+    <div className="rounded-xl border border-[var(--line)] bg-[#fafbfd] p-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <span className="font-semibold text-[var(--foreground)]">{title}</span>
+        <span className="font-mono text-[var(--text-muted)]">
+          {totalCommits.toLocaleString()} commit{totalCommits === 1 ? "" : "s"}
+          {top ? ` · Lead: ${top.label} (${top.pct_of_commits}%)` : ""}
+        </span>
+      </div>
+      <div className="mt-2.5 flex h-3 w-full overflow-hidden rounded-full bg-[var(--surface-raised)]">
+        {entries.map((entry, idx) => {
+          const tone = ALLOCATION_PALETTE[idx % ALLOCATION_PALETTE.length];
+          if (entry.pct_of_commits <= 0) return null;
+          return (
+            <div
+              key={entry.label}
+              className={`${tone.bar} h-full transition-all duration-500`}
+              style={{ width: `${entry.pct_of_commits}%` }}
+              title={`${entry.label}: ${entry.commit_count} commits (${entry.pct_of_commits}%)`}
+            />
+          );
+        })}
+      </div>
+      <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-[var(--text-muted)]">
+        {entries.slice(0, 5).map((entry, idx) => {
+          const tone = ALLOCATION_PALETTE[idx % ALLOCATION_PALETTE.length];
+          return (
+            <span key={entry.label} className="inline-flex items-center gap-1.5 font-mono">
+              <span className={`h-2 w-2 rounded-full ${tone.dot}`} aria-hidden />
+              {entry.label} ({entry.pct_of_commits}%)
+            </span>
+          );
+        })}
+      </div>
     </div>
   );
 }

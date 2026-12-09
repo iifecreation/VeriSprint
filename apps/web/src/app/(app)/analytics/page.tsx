@@ -16,7 +16,7 @@ import {
 import { RepoPicker } from "@/components/RepoPicker";
 import { useAccessTokenClaims } from "@/lib/auth";
 import { PanelGridSkeleton, SkeletonBox } from "@/components/Skeletons";
-import { DateRangeToolbar } from "@/components/SEICharts";
+import { AllocationDistributionBar, DateRangeToolbar } from "@/components/SEICharts";
 import {
   Badge,
   Card,
@@ -402,37 +402,44 @@ function AllocationPanel({ workspaceId, start, end }: { workspaceId: string; sta
   if (data.by_repo.length === 0) return <p className="text-sm text-[var(--text-dim)]">No commit activity in this period yet.</p>;
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
-      <div>
-        <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-dim)]">By repo</p>
-        <ul className="mt-2 space-y-2">
-          {data.by_repo.map((e) => (
-            <li key={e.label} className="space-y-1 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="inline-flex items-center gap-1 font-mono text-[var(--foreground)]">
-                  <GitBranch className="h-3 w-3 text-[#014251]" aria-hidden />
-                  {e.label}
-                </span>
-                <span className="font-mono font-semibold text-[var(--text-muted)]">{e.pct_of_commits}%</span>
-              </div>
-              <MetricBar value={e.pct_of_commits} />
-            </li>
-          ))}
-        </ul>
-      </div>
-      <div>
-        <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-dim)]">By contributor</p>
-        <ul className="mt-2 space-y-2">
-          {data.by_person.map((e) => (
-            <li key={e.label} className="space-y-1 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="font-mono text-[var(--foreground)]">@{e.label}</span>
-                <span className="font-mono font-semibold text-[var(--text-muted)]">{e.pct_of_commits}%</span>
-              </div>
-              <MetricBar value={e.pct_of_commits} tone="success" />
-            </li>
-          ))}
-        </ul>
+    <div className="space-y-4">
+      <AllocationDistributionBar entries={data.by_repo} />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-dim)]">By repo</p>
+          <ul className="mt-2 space-y-2">
+            {data.by_repo.map((e) => (
+              <li key={e.label} className="space-y-1 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="inline-flex items-center gap-1 font-mono text-[var(--foreground)]">
+                    <GitBranch className="h-3 w-3 text-[#014251]" aria-hidden />
+                    {e.label}
+                  </span>
+                  <span className="font-mono font-semibold text-[var(--text-muted)]">
+                    {e.commit_count} · {e.pct_of_commits}%
+                  </span>
+                </div>
+                <MetricBar value={e.pct_of_commits} />
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div>
+          <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-dim)]">By contributor</p>
+          <ul className="mt-2 space-y-2">
+            {data.by_person.map((e) => (
+              <li key={e.label} className="space-y-1 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-[var(--foreground)]">@{e.label}</span>
+                  <span className="font-mono font-semibold text-[var(--text-muted)]">
+                    {e.commit_count} · {e.pct_of_commits}%
+                  </span>
+                </div>
+                <MetricBar value={e.pct_of_commits} tone="success" />
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
     </div>
   );
@@ -629,8 +636,25 @@ function ContributionsPanel({ repoId, start, end }: { repoId: string; start: str
   if (!data) return <AnalyticsPanelSkeleton />;
   if (data.contributors.length === 0) return <p className="text-sm text-[var(--text-dim)]">No commits in this period yet.</p>;
 
+  const totalCommits = data.contributors.reduce((acc, c) => acc + c.commit_count, 0);
+  const aiCommits = data.contributors.reduce((acc, c) => acc + c.ai_assisted_commit_count, 0);
+  const aiPct = totalCommits > 0 ? Math.round((aiCommits / totalCommits) * 100) : 0;
+
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-3">
+      {totalCommits > 0 && (
+        <div className="rounded-xl border border-[var(--line)] bg-[#fafbfd] p-3">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-semibold text-[var(--foreground)]">AI-Disclosed vs Manual Split</span>
+            <span className="font-mono font-bold text-[#014251]">
+              {aiCommits}/{totalCommits} AI-assisted ({aiPct}%)
+            </span>
+          </div>
+          <div className="mt-2 flex h-2.5 w-full overflow-hidden rounded-full bg-[var(--surface-raised)]">
+            <div className="h-full bg-violet-600 transition-all duration-500" style={{ width: `${aiPct}%` }} />
+          </div>
+        </div>
+      )}
       <ul className="space-y-2">
         {data.contributors.map((c) => (
           <li key={c.author_github_login} className="space-y-1 rounded-xl border border-[var(--line)] bg-[#fafbfd] p-2.5 text-xs">

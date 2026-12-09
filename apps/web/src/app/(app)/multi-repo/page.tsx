@@ -6,7 +6,7 @@ import { api, type LogicalWorkUnit } from "@/lib/api";
 import { useAccessTokenClaims } from "@/lib/auth";
 import { PanelGridSkeleton } from "@/components/Skeletons";
 import { StaggerGroup, StaggerItem } from "@/components/Reveal";
-import { Badge, Card, EmptyState, ErrorState, PageContainer, PageHeader } from "@/components/ui";
+import { Badge, Card, EmptyState, ErrorState, PageContainer, PageHeader, StatCard } from "@/components/ui";
 
 /**
  * Multi-Repo / Monorepo Intelligence (spec Section 5.10): commits sharing
@@ -67,41 +67,69 @@ export default function MultiRepoPage() {
         </div>
       )}
 
-      {workspaceId && !error && units && units.length > 0 && (
-        <StaggerGroup className="mt-8 grid gap-4 md:grid-cols-2">
-          {units.map((unit) => (
-            <StaggerItem key={unit.ticket_key}>
-              <Card interactive className="h-full">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <span className="rounded-md border border-[var(--line)] bg-[#fafbfd] px-2 py-0.5 font-mono text-xs font-semibold text-[var(--foreground)]">
-                      {unit.ticket_key}
-                    </span>
-                    <p className="mt-2 flex items-center gap-1.5 text-sm font-semibold text-[var(--foreground)]">
-                      <GitCommitHorizontal className="h-4 w-4 text-[#014251]" aria-hidden />
-                      {unit.commit_count} commit{unit.commit_count === 1 ? "" : "s"} across {unit.repo_full_names.length} repos
-                    </p>
-                  </div>
-                  <Badge tone="brand">
-                    {new Date(unit.first_committed_at).toLocaleDateString()} – {new Date(unit.last_committed_at).toLocaleDateString()}
-                  </Badge>
-                </div>
-                <div className="mt-4 flex flex-wrap gap-2 border-t border-[var(--line)] pt-3">
-                  {unit.repo_full_names.map((name) => (
-                    <span
-                      key={name}
-                      className="inline-flex items-center gap-1 rounded-full border border-[var(--line)] bg-[#fafbfd] px-2.5 py-1 font-mono text-[11px] font-medium text-[var(--text-muted)]"
-                    >
-                      <GitBranch className="h-3 w-3 text-[#014251]" aria-hidden />
-                      {name}
-                    </span>
-                  ))}
-                </div>
-              </Card>
-            </StaggerItem>
-          ))}
-        </StaggerGroup>
-      )}
+      {workspaceId && !error && units && units.length > 0 && (() => {
+        const distinctRepos = new Set(units.flatMap((u) => u.repo_full_names)).size;
+        const totalCommits = units.reduce((acc, u) => acc + u.commit_count, 0);
+
+        return (
+          <div className="mt-8 space-y-6">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <StatCard
+                label="Cross-repo work units"
+                value={units.length}
+                icon={<GitFork className="h-4 w-4" aria-hidden />}
+                hint="Tickets touching ≥ 2 repositories"
+              />
+              <StatCard
+                label="Spanning repositories"
+                value={distinctRepos}
+                icon={<GitBranch className="h-4 w-4" aria-hidden />}
+                hint="Unique connected repos stitched"
+              />
+              <StatCard
+                label="Stitched commits"
+                value={totalCommits}
+                icon={<GitCommitHorizontal className="h-4 w-4" aria-hidden />}
+                hint="Linked across repo boundaries"
+              />
+            </div>
+
+            <StaggerGroup className="grid gap-4 md:grid-cols-2">
+              {units.map((unit) => (
+                <StaggerItem key={unit.ticket_key}>
+                  <Card interactive className="h-full">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <span className="rounded-md border border-[var(--line)] bg-[#fafbfd] px-2 py-0.5 font-mono text-xs font-semibold text-[var(--foreground)]">
+                          {unit.ticket_key}
+                        </span>
+                        <p className="mt-2 flex items-center gap-1.5 text-sm font-semibold text-[var(--foreground)]">
+                          <GitCommitHorizontal className="h-4 w-4 text-[#014251]" aria-hidden />
+                          {unit.commit_count} commit{unit.commit_count === 1 ? "" : "s"} across {unit.repo_full_names.length} repos
+                        </p>
+                      </div>
+                      <Badge tone="brand">
+                        {new Date(unit.first_committed_at).toLocaleDateString()} – {new Date(unit.last_committed_at).toLocaleDateString()}
+                      </Badge>
+                    </div>
+                    <div className="mt-4 flex flex-wrap gap-2 border-t border-[var(--line)] pt-3">
+                      {unit.repo_full_names.map((name) => (
+                        <span
+                          key={name}
+                          className="inline-flex items-center gap-1 rounded-full border border-[var(--line)] bg-[#fafbfd] px-2.5 py-1 font-mono text-[11px] font-medium text-[var(--text-muted)]"
+                        >
+                          <GitBranch className="h-3 w-3 text-[#014251]" aria-hidden />
+                          {name}
+                        </span>
+                      ))}
+                    </div>
+                  </Card>
+                </StaggerItem>
+              ))}
+            </StaggerGroup>
+          </div>
+        );
+      })()}
     </PageContainer>
   );
 }

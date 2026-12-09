@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ArrowUpRight, Calendar, FileText, Layers, Sparkles } from "lucide-react";
+import { ArrowUpRight, FileText, Layers, Sparkles } from "lucide-react";
 import { api, type ReportDocument, type ReportSectionOption, type ReportTemplateOption, type Sprint } from "@/lib/api";
 import { RepoPicker } from "@/components/RepoPicker";
+import { DateRangeToolbar } from "@/components/SEICharts";
 import { TicketListSkeleton } from "@/components/Skeletons";
 import { StaggerGroup, StaggerItem } from "@/components/Reveal";
-import { Badge, Card, EmptyState, ErrorState, Input, PageContainer, PageHeader, PrimaryButton, SecondaryButton } from "@/components/ui";
+import { Badge, Card, ConnectRepoPrompt, EmptyState, ErrorState, PageContainer, PageHeader, PrimaryButton, SecondaryButton } from "@/components/ui";
 
 const STATUS_TONE: Record<ReportDocument["status"], "warning" | "success" | "danger"> = {
   generating: "warning",
@@ -101,41 +102,32 @@ export default function ReportsPage() {
         actions={<RepoPicker selectedRepoId={repoId} onChange={setRepoId} />}
       />
 
-      <Card className="mt-8">
-        <p className="mb-4 font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--text-dim)]">
-          Quick report presets
-        </p>
-        <div className="flex flex-wrap items-end gap-3">
-          <div>
-            <label className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-dim)]">
-              <Calendar className="h-3.5 w-3.5" aria-hidden />
-              Period start
-            </label>
-            <Input type="date" className="mt-1.5" value={periodStart} onChange={(e) => setPeriodStart(e.target.value)} />
-          </div>
-          <div>
-            <label className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-dim)]">
-              <Calendar className="h-3.5 w-3.5" aria-hidden />
-              Period end
-            </label>
-            <Input type="date" className="mt-1.5" value={periodEnd} onChange={(e) => setPeriodEnd(e.target.value)} />
-          </div>
-          <SecondaryButton disabled={!repoId || busy} onClick={() => withBusy(() => api.generateInvestorUpdate(repoId!, isoStart, isoEnd))} className="px-4 py-2 text-xs">
-            Investor update
-          </SecondaryButton>
-          <SecondaryButton disabled={!repoId || busy} onClick={() => withBusy(() => api.generateClientPortalReport(repoId!, isoStart, isoEnd))} className="px-4 py-2 text-xs">
-            Client portal report
-          </SecondaryButton>
-          <SecondaryButton disabled={!repoId || busy} onClick={() => withBusy(() => api.generateOnboardingDoc(repoId!))} className="px-4 py-2 text-xs">
-            Onboarding doc
-          </SecondaryButton>
-          {sprints.length > 0 && (
-            <SecondaryButton disabled={!repoId || busy} onClick={() => withBusy(() => api.generateSprintRollup(repoId!, sprints[0].id))} className="px-4 py-2 text-xs">
-              Rollup: {sprints[0].name}
+      <DateRangeToolbar
+        start={periodStart}
+        end={periodEnd}
+        onChange={(nextStart, nextEnd) => {
+          setPeriodStart(nextStart);
+          setPeriodEnd(nextEnd);
+        }}
+        right={
+          <div className="flex flex-wrap items-center gap-2">
+            <SecondaryButton disabled={!repoId || busy} onClick={() => withBusy(() => api.generateInvestorUpdate(repoId!, isoStart, isoEnd))} className="px-4 py-2 text-xs">
+              Investor update
             </SecondaryButton>
-          )}
-        </div>
-      </Card>
+            <SecondaryButton disabled={!repoId || busy} onClick={() => withBusy(() => api.generateClientPortalReport(repoId!, isoStart, isoEnd))} className="px-4 py-2 text-xs">
+              Client portal
+            </SecondaryButton>
+            <SecondaryButton disabled={!repoId || busy} onClick={() => withBusy(() => api.generateOnboardingDoc(repoId!))} className="px-4 py-2 text-xs">
+              Onboarding doc
+            </SecondaryButton>
+            {sprints.length > 0 && (
+              <SecondaryButton disabled={!repoId || busy} onClick={() => withBusy(() => api.generateSprintRollup(repoId!, sprints[0].id))} className="px-4 py-2 text-xs">
+                Rollup: {sprints[0].name}
+              </SecondaryButton>
+            )}
+          </div>
+        }
+      />
 
       <Card className="mt-6">
         <div className="flex items-center gap-2">
@@ -194,9 +186,10 @@ export default function ReportsPage() {
 
       <div className="mt-8 space-y-3">
         {actionError && <ErrorState title="Report generation failed" message={actionError} />}
+        {!repoId && !loading && !error && <ConnectRepoPrompt context="executive and sprint reports" />}
         {loading && <TicketListSkeleton count={3} />}
         {!loading && error && <ErrorState title="Couldn't load reports" message={error} onRetry={refresh} />}
-        {!loading && !error && reports.length === 0 && (
+        {!loading && !error && reports.length === 0 && repoId && (
           <EmptyState
             icon={<FileText className="h-5 w-5" aria-hidden />}
             title="No reports generated yet"

@@ -6,7 +6,7 @@ import { api, type StandupUpdate } from "@/lib/api";
 import { RepoPicker } from "@/components/RepoPicker";
 import { TicketListSkeleton } from "@/components/Skeletons";
 import { StaggerGroup, StaggerItem } from "@/components/Reveal";
-import { Badge, Card, EmptyState, ErrorState, GhostButton, Input, PageContainer, PageHeader, PrimaryButton, SecondaryButton } from "@/components/ui";
+import { Badge, Card, ConnectRepoPrompt, EmptyState, ErrorState, GhostButton, Input, PageContainer, PageHeader, PrimaryButton, SecondaryButton } from "@/components/ui";
 
 function today(): string {
   return new Date().toISOString().slice(0, 10);
@@ -120,8 +120,9 @@ export default function StandupPage() {
       )}
 
       <div className="mt-8 space-y-4">
+        {!repoId && status === "idle" && <ConnectRepoPrompt context="auto-drafted daily standups" />}
         {(status === "loading" || status === "generating") && <TicketListSkeleton count={2} />}
-        {status === "idle" && standups.length === 0 && (
+        {repoId && status === "idle" && standups.length === 0 && (
           <EmptyState
             icon={<CalendarCheck2 className="h-5 w-5" aria-hidden />}
             title="No standup drafted yet"

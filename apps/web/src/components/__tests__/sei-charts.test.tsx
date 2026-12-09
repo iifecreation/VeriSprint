@@ -1,13 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import {
+  AllocationDistributionBar,
   CycleTimePipeline,
   DateRangeToolbar,
   DeliveryRiskMatrix,
   DoraScoreboard,
   InvestmentPortfolioChart,
 } from "../SEICharts";
-import type { DORAMetrics, EfficiencyReport, InvestmentProfileReport } from "@/lib/api";
+import type { AllocationEntry, DORAMetrics, EfficiencyReport, InvestmentProfileReport } from "@/lib/api";
 
 const SAMPLE_EFFICIENCY: EfficiencyReport = {
   period_start: "2026-11-01",
@@ -103,5 +104,17 @@ describe("SEICharts", () => {
     render(<DeliveryRiskMatrix activeQuadrant="on_track" />);
     expect(screen.getByText("On Track").closest("div")?.parentElement?.className).toContain("emerald");
     expect(screen.getByText("Overcommitted").closest("div")?.parentElement?.className).toContain("opacity-70");
+  });
+
+  it("renders AllocationDistributionBar across repositories", () => {
+    const entries: AllocationEntry[] = [
+      { label: "verisprint/api", commit_count: 32, additions: 900, deletions: 210, pct_of_commits: 64 },
+      { label: "verisprint/web", commit_count: 18, additions: 420, deletions: 90, pct_of_commits: 36 },
+    ];
+    render(<AllocationDistributionBar entries={entries} />);
+    expect(screen.getByText("Commit Distribution by Repository")).toBeInTheDocument();
+    expect(screen.getByText(/50 commits · Lead: verisprint\/api \(64%\)/)).toBeInTheDocument();
+    expect(screen.getByText("verisprint/api (64%)")).toBeInTheDocument();
+    expect(screen.getByText("verisprint/web (36%)")).toBeInTheDocument();
   });
 });
