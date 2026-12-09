@@ -88,6 +88,13 @@ export type DashboardSummary = {
   ticket_count: number;
   avg_confidence: number | null;
   open_flags: number;
+  commits_30d: number;
+  orphan_commits: number;
+  open_prs: number;
+  merged_prs_30d: number;
+  active_contributors_30d: number;
+  avg_cycle_time_hours: number | null;
+  last_commit_at: string | null;
 };
 
 export type EvidenceItem = {

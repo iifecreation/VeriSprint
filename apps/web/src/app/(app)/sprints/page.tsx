@@ -5,6 +5,7 @@ import { Plus, RefreshCw, Timer, TrendingUp } from "lucide-react";
 import { api, type Burndown, type DeliveryAccuracyReport, type DeliveryForecast, type Sprint } from "@/lib/api";
 import { RepoPicker } from "@/components/RepoPicker";
 import { PanelGridSkeleton, SkeletonBox } from "@/components/Skeletons";
+import { DeliveryRiskMatrix } from "@/components/SEICharts";
 import { FadeIn } from "@/components/Reveal";
 import {
   Badge,
@@ -20,13 +21,6 @@ import {
   SecondaryButton,
   Select,
 } from "@/components/ui";
-
-const RISK_QUADRANT_LABELS: Record<string, { label: string; tone: "success" | "warning" | "danger" | "brand" }> = {
-  on_track: { label: "On track", tone: "success" },
-  capacity_mismatch: { label: "Capacity mismatch", tone: "warning" },
-  scope_creep: { label: "Scope creep", tone: "warning" },
-  overcommitted: { label: "Overcommitted", tone: "danger" },
-};
 
 function todayISO() {
   return new Date().toISOString().slice(0, 10);
@@ -364,11 +358,12 @@ export default function SprintsPage() {
             )}
             {accuracy && (
               <div className="mt-4 space-y-3">
-                {accuracy.risk_quadrant && (
-                  <Badge tone={RISK_QUADRANT_LABELS[accuracy.risk_quadrant].tone}>
-                    {RISK_QUADRANT_LABELS[accuracy.risk_quadrant].label}
-                  </Badge>
-                )}
+                <div className="space-y-1.5">
+                  <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-dim)]">
+                    Delivery Risk Quadrant
+                  </p>
+                  <DeliveryRiskMatrix activeQuadrant={accuracy.risk_quadrant} />
+                </div>
                 <div className="space-y-1.5">
                   <div className="flex justify-between text-xs">
                     <span className="text-[var(--text-dim)]">Planning accuracy</span>

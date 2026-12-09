@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { BarChart3, Bot, Calendar, DollarSign, GitBranch, GitCommitVertical, History, Layers, Lock, PieChart, Plus } from "lucide-react";
+import { BarChart3, Bot, DollarSign, GitBranch, GitCommitVertical, History, Layers, Lock, PieChart, Plus } from "lucide-react";
 import {
   api,
   type AIToolCostReport,
@@ -16,6 +16,7 @@ import {
 import { RepoPicker } from "@/components/RepoPicker";
 import { useAccessTokenClaims } from "@/lib/auth";
 import { PanelGridSkeleton, SkeletonBox } from "@/components/Skeletons";
+import { DateRangeToolbar } from "@/components/SEICharts";
 import {
   Badge,
   Card,
@@ -164,34 +165,26 @@ export default function AnalyticsPage() {
   return (
     <PageContainer>
       <PageHeader
-        eyebrow="Deep Reporting"
+        eyebrow="Business Alignment & DevFinOps"
         icon={<BarChart3 className="h-5 w-5" aria-hidden />}
-        title="Analytics"
-        subtitle="Value stream timing, cost capitalization, allocation mix, visual changelog, and code provenance."
+        title="Allocation & CapEx"
+        subtitle="Jellyfish-grade resource allocation, software capitalization (CapEx vs OpEx), value stream timing, and code provenance."
         actions={<RepoPicker selectedRepoId={repoId} onChange={setRepoId} />}
       />
 
-      <Card className="mt-8 flex flex-wrap items-end gap-4 py-4">
-        <div>
-          <label className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-dim)]">
-            <Calendar className="h-3.5 w-3.5" aria-hidden />
-            From
-          </label>
-          <Input type="date" className="mt-1.5" value={start} onChange={(e) => setStart(e.target.value)} />
-        </div>
-        <div>
-          <label className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-dim)]">
-            <Calendar className="h-3.5 w-3.5" aria-hidden />
-            To
-          </label>
-          <Input type="date" className="mt-1.5" value={end} onChange={(e) => setEnd(e.target.value)} />
-        </div>
-        {flags && (
-          <div className="ml-auto">
+      <DateRangeToolbar
+        start={start}
+        end={end}
+        onChange={(nextStart, nextEnd) => {
+          setStart(nextStart);
+          setEnd(nextEnd);
+        }}
+        right={
+          flags && (
             <Badge tone="brand">{Object.values(flags).filter(Boolean).length} / {FLAG_KEYS.length} modules active</Badge>
-          </div>
-        )}
-      </Card>
+          )
+        }
+      />
 
       {flagsError ? (
         <div className="mt-8">
@@ -350,13 +343,29 @@ function CapitalizationPanel({ repoId, start, end }: { repoId: string; start: st
   if (error) return <div className="mt-2"><ErrorState message={error} onRetry={() => setReloadKey((k) => k + 1)} /></div>;
   if (!data) return <AnalyticsPanelSkeleton />;
 
+  const totalHours = data.entries.reduce((acc, e) => acc + e.estimated_hours, 0);
+  const capexHours =
+    data.entries.find((e) => e.category === "capitalizable_new_development")?.estimated_hours ?? 0;
+  const capexPct = totalHours > 0 ? Math.round((capexHours / totalHours) * 100) : 0;
+
   return (
     <div className="space-y-3">
+      {totalHours > 0 && (
+        <div className="rounded-xl border border-[var(--line)] bg-[#fafbfd] p-3">
+          <div className="flex justify-between text-xs">
+            <span className="font-semibold text-[var(--foreground)]">CapEx vs OpEx Hours Split</span>
+            <span className="font-mono font-bold text-[#014251]">{capexPct}% Capitalizable</span>
+          </div>
+          <div className="mt-2 flex h-2.5 w-full overflow-hidden rounded-full bg-amber-200">
+            <div className="h-full bg-[#014251] transition-all duration-500" style={{ width: `${capexPct}%` }} />
+          </div>
+        </div>
+      )}
       <ul className="space-y-2">
         {data.entries.map((e) => (
           <li key={e.category} className="rounded-xl border border-[var(--line)] bg-[#fafbfd] p-3 text-sm">
             <p className="font-semibold text-[var(--foreground)]">
-              {e.category === "capitalizable_new_development" ? "Capitalizable new development" : "Non-capitalizable maintenance"}
+              {e.category === "capitalizable_new_development" ? "Capitalizable new development (CapEx)" : "Non-capitalizable maintenance (OpEx)"}
             </p>
             <p className="mt-1 font-mono text-xs text-[var(--text-muted)]">
               {e.estimated_hours}h est. · {e.commit_count} commit(s) · {e.ticket_count} ticket(s)

@@ -239,12 +239,26 @@ export default function DashboardPage() {
 
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-2">
                     <div className="rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5">
-                      <p className="font-mono text-[10px] uppercase tracking-wider text-slate-400">Verified</p>
-                      <p className="mt-1 font-mono text-xl font-bold tabular-nums text-emerald-400">{counts.verified}</p>
+                      <p className="font-mono text-[10px] uppercase tracking-wider text-slate-400">Commits (30d)</p>
+                      <p className="mt-1 font-mono text-xl font-bold tabular-nums text-emerald-400">{summary.commits_30d}</p>
                     </div>
                     <div className="rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5">
-                      <p className="font-mono text-[10px] uppercase tracking-wider text-slate-400">Unscored</p>
-                      <p className="mt-1 font-mono text-xl font-bold tabular-nums text-slate-200">{counts.unscored}</p>
+                      <p className="font-mono text-[10px] uppercase tracking-wider text-slate-400">Open / Merged PRs</p>
+                      <p className="mt-1 font-mono text-xl font-bold tabular-nums text-slate-200">
+                        {summary.open_prs} / {summary.merged_prs_30d}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5">
+                      <p className="font-mono text-[10px] uppercase tracking-wider text-slate-400">Cycle Time</p>
+                      <p className="mt-1 font-mono text-base font-bold tabular-nums text-white">
+                        {summary.avg_cycle_time_hours !== null ? `${summary.avg_cycle_time_hours}h` : "—"}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5">
+                      <p className="font-mono text-[10px] uppercase tracking-wider text-slate-400">Orphans · Devs</p>
+                      <p className="mt-1 font-mono text-base font-bold tabular-nums text-amber-300">
+                        {summary.orphan_commits} · {summary.active_contributors_30d}
+                      </p>
                     </div>
                   </div>
                 </div>

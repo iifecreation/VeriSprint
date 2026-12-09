@@ -1,25 +1,28 @@
 """
-PM dashboard + Developer view (Step 7).
-
-Both views hit the same endpoints — the frontend applies "claimed vs shipped
-across the team" (PM) vs. "your own tickets" (developer) framing on top of the
-same TicketOut payload from `tickets.py`. This router adds the aggregate
-summary used for the dashboard header cards.
+PM dashboard + Developer view (Step 7), enriched with real 30-day Git & PR
+delivery signals so the workspace cockpit surfaces Commit Velocity, Open/Merged PRs,
+Orphan Commits, Active Contributors, and Cycle Time directly alongside ticket evidence.
 """
+from datetime import datetime, timedelta, timezone
+
 from fastapi import APIRouter, Depends
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.dependencies import get_repo_for_user
-from app.db.models import ConfidenceScore, ReconciliationFlag, Repo, Ticket
-from app.db.session import get_db
 from app.billing_access import require_active_access
+from app.db.models import Commit, ConfidenceScore, PullRequest, ReconciliationFlag, Repo, Ticket
+from app.db.session import get_db
+from app.metrics import compute_efficiency_metrics
 
 router = APIRouter(prefix="/dashboard", tags=["dashboard"], dependencies=[Depends(require_active_access)])
 
 
 @router.get("/summary")
 async def dashboard_summary(repo: Repo = Depends(get_repo_for_user), db: AsyncSession = Depends(get_db)) -> dict:
+    now = datetime.now(timezone.utc)
+    cutoff_30d = now - timedelta(days=30)
+
     ticket_count = await db.scalar(
         select(func.count()).select_from(Ticket).where(Ticket.repo_id == repo.id)
     )
@@ -34,8 +37,50 @@ async def dashboard_summary(repo: Repo = Depends(get_repo_for_user), db: AsyncSe
         .join(Ticket, Ticket.id == ReconciliationFlag.ticket_id)
         .where(Ticket.repo_id == repo.id, ReconciliationFlag.is_resolved.is_(False))
     )
+
+    commits_30d = await db.scalar(
+        select(func.count())
+        .select_from(Commit)
+        .where(Commit.repo_id == repo.id, Commit.committed_at >= cutoff_30d)
+    )
+    orphan_commits = await db.scalar(
+        select(func.count())
+        .select_from(Commit)
+        .where(Commit.repo_id == repo.id, Commit.linked_ticket_key.is_(None))
+    )
+    open_prs = await db.scalar(
+        select(func.count())
+        .select_from(PullRequest)
+        .where(PullRequest.repo_id == repo.id, PullRequest.state == "open")
+    )
+    merged_prs_30d = await db.scalar(
+        select(func.count())
+        .select_from(PullRequest)
+        .where(
+            PullRequest.repo_id == repo.id,
+            PullRequest.state == "merged",
+            PullRequest.merged_at.is_not(None),
+            PullRequest.merged_at >= cutoff_30d,
+        )
+    )
+    active_contributors_30d = await db.scalar(
+        select(func.count(func.distinct(Commit.author_github_login)))
+        .where(Commit.repo_id == repo.id, Commit.committed_at >= cutoff_30d)
+    )
+    last_commit_at = await db.scalar(
+        select(func.max(Commit.committed_at)).where(Commit.repo_id == repo.id)
+    )
+    efficiency = await compute_efficiency_metrics(db, [repo.id], cutoff_30d, now)
+
     return {
         "ticket_count": ticket_count or 0,
         "avg_confidence": round(avg_confidence, 1) if avg_confidence is not None else None,
         "open_flags": open_flags or 0,
+        "commits_30d": commits_30d or 0,
+        "orphan_commits": orphan_commits or 0,
+        "open_prs": open_prs or 0,
+        "merged_prs_30d": merged_prs_30d or 0,
+        "active_contributors_30d": active_contributors_30d or 0,
+        "avg_cycle_time_hours": efficiency.cycle_time_hours,
+        "last_commit_at": last_commit_at.isoformat() if last_commit_at else None,
     }

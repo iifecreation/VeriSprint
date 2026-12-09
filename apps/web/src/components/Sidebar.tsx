@@ -38,41 +38,36 @@ type NavGroup = { label: string; links: NavLink[] };
 
 export const NAV_GROUPS: NavGroup[] = [
   {
-    label: "Overview",
+    label: "Delivery",
     links: [
       { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-      { href: "/dev", label: "Developer View", icon: Terminal },
+      { href: "/dev", label: "My Queue", icon: Terminal },
+      { href: "/sprints", label: "Sprints & Deliverables", icon: Timer },
     ],
   },
   {
-    label: "Work",
+    label: "Metrics & Alignment",
     links: [
-      { href: "/chat", label: "Repo Chat", icon: MessageSquareText },
+      { href: "/insights", label: "DORA & Flow", icon: Activity },
+      { href: "/analytics", label: "Allocation & CapEx", icon: BarChart3 },
+      { href: "/multi-repo", label: "Cross-Repo", icon: GitFork },
+      { href: "/reviewers", label: "PR AutoRoute", icon: GitPullRequest },
+    ],
+  },
+  {
+    label: "Evidence & Rituals",
+    links: [
+      { href: "/chat", label: "Ask Codebase", icon: MessageSquareText },
       { href: "/standup", label: "Standups", icon: CalendarCheck2 },
-      { href: "/sprints", label: "Sprints", icon: Timer },
-    ],
-  },
-  {
-    label: "Intelligence",
-    links: [
-      { href: "/insights", label: "Insights", icon: Activity },
-      { href: "/analytics", label: "Analytics", icon: BarChart3 },
-      { href: "/multi-repo", label: "Multi-Repo", icon: GitFork },
-      { href: "/reviewers", label: "Reviewers", icon: GitPullRequest },
-      { href: "/team", label: "Team", icon: Users },
-    ],
-  },
-  {
-    label: "Reports",
-    links: [
-      { href: "/reports", label: "Reports", icon: FileText },
-      { href: "/orphan-commits", label: "Orphan Commits", icon: GitCommitVertical },
+      { href: "/orphan-commits", label: "Orphan Work", icon: GitCommitVertical },
       { href: "/accuracy", label: "Accuracy", icon: Target },
-      { href: "/roi", label: "ROI", icon: TrendingUp },
+      { href: "/team", label: "Team & DevEx", icon: Users },
+      { href: "/roi", label: "Time & ROI", icon: TrendingUp },
+      { href: "/reports", label: "Reports", icon: FileText },
     ],
   },
   {
-    label: "Admin",
+    label: "Governance",
     links: [
       { href: "/billing", label: "Billing", icon: CreditCard, roles: ["workspace_admin"] },
       { href: "/audit", label: "Audit Log", icon: ShieldCheck, roles: ["workspace_admin", "manager"] },

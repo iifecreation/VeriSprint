@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Activity, AlertTriangle, Calendar, Gauge, HeartPulse, Lock, PieChart, Plus, ShieldAlert, Target, X } from "lucide-react";
+import { Activity, AlertTriangle, Gauge, HeartPulse, Lock, PieChart, Plus, ShieldAlert, Target, X } from "lucide-react";
 import {
   api,
   type BenchmarkedValue,
@@ -18,6 +18,12 @@ import {
 import { RepoPicker } from "@/components/RepoPicker";
 import { useAccessTokenClaims } from "@/lib/auth";
 import { PanelGridSkeleton, SkeletonBox } from "@/components/Skeletons";
+import {
+  CycleTimePipeline,
+  DateRangeToolbar,
+  DoraScoreboard,
+  InvestmentPortfolioChart,
+} from "@/components/SEICharts";
 import {
   Badge,
   Card,
@@ -41,13 +47,6 @@ const FLAG_KEYS = [
   "git_efficiency_metrics",
   "investment_profile",
 ];
-
-const CATEGORY_LABELS: Record<string, string> = {
-  new_value: "New Value",
-  feature_enhancements: "Feature Enhancements",
-  developer_experience: "Developer Experience",
-  keeping_the_lights_on: "Keeping the Lights On",
-};
 
 function todayISO() {
   return new Date().toISOString().slice(0, 10);
@@ -99,10 +98,11 @@ export default function InsightsPage() {
         },
         {
           key: "git_efficiency_metrics",
-          title: "Git Efficiency Metrics",
-          description: "PR size, cycle time breakdown, pickup/review latency, and rework rate.",
+          title: "Git Efficiency & Cycle Time Breakdown",
+          description: "PR size, Coding/Pickup/Review/Deploy phase bottlenecks, rework & refactor rates.",
           icon: <Activity className="h-4 w-4" aria-hidden />,
           enabled: !!flags.git_efficiency_metrics,
+          spanFull: true,
           content: metricsScope ? (
             <EfficiencyPanel scope={metricsScope} start={start} end={end} />
           ) : (
@@ -160,8 +160,8 @@ export default function InsightsPage() {
       <PageHeader
         eyebrow="Engineering Telemetry"
         icon={<Activity className="h-5 w-5" aria-hidden />}
-        title="Insights"
-        subtitle="DORA metrics, git efficiency benchmarks, investment profile, code health, risk radar, and team goals."
+        title="DORA & Flow Insights"
+        subtitle="LinearB-grade Cycle Time breakdown, DORA Four Keys, investment profile, code health, risk radar, and team goals."
         actions={
           <div className="flex flex-wrap items-center gap-2.5">
             <RepoPicker selectedRepoId={repoId} onChange={setRepoId} />
@@ -184,29 +184,21 @@ export default function InsightsPage() {
         }
       />
 
-      <Card className="mt-8 flex flex-wrap items-end gap-4 py-4">
-        <div>
-          <label className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-dim)]">
-            <Calendar className="h-3.5 w-3.5" aria-hidden />
-            From
-          </label>
-          <Input type="date" className="mt-1.5" value={start} onChange={(e) => setStart(e.target.value)} />
-        </div>
-        <div>
-          <label className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-dim)]">
-            <Calendar className="h-3.5 w-3.5" aria-hidden />
-            To
-          </label>
-          <Input type="date" className="mt-1.5" value={end} onChange={(e) => setEnd(e.target.value)} />
-        </div>
-        <div className="ml-auto flex items-center gap-2 text-xs text-[var(--text-dim)]">
-          {flags && (
+      <DateRangeToolbar
+        start={start}
+        end={end}
+        onChange={(nextStart, nextEnd) => {
+          setStart(nextStart);
+          setEnd(nextEnd);
+        }}
+        right={
+          flags && (
             <Badge tone="brand">
               {Object.values(flags).filter(Boolean).length} / {FLAG_KEYS.length} modules active
             </Badge>
-          )}
-        </div>
-      </Card>
+          )
+        }
+      />
 
       {flagsError ? (
         <div className="mt-8">
@@ -221,9 +213,11 @@ export default function InsightsPage() {
           {activeModules.length > 0 && (
             <div className="grid gap-6 md:grid-cols-2">
               {activeModules.map((mod) => (
-                <Panel key={mod.key} title={mod.title} icon={mod.icon}>
-                  {mod.content}
-                </Panel>
+                <div key={mod.key} className={"spanFull" in mod && mod.spanFull ? "md:col-span-2" : ""}>
+                  <Panel title={mod.title} icon={mod.icon}>
+                    {mod.content}
+                  </Panel>
+                </div>
               ))}
             </div>
           )}
@@ -329,14 +323,7 @@ function DoraPanel({ repoId, start, end }: { repoId: string; start: string; end:
   }, [repoId, start, end, reloadKey]);
   if (error) return <div className="mt-2"><ErrorState message={error} onRetry={() => setReloadKey((k) => k + 1)} /></div>;
   if (!data) return <PanelBodySkeleton />;
-  return (
-    <div className="space-y-2">
-      <Stat label="Merged PRs" value={data.deployed_pr_count} />
-      <Stat label="Deploys / day" value={data.deployment_frequency_per_day} />
-      <Stat label="Lead time (hrs)" value={data.lead_time_for_changes_hours} />
-      <p className="pt-1 text-xs text-[var(--text-dim)]">{data.unavailable_metrics_note}</p>
-    </div>
-  );
+  return <DoraScoreboard data={data} />;
 }
 
 const BAND_TONE = {
@@ -422,48 +409,24 @@ function EfficiencyPanel({ scope, start, end }: { scope: MetricsScope; start: st
       ) : !data ? (
         <PanelBodySkeleton />
       ) : (
-        <div className="space-y-1.5 pt-1">
-          <Stat label="Merged PRs" value={data.merged_pr_count} />
-          <BenchmarkStat label="PR size" stat={data.pr_size_lines} />
-          <BenchmarkStat label="Coding time" stat={data.coding_time_hours} />
-          <BenchmarkStat label="Pickup time" stat={data.pr_pickup_time_hours} />
-          <BenchmarkStat label="Review time" stat={data.pr_review_time_hours} />
-          <BenchmarkStat label="Deploy time" stat={data.deploy_time_hours} />
-          <BenchmarkStat label="Cycle time" stat={data.cycle_time_hours} />
-          <BenchmarkStat label="Merge frequency" stat={data.merge_frequency_per_dev_per_week} />
-          <BenchmarkStat label="Rework rate" stat={data.rework_rate_pct} />
-          <BenchmarkStat label="Refactor rate" stat={data.refactor_rate_pct} />
-          <BenchmarkStat label="Change failure rate" stat={data.change_failure_rate_pct} />
-          <BenchmarkStat label="MTTR" stat={data.mttr_hours} />
-          <Stat label="Review depth (reviews/PR)" value={data.review_depth_per_pr} />
-          <Stat
-            label="Merged without review"
-            value={data.prs_merged_without_review_pct !== null ? `${data.prs_merged_without_review_pct}%` : null}
-          />
+        <div className="space-y-4 pt-1">
+          <CycleTimePipeline data={data} />
+          <div className="grid gap-2 sm:grid-cols-2">
+            <BenchmarkStat label="PR size" stat={data.pr_size_lines} />
+            <BenchmarkStat label="Merge frequency" stat={data.merge_frequency_per_dev_per_week} />
+            <BenchmarkStat label="Rework rate" stat={data.rework_rate_pct} />
+            <BenchmarkStat label="Refactor rate" stat={data.refactor_rate_pct} />
+            <BenchmarkStat label="Change failure rate" stat={data.change_failure_rate_pct} />
+            <BenchmarkStat label="MTTR" stat={data.mttr_hours} />
+            <Stat label="Review depth (reviews/PR)" value={data.review_depth_per_pr} />
+            <Stat
+              label="Merged without review"
+              value={data.prs_merged_without_review_pct !== null ? `${data.prs_merged_without_review_pct}%` : null}
+            />
+          </div>
           <p className="pt-1 text-xs text-[var(--text-dim)]">{data.method_note}</p>
         </div>
       )}
-    </div>
-  );
-}
-
-function InvestmentCategoryBar({ label, pct, targetPct }: { label: string; pct: number; targetPct: number }) {
-  const overTarget = pct > targetPct;
-  return (
-    <div className="rounded-xl border border-[var(--line)] bg-[#fafbfd] p-3">
-      <div className="flex justify-between text-xs">
-        <span className="font-semibold text-[var(--foreground)]">{label}</span>
-        <span className="font-mono text-[var(--text-dim)]">
-          {pct}% <span className="opacity-70">(target {targetPct}%)</span>
-        </span>
-      </div>
-      <div className="relative mt-2 h-2 w-full rounded-full bg-[var(--surface-raised)]">
-        <div
-          className={`h-2 rounded-full transition-all duration-500 ${overTarget ? "bg-amber-500" : "bg-[#014251]"}`}
-          style={{ width: `${Math.min(pct, 100)}%` }}
-        />
-        <div className="absolute top-0 h-2 w-0.5 bg-[var(--foreground)]/50" style={{ left: `${Math.min(targetPct, 100)}%` }} />
-      </div>
     </div>
   );
 }
@@ -486,15 +449,8 @@ function InvestmentProfilePanel({ scope, start, end }: { scope: MetricsScope; st
   if (error) return <div className="mt-2"><ErrorState message={error} onRetry={() => setReloadKey((k) => k + 1)} /></div>;
   if (!data) return <PanelBodySkeleton />;
   return (
-    <div className="space-y-2.5">
-      {data.categories.map((c) => (
-        <InvestmentCategoryBar
-          key={c.category}
-          label={CATEGORY_LABELS[c.category] ?? c.category}
-          pct={c.pct_of_categorized_lines}
-          targetPct={c.target_pct}
-        />
-      ))}
+    <div className="space-y-3">
+      <InvestmentPortfolioChart data={data} />
       <Stat label="Uncategorized (no/unmatched ticket)" value={`${data.uncategorized_pct_of_total}%`} />
       <Stat
         label="Inefficiency pool (rework)"
