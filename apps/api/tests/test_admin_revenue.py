@@ -6,8 +6,8 @@ found during manual QA: the handler summed each workspace's `mrr` into
 (always $0 MRR) no matter how many free workspaces actually existed, while
 `by_status` (a real count) displayed correctly right next to it.
 """
-from app.db.models import AdminAccount, WorkspacePlanTier
-from app.routers.admin import get_revenue_summary
+from app.db.models import AdminAccount, Subscription, SubscriptionStatus, WorkspacePlanTier
+from app.routers.admin import get_revenue_summary, list_subscriptions
 
 from conftest import unique_int
 
@@ -36,3 +36,39 @@ async def test_by_plan_tier_counts_tenants_not_mrr_dollars(db, workspace, other_
     assert summary.by_plan_tier["team"] != 15
     # total_mrr is still a real dollar sum (unaffected by this fix).
     assert summary.total_mrr >= 15.0
+
+
+async def test_list_subscriptions_returns_workspace_metadata_and_filters(db, workspace, other_workspace):
+    sub_a = Subscription(
+        workspace_id=workspace.id,
+        plan_tier=WorkspacePlanTier.FREE,
+        status=SubscriptionStatus.TRIALING,
+        mrr=0.0,
+        payment_provider="stripe",
+    )
+    sub_b = Subscription(
+        workspace_id=other_workspace.id,
+        plan_tier=WorkspacePlanTier.GROWTH,
+        status=SubscriptionStatus.ACTIVE,
+        mrr=49.0,
+        payment_provider="stripe",
+    )
+    db.add_all([sub_a, sub_b])
+    await db.commit()
+
+    admin = AdminAccount(email=f"subs-tester-{unique_int()}@example.com", password_hash="x")
+
+    all_rows = await list_subscriptions(admin=admin, db=db)
+    by_ws = {row.workspace_id: row for row in all_rows}
+    assert workspace.id in by_ws
+    assert other_workspace.id in by_ws
+    assert by_ws[other_workspace.id].plan_tier == "growth"
+    assert by_ws[other_workspace.id].status == "active"
+    assert by_ws[other_workspace.id].mrr == 49.0
+
+    active_only = await list_subscriptions(status="active", admin=admin, db=db)
+    assert all(r.status == "active" for r in active_only)
+    assert any(r.workspace_id == other_workspace.id for r in active_only)
+
+    searched = await list_subscriptions(search=other_workspace.account_login, admin=admin, db=db)
+    assert any(r.workspace_id == other_workspace.id for r in searched)

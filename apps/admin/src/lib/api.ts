@@ -141,6 +141,16 @@ export type AdminSubscription = {
   payment_provider: string | null;
 };
 
+export type AdminWorkspaceSubscription = AdminSubscription & {
+  id: string;
+  workspace_id: string;
+  workspace_name: string;
+  account_login: string;
+  trial_ends_at: string | null;
+  has_active_access: boolean;
+  created_at: string;
+};
+
 export type ImpersonationToken = {
   access_token: string;
   expires_in: number;
@@ -281,6 +291,13 @@ export const api = {
     apiFetch<ContactMessage>(`/admin/contact-messages/${messageId}/resolve`, { method: "POST" }),
   adminListMetrics: (metricName?: string) => apiFetch<AdminSystemMetric[]>(`/admin/metrics${metricName ? `?metric_name=${metricName}` : ""}`),
   adminRevenue: () => apiFetch<AdminRevenue>("/admin/revenue"),
+  adminListSubscriptions: (status?: string, search?: string) => {
+    const params = new URLSearchParams();
+    if (status) params.set("status", status);
+    if (search) params.set("search", search);
+    const qs = params.toString();
+    return apiFetch<AdminWorkspaceSubscription[]>(`/admin/subscriptions${qs ? `?${qs}` : ""}`);
+  },
   listPricingPlans: () => apiFetchNoAuth<PricingPlan[]>("/pricing-plans"),
   setPricingPlan: (tier: string, payload: PricingPlanUpdate) =>
     apiFetch<PricingPlan>(`/pricing-plans/${tier}`, { method: "PUT", body: JSON.stringify(payload) }),

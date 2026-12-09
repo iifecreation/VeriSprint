@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.audit import record_audit
 from app.auth.dependencies import get_current_admin
 from app.auth.security import create_access_token
+from app.billing_access import workspace_has_active_access
 from app.config import get_settings
 from app.db.models import (
     AdminAccount,
@@ -41,6 +42,7 @@ from app.schemas import (
     AdminSubscriptionOut,
     AdminUserOut,
     AdminWorkspaceOut,
+    AdminWorkspaceSubscriptionOut,
     AdminWorkspaceUpdate,
     AuditLogEntryOut,
     ContactMessageOut,
@@ -416,6 +418,45 @@ async def get_revenue_summary(
         total_mrr += mrr
 
     return RevenueSummary(total_mrr=total_mrr, workspace_count=len(rows), by_plan_tier=by_plan_tier, by_status=by_status)
+
+
+@router.get("/subscriptions", response_model=list[AdminWorkspaceSubscriptionOut])
+async def list_subscriptions(
+    status: str | None = None,
+    search: str | None = None,
+    admin: AdminAccount = Depends(get_current_admin),
+    db: AsyncSession = Depends(get_db),
+) -> list[AdminWorkspaceSubscriptionOut]:
+    query = (
+        select(Subscription, Workspace)
+        .join(Workspace, Subscription.workspace_id == Workspace.id)
+        .order_by(Subscription.created_at.desc())
+    )
+    if search:
+        pattern = f"%{search}%"
+        query = query.where(Workspace.name.ilike(pattern) | Workspace.account_login.ilike(pattern))
+    result = await db.execute(query)
+    rows: list[AdminWorkspaceSubscriptionOut] = []
+    for sub, ws in result.all():
+        if status and sub.status.value != status:
+            continue
+        rows.append(
+            AdminWorkspaceSubscriptionOut(
+                id=sub.id,
+                workspace_id=ws.id,
+                workspace_name=ws.name,
+                account_login=ws.account_login,
+                plan_tier=sub.plan_tier.value,
+                status=sub.status.value,
+                mrr=sub.mrr,
+                payment_provider=sub.payment_provider,
+                renewed_at=sub.renewed_at,
+                trial_ends_at=ws.trial_ends_at,
+                has_active_access=workspace_has_active_access(ws),
+                created_at=sub.created_at,
+            )
+        )
+    return rows
 
 
 # --- Panel 7: feature flags ----------------------------------------------------

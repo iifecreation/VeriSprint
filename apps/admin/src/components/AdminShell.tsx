@@ -15,6 +15,7 @@ import {
   Mail,
   Activity,
   DollarSign,
+  CreditCard,
   Tag,
   Flag,
   ShieldCheck,
@@ -226,6 +227,7 @@ export function AdminShell({ children, title, description, actions }: AdminShell
     {
       title: "Control Plane",
       items: [
+        { href: "/billing", label: "Subscriptions", icon: CreditCard },
         { href: "/revenue", label: "Revenue & MRR", icon: DollarSign },
         { href: "/pricing", label: "Pricing Catalog", icon: Tag },
         { href: "/flags", label: "Feature Flags", icon: Flag },

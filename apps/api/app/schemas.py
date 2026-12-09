@@ -405,6 +405,21 @@ class AdminSubscriptionOut(BaseModel):
     payment_provider: str | None
 
 
+class AdminWorkspaceSubscriptionOut(BaseModel):
+    id: uuid.UUID
+    workspace_id: uuid.UUID
+    workspace_name: str
+    account_login: str
+    plan_tier: str
+    status: str
+    mrr: float
+    payment_provider: str | None
+    renewed_at: datetime | None
+    trial_ends_at: datetime | None
+    has_active_access: bool
+    created_at: datetime
+
+
 class ImpersonationTokenOut(BaseModel):
     access_token: str
     expires_in: int

@@ -9,6 +9,7 @@ import {
   Activity,
   BarChart3,
   CalendarCheck2,
+  CreditCard,
   FileText,
   GitCommitVertical,
   GitFork,
@@ -73,6 +74,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Admin",
     links: [
+      { href: "/billing", label: "Billing", icon: CreditCard, roles: ["workspace_admin"] },
       { href: "/audit", label: "Audit Log", icon: ShieldCheck, roles: ["workspace_admin", "manager"] },
       { href: "/settings", label: "Settings", icon: Settings, roles: ["workspace_admin"] },
     ],
