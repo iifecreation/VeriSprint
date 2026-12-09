@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api, type AdminWorkspace } from "@/lib/api";
 import { AdminPageHeader, ServerConnectionAlert } from "@/components/AdminShell";
+import { EmptyState, StatGridSkeleton, TableSkeleton } from "@/components/Skeletons";
 import { Card, Badge, Input, StatCard, Select } from "@/components/ui";
 import { APP_URL } from "@/lib/config";
 import {
@@ -24,6 +25,7 @@ export default function WorkspacesDirectoryPage() {
   const [planFilter, setPlanFilter] = useState<string>("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [impersonatingId, setImpersonatingId] = useState<string | null>(null);
 
   function load() {
@@ -43,22 +45,24 @@ export default function WorkspacesDirectoryPage() {
 
   async function toggleStatus(ws: AdminWorkspace) {
     const nextStatus = ws.status === "active" ? "suspended" : "active";
+    setActionError(null);
     try {
       await api.adminUpdateWorkspace(ws.id, { status: nextStatus });
       load();
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : "Failed to update workspace status");
+      setActionError(err instanceof Error ? err.message : "Failed to update workspace status");
     }
   }
 
   async function handleImpersonate(wsId: string) {
     setImpersonatingId(wsId);
+    setActionError(null);
     try {
       const token = await api.adminImpersonateWorkspace(wsId);
       const fragment = `access_token=${encodeURIComponent(token.access_token)}&expires_in=${token.expires_in}`;
       window.open(`${APP_URL}/auth/callback#${fragment}`, "_blank", "noopener");
     } catch {
-      alert("Cannot impersonate this workspace: no active user accounts exist to establish a session.");
+      setActionError("Cannot impersonate this workspace: no active user accounts exist to establish a session.");
     } finally {
       setImpersonatingId(null);
     }
@@ -95,14 +99,19 @@ export default function WorkspacesDirectoryPage() {
       />
 
       {error && <ServerConnectionAlert error={error} onRetry={load} />}
+      {actionError && <ServerConnectionAlert error={actionError} />}
 
       {/* Overview Stat Counters */}
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <StatCard label="Total Organizations" value={loading ? "…" : workspaces.length} icon={<Building2 className="h-4 w-4" />} />
-        <StatCard label="Active Status" value={loading ? "…" : activeCount} sublabel={`${workspaces.length - activeCount} suspended`} />
-        <StatCard label="Paying Tenants" value={loading ? "…" : paidCount} sublabel="Non-free tier" accent={paidCount > 0} />
-        <StatCard label="Aggregate MRR" value={loading ? "…" : `$${totalMRR.toLocaleString()}`} accent icon={<DollarSign className="h-4 w-4" />} />
-      </div>
+      {loading && workspaces.length === 0 ? (
+        <StatGridSkeleton count={4} />
+      ) : (
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 animate-fade-in-up">
+          <StatCard label="Total Organizations" value={workspaces.length} icon={<Building2 className="h-4 w-4" />} />
+          <StatCard label="Active Status" value={activeCount} sublabel={`${workspaces.length - activeCount} suspended`} />
+          <StatCard label="Paying Tenants" value={paidCount} sublabel="Non-free tier" accent={paidCount > 0} />
+          <StatCard label="Aggregate MRR" value={`$${totalMRR.toLocaleString()}`} accent icon={<DollarSign className="h-4 w-4" />} />
+        </div>
+      )}
 
       {/* Filter & Search Bar */}
       <Card>
@@ -147,18 +156,16 @@ export default function WorkspacesDirectoryPage() {
       </Card>
 
       {/* Main Table */}
-      <Card className="p-0 overflow-hidden">
-        {loading ? (
-          <div className="py-16 text-center text-xs font-mono text-[var(--text-dim)]">
-            Loading tenant directory from server…
-          </div>
-        ) : filteredWorkspaces.length === 0 ? (
-          <div className="py-16 text-center">
-            <AlertCircle className="mx-auto h-8 w-8 text-[var(--text-dim)] mb-2" />
-            <p className="text-sm font-semibold text-[var(--foreground)]">No matching workspaces found</p>
-            <p className="mt-1 text-xs text-[var(--text-dim)]">Try adjusting your search terms or filter selections.</p>
-          </div>
-        ) : (
+      {loading ? (
+        <TableSkeleton rows={6} />
+      ) : filteredWorkspaces.length === 0 ? (
+        <EmptyState
+          title="No matching workspaces found"
+          body="Try adjusting your search terms or filter selections."
+          icon={<AlertCircle className="h-5 w-5" />}
+        />
+      ) : (
+        <Card className="p-0 overflow-hidden animate-fade-in-up">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="border-b border-[var(--line)] bg-[var(--surface)]/60 text-[10px] font-mono uppercase tracking-wider text-[var(--text-dim)]">
@@ -259,8 +266,8 @@ export default function WorkspacesDirectoryPage() {
               </tbody>
             </table>
           </div>
-        )}
-      </Card>
+        </Card>
+      )}
     </div>
   );
 }

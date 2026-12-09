@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { api, type AdminFeatureFlag } from "@/lib/api";
 import { AdminPageHeader, ServerConnectionAlert } from "@/components/AdminShell";
+import { EmptyState, ListSkeleton } from "@/components/Skeletons";
 import { Card, Badge, Input, PrimaryButton, Select } from "@/components/ui";
 import {
   Plus,
@@ -20,6 +21,7 @@ export default function FeatureFlagsControlPage() {
   const [creating, setCreating] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   function load() {
     setLoading(true);
@@ -41,6 +43,7 @@ export default function FeatureFlagsControlPage() {
     if (!newKey.trim()) return;
 
     setCreating(true);
+    setActionError(null);
     try {
       await api.adminCreateFlag({
         key: newKey.trim(),
@@ -54,31 +57,33 @@ export default function FeatureFlagsControlPage() {
       setNewGlobal(false);
       load();
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : "Failed to create feature flag.");
+      setActionError(err instanceof Error ? err.message : "Failed to create feature flag.");
     } finally {
       setCreating(false);
     }
   }
 
   async function toggleGlobal(flag: AdminFeatureFlag) {
+    setActionError(null);
     try {
       await api.adminUpdateFlag(flag.id, {
         enabled_globally: !flag.enabled_globally,
       });
       load();
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : "Failed to toggle feature flag.");
+      setActionError(err instanceof Error ? err.message : "Failed to toggle feature flag.");
     }
   }
 
   async function updateMinTier(flag: AdminFeatureFlag, tier: string) {
+    setActionError(null);
     try {
       await api.adminUpdateFlag(flag.id, {
         min_plan_tier: tier || null,
       });
       load();
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : "Failed to update minimum tier.");
+      setActionError(err instanceof Error ? err.message : "Failed to update minimum tier.");
     }
   }
 
@@ -174,17 +179,14 @@ export default function FeatureFlagsControlPage() {
 
       {/* Flag List */}
       <div className="space-y-4">
+        {actionError && <ServerConnectionAlert error={actionError} />}
         {loading ? (
-          <div className="py-16 text-center text-xs font-mono text-[var(--text-dim)]">
-            Loading feature flags from server…
-          </div>
+          <ListSkeleton count={4} />
         ) : flags.length === 0 ? (
-          <Card className="py-16 text-center text-xs text-[var(--text-dim)]">
-            No feature flags found in database.
-          </Card>
+          <EmptyState title="No feature flags found in database" body="Create a global flag or tier restriction above." />
         ) : (
-          flags.map((flag) => (
-            <Card key={flag.id} className="p-6">
+          flags.map((flag, idx) => (
+            <Card key={flag.id} className="animate-fade-in-up p-6" style={{ animationDelay: `${Math.min(idx, 8) * 35}ms` }}>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2.5">

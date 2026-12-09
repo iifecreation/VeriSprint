@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api, type ReportDocument, type ReportSectionOption, type ReportTemplateOption, type Sprint } from "@/lib/api";
 import { RepoPicker } from "@/components/RepoPicker";
-import { Badge, Card, EmptyState, Input, PageHeader, PrimaryButton, SecondaryButton } from "@/components/ui";
+import { TicketListSkeleton } from "@/components/Skeletons";
+import { StaggerGroup, StaggerItem } from "@/components/Reveal";
+import { Badge, Card, EmptyState, ErrorState, Input, PageHeader, PrimaryButton, SecondaryButton } from "@/components/ui";
 
 const STATUS_TONE: Record<ReportDocument["status"], "warning" | "success" | "danger"> = {
   generating: "warning",
@@ -25,6 +27,9 @@ export default function ReportsPage() {
   const [repoId, setRepoId] = useState<string | null>(null);
   const [reports, setReports] = useState<ReportDocument[]>([]);
   const [sprints, setSprints] = useState<Sprint[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [periodStart, setPeriodStart] = useState(daysAgoISO(30));
   const [periodEnd, setPeriodEnd] = useState(todayISO());
   const [busy, setBusy] = useState(false);
@@ -34,8 +39,8 @@ export default function ReportsPage() {
   const [activeTemplate, setActiveTemplate] = useState<string | null>(null);
 
   useEffect(() => {
-    api.listCustomReportSections().then(setSectionOptions);
-    api.listReportTemplates().then(setTemplates);
+    api.listCustomReportSections().then(setSectionOptions).catch(() => {});
+    api.listReportTemplates().then(setTemplates).catch(() => {});
   }, []);
 
   function applyTemplate(template: ReportTemplateOption) {
@@ -48,26 +53,36 @@ export default function ReportsPage() {
     setSelectedSections((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
   }
 
-  async function refresh() {
+  const refresh = useCallback(async () => {
     if (!repoId) return;
-    const [reportData, sprintData] = await Promise.all([api.listReports(repoId), api.listSprints(repoId)]);
-    setReports(reportData);
-    setSprints(sprintData);
-  }
+    setLoading(true);
+    setError(null);
+    try {
+      const [reportData, sprintData] = await Promise.all([api.listReports(repoId), api.listSprints(repoId)]);
+      setReports(reportData);
+      setSprints(sprintData);
+    } catch {
+      setError("Couldn't load reports from the API.");
+    } finally {
+      setLoading(false);
+    }
+  }, [repoId]);
 
   useEffect(() => {
     // Deferred to a microtask — see dashboard/page.tsx for why.
     queueMicrotask(() => {
       refresh();
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [repoId]);
+  }, [refresh]);
 
   async function withBusy(fn: () => Promise<unknown>) {
     setBusy(true);
+    setActionError(null);
     try {
       await fn();
       await refresh();
+    } catch {
+      setActionError("Couldn't generate that report — check the API connection and try again.");
     } finally {
       setBusy(false);
     }
@@ -158,29 +173,38 @@ export default function ReportsPage() {
       </Card>
 
       <div className="mt-8 space-y-3">
-        {reports.length === 0 && <EmptyState title="No reports generated yet" />}
-        {reports.map((r) => (
-          <Card key={r.id}>
-            <div className="flex items-center justify-between">
-              <div>
-                <Badge>{r.report_type.replace(/_/g, " ")}</Badge>
-                <h3 className="mt-1.5 font-semibold text-[var(--foreground)]">{r.title}</h3>
-              </div>
-              <div className="flex items-center gap-2">
-                {r.report_type === "client_portal" && r.share_token && (
-                  <a href={`/portal/${r.share_token}`} target="_blank" className="text-xs font-medium text-brand hover:underline">
-                    Public link ↗
-                  </a>
-                )}
-                <Badge tone={STATUS_TONE[r.status]}>{r.status}</Badge>
-              </div>
-            </div>
-            {r.status === "ready" && <p className="mt-3 whitespace-pre-wrap text-sm text-[var(--text-muted)]">{r.summary_text}</p>}
-            {r.status === "failed" && (
-              <p className="mt-3 text-sm text-rose-600">Generation failed — check the worker logs (likely a missing ANTHROPIC_API_KEY).</p>
-            )}
-          </Card>
-        ))}
+        {actionError && <ErrorState title="Report generation failed" message={actionError} />}
+        {loading && <TicketListSkeleton count={3} />}
+        {!loading && error && <ErrorState title="Couldn't load reports" message={error} onRetry={refresh} />}
+        {!loading && !error && reports.length === 0 && <EmptyState title="No reports generated yet" />}
+        {!loading && !error && reports.length > 0 && (
+          <StaggerGroup className="space-y-3">
+            {reports.map((r) => (
+              <StaggerItem key={r.id}>
+                <Card>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <Badge>{r.report_type.replace(/_/g, " ")}</Badge>
+                      <h3 className="mt-1.5 font-semibold text-[var(--foreground)]">{r.title}</h3>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {r.report_type === "client_portal" && r.share_token && (
+                        <a href={`/portal/${r.share_token}`} target="_blank" className="text-xs font-medium text-brand hover:underline">
+                          Public link ↗
+                        </a>
+                      )}
+                      <Badge tone={STATUS_TONE[r.status]}>{r.status}</Badge>
+                    </div>
+                  </div>
+                  {r.status === "ready" && <p className="mt-3 whitespace-pre-wrap text-sm text-[var(--text-muted)]">{r.summary_text}</p>}
+                  {r.status === "failed" && (
+                    <p className="mt-3 text-sm text-rose-600">Generation failed — check the worker logs (likely a missing ANTHROPIC_API_KEY).</p>
+                  )}
+                </Card>
+              </StaggerItem>
+            ))}
+          </StaggerGroup>
+        )}
       </div>
     </div>
   );

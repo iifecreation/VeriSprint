@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, type Ticket } from "@/lib/api";
 import { RepoPicker } from "@/components/RepoPicker";
 import { TicketCard } from "@/components/TicketCard";
-import { Input, PageHeader, EmptyState, LoadingState } from "@/components/ui";
+import { TicketListSkeleton } from "@/components/Skeletons";
+import { StaggerGroup, StaggerItem } from "@/components/Reveal";
+import { Input, PageHeader, EmptyState, ErrorState } from "@/components/ui";
 
 /**
  * Developer view — same TicketOut data as the PM dashboard, filtered to
@@ -15,18 +17,26 @@ export default function DeveloperViewPage() {
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [githubLogin, setGithubLogin] = useState("");
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadTickets = useCallback(() => {
+    if (!repoId) return;
+    setLoading(true);
+    setError(null);
+    api
+      .listTickets(repoId)
+      .then(setTickets)
+      .catch(() => setError("Couldn't load your tickets from the API. Check your connection and try again."))
+      .finally(() => setLoading(false));
+  }, [repoId]);
 
   useEffect(() => {
     if (!repoId) return;
     // Deferred to a microtask — see dashboard/page.tsx for why.
     queueMicrotask(() => {
-      setLoading(true);
-      api
-        .listTickets(repoId)
-        .then(setTickets)
-        .finally(() => setLoading(false));
+      loadTickets();
     });
-  }, [repoId]);
+  }, [repoId, loadTickets]);
 
   const myTickets = useMemo(
     () =>
@@ -50,16 +60,25 @@ export default function DeveloperViewPage() {
       />
 
       <div className="mt-8 space-y-4">
-        {loading && <LoadingState />}
-        {!loading && myTickets.length === 0 && repoId && (
+        {loading && <TicketListSkeleton count={3} />}
+        {!loading && error && (
+          <ErrorState title="Couldn't load tickets" message={error} onRetry={loadTickets} />
+        )}
+        {!loading && !error && myTickets.length === 0 && repoId && (
           <EmptyState
             title={githubLogin ? "No tickets assigned to you in this repo yet" : "Enter your GitHub username"}
             body={githubLogin ? undefined : "So we can filter down to your tickets."}
           />
         )}
-        {myTickets.map((ticket) => (
-          <TicketCard key={ticket.id} ticket={ticket} />
-        ))}
+        {!loading && !error && myTickets.length > 0 && (
+          <StaggerGroup className="space-y-4">
+            {myTickets.map((ticket) => (
+              <StaggerItem key={ticket.id}>
+                <TicketCard ticket={ticket} />
+              </StaggerItem>
+            ))}
+          </StaggerGroup>
+        )}
       </div>
     </div>
   );

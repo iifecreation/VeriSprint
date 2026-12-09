@@ -3,7 +3,9 @@
 import { useEffect, useState } from "react";
 import { api, type PRAutoRouteResult, type PullRequest } from "@/lib/api";
 import { RepoPicker } from "@/components/RepoPicker";
-import { Badge, Card, EmptyState, PageHeader, PrimaryButton } from "@/components/ui";
+import { PanelGridSkeleton, SkeletonBox } from "@/components/Skeletons";
+import { FadeIn, StaggerGroup, StaggerItem } from "@/components/Reveal";
+import { Badge, Card, EmptyState, ErrorState, PageHeader, PrimaryButton } from "@/components/ui";
 
 /**
  * PR AutoRoute (Phase 3 competitor-parity): suggests reviewers for a PR based
@@ -14,13 +16,31 @@ export default function ReviewersPage() {
   const [repoId, setRepoId] = useState<string | null>(null);
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [prs, setPrs] = useState<PullRequest[]>([]);
+  const [prsLoading, setPrsLoading] = useState(false);
+  const [prsError, setPrsError] = useState<string | null>(null);
   const [selectedPrId, setSelectedPrId] = useState<string | null>(null);
   const [result, setResult] = useState<PRAutoRouteResult | null>(null);
   const [status, setStatus] = useState<"idle" | "loading" | "error">("idle");
 
   useEffect(() => {
-    api.resolvedFeatureFlags(["pr_autoroute"]).then((r) => setEnabled(r.flags.pr_autoroute ?? false));
+    api
+      .resolvedFeatureFlags(["pr_autoroute"])
+      .then((r) => setEnabled(r.flags.pr_autoroute ?? false))
+      .catch(() => setEnabled(false));
   }, []);
+
+  function loadPullRequests(targetRepoId: string) {
+    setPrsLoading(true);
+    setPrsError(null);
+    api
+      .listPullRequests(targetRepoId)
+      .then((data) => {
+        setPrs(data);
+        if (data.length > 0) setSelectedPrId(data[0].id);
+      })
+      .catch(() => setPrsError("Couldn't load pull requests for this repository."))
+      .finally(() => setPrsLoading(false));
+  }
 
   useEffect(() => {
     if (!repoId || !enabled) return;
@@ -29,10 +49,7 @@ export default function ReviewersPage() {
       setPrs([]);
       setSelectedPrId(null);
       setResult(null);
-      api.listPullRequests(repoId).then((data) => {
-        setPrs(data);
-        if (data.length > 0) setSelectedPrId(data[0].id);
-      });
+      loadPullRequests(repoId);
     });
   }, [repoId, enabled]);
 
@@ -57,6 +74,12 @@ export default function ReviewersPage() {
         actions={<RepoPicker selectedRepoId={repoId} onChange={setRepoId} />}
       />
 
+      {enabled === null && (
+        <div className="mt-8">
+          <PanelGridSkeleton count={1} />
+        </div>
+      )}
+
       {enabled === false && (
         <Card className="mt-8">
           <p className="text-sm text-[var(--text-dim)]">Not enabled for your workspace — a Super Admin can turn this on from the Operator Console.</p>
@@ -68,7 +91,9 @@ export default function ReviewersPage() {
           <Card className="mt-8 flex flex-wrap items-end gap-4">
             <div className="min-w-[280px] flex-1">
               <label className="block text-xs font-semibold text-[var(--text-dim)]">Pull request</label>
-              {prs.length === 0 ? (
+              {prsLoading ? (
+                <SkeletonBox className="mt-1.5 h-10 w-full rounded-full" />
+              ) : prs.length === 0 ? (
                 <p className="mt-2 text-sm text-[var(--text-dim)]">{repoId ? "No pull requests ingested yet for this repo." : "Pick a repo above."}</p>
               ) : (
                 <select
@@ -87,12 +112,28 @@ export default function ReviewersPage() {
                 </select>
               )}
             </div>
-            <PrimaryButton onClick={handleSuggest} disabled={!selectedPrId || status === "loading"}>
+            <PrimaryButton onClick={handleSuggest} disabled={!selectedPrId || prsLoading || status === "loading"}>
               {status === "loading" ? "Suggesting…" : "Suggest reviewers"}
             </PrimaryButton>
           </Card>
 
-          {status === "error" && <p className="mt-3 text-sm text-rose-600">Couldn&apos;t reach the API to suggest reviewers.</p>}
+          {prsError && repoId && (
+            <div className="mt-4">
+              <ErrorState title="Couldn't load pull requests" message={prsError} onRetry={() => loadPullRequests(repoId)} />
+            </div>
+          )}
+
+          {status === "error" && (
+            <div className="mt-4">
+              <ErrorState title="Suggestion failed" message="Couldn't reach the API to suggest reviewers." onRetry={handleSuggest} />
+            </div>
+          )}
+
+          {status === "loading" && (
+            <div className="mt-6">
+              <PanelGridSkeleton count={2} />
+            </div>
+          )}
 
           {selectedPr && (
             <p className="mt-4 text-xs text-[var(--text-dim)]">
@@ -135,42 +176,46 @@ export default function ReviewersPage() {
             )}
 
           {result && (
-            <div className="mt-6 space-y-4">
-              <Card>
-                <h2 className="text-sm font-semibold text-[var(--foreground)]">Top suggested reviewers</h2>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {result.top_suggested_reviewers.length === 0 ? (
-                    <p className="text-sm text-[var(--text-dim)]">No history found for this PR&apos;s files — no reviewer has touched them before.</p>
-                  ) : (
-                    result.top_suggested_reviewers.map((r) => (
-                      <Badge key={r} tone="brand">
-                        @{r}
-                      </Badge>
-                    ))
-                  )}
-                </div>
-              </Card>
-
-              {result.suggestions.length > 0 && (
+            <FadeIn>
+              <div className="mt-6 space-y-4">
                 <Card>
-                  <h2 className="text-sm font-semibold text-[var(--foreground)]">By file</h2>
-                  <ul className="mt-3 space-y-3">
-                    {result.suggestions.map((s) => (
-                      <li key={s.file_path} className="rounded-xl bg-[var(--background)] p-3 text-sm">
-                        <p className="font-mono text-xs text-[var(--text-dim)]">{s.file_path}</p>
-                        <p className="mt-1 text-[var(--text-muted)]">
-                          {s.suggested_reviewers.map((r) => `@${r}`).join(", ")}
-                        </p>
-                        <p className="mt-1 text-xs text-[var(--text-dim)]">{s.basis}</p>
-                      </li>
-                    ))}
-                  </ul>
+                  <h2 className="text-sm font-semibold text-[var(--foreground)]">Top suggested reviewers</h2>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {result.top_suggested_reviewers.length === 0 ? (
+                      <p className="text-sm text-[var(--text-dim)]">No history found for this PR&apos;s files — no reviewer has touched them before.</p>
+                    ) : (
+                      result.top_suggested_reviewers.map((r) => (
+                        <Badge key={r} tone="brand">
+                          @{r}
+                        </Badge>
+                      ))
+                    )}
+                  </div>
                 </Card>
-              )}
-            </div>
+
+                {result.suggestions.length > 0 && (
+                  <Card>
+                    <h2 className="text-sm font-semibold text-[var(--foreground)]">By file</h2>
+                    <StaggerGroup className="mt-3 space-y-3">
+                      {result.suggestions.map((s) => (
+                        <StaggerItem key={s.file_path}>
+                          <li className="list-none rounded-xl bg-[var(--background)] p-3 text-sm">
+                            <p className="font-mono text-xs text-[var(--text-dim)]">{s.file_path}</p>
+                            <p className="mt-1 text-[var(--text-muted)]">
+                              {s.suggested_reviewers.map((r) => `@${r}`).join(", ")}
+                            </p>
+                            <p className="mt-1 text-xs text-[var(--text-dim)]">{s.basis}</p>
+                          </li>
+                        </StaggerItem>
+                      ))}
+                    </StaggerGroup>
+                  </Card>
+                )}
+              </div>
+            </FadeIn>
           )}
 
-          {!result && prs.length === 0 && repoId && (
+          {!prsLoading && !prsError && !result && prs.length === 0 && repoId && (
             <div className="mt-6">
               <EmptyState title="No pull requests yet" body="PRs show up here once the GitHub App has ingested them." />
             </div>

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { DM_Sans, Geist_Mono } from "next/font/google";
+import { NetworkBanner } from "@/components/NetworkBanner";
 import "./globals.css";
 
 const dmSans = DM_Sans({
@@ -18,6 +19,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={`${dmSans.variable} ${geistMono.variable} antialiased`}>
       <body className="min-h-screen bg-[var(--background)] text-[var(--foreground)] antialiased">
+        <NetworkBanner />
         {children}
       </body>
     </html>

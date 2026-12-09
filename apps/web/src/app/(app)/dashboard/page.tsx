@@ -4,8 +4,9 @@ import { useEffect, useState } from "react";
 import { api, API_BASE_URL, type DashboardSummary, type Ticket } from "@/lib/api";
 import { RepoPicker } from "@/components/RepoPicker";
 import { TicketCard } from "@/components/TicketCard";
-import { Card, EmptyState, Input, LoadingState, PageHeader, PrimaryButton, SecondaryButton, StatCard } from "@/components/ui";
+import { Card, EmptyState, ErrorState, Input, PageHeader, PrimaryButton, SecondaryButton, StatCard } from "@/components/ui";
 import { FadeIn, StaggerGroup, StaggerItem } from "@/components/Reveal";
+import { StatGridSkeleton, TicketListSkeleton } from "@/components/Skeletons";
 
 const STATUS_OPTIONS = ["todo", "in_progress", "in_review", "done"] as const;
 
@@ -20,6 +21,8 @@ export default function DashboardPage() {
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [reposLoaded, setReposLoaded] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [key, setKey] = useState("");
   const [title, setTitle] = useState("");
@@ -32,16 +35,27 @@ export default function DashboardPage() {
     // identical fetch for the picker itself; this is a second, cheap,
     // read-only call rather than threading a "repos are empty" callback
     // through RepoPicker's props for every one of its other callers.
-    api.listRepos().then((repos) => setHasNoRepos(repos.length === 0)).catch(() => {});
+    api
+      .listRepos()
+      .then((repos) => {
+        setHasNoRepos(repos.length === 0);
+        setReposLoaded(true);
+      })
+      .catch(() => {
+        setReposLoaded(true);
+      });
   }, []);
 
   async function refresh() {
     if (!repoId) return;
     setLoading(true);
+    setError(null);
     try {
       const [summaryData, ticketData] = await Promise.all([api.dashboardSummary(repoId), api.listTickets(repoId)]);
       setSummary(summaryData);
       setTickets(ticketData);
+    } catch {
+      setError("Couldn't reach the API to load dashboard data. Check your network connection or try again.");
     } finally {
       setLoading(false);
     }
@@ -92,7 +106,11 @@ export default function DashboardPage() {
         actions={<RepoPicker selectedRepoId={repoId} onChange={setRepoId} />}
       />
 
-      {summary && (
+      {!reposLoaded && !repoId && <StatGridSkeleton count={3} />}
+
+      {loading && !summary && repoId && <StatGridSkeleton count={3} />}
+
+      {summary && !error && (
         <StaggerGroup className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
           <StaggerItem><StatCard label="Tickets tracked" value={summary.ticket_count} /></StaggerItem>
           <StaggerItem><StatCard label="Avg. confidence" value={summary.avg_confidence !== null ? `${summary.avg_confidence}/100` : "—"} /></StaggerItem>
@@ -100,7 +118,7 @@ export default function DashboardPage() {
         </StaggerGroup>
       )}
 
-      {hasNoRepos && !repoId && (
+      {reposLoaded && hasNoRepos && !repoId && (
         <FadeIn>
           <div className="mt-8">
             <EmptyState
@@ -159,19 +177,24 @@ export default function DashboardPage() {
       )}
 
       <div className="mt-8">
-        {loading && <LoadingState />}
-        {!loading && tickets.length === 0 && repoId && (
+        {loading && <TicketListSkeleton count={3} />}
+        {!loading && error && (
+          <ErrorState title="Couldn't load dashboard" message={error} onRetry={refresh} />
+        )}
+        {!loading && !error && tickets.length === 0 && repoId && (
           <FadeIn>
             <EmptyState title="No tickets yet" body="Create one above, connect Jira/Linear, or wait for the reconciliation worker to pick up linked commits." />
           </FadeIn>
         )}
-        <StaggerGroup className="space-y-4">
-          {tickets.map((ticket) => (
-            <StaggerItem key={ticket.id}>
-              <TicketCard ticket={ticket} onUpdated={handleTicketUpdated} />
-            </StaggerItem>
-          ))}
-        </StaggerGroup>
+        {!loading && !error && tickets.length > 0 && (
+          <StaggerGroup className="space-y-4">
+            {tickets.map((ticket) => (
+              <StaggerItem key={ticket.id}>
+                <TicketCard ticket={ticket} onUpdated={handleTicketUpdated} />
+              </StaggerItem>
+            ))}
+          </StaggerGroup>
+        )}
       </div>
     </div>
   );

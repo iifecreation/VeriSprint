@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { api, type StandupUpdate } from "@/lib/api";
 import { RepoPicker } from "@/components/RepoPicker";
-import { Card, EmptyState, Input, PageHeader, PrimaryButton, SecondaryButton } from "@/components/ui";
+import { TicketListSkeleton } from "@/components/Skeletons";
+import { StaggerGroup, StaggerItem } from "@/components/Reveal";
+import { Card, EmptyState, ErrorState, Input, PageHeader, PrimaryButton, SecondaryButton } from "@/components/ui";
 
 function today(): string {
   return new Date().toISOString().slice(0, 10);
@@ -14,23 +16,34 @@ export default function StandupPage() {
   const [githubLogin, setGithubLogin] = useState("");
   const [day, setDay] = useState(today());
   const [standups, setStandups] = useState<StandupUpdate[]>([]);
-  const [status, setStatus] = useState<"idle" | "generating" | "error">("idle");
+  const [status, setStatus] = useState<"idle" | "loading" | "generating" | "error">("idle");
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   async function refresh() {
     if (!repoId) return;
-    setStandups(await api.listStandups(repoId, day));
+    setStatus("loading");
+    setErrorMessage(null);
+    try {
+      setStandups(await api.listStandups(repoId, day));
+      setStatus("idle");
+    } catch {
+      setErrorMessage("Couldn't fetch standups from the API. Check your connection and try again.");
+      setStatus("error");
+    }
   }
 
   async function handleGenerate() {
     if (!repoId || !githubLogin) return;
     setStatus("generating");
+    setErrorMessage(null);
     try {
       await api.generateStandup(repoId, githubLogin, day);
       // Generation runs on the background worker — give it a moment, then poll.
       await new Promise((resolve) => setTimeout(resolve, 3000));
-      await refresh();
+      setStandups(await api.listStandups(repoId, day));
       setStatus("idle");
     } catch {
+      setErrorMessage("Couldn't reach the API to generate a standup.");
       setStatus("error");
     }
   }
@@ -57,25 +70,40 @@ export default function StandupPage() {
         <PrimaryButton onClick={handleGenerate} disabled={!repoId || !githubLogin || status === "generating"}>
           {status === "generating" ? "Generating…" : "Generate"}
         </PrimaryButton>
-        <SecondaryButton disabled={!repoId} onClick={refresh}>Refresh</SecondaryButton>
+        <SecondaryButton disabled={!repoId || status === "loading" || status === "generating"} onClick={refresh}>
+          {status === "loading" ? "Refreshing…" : "Refresh"}
+        </SecondaryButton>
       </Card>
 
       {status === "error" && (
-        <p className="mt-3 text-sm text-rose-600">Couldn&apos;t reach the API to generate a standup.</p>
+        <div className="mt-6">
+          <ErrorState
+            title="Standup request failed"
+            message={errorMessage ?? "Couldn't reach the API to generate a standup."}
+            onRetry={githubLogin ? handleGenerate : refresh}
+          />
+        </div>
       )}
 
       <div className="mt-8 space-y-4">
-        {standups.length === 0 && (
+        {(status === "loading" || status === "generating") && <TicketListSkeleton count={2} />}
+        {status === "idle" && standups.length === 0 && (
           <EmptyState
             title="No standup drafted yet"
             body="Generate one, or it wasn't needed because they had no commits that day."
           />
         )}
-        {standups.map((s) => (
-          <Card key={s.id} className="whitespace-pre-wrap text-sm text-[var(--text-muted)]">
-            {s.draft_text}
-          </Card>
-        ))}
+        {standups.length > 0 && (
+          <StaggerGroup className="space-y-4">
+            {standups.map((s) => (
+              <StaggerItem key={s.id}>
+                <Card className="whitespace-pre-wrap text-sm text-[var(--text-muted)]">
+                  {s.draft_text}
+                </Card>
+              </StaggerItem>
+            ))}
+          </StaggerGroup>
+        )}
       </div>
     </div>
   );

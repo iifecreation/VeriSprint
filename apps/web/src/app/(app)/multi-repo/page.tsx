@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api, type LogicalWorkUnit } from "@/lib/api";
 import { useAccessTokenClaims } from "@/lib/auth";
-import { Badge, Card, EmptyState, LoadingState, PageHeader } from "@/components/ui";
+import { PanelGridSkeleton } from "@/components/Skeletons";
+import { StaggerGroup, StaggerItem } from "@/components/Reveal";
+import { Badge, Card, EmptyState, ErrorState, PageHeader } from "@/components/ui";
 
 /**
  * Multi-Repo / Monorepo Intelligence (spec Section 5.10): commits that share
@@ -15,14 +17,25 @@ import { Badge, Card, EmptyState, LoadingState, PageHeader } from "@/components/
 export default function MultiRepoPage() {
   const workspaceId = useAccessTokenClaims()?.workspace_id ?? null;
   const [units, setUnits] = useState<LogicalWorkUnit[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadUnits = useCallback(() => {
+    if (!workspaceId) return;
+    setError(null);
+    setUnits(null);
+    api
+      .listWorkUnits(workspaceId)
+      .then(setUnits)
+      .catch(() => setError("Couldn't load cross-repo work units from the API."));
+  }, [workspaceId]);
 
   useEffect(() => {
     if (!workspaceId) return;
     // Deferred to a microtask — see Sidebar.tsx for why.
     queueMicrotask(() => {
-      api.listWorkUnits(workspaceId).then(setUnits);
+      loadUnits();
     });
-  }, [workspaceId]);
+  }, [workspaceId, loadUnits]);
 
   return (
     <div className="mx-auto max-w-4xl px-6 py-10">
@@ -33,13 +46,19 @@ export default function MultiRepoPage() {
 
       {!workspaceId && <p className="mt-8 text-sm text-[var(--text-dim)]">Sign in to a workspace to view this page.</p>}
 
-      {workspaceId && !units && (
+      {workspaceId && error && (
         <div className="mt-8">
-          <LoadingState />
+          <ErrorState title="Couldn't load multi-repo data" message={error} onRetry={loadUnits} />
         </div>
       )}
 
-      {workspaceId && units && units.length === 0 && (
+      {workspaceId && !units && !error && (
+        <div className="mt-8">
+          <PanelGridSkeleton count={4} />
+        </div>
+      )}
+
+      {workspaceId && !error && units && units.length === 0 && (
         <div className="mt-8">
           <EmptyState
             title="No cross-repo work yet"
@@ -48,31 +67,33 @@ export default function MultiRepoPage() {
         </div>
       )}
 
-      {workspaceId && units && units.length > 0 && (
-        <div className="mt-8 space-y-4">
+      {workspaceId && !error && units && units.length > 0 && (
+        <StaggerGroup className="mt-8 space-y-4">
           {units.map((unit) => (
-            <Card key={unit.ticket_key}>
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <span className="font-mono text-xs text-[var(--text-dim)]">{unit.ticket_key}</span>
-                  <p className="mt-1 text-sm font-semibold text-[var(--foreground)]">
-                    {unit.commit_count} commit{unit.commit_count === 1 ? "" : "s"} across {unit.repo_full_names.length} repos
-                  </p>
+            <StaggerItem key={unit.ticket_key}>
+              <Card>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <span className="font-mono text-xs text-[var(--text-dim)]">{unit.ticket_key}</span>
+                    <p className="mt-1 text-sm font-semibold text-[var(--foreground)]">
+                      {unit.commit_count} commit{unit.commit_count === 1 ? "" : "s"} across {unit.repo_full_names.length} repos
+                    </p>
+                  </div>
+                  <Badge tone="brand">
+                    {new Date(unit.first_committed_at).toLocaleDateString()} – {new Date(unit.last_committed_at).toLocaleDateString()}
+                  </Badge>
                 </div>
-                <Badge tone="brand">
-                  {new Date(unit.first_committed_at).toLocaleDateString()} – {new Date(unit.last_committed_at).toLocaleDateString()}
-                </Badge>
-              </div>
-              <div className="mt-3 flex flex-wrap gap-2">
-                {unit.repo_full_names.map((name) => (
-                  <span key={name} className="rounded-full bg-[var(--surface-raised)] px-2.5 py-0.5 text-xs font-medium text-[var(--text-muted)]">
-                    {name}
-                  </span>
-                ))}
-              </div>
-            </Card>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {unit.repo_full_names.map((name) => (
+                    <span key={name} className="rounded-full bg-[var(--surface-raised)] px-2.5 py-0.5 text-xs font-medium text-[var(--text-muted)]">
+                      {name}
+                    </span>
+                  ))}
+                </div>
+              </Card>
+            </StaggerItem>
           ))}
-        </div>
+        </StaggerGroup>
       )}
     </div>
   );

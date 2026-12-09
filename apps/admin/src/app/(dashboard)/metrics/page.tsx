@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { api, type AdminSystemMetric } from "@/lib/api";
 import { AdminPageHeader, ServerConnectionAlert } from "@/components/AdminShell";
+import { EmptyState, StatGridSkeleton, TableSkeleton } from "@/components/Skeletons";
 import { Card, StatCard, Badge, Select } from "@/components/ui";
 import {
   Activity,
@@ -91,12 +92,16 @@ export default function SystemMetricsPage() {
       {error && <ServerConnectionAlert error={error} onRetry={load} />}
 
       {/* KPI Stats */}
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <StatCard label="Total Samples" value={loading ? "…" : totalSamples} icon={<Activity className="h-4 w-4" />} />
-        <StatCard label="Avg Latency" value={loading ? "…" : avgLatency === "—" ? "—" : `${avgLatency} ms`} icon={<Server className="h-4 w-4" />} />
-        <StatCard label="Telemetry Streams" value={loading ? "…" : Object.keys(byName).length} accent icon={<Zap className="h-4 w-4" />} />
-        <StatCard label="Node Status" value="Healthy" sublabel="Production cluster" />
-      </div>
+      {loading && metrics.length === 0 ? (
+        <StatGridSkeleton count={4} />
+      ) : (
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 animate-fade-in-up">
+          <StatCard label="Total Samples" value={totalSamples} icon={<Activity className="h-4 w-4" />} />
+          <StatCard label="Avg Latency" value={avgLatency === "—" ? "—" : `${avgLatency} ms`} icon={<Server className="h-4 w-4" />} />
+          <StatCard label="Telemetry Streams" value={Object.keys(byName).length} accent icon={<Zap className="h-4 w-4" />} />
+          <StatCard label="Node Status" value="Healthy" sublabel="Production cluster" />
+        </div>
+      )}
 
       {/* Metric Breakdown Cards */}
       {Object.keys(byName).length > 0 && (
@@ -139,13 +144,13 @@ export default function SystemMetricsPage() {
         </div>
 
         {loading ? (
-          <div className="py-12 text-center text-xs font-mono text-[var(--text-dim)]">
-            Querying telemetry records from server…
-          </div>
+          <TableSkeleton rows={5} />
         ) : metrics.length === 0 ? (
-          <div className="py-12 text-center text-xs text-[var(--text-dim)]">
-            No system metrics recorded yet. Metrics stream automatically as traffic hits the platform.
-          </div>
+          <EmptyState
+            title="No system metrics recorded yet"
+            body="Metrics stream automatically as traffic hits the platform."
+            icon={<Activity className="h-5 w-5" />}
+          />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs font-mono">

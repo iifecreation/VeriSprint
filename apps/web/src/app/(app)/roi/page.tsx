@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api, type ROISummary } from "@/lib/api";
 import { RepoPicker } from "@/components/RepoPicker";
-import { Input, PageHeader, StatCard } from "@/components/ui";
+import { StatGridSkeleton } from "@/components/Skeletons";
+import { StaggerGroup, StaggerItem } from "@/components/Reveal";
+import { ErrorState, Input, PageHeader, StatCard } from "@/components/ui";
 
 function todayISO() {
   return new Date().toISOString().slice(0, 10);
@@ -20,10 +22,26 @@ export default function RoiPage() {
   const [start, setStart] = useState(daysAgoISO(30));
   const [end, setEnd] = useState(todayISO());
   const [summary, setSummary] = useState<ROISummary | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadRoi = useCallback(() => {
+    if (!repoId) return;
+    setLoading(true);
+    setError(null);
+    api
+      .getRoi(repoId, `${start}T00:00:00Z`, `${end}T23:59:59Z`)
+      .then(setSummary)
+      .catch(() => setError("Couldn't compute ROI summary from the API."))
+      .finally(() => setLoading(false));
+  }, [repoId, start, end]);
 
   useEffect(() => {
-    if (repoId) api.getRoi(repoId, `${start}T00:00:00Z`, `${end}T23:59:59Z`).then(setSummary);
-  }, [repoId, start, end]);
+    if (!repoId) return;
+    queueMicrotask(() => {
+      loadRoi();
+    });
+  }, [repoId, loadRoi]);
 
   return (
     <div className="mx-auto max-w-2xl px-6 py-10">
@@ -38,17 +56,27 @@ export default function RoiPage() {
         <Input type="date" value={end} onChange={(e) => setEnd(e.target.value)} />
       </div>
 
-      {summary && (
-        <div className="mt-6 grid grid-cols-2 gap-4">
-          <StatCard label="Team report days" value={summary.team_report_days} />
-          <StatCard label="People covered" value={summary.people_covered} />
-          <StatCard label="Hours saved" value={summary.hours_saved} />
-          <StatCard
-            label="Dollars saved"
-            value={summary.dollars_saved !== null ? `$${summary.dollars_saved.toLocaleString()}` : "Set a rate in Settings"}
-            accent={summary.dollars_saved !== null}
-          />
+      {loading && <StatGridSkeleton count={4} />}
+
+      {!loading && error && (
+        <div className="mt-6">
+          <ErrorState title="Couldn't load ROI summary" message={error} onRetry={loadRoi} />
         </div>
+      )}
+
+      {!loading && !error && summary && (
+        <StaggerGroup className="mt-6 grid grid-cols-2 gap-4">
+          <StaggerItem><StatCard label="Team report days" value={summary.team_report_days} /></StaggerItem>
+          <StaggerItem><StatCard label="People covered" value={summary.people_covered} /></StaggerItem>
+          <StaggerItem><StatCard label="Hours saved" value={summary.hours_saved} /></StaggerItem>
+          <StaggerItem>
+            <StatCard
+              label="Dollars saved"
+              value={summary.dollars_saved !== null ? `$${summary.dollars_saved.toLocaleString()}` : "Set a rate in Settings"}
+              accent={summary.dollars_saved !== null}
+            />
+          </StaggerItem>
+        </StaggerGroup>
       )}
     </div>
   );

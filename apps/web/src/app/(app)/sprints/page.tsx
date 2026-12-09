@@ -3,7 +3,9 @@
 import { useEffect, useState } from "react";
 import { api, type Burndown, type DeliveryAccuracyReport, type DeliveryForecast, type Sprint } from "@/lib/api";
 import { RepoPicker } from "@/components/RepoPicker";
-import { Badge, Card, EmptyState, Input, LoadingState, PageHeader, PrimaryButton, SecondaryButton } from "@/components/ui";
+import { PanelGridSkeleton, SkeletonBox } from "@/components/Skeletons";
+import { FadeIn } from "@/components/Reveal";
+import { Badge, Card, EmptyState, ErrorState, Input, PageHeader, PrimaryButton, SecondaryButton } from "@/components/ui";
 
 const RISK_QUADRANT_LABELS: Record<string, { label: string; tone: "success" | "warning" | "danger" | "brand" }> = {
   on_track: { label: "On track", tone: "success" },
@@ -25,8 +27,12 @@ function daysAgoISO(days: number) {
 export default function SprintsPage() {
   const [repoId, setRepoId] = useState<string | null>(null);
   const [sprints, setSprints] = useState<Sprint[]>([]);
+  const [sprintsLoading, setSprintsLoading] = useState(false);
+  const [sprintsError, setSprintsError] = useState<string | null>(null);
   const [selectedSprintId, setSelectedSprintId] = useState<string | null>(null);
   const [burndown, setBurndown] = useState<Burndown | null>(null);
+  const [burndownLoading, setBurndownLoading] = useState(false);
+  const [burndownError, setBurndownError] = useState<string | null>(null);
   const [forecast, setForecast] = useState<DeliveryForecast | null>(null);
   const [forecastStatus, setForecastStatus] = useState<"idle" | "loading" | "error">("idle");
   const [forecastEnabled, setForecastEnabled] = useState<boolean | null>(null);
@@ -41,9 +47,29 @@ export default function SprintsPage() {
 
   async function refreshSprints() {
     if (!repoId) return;
-    const data = await api.listSprints(repoId);
-    setSprints(data);
-    if (data.length > 0 && !selectedSprintId) setSelectedSprintId(data[0].id);
+    setSprintsLoading(true);
+    setSprintsError(null);
+    try {
+      const data = await api.listSprints(repoId);
+      setSprints(data);
+      if (data.length > 0 && !selectedSprintId) setSelectedSprintId(data[0].id);
+    } catch {
+      setSprintsError("Couldn't load sprints for this repository.");
+    } finally {
+      setSprintsLoading(false);
+    }
+  }
+
+  async function refreshBurndown(id: string) {
+    setBurndownLoading(true);
+    setBurndownError(null);
+    try {
+      setBurndown(await api.getBurndown(id));
+    } catch {
+      setBurndownError("Couldn't load sprint burndown data.");
+    } finally {
+      setBurndownLoading(false);
+    }
   }
 
   useEffect(() => {
@@ -57,17 +83,25 @@ export default function SprintsPage() {
   useEffect(() => {
     // Deferred to a microtask — see dashboard/page.tsx for why.
     queueMicrotask(() => {
-      if (selectedSprintId) api.getBurndown(selectedSprintId).then(setBurndown);
+      if (selectedSprintId) {
+        refreshBurndown(selectedSprintId);
+      }
       setForecast(null);
       setAccuracy(null);
     });
   }, [selectedSprintId]);
 
   useEffect(() => {
-    api.resolvedFeatureFlags(["delivery_forecast", "delivery_accuracy"]).then((r) => {
-      setForecastEnabled(r.flags.delivery_forecast ?? false);
-      setAccuracyEnabled(r.flags.delivery_accuracy ?? false);
-    });
+    api
+      .resolvedFeatureFlags(["delivery_forecast", "delivery_accuracy"])
+      .then((r) => {
+        setForecastEnabled(r.flags.delivery_forecast ?? false);
+        setAccuracyEnabled(r.flags.delivery_accuracy ?? false);
+      })
+      .catch(() => {
+        setForecastEnabled(false);
+        setAccuracyEnabled(false);
+      });
   }, []);
 
   async function handleForecast() {
@@ -135,6 +169,18 @@ export default function SprintsPage() {
         </PrimaryButton>
       </Card>
 
+      {sprintsLoading && (
+        <div className="mt-6">
+          <PanelGridSkeleton count={1} />
+        </div>
+      )}
+
+      {!sprintsLoading && sprintsError && (
+        <div className="mt-6">
+          <ErrorState title="Couldn't load sprints" message={sprintsError} onRetry={refreshSprints} />
+        </div>
+      )}
+
       {sprints.length > 0 && (
         <div className="mt-6">
           <select
@@ -151,34 +197,50 @@ export default function SprintsPage() {
         </div>
       )}
 
-      {burndown && (
-        <Card className="mt-6">
-          <h2 className="text-sm font-semibold text-[var(--foreground)]">
-            {burndown.sprint.name} — confidence-weighted completion (real evidence, not self-reported %)
-          </h2>
-          <div className="mt-6 flex items-end gap-1.5" style={{ height: 160 }}>
-            {burndown.points.map((p) => (
-              <div
-                key={p.day}
-                className="flex flex-1 flex-col items-center justify-end gap-1"
-                title={`${new Date(p.day).toLocaleDateString()}: ${p.confidence_weighted_complete}/${p.planned_tickets}`}
-              >
-                <div
-                  className="w-full rounded-t-md bg-[var(--accent-neon-hover)]"
-                  style={{ height: `${maxWeighted ? (p.confidence_weighted_complete / maxWeighted) * 140 : 0}px` }}
-                />
-                <div
-                  className="w-full rounded-t-md bg-[var(--line)]"
-                  style={{ height: `${maxWeighted ? ((p.planned_tickets - p.confidence_weighted_complete) / maxWeighted) * 140 : 0}px` }}
-                />
-              </div>
-            ))}
-          </div>
-          <p className="mt-4 text-xs text-[var(--text-dim)]">
-            Green = confidence-weighted complete (sum of score/100 across planned tickets), grey = remaining. {burndown.points.length} day(s) of real
-            data — no synthetic points for days that haven&apos;t happened yet.
-          </p>
+      {burndownLoading && !burndown && (
+        <Card className="mt-6 space-y-4">
+          <SkeletonBox className="h-4 w-72" />
+          <SkeletonBox className="h-40 w-full rounded-xl" />
+          <SkeletonBox className="h-3 w-3/4" />
         </Card>
+      )}
+
+      {!burndownLoading && burndownError && selectedSprintId && (
+        <div className="mt-6">
+          <ErrorState title="Couldn't load burndown" message={burndownError} onRetry={() => refreshBurndown(selectedSprintId)} />
+        </div>
+      )}
+
+      {burndown && !burndownError && (
+        <FadeIn>
+          <Card className="mt-6">
+            <h2 className="text-sm font-semibold text-[var(--foreground)]">
+              {burndown.sprint.name} — confidence-weighted completion (real evidence, not self-reported %)
+            </h2>
+            <div className="mt-6 flex items-end gap-1.5" style={{ height: 160 }}>
+              {burndown.points.map((p) => (
+                <div
+                  key={p.day}
+                  className="flex flex-1 flex-col items-center justify-end gap-1"
+                  title={`${new Date(p.day).toLocaleDateString()}: ${p.confidence_weighted_complete}/${p.planned_tickets}`}
+                >
+                  <div
+                    className="w-full rounded-t-md bg-[var(--accent-neon-hover)] transition-all duration-300"
+                    style={{ height: `${maxWeighted ? (p.confidence_weighted_complete / maxWeighted) * 140 : 0}px` }}
+                  />
+                  <div
+                    className="w-full rounded-t-md bg-[var(--line)] transition-all duration-300"
+                    style={{ height: `${maxWeighted ? ((p.planned_tickets - p.confidence_weighted_complete) / maxWeighted) * 140 : 0}px` }}
+                  />
+                </div>
+              ))}
+            </div>
+            <p className="mt-4 text-xs text-[var(--text-dim)]">
+              Green = confidence-weighted complete (sum of score/100 across planned tickets), grey = remaining. {burndown.points.length} day(s) of real
+              data — no synthetic points for days that haven&apos;t happened yet.
+            </p>
+          </Card>
+        </FadeIn>
       )}
 
       {selectedSprintId && forecastEnabled && (
@@ -189,8 +251,17 @@ export default function SprintsPage() {
               {forecastStatus === "loading" ? "Projecting…" : forecast ? "Refresh" : "Project completion"}
             </SecondaryButton>
           </div>
-          {forecastStatus === "error" && <p className="mt-2 text-sm text-rose-600">Couldn&apos;t reach the API to project this sprint.</p>}
-          {forecastStatus === "loading" && <div className="mt-3"><LoadingState /></div>}
+          {forecastStatus === "error" && (
+            <div className="mt-3">
+              <ErrorState title="Projection failed" message="Couldn't reach the API to project this sprint." onRetry={handleForecast} />
+            </div>
+          )}
+          {forecastStatus === "loading" && (
+            <div className="mt-3 space-y-2">
+              <SkeletonBox className="h-4 w-2/3" />
+              <SkeletonBox className="h-4 w-1/2" />
+            </div>
+          )}
           {forecast && (
             <div className="mt-3 space-y-1 text-sm text-[var(--text-muted)]">
               <p>
@@ -218,8 +289,17 @@ export default function SprintsPage() {
               {accuracyStatus === "loading" ? "Computing…" : accuracy ? "Refresh" : "Compute"}
             </SecondaryButton>
           </div>
-          {accuracyStatus === "error" && <p className="mt-2 text-sm text-rose-600">Couldn&apos;t reach the API to compute accuracy for this sprint.</p>}
-          {accuracyStatus === "loading" && <div className="mt-3"><LoadingState /></div>}
+          {accuracyStatus === "error" && (
+            <div className="mt-3">
+              <ErrorState title="Accuracy calculation failed" message="Couldn't reach the API to compute accuracy for this sprint." onRetry={handleAccuracy} />
+            </div>
+          )}
+          {accuracyStatus === "loading" && (
+            <div className="mt-3 space-y-2">
+              <SkeletonBox className="h-4 w-2/3" />
+              <SkeletonBox className="h-4 w-1/2" />
+            </div>
+          )}
           {accuracy && (
             <div className="mt-3 space-y-3">
               {accuracy.risk_quadrant && (
@@ -249,7 +329,7 @@ export default function SprintsPage() {
         </Card>
       )}
 
-      {sprints.length === 0 && repoId && (
+      {!sprintsLoading && !sprintsError && sprints.length === 0 && repoId && (
         <div className="mt-6">
           <EmptyState title="No sprints yet" body="Create one above." />
         </div>

@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { Sidebar } from "./Sidebar";
 import { TrialBanner } from "./TrialBanner";
+import { NetworkBanner } from "./NetworkBanner";
 
 // Routes that render their own full-page chrome and shouldn't show the
 // authenticated app's nav: the public, white-labeled Client Portal (spec
@@ -26,6 +27,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <>
       {showChrome && <Sidebar />}
       <main className={`min-w-0 ${showChrome ? "lg:pl-64" : ""}`}>
+        <NetworkBanner />
         {showChrome && <TrialBanner />}
         {/* Keyed on pathname so each route swap gets its own fade-in — a
             dashboard full of freshly-fetched data reads as "arrived", not

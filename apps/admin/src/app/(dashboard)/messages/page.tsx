@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { api, type ContactMessage } from "@/lib/api";
 import { AdminPageHeader, ServerConnectionAlert } from "@/components/AdminShell";
+import { EmptyState, ListSkeleton, StatGridSkeleton } from "@/components/Skeletons";
 import { Card, Badge, StatCard, Select } from "@/components/ui";
 import {
   Mail,
@@ -20,6 +21,7 @@ export default function ContactMessagesPage() {
   const [reasonFilter, setReasonFilter] = useState("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   function load() {
     setLoading(true);
@@ -38,11 +40,12 @@ export default function ContactMessagesPage() {
   }, [includeResolved]);
 
   async function resolveMessage(id: string) {
+    setActionError(null);
     try {
       await api.adminResolveContactMessage(id);
       load();
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : "Failed to resolve contact message");
+      setActionError(err instanceof Error ? err.message : "Failed to resolve contact message");
     }
   }
 
@@ -86,15 +89,20 @@ export default function ContactMessagesPage() {
       />
 
       {error && <ServerConnectionAlert error={error} onRetry={load} />}
+      {actionError && <ServerConnectionAlert error={actionError} />}
 
       {/* KPI Stats */}
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-5">
-        <StatCard label="Total In Scope" value={loading ? "…" : messages.length} icon={<Mail className="h-4 w-4" />} />
-        <StatCard label="Unread / Pending" value={loading ? "…" : openCount} accent={openCount > 0} icon={<Clock className="h-4 w-4" />} />
-        <StatCard label="Demo Requests" value={loading ? "…" : demoRequestCount} accent={demoRequestCount > 0} icon={<PlayCircle className="h-4 w-4" />} />
-        <StatCard label="Enterprise Leads" value={loading ? "…" : enterpriseCount} accent={enterpriseCount > 0} icon={<Building className="h-4 w-4" />} />
-        <StatCard label="Resolved Tickets" value={loading ? "…" : resolvedCount} icon={<CheckCircle2 className="h-4 w-4" />} />
-      </div>
+      {loading && messages.length === 0 ? (
+        <StatGridSkeleton count={4} />
+      ) : (
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-5 animate-fade-in-up">
+          <StatCard label="Total In Scope" value={messages.length} icon={<Mail className="h-4 w-4" />} />
+          <StatCard label="Unread / Pending" value={openCount} accent={openCount > 0} icon={<Clock className="h-4 w-4" />} />
+          <StatCard label="Demo Requests" value={demoRequestCount} accent={demoRequestCount > 0} icon={<PlayCircle className="h-4 w-4" />} />
+          <StatCard label="Enterprise Leads" value={enterpriseCount} accent={enterpriseCount > 0} icon={<Building className="h-4 w-4" />} />
+          <StatCard label="Resolved Tickets" value={resolvedCount} icon={<CheckCircle2 className="h-4 w-4" />} />
+        </div>
+      )}
 
       {/* Filter Bar */}
       <Card>
@@ -120,26 +128,25 @@ export default function ContactMessagesPage() {
       {/* Message List */}
       <div className="space-y-4">
         {loading ? (
-          <div className="py-16 text-center text-xs font-mono text-[var(--text-dim)]">
-            Loading contact inquiries from server…
-          </div>
+          <ListSkeleton count={4} />
         ) : filteredMessages.length === 0 ? (
-          <Card className="py-16 text-center">
-            <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-600 mb-3" />
-            <h3 className="font-bold text-base text-[var(--foreground)]">No Inquiries Found</h3>
-            <p className="mt-1 text-xs text-[var(--text-dim)]">
-              {includeResolved
+          <EmptyState
+            title="No Inquiries Found"
+            body={
+              includeResolved
                 ? "No contact submissions exist in the database."
-                : "All incoming contact messages have been reviewed and resolved."}
-            </p>
-          </Card>
+                : "All incoming contact messages have been reviewed and resolved."
+            }
+            icon={<CheckCircle2 className="h-5 w-5 text-emerald-600" />}
+          />
         ) : (
-          filteredMessages.map((msg) => (
+          filteredMessages.map((msg, idx) => (
             <Card
               key={msg.id}
-              className={`p-6 transition-all ${
+              className={`animate-fade-in-up p-6 transition-all ${
                 msg.resolved_at ? "opacity-60 bg-[var(--surface)]/20" : "bg-[var(--surface)]/40"
               }`}
+              style={{ animationDelay: `${Math.min(idx, 8) * 35}ms` }}
             >
               <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                 <div className="min-w-0 flex-1">

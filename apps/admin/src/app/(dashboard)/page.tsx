@@ -10,6 +10,7 @@ import {
   type ContactMessage,
 } from "@/lib/api";
 import { AdminPageHeader, ServerConnectionAlert } from "@/components/AdminShell";
+import { EmptyState, ListSkeleton, StatGridSkeleton } from "@/components/Skeletons";
 import { Card, StatCard, Badge, PrimaryButton, GhostButton } from "@/components/ui";
 import {
   Building2,
@@ -145,46 +146,50 @@ export default function AdminOverviewDashboard() {
       )}
 
       {/* Primary KPI Grid */}
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-        <StatCard
-          label="Total Tenants"
-          value={loading ? "…" : data ? data.workspace_count : "—"}
-          sublabel={data ? `${data.active_workspace_count} active` : undefined}
-          icon={<Building2 className="h-4 w-4" />}
-        />
-        <StatCard
-          label="Active Users"
-          value={loading ? "…" : data ? data.user_count : "—"}
-          sublabel="Cross-tenant total"
-          icon={<Users className="h-4 w-4" />}
-        />
-        <StatCard
-          label="Total MRR"
-          value={loading ? "…" : data ? `$${data.total_mrr.toLocaleString()}` : "—"}
-          accent
-          sublabel={data ? `~$${(data.total_mrr * 12).toLocaleString()} ARR` : undefined}
-          icon={<DollarSign className="h-4 w-4" />}
-        />
-        <StatCard
-          label="Open Errors"
-          value={loading ? "…" : data ? data.open_error_count : "—"}
-          accent={data ? data.open_error_count > 0 : false}
-          sublabel="Exceptions & rollbacks"
-          icon={<AlertTriangle className="h-4 w-4" />}
-        />
-        <StatCard
-          label="Inbound Inquiries"
-          value={loading ? "…" : data ? data.open_contact_message_count : "—"}
-          sublabel="Enterprise contact"
-          icon={<Mail className="h-4 w-4" />}
-        />
-        <StatCard
-          label="Feature Flags"
-          value={loading ? "…" : data ? data.unresolved_flag_count : "—"}
-          sublabel="Config toggles"
-          icon={<Flag className="h-4 w-4" />}
-        />
-      </div>
+      {loading && !data ? (
+        <StatGridSkeleton count={6} />
+      ) : (
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6 animate-fade-in-up">
+          <StatCard
+            label="Total Tenants"
+            value={data ? data.workspace_count : "—"}
+            sublabel={data ? `${data.active_workspace_count} active` : undefined}
+            icon={<Building2 className="h-4 w-4" />}
+          />
+          <StatCard
+            label="Active Users"
+            value={data ? data.user_count : "—"}
+            sublabel="Cross-tenant total"
+            icon={<Users className="h-4 w-4" />}
+          />
+          <StatCard
+            label="Total MRR"
+            value={data ? `$${data.total_mrr.toLocaleString()}` : "—"}
+            accent
+            sublabel={data ? `~$${(data.total_mrr * 12).toLocaleString()} ARR` : undefined}
+            icon={<DollarSign className="h-4 w-4" />}
+          />
+          <StatCard
+            label="Open Errors"
+            value={data ? data.open_error_count : "—"}
+            accent={data ? data.open_error_count > 0 : false}
+            sublabel="Exceptions & rollbacks"
+            icon={<AlertTriangle className="h-4 w-4" />}
+          />
+          <StatCard
+            label="Inbound Inquiries"
+            value={data ? data.open_contact_message_count : "—"}
+            sublabel="Enterprise contact"
+            icon={<Mail className="h-4 w-4" />}
+          />
+          <StatCard
+            label="Feature Flags"
+            value={data ? data.unresolved_flag_count : "—"}
+            sublabel="Config toggles"
+            icon={<Flag className="h-4 w-4" />}
+          />
+        </div>
+      )}
 
       {/* Two Column Section: Recent Workspaces & Unresolved Errors */}
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
@@ -205,13 +210,9 @@ export default function AdminOverviewDashboard() {
           </div>
 
           {loading ? (
-            <div className="py-12 text-center text-xs font-mono text-[var(--text-dim)]">
-              Fetching organization directory from server…
-            </div>
+            <ListSkeleton count={3} />
           ) : recentWorkspaces.length === 0 ? (
-            <div className="py-12 text-center text-xs text-[var(--text-dim)]">
-              No workspaces provisioned yet.
-            </div>
+            <EmptyState title="No workspaces provisioned yet" />
           ) : (
             <div className="divide-y divide-[var(--line)]">
               {recentWorkspaces.map((ws) => (
@@ -265,14 +266,13 @@ export default function AdminOverviewDashboard() {
           </div>
 
           {loading ? (
-            <div className="py-12 text-center text-xs font-mono text-[var(--text-dim)]">
-              Querying error events from server…
-            </div>
+            <ListSkeleton count={3} />
           ) : recentErrors.length === 0 ? (
-            <div className="py-12 text-center">
-              <CheckCircle2 className="mx-auto h-8 w-8 text-emerald-600 mb-2" />
-              <p className="text-xs text-[var(--text-dim)]">No open system exceptions recorded. Platform is healthy.</p>
-            </div>
+            <EmptyState
+              title="Platform is healthy"
+              body="No open system exceptions recorded."
+              icon={<CheckCircle2 className="h-5 w-5 text-emerald-600" />}
+            />
           ) : (
             <div className="space-y-3">
               {recentErrors.map((err) => (
@@ -324,13 +324,9 @@ export default function AdminOverviewDashboard() {
           </div>
 
           {loading ? (
-            <div className="py-8 text-center text-xs font-mono text-[var(--text-dim)]">
-              Checking inbound messages…
-            </div>
+            <ListSkeleton count={2} />
           ) : recentMessages.length === 0 ? (
-            <div className="py-8 text-center text-xs text-[var(--text-dim)]">
-              No unread customer contact submissions.
-            </div>
+            <EmptyState title="No unread customer contact submissions" />
           ) : (
             <div className="divide-y divide-[var(--line)]">
               {recentMessages.map((msg) => (

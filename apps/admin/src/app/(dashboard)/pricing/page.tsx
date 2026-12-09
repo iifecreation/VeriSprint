@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { api, type PricingPlan } from "@/lib/api";
 import { AdminPageHeader, ServerConnectionAlert } from "@/components/AdminShell";
+import { PanelGridSkeleton, StatGridSkeleton } from "@/components/Skeletons";
 import { Card, Badge, Input, PrimaryButton, StatCard } from "@/components/ui";
 import {
   Tag,
@@ -31,6 +32,7 @@ export default function PricingCatalogPage() {
   const [savedTier, setSavedTier] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   function load() {
     setLoading(true);
@@ -61,8 +63,9 @@ export default function PricingCatalogPage() {
   async function handleSave(tier: string) {
     const raw = drafts[tier];
     const price_usd = Number(raw);
+    setActionError(null);
     if (!Number.isFinite(price_usd) || price_usd < 0) {
-      alert("Please enter a valid price (>= 0).");
+      setActionError("Please enter a valid price (>= 0).");
       return;
     }
     setSavingTier(tier);
@@ -77,9 +80,8 @@ export default function PricingCatalogPage() {
       setSavedTier(tier);
       setTimeout(() => setSavedTier(null), 2500);
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : "Save failed");
+      setActionError(err instanceof Error ? err.message : "Save failed");
     } finally {
-      setSavingTier(tier);
       setSavingTier(null);
     }
   }
@@ -104,17 +106,25 @@ export default function PricingCatalogPage() {
       />
 
       {error && <ServerConnectionAlert error={error} onRetry={load} />}
+      {actionError && <ServerConnectionAlert error={actionError} />}
 
       {/* KPI Stats */}
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <StatCard label="Catalog Tiers" value={loading ? "…" : Object.keys(plans).length} icon={<Tag className="h-4 w-4" />} />
-        <StatCard label="Team Price" value={loading ? "…" : plans.team ? `$${plans.team.price_usd}/mo` : "—"} accent icon={<CreditCard className="h-4 w-4" />} />
-        <StatCard label="Growth Price" value={loading ? "…" : plans.growth ? `$${plans.growth.price_usd}/mo` : "—"} accent icon={<CreditCard className="h-4 w-4" />} />
-        <StatCard label="Payment Gateways" value="Synchronized" sublabel="Stripe / Paystack Webhooks" icon={<Sparkles className="h-4 w-4" />} />
-      </div>
+      {loading && Object.keys(plans).length === 0 ? (
+        <StatGridSkeleton count={4} />
+      ) : (
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 animate-fade-in-up">
+          <StatCard label="Catalog Tiers" value={Object.keys(plans).length} icon={<Tag className="h-4 w-4" />} />
+          <StatCard label="Team Price" value={plans.team ? `$${plans.team.price_usd}/mo` : "—"} accent icon={<CreditCard className="h-4 w-4" />} />
+          <StatCard label="Growth Price" value={plans.growth ? `$${plans.growth.price_usd}/mo` : "—"} accent icon={<CreditCard className="h-4 w-4" />} />
+          <StatCard label="Payment Gateways" value="Synchronized" sublabel="Stripe / Paystack Webhooks" icon={<Sparkles className="h-4 w-4" />} />
+        </div>
+      )}
 
       {/* Tier Cards Grid */}
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+      {loading && Object.keys(plans).length === 0 ? (
+        <PanelGridSkeleton count={3} />
+      ) : (
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-3 animate-fade-in-up">
         {SELF_SERVE_TIERS.map((tier) => {
           const current = plans[tier];
           const draftVal = drafts[tier] ?? (current ? String(current.price_usd) : "");
@@ -209,6 +219,7 @@ export default function PricingCatalogPage() {
           );
         })}
       </div>
+      )}
     </div>
   );
 }

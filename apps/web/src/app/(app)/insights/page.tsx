@@ -16,7 +16,8 @@ import {
 } from "@/lib/api";
 import { RepoPicker } from "@/components/RepoPicker";
 import { useAccessTokenClaims } from "@/lib/auth";
-import { Badge, Card, Input, PageHeader } from "@/components/ui";
+import { PanelGridSkeleton, SkeletonBox } from "@/components/Skeletons";
+import { Badge, Card, ErrorState, Input, PageHeader } from "@/components/ui";
 
 const FLAG_KEYS = [
   "dora_panel",
@@ -57,10 +58,19 @@ export default function InsightsPage() {
   const [start, setStart] = useState(daysAgoISO(30));
   const [end, setEnd] = useState(todayISO());
   const [flags, setFlags] = useState<Record<string, boolean> | null>(null);
+  const [flagsError, setFlagsError] = useState<string | null>(null);
   const workspaceId = useAccessTokenClaims()?.workspace_id ?? null;
 
+  function loadFlags() {
+    setFlagsError(null);
+    api
+      .resolvedFeatureFlags(FLAG_KEYS)
+      .then((r) => setFlags(r.flags))
+      .catch(() => setFlagsError("Couldn't load Insights workspace configuration from the API."));
+  }
+
   useEffect(() => {
-    api.resolvedFeatureFlags(FLAG_KEYS).then((r) => setFlags(r.flags));
+    queueMicrotask(loadFlags);
     api.listServices().then(setServices).catch(() => setServices([]));
   }, []);
 
@@ -102,8 +112,14 @@ export default function InsightsPage() {
         <Input type="date" value={end} onChange={(e) => setEnd(e.target.value)} />
       </div>
 
-      {!flags ? (
-        <p className="mt-8 text-sm text-[var(--text-dim)]">Loading…</p>
+      {flagsError ? (
+        <div className="mt-8">
+          <ErrorState title="Couldn't load Insights" message={flagsError} onRetry={loadFlags} />
+        </div>
+      ) : !flags ? (
+        <div className="mt-8">
+          <PanelGridSkeleton count={4} />
+        </div>
       ) : (
         <div className="mt-8 grid gap-6 sm:grid-cols-2">
           <Panel title="DORA Metrics" enabled={flags.dora_panel}>
@@ -152,12 +168,41 @@ function Stat({ label, value }: { label: string; value: string | number | null }
   );
 }
 
+function PanelBodySkeleton() {
+  return (
+    <div className="mt-3 space-y-2.5" aria-busy="true">
+      <div className="flex justify-between">
+        <SkeletonBox className="h-3.5 w-28" />
+        <SkeletonBox className="h-3.5 w-14" />
+      </div>
+      <div className="flex justify-between">
+        <SkeletonBox className="h-3.5 w-32" />
+        <SkeletonBox className="h-3.5 w-16" />
+      </div>
+      <div className="flex justify-between">
+        <SkeletonBox className="h-3.5 w-24" />
+        <SkeletonBox className="h-3.5 w-12" />
+      </div>
+    </div>
+  );
+}
+
 function DoraPanel({ repoId, start, end }: { repoId: string; start: string; end: string }) {
   const [data, setData] = useState<DORAMetrics | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   useEffect(() => {
-    api.getDora(repoId, `${start}T00:00:00Z`, `${end}T23:59:59Z`).then(setData).catch(() => setData(null));
-  }, [repoId, start, end]);
-  if (!data) return <p className="mt-2 text-xs text-[var(--text-dim)]">Loading…</p>;
+    queueMicrotask(() => {
+      setError(null);
+      setData(null);
+      api
+        .getDora(repoId, `${start}T00:00:00Z`, `${end}T23:59:59Z`)
+        .then(setData)
+        .catch(() => setError("Couldn't load DORA metrics."));
+    });
+  }, [repoId, start, end, reloadKey]);
+  if (error) return <div className="mt-3"><ErrorState message={error} onRetry={() => setReloadKey((k) => k + 1)} /></div>;
+  if (!data) return <PanelBodySkeleton />;
   return (
     <div>
       <Stat label="Merged PRs" value={data.deployed_pr_count} />
@@ -192,6 +237,8 @@ function BenchmarkStat({ label, stat }: { label: string; stat: BenchmarkedValue 
 
 function EfficiencyPanel({ scope, start, end }: { scope: MetricsScope; start: string; end: string }) {
   const [data, setData] = useState<EfficiencyReport | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [person, setPerson] = useState("");
   const [teamId, setTeamId] = useState("");
   const [teams, setTeams] = useState<Team[]>([]);
@@ -202,12 +249,16 @@ function EfficiencyPanel({ scope, start, end }: { scope: MetricsScope; start: st
 
   useEffect(() => {
     const trimmed = person.trim();
-    api
-      .getEfficiency(scope, `${start}T00:00:00Z`, `${end}T23:59:59Z`, trimmed || null, teamId || null)
-      .then(setData)
-      .catch(() => setData(null));
+    queueMicrotask(() => {
+      setError(null);
+      setData(null);
+      api
+        .getEfficiency(scope, `${start}T00:00:00Z`, `${end}T23:59:59Z`, trimmed || null, teamId || null)
+        .then(setData)
+        .catch(() => setError("Couldn't load git efficiency metrics."));
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [JSON.stringify(scope), start, end, person, teamId]);
+  }, [JSON.stringify(scope), start, end, person, teamId, reloadKey]);
 
   return (
     <div>
@@ -237,8 +288,10 @@ function EfficiencyPanel({ scope, start, end }: { scope: MetricsScope; start: st
           ))}
         </select>
       )}
-      {!data ? (
-        <p className="mt-2 text-xs text-[var(--text-dim)]">Loading…</p>
+      {error ? (
+        <div className="mt-3"><ErrorState message={error} onRetry={() => setReloadKey((k) => k + 1)} /></div>
+      ) : !data ? (
+        <PanelBodySkeleton />
       ) : (
         <>
       <Stat label="Merged PRs" value={data.merged_pr_count} />
@@ -288,11 +341,21 @@ function InvestmentCategoryBar({ label, pct, targetPct }: { label: string; pct: 
 
 function InvestmentProfilePanel({ scope, start, end }: { scope: MetricsScope; start: string; end: string }) {
   const [data, setData] = useState<InvestmentProfileReport | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   useEffect(() => {
-    api.getInvestmentProfile(scope, `${start}T00:00:00Z`, `${end}T23:59:59Z`).then(setData).catch(() => setData(null));
+    queueMicrotask(() => {
+      setError(null);
+      setData(null);
+      api
+        .getInvestmentProfile(scope, `${start}T00:00:00Z`, `${end}T23:59:59Z`)
+        .then(setData)
+        .catch(() => setError("Couldn't load investment profile."));
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [JSON.stringify(scope), start, end]);
-  if (!data) return <p className="mt-2 text-xs text-[var(--text-dim)]">Loading…</p>;
+  }, [JSON.stringify(scope), start, end, reloadKey]);
+  if (error) return <div className="mt-3"><ErrorState message={error} onRetry={() => setReloadKey((k) => k + 1)} /></div>;
+  if (!data) return <PanelBodySkeleton />;
   return (
     <div>
       {data.categories.map((c) => (
@@ -315,10 +378,20 @@ function InvestmentProfilePanel({ scope, start, end }: { scope: MetricsScope; st
 
 function CodeHealthPanel({ repoId, start, end }: { repoId: string; start: string; end: string }) {
   const [data, setData] = useState<CodeHealthSignals | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   useEffect(() => {
-    api.getCodeHealth(repoId, `${start}T00:00:00Z`, `${end}T23:59:59Z`).then(setData).catch(() => setData(null));
-  }, [repoId, start, end]);
-  if (!data) return <p className="mt-2 text-xs text-[var(--text-dim)]">Loading…</p>;
+    queueMicrotask(() => {
+      setError(null);
+      setData(null);
+      api
+        .getCodeHealth(repoId, `${start}T00:00:00Z`, `${end}T23:59:59Z`)
+        .then(setData)
+        .catch(() => setError("Couldn't load code health signals."));
+    });
+  }, [repoId, start, end, reloadKey]);
+  if (error) return <div className="mt-3"><ErrorState message={error} onRetry={() => setReloadKey((k) => k + 1)} /></div>;
+  if (!data) return <PanelBodySkeleton />;
   return (
     <div>
       <Stat label="Health score" value={data.health_score !== null ? `${data.health_score}%` : "Not enough evidence yet"} />
@@ -331,10 +404,20 @@ function CodeHealthPanel({ repoId, start, end }: { repoId: string; start: string
 
 function RiskPanel({ repoId }: { repoId: string }) {
   const [data, setData] = useState<RiskRadar | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   useEffect(() => {
-    api.getRiskRadar(repoId).then(setData).catch(() => setData(null));
-  }, [repoId]);
-  if (!data) return <p className="mt-2 text-xs text-[var(--text-dim)]">Loading…</p>;
+    queueMicrotask(() => {
+      setError(null);
+      setData(null);
+      api
+        .getRiskRadar(repoId)
+        .then(setData)
+        .catch(() => setError("Couldn't load risk radar."));
+    });
+  }, [repoId, reloadKey]);
+  if (error) return <div className="mt-3"><ErrorState message={error} onRetry={() => setReloadKey((k) => k + 1)} /></div>;
+  if (!data) return <PanelBodySkeleton />;
   return (
     <div>
       <Stat label="Risk score" value={`${data.risk_score}%`} />

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { api, type AuditLogEntry } from "@/lib/api";
 import { AdminPageHeader, ServerConnectionAlert } from "@/components/AdminShell";
+import { EmptyState, StatGridSkeleton, TableSkeleton } from "@/components/Skeletons";
 import { Card, Input, StatCard, Select } from "@/components/ui";
 import {
   ShieldCheck,
@@ -71,12 +72,16 @@ export default function ComplianceAuditPage() {
       {error && <ServerConnectionAlert error={error} onRetry={load} />}
 
       {/* Top Banner Stats */}
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <StatCard label="Retrieved Events" value={loading ? "…" : filteredEntries.length} icon={<ShieldCheck className="h-4 w-4" />} />
-        <StatCard label="Audit Horizon" value={`${limit} records`} icon={<Clock className="h-4 w-4" />} />
-        <StatCard label="Storage Engine" value="Postgres" sublabel="Immutable append-only" />
-        <StatCard label="Integrity Signature" value="Valid" sublabel="SOC 2 Type II Compliant" />
-      </div>
+      {loading && entries.length === 0 ? (
+        <StatGridSkeleton count={4} />
+      ) : (
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 animate-fade-in-up">
+          <StatCard label="Retrieved Events" value={filteredEntries.length} icon={<ShieldCheck className="h-4 w-4" />} />
+          <StatCard label="Audit Horizon" value={`${limit} records`} icon={<Clock className="h-4 w-4" />} />
+          <StatCard label="Storage Engine" value="Postgres" sublabel="Immutable append-only" />
+          <StatCard label="Integrity Signature" value="Valid" sublabel="SOC 2 Type II Compliant" />
+        </div>
+      )}
 
       {/* Search and Limit Controls */}
       <Card>
@@ -109,16 +114,16 @@ export default function ComplianceAuditPage() {
       </Card>
 
       {/* Audit Event Timeline */}
-      <Card className="p-0 overflow-hidden">
-        {loading ? (
-          <div className="py-16 text-center text-xs font-mono text-[var(--text-dim)]">
-            Retrieving immutable audit records from server…
-          </div>
-        ) : filteredEntries.length === 0 ? (
-          <div className="py-16 text-center text-xs text-[var(--text-dim)]">
-            No audit records found matching query.
-          </div>
-        ) : (
+      {loading ? (
+        <TableSkeleton rows={6} />
+      ) : filteredEntries.length === 0 ? (
+        <EmptyState
+          title="No audit records found matching query"
+          body="Try broadening your search filter or increasing the fetch limit."
+          icon={<ShieldCheck className="h-5 w-5" />}
+        />
+      ) : (
+        <Card className="p-0 overflow-hidden animate-fade-in-up">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="border-b border-[var(--line)] bg-[var(--surface)]/60 text-[10px] font-mono uppercase tracking-wider text-[var(--text-dim)]">
@@ -170,8 +175,8 @@ export default function ComplianceAuditPage() {
               </tbody>
             </table>
           </div>
-        )}
-      </Card>
+        </Card>
+      )}
     </div>
   );
 }

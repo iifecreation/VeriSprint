@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { api, type EvidenceItem } from "@/lib/api";
 import { RepoPicker } from "@/components/RepoPicker";
-import { Input, PageHeader, PrimaryButton } from "@/components/ui";
+import { SkeletonBox } from "@/components/Skeletons";
+import { FadeIn } from "@/components/Reveal";
+import { EmptyState, ErrorState, Input, PageHeader, PrimaryButton } from "@/components/ui";
 
 type Exchange = { question: string; answer: string; citations: EvidenceItem[] };
 
@@ -40,7 +42,7 @@ export default function ChatPage() {
 
       <div className="mt-8 space-y-4">
         {exchanges.map((ex, i) => (
-          <div key={i} className="space-y-2">
+          <FadeIn key={i} className="space-y-2">
             <div className="ml-auto max-w-md rounded-2xl bg-[var(--accent-neon)] px-4 py-2.5 text-sm text-white shadow-xs">{ex.question}</div>
             <div className="glass-card max-w-lg rounded-2xl px-4 py-3 text-sm text-[var(--foreground)]">
               <p className="whitespace-pre-wrap">{ex.answer}</p>
@@ -54,16 +56,31 @@ export default function ChatPage() {
                 </ul>
               )}
             </div>
-          </div>
+          </FadeIn>
         ))}
-        {exchanges.length === 0 && (
-          <p className="text-sm text-[var(--text-dim)]">
-            Try: &ldquo;What shipped this week?&rdquo; or &ldquo;Did we finish the login flow?&rdquo;
-          </p>
+        {loading && (
+          <FadeIn>
+            <div className="glass-card max-w-lg space-y-2.5 rounded-2xl px-4 py-3.5" aria-busy="true">
+              <p className="text-xs font-medium text-[var(--accent-neon)]">Searching commits and PR evidence…</p>
+              <SkeletonBox className="h-3.5 w-11/12" />
+              <SkeletonBox className="h-3.5 w-4/5" />
+              <SkeletonBox className="h-3 w-1/2" />
+            </div>
+          </FadeIn>
+        )}
+        {!loading && exchanges.length === 0 && (
+          <EmptyState
+            title="Ask anything about this repository"
+            body='Try: "What shipped this week?" or "Did we finish the login flow?"'
+          />
         )}
       </div>
 
-      {error && <p className="mt-3 text-sm text-rose-600">{error}</p>}
+      {error && (
+        <div className="mt-4">
+          <ErrorState title="Chat request failed" message={error} onRetry={handleAsk} />
+        </div>
+      )}
 
       <div className="mt-6 flex gap-2">
         <Input

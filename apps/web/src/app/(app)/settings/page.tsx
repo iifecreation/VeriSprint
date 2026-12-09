@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   api,
@@ -18,7 +18,8 @@ import {
 } from "@/lib/api";
 import { clearTokens, useAccessTokenClaims } from "@/lib/auth";
 import { API_BASE_URL } from "@/lib/config";
-import { Badge, Card, Input, PageHeader, PrimaryButton, SecondaryButton } from "@/components/ui";
+import { PanelGridSkeleton, SkeletonBox } from "@/components/Skeletons";
+import { Badge, Card, ErrorState, Input, PageHeader, PrimaryButton, SecondaryButton } from "@/components/ui";
 
 const KNOWN_PROVIDERS = ["linear", "jira", "pagerduty", "datadog", "opsgenie"] as const;
 const INVITABLE_ROLES = ["manager", "developer", "workspace_admin"] as const;
@@ -33,12 +34,23 @@ const ROLE_LABEL: Record<string, string> = {
 /** Workspace settings: white-label branding + ROI calculator inputs. */
 export default function SettingsPage() {
   const [settings, setSettings] = useState<WorkspaceSettings | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const workspaceId = useAccessTokenClaims()?.workspace_id ?? null;
 
-  useEffect(() => {
-    if (workspaceId) api.getSettings(workspaceId).then(setSettings);
+  const loadSettings = useCallback(() => {
+    if (!workspaceId) return;
+    setLoadError(null);
+    api
+      .getSettings(workspaceId)
+      .then(setSettings)
+      .catch(() => setLoadError("Couldn't load workspace settings from the API."));
   }, [workspaceId]);
+
+  useEffect(() => {
+    if (!workspaceId) return;
+    queueMicrotask(loadSettings);
+  }, [workspaceId, loadSettings]);
 
   async function handleSave() {
     if (!settings || !workspaceId) return;
@@ -58,7 +70,24 @@ export default function SettingsPage() {
   const isWorkspaceAdmin = role === "workspace_admin";
 
   if (!workspaceId) return <div className="mx-auto max-w-lg px-6 py-16 text-sm text-[var(--text-dim)]">Sign in to a workspace to manage settings.</div>;
-  if (!settings) return <div className="mx-auto max-w-lg px-6 py-16 text-sm text-[var(--text-dim)]">Loading…</div>;
+  if (loadError) {
+    return (
+      <div className="mx-auto max-w-lg px-6 py-16">
+        <ErrorState title="Couldn't load settings" message={loadError} onRetry={loadSettings} />
+      </div>
+    );
+  }
+  if (!settings) {
+    return (
+      <div className="mx-auto max-w-lg px-6 py-10 space-y-6">
+        <div className="space-y-2">
+          <SkeletonBox className="h-8 w-40" />
+          <SkeletonBox className="h-4 w-72" />
+        </div>
+        <PanelGridSkeleton count={2} />
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-lg px-6 py-10">
@@ -316,7 +345,12 @@ function TeamSection() {
       {error && <p className="text-sm text-rose-600">{error}</p>}
 
       <div className="space-y-2 border-t border-[var(--line)] pt-4">
-        {!loaded && <p className="text-sm text-[var(--text-dim)]">Loading…</p>}
+        {!loaded && (
+          <div className="space-y-2" aria-busy="true">
+            <SkeletonBox className="h-11 w-full rounded-xl" />
+            <SkeletonBox className="h-11 w-full rounded-xl" />
+          </div>
+        )}
         {loaded && members.length === 0 && <p className="text-sm text-[var(--text-dim)]">No teammates yet — invite one above.</p>}
         {members.map((m) => {
           const isSelf = m.id === currentUserId;
@@ -587,7 +621,10 @@ function IntegrationsSection({ workspaceId, isWorkspaceAdmin }: { workspaceId: s
       </div>
 
       {enabled === null ? (
-        <p className="text-sm text-[var(--text-dim)]">Loading…</p>
+        <div className="space-y-2.5" aria-busy="true">
+          <SkeletonBox className="h-10 w-full rounded-xl" />
+          <SkeletonBox className="h-10 w-2/3 rounded-xl" />
+        </div>
       ) : (
         <>
           {/* Connect/disconnect are require_role(WORKSPACE_ADMIN) on the
@@ -751,7 +788,11 @@ function SSOConfigSection() {
       </div>
 
       {enabled === null ? (
-        <p className="text-sm text-[var(--text-dim)]">Loading…</p>
+        <div className="space-y-3" aria-busy="true">
+          <SkeletonBox className="h-10 w-full rounded-xl" />
+          <SkeletonBox className="h-10 w-full rounded-xl" />
+          <SkeletonBox className="h-9 w-24 rounded-full" />
+        </div>
       ) : (
         <>
           <div className="space-y-4">
@@ -826,7 +867,10 @@ function MCPConfigSection() {
       </div>
 
       {config === null ? (
-        <p className="text-sm text-[var(--text-dim)]">Loading…</p>
+        <div className="space-y-3" aria-busy="true">
+          <SkeletonBox className="h-10 w-full rounded-xl" />
+          <SkeletonBox className="h-10 w-1/2 rounded-xl" />
+        </div>
       ) : (
         <>
           <div>

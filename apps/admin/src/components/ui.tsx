@@ -1,16 +1,19 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 export function Card({
   children,
   className = "",
   glass = true,
+  style,
 }: {
   children: ReactNode;
   className?: string;
   glass?: boolean;
+  style?: CSSProperties;
 }) {
   return (
     <div
+      style={style}
       className={`rounded-2xl p-6 transition-all ${
         glass
           ? "glass-card hover:border-[var(--accent-neon)]/30"

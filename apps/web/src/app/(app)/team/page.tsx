@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api, type PulseSurvey, type WorkingAgreement } from "@/lib/api";
 import { useAccessTokenClaims } from "@/lib/auth";
-import { Card, EmptyState, Input, PageHeader, PrimaryButton, SecondaryButton } from "@/components/ui";
+import { PanelGridSkeleton, TicketListSkeleton } from "@/components/Skeletons";
+import { StaggerGroup, StaggerItem } from "@/components/Reveal";
+import { Card, EmptyState, ErrorState, Input, PageHeader, PrimaryButton, SecondaryButton } from "@/components/ui";
 
 const FLAG_KEY = "pulse_surveys";
 
@@ -14,18 +16,39 @@ const FLAG_KEY = "pulse_surveys";
  */
 export default function TeamPage() {
   const [enabled, setEnabled] = useState<boolean | null>(null);
+  const [flagError, setFlagError] = useState<string | null>(null);
   const claims = useAccessTokenClaims();
   const workspaceId = claims?.workspace_id ?? null;
   const role = claims?.role ?? null;
   const canManage = role === "workspace_admin" || role === "manager";
 
-  useEffect(() => {
-    api.resolvedFeatureFlags([FLAG_KEY]).then((r) => setEnabled(r.flags[FLAG_KEY] ?? false));
+  const loadFlags = useCallback(() => {
+    setFlagError(null);
+    api
+      .resolvedFeatureFlags([FLAG_KEY])
+      .then((r) => setEnabled(r.flags[FLAG_KEY] ?? false))
+      .catch(() => setFlagError("Couldn't check workspace feature flags."));
   }, []);
+
+  useEffect(() => {
+    queueMicrotask(loadFlags);
+  }, [loadFlags]);
 
   return (
     <div className="mx-auto max-w-4xl px-6 py-10">
       <PageHeader title="Team" subtitle="Pulse surveys and working agreements — how the team is doing, and how the team agreed to work." />
+
+      {enabled === null && !flagError && (
+        <div className="mt-8">
+          <PanelGridSkeleton count={2} />
+        </div>
+      )}
+
+      {flagError && (
+        <div className="mt-8">
+          <ErrorState title="Couldn't load Team settings" message={flagError} onRetry={loadFlags} />
+        </div>
+      )}
 
       {enabled === false && (
         <Card className="mt-8">
@@ -49,22 +72,31 @@ export default function TeamPage() {
 
 function PulseSurveysSection({ workspaceId, canManage }: { workspaceId: string; canManage: boolean }) {
   const [surveys, setSurveys] = useState<PulseSurvey[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [question, setQuestion] = useState("");
   const [respondScore, setRespondScore] = useState<Record<string, number>>({});
   const [responded, setResponded] = useState<Record<string, boolean>>({});
   const [status, setStatus] = useState<"idle" | "error">("idle");
 
-  async function refresh() {
-    setSurveys(await api.listPulseSurveys(workspaceId));
-  }
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      setSurveys(await api.listPulseSurveys(workspaceId));
+    } catch {
+      setLoadError("Couldn't load pulse surveys from the API.");
+    } finally {
+      setLoading(false);
+    }
+  }, [workspaceId]);
 
   useEffect(() => {
     // Deferred to a microtask — see dashboard/page.tsx for why.
     queueMicrotask(() => {
       refresh();
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [workspaceId]);
+  }, [refresh]);
 
   async function handleCreate() {
     if (!question.trim()) return;
@@ -100,34 +132,48 @@ function PulseSurveysSection({ workspaceId, canManage }: { workspaceId: string; 
         </Card>
       )}
 
-      {status === "error" && <p className="mt-3 text-sm text-rose-600">Couldn&apos;t submit your response.</p>}
+      {status === "error" && (
+        <div className="mt-3">
+          <ErrorState title="Response failed" message="Couldn't submit your response." />
+        </div>
+      )}
 
       <div className="mt-4 space-y-3">
-        {surveys.length === 0 && <EmptyState title="No pulse surveys yet" body={canManage ? "Send one above." : "A manager or admin hasn't sent one yet."} />}
-        {surveys.map((s) => (
-          <Card key={s.id}>
-            <p className="font-medium text-[var(--foreground)]">{s.question}</p>
-            <p className="mt-1 text-xs text-[var(--text-dim)]">
-              {s.response_count} response(s){s.average_score !== null && <> · avg {s.average_score}/5</>}
-              {s.closes_at && <> · closes {new Date(s.closes_at).toLocaleDateString()}</>}
-            </p>
-            {!responded[s.id] && (
-              <div className="mt-3 flex items-center gap-2">
-                <select
-                  className="rounded-full border border-[var(--line-strong)] bg-[var(--surface)] px-3 py-1.5 text-sm"
-                  value={respondScore[s.id] ?? 3}
-                  onChange={(e) => setRespondScore((r) => ({ ...r, [s.id]: Number(e.target.value) }))}
-                >
-                  {[1, 2, 3, 4, 5].map((n) => (
-                    <option key={n} value={n}>{n}</option>
-                  ))}
-                </select>
-                <SecondaryButton onClick={() => handleRespond(s.id)}>Respond anonymously</SecondaryButton>
-              </div>
-            )}
-            {responded[s.id] && <p className="mt-3 text-xs font-medium text-emerald-600">Thanks — your response was recorded anonymously.</p>}
-          </Card>
-        ))}
+        {loading && <TicketListSkeleton count={2} />}
+        {!loading && loadError && <ErrorState title="Couldn't load pulse surveys" message={loadError} onRetry={refresh} />}
+        {!loading && !loadError && surveys.length === 0 && (
+          <EmptyState title="No pulse surveys yet" body={canManage ? "Send one above." : "A manager or admin hasn't sent one yet."} />
+        )}
+        {!loading && !loadError && surveys.length > 0 && (
+          <StaggerGroup className="space-y-3">
+            {surveys.map((s) => (
+              <StaggerItem key={s.id}>
+                <Card>
+                  <p className="font-medium text-[var(--foreground)]">{s.question}</p>
+                  <p className="mt-1 text-xs text-[var(--text-dim)]">
+                    {s.response_count} response(s){s.average_score !== null && <> · avg {s.average_score}/5</>}
+                    {s.closes_at && <> · closes {new Date(s.closes_at).toLocaleDateString()}</>}
+                  </p>
+                  {!responded[s.id] && (
+                    <div className="mt-3 flex items-center gap-2">
+                      <select
+                        className="rounded-full border border-[var(--line-strong)] bg-[var(--surface)] px-3 py-1.5 text-sm"
+                        value={respondScore[s.id] ?? 3}
+                        onChange={(e) => setRespondScore((r) => ({ ...r, [s.id]: Number(e.target.value) }))}
+                      >
+                        {[1, 2, 3, 4, 5].map((n) => (
+                          <option key={n} value={n}>{n}</option>
+                        ))}
+                      </select>
+                      <SecondaryButton onClick={() => handleRespond(s.id)}>Respond anonymously</SecondaryButton>
+                    </div>
+                  )}
+                  {responded[s.id] && <p className="mt-3 text-xs font-medium text-emerald-600">Thanks — your response was recorded anonymously.</p>}
+                </Card>
+              </StaggerItem>
+            ))}
+          </StaggerGroup>
+        )}
       </div>
     </section>
   );
@@ -135,21 +181,30 @@ function PulseSurveysSection({ workspaceId, canManage }: { workspaceId: string; 
 
 function WorkingAgreementsSection({ workspaceId, canManage }: { workspaceId: string; canManage: boolean }) {
   const [agreements, setAgreements] = useState<WorkingAgreement[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [editingTitle, setEditingTitle] = useState<string | null>(null);
 
-  async function refresh() {
-    setAgreements(await api.listWorkingAgreements(workspaceId));
-  }
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      setAgreements(await api.listWorkingAgreements(workspaceId));
+    } catch {
+      setError("Couldn't load working agreements from the API.");
+    } finally {
+      setLoading(false);
+    }
+  }, [workspaceId]);
 
   useEffect(() => {
     // Deferred to a microtask — see dashboard/page.tsx for why.
     queueMicrotask(() => {
       refresh();
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [workspaceId]);
+  }, [refresh]);
 
   async function handleSave() {
     if (!title.trim() || !body.trim()) return;
@@ -194,17 +249,27 @@ function WorkingAgreementsSection({ workspaceId, canManage }: { workspaceId: str
       )}
 
       <div className="mt-4 space-y-3">
-        {agreements.length === 0 && <EmptyState title="No working agreements yet" body={canManage ? "Add one above." : "A manager or admin hasn't written one yet."} />}
-        {agreements.map((a) => (
-          <Card key={a.id}>
-            <div className="flex items-start justify-between gap-3">
-              <h3 className="font-semibold text-[var(--foreground)]">{a.title}</h3>
-              {canManage && <SecondaryButton className="px-3 py-1 text-xs" onClick={() => startEdit(a)}>Edit</SecondaryButton>}
-            </div>
-            <p className="mt-2 whitespace-pre-wrap text-sm text-[var(--text-muted)]">{a.body_markdown}</p>
-            <p className="mt-2 text-xs text-[var(--text-dim)]">Updated {new Date(a.updated_at).toLocaleDateString()}</p>
-          </Card>
-        ))}
+        {loading && <TicketListSkeleton count={2} />}
+        {!loading && error && <ErrorState title="Couldn't load agreements" message={error} onRetry={refresh} />}
+        {!loading && !error && agreements.length === 0 && (
+          <EmptyState title="No working agreements yet" body={canManage ? "Add one above." : "A manager or admin hasn't written one yet."} />
+        )}
+        {!loading && !error && agreements.length > 0 && (
+          <StaggerGroup className="space-y-3">
+            {agreements.map((a) => (
+              <StaggerItem key={a.id}>
+                <Card>
+                  <div className="flex items-start justify-between gap-3">
+                    <h3 className="font-semibold text-[var(--foreground)]">{a.title}</h3>
+                    {canManage && <SecondaryButton className="px-3 py-1 text-xs" onClick={() => startEdit(a)}>Edit</SecondaryButton>}
+                  </div>
+                  <p className="mt-2 whitespace-pre-wrap text-sm text-[var(--text-muted)]">{a.body_markdown}</p>
+                  <p className="mt-2 text-xs text-[var(--text-dim)]">Updated {new Date(a.updated_at).toLocaleDateString()}</p>
+                </Card>
+              </StaggerItem>
+            ))}
+          </StaggerGroup>
+        )}
       </div>
     </section>
   );

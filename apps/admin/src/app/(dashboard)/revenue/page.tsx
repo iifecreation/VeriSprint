@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api, type AdminRevenue } from "@/lib/api";
 import { AdminPageHeader, ServerConnectionAlert } from "@/components/AdminShell";
+import { EmptyState, ListSkeleton, StatGridSkeleton } from "@/components/Skeletons";
 import { Card, StatCard, PrimaryButton } from "@/components/ui";
 import {
   DollarSign,
@@ -63,31 +64,35 @@ export default function RevenueOperationsPage() {
       {error && <ServerConnectionAlert error={error} onRetry={load} />}
 
       {/* Top Financial Stat Cards */}
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <StatCard
-          label="Total Monthly Recurring"
-          value={loading ? "…" : data ? `$${totalMRR.toLocaleString()}` : "—"}
-          accent
-          icon={<DollarSign className="h-4 w-4" />}
-        />
-        <StatCard
-          label="Annual Run Rate (ARR)"
-          value={loading ? "…" : data ? `$${arr.toLocaleString()}` : "—"}
-          accent
-          icon={<TrendingUp className="h-4 w-4" />}
-        />
-        <StatCard
-          label="Total Workspaces"
-          value={loading ? "…" : data ? data.workspace_count : "—"}
-          icon={<Building2 className="h-4 w-4" />}
-        />
-        <StatCard
-          label="Payment Gateway"
-          value="Connected"
-          sublabel="Stripe / Paystack Webhooks Active"
-          icon={<CreditCard className="h-4 w-4" />}
-        />
-      </div>
+      {loading && !data ? (
+        <StatGridSkeleton count={4} />
+      ) : (
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 animate-fade-in-up">
+          <StatCard
+            label="Total Monthly Recurring"
+            value={data ? `$${totalMRR.toLocaleString()}` : "—"}
+            accent
+            icon={<DollarSign className="h-4 w-4" />}
+          />
+          <StatCard
+            label="Annual Run Rate (ARR)"
+            value={data ? `$${arr.toLocaleString()}` : "—"}
+            accent
+            icon={<TrendingUp className="h-4 w-4" />}
+          />
+          <StatCard
+            label="Total Workspaces"
+            value={data ? data.workspace_count : "—"}
+            icon={<Building2 className="h-4 w-4" />}
+          />
+          <StatCard
+            label="Payment Gateway"
+            value="Connected"
+            sublabel="Stripe / Paystack Webhooks Active"
+            icon={<CreditCard className="h-4 w-4" />}
+          />
+        </div>
+      )}
 
       {/* Two Column Section: Tier Breakdown & Status Breakdown */}
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
@@ -97,13 +102,9 @@ export default function RevenueOperationsPage() {
           <p className="text-xs text-[var(--text-dim)] mb-6">Active tenant allocation across pricing catalog tiers.</p>
 
           {loading ? (
-            <div className="py-8 text-center text-xs font-mono text-[var(--text-dim)]">
-              Fetching breakdown from server…
-            </div>
+            <ListSkeleton count={3} />
           ) : !data || Object.keys(data.by_plan_tier).length === 0 ? (
-            <div className="py-8 text-center text-xs text-[var(--text-dim)]">
-              No plan tier distribution data recorded.
-            </div>
+            <EmptyState title="No plan tier distribution data recorded" />
           ) : (
             <div className="space-y-4">
               {Object.entries(data.by_plan_tier).map(([tier, count]) => {
@@ -135,13 +136,9 @@ export default function RevenueOperationsPage() {
           <p className="text-xs text-[var(--text-dim)] mb-6">Current account states across the multi-tenant database.</p>
 
           {loading ? (
-            <div className="py-8 text-center text-xs font-mono text-[var(--text-dim)]">
-              Fetching status data from server…
-            </div>
+            <ListSkeleton count={3} />
           ) : !data || Object.keys(data.by_status).length === 0 ? (
-            <div className="py-8 text-center text-xs text-[var(--text-dim)]">
-              No account lifecycle records.
-            </div>
+            <EmptyState title="No account lifecycle records" />
           ) : (
             <div className="space-y-4">
               {Object.entries(data.by_status).map(([status, count]) => {

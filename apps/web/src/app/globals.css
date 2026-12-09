@@ -91,6 +91,25 @@ body {
   animation: fade-in-up 0.4s ease-out both;
 }
 
+@keyframes skeleton-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+.skeleton-block {
+  background: linear-gradient(90deg, #eef0f6 25%, #f8f9fc 50%, #eef0f6 75%);
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-block,
+  .animate-fade-in-up,
+  .animate-float,
+  .animate-pulse-glow {
+    animation: none;
+  }
+}
+
 :focus-visible {
   outline: 2px solid #014251;
   outline-offset: 2px;

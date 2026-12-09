@@ -11,6 +11,7 @@ import {
   type AuditLogEntry,
 } from "@/lib/api";
 import { AdminPageHeader, ServerConnectionAlert } from "@/components/AdminShell";
+import { EmptyState, PanelGridSkeleton, StatGridSkeleton } from "@/components/Skeletons";
 import { APP_URL } from "@/lib/config";
 import { Badge, Card, GhostButton, PrimaryButton, Select } from "@/components/ui";
 import {
@@ -42,6 +43,7 @@ export default function WorkspaceDetailPage({ params }: { params: Promise<{ id: 
   const [impersonating, setImpersonating] = useState(false);
   const [erasing, setErasing] = useState(false);
   const [impersonateError, setImpersonateError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -76,6 +78,7 @@ export default function WorkspaceDetailPage({ params }: { params: Promise<{ id: 
 
   async function handleSaveOverrides() {
     setSaving(true);
+    setActionError(null);
     try {
       const updated = await api.adminUpdateWorkspace(id, {
         status: statusDraft,
@@ -85,7 +88,7 @@ export default function WorkspaceDetailPage({ params }: { params: Promise<{ id: 
       setSavedJustNow(true);
       setTimeout(() => setSavedJustNow(false), 2500);
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : "Save failed");
+      setActionError(err instanceof Error ? err.message : "Save failed");
     } finally {
       setSaving(false);
     }
@@ -113,11 +116,12 @@ export default function WorkspaceDetailPage({ params }: { params: Promise<{ id: 
       return;
     }
     setErasing(true);
+    setActionError(null);
     try {
       await api.adminEraseWorkspace(id);
       router.push("/workspaces");
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : "Failed to erase workspace data");
+      setActionError(err instanceof Error ? err.message : "Failed to erase workspace data");
       setErasing(false);
     }
   }
@@ -156,6 +160,7 @@ export default function WorkspaceDetailPage({ params }: { params: Promise<{ id: 
       />
 
       {error && <ServerConnectionAlert error={error} onRetry={load} />}
+      {actionError && <ServerConnectionAlert error={actionError} />}
 
       {impersonateError && (
         <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-800 flex items-center justify-between gap-3">
@@ -172,6 +177,13 @@ export default function WorkspaceDetailPage({ params }: { params: Promise<{ id: 
         </div>
       )}
 
+      {loading && !ws ? (
+        <div className="space-y-6">
+          <StatGridSkeleton count={4} />
+          <PanelGridSkeleton count={4} />
+        </div>
+      ) : (
+        <>
       {/* Workspace Overrides Banner */}
       <Card className="border-[var(--line)] bg-[var(--surface)]/40 p-6">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
@@ -252,9 +264,7 @@ export default function WorkspaceDetailPage({ params }: { params: Promise<{ id: 
           </div>
 
           {repos.length === 0 ? (
-            <div className="py-8 text-center text-xs text-[var(--text-dim)]">
-              No GitHub repositories synchronized with this workspace.
-            </div>
+            <EmptyState title="No GitHub repositories synchronized with this workspace" />
           ) : (
             <div className="divide-y divide-[var(--line)]">
               {repos.map((r) => (
@@ -288,9 +298,7 @@ export default function WorkspaceDetailPage({ params }: { params: Promise<{ id: 
           </div>
 
           {users.length === 0 ? (
-            <div className="py-8 text-center text-xs text-[var(--text-dim)]">
-              No users provisioned in this tenant organization.
-            </div>
+            <EmptyState title="No users provisioned in this tenant organization" />
           ) : (
             <div className="divide-y divide-[var(--line)]">
               {users.map((u) => (
@@ -358,9 +366,7 @@ export default function WorkspaceDetailPage({ params }: { params: Promise<{ id: 
           </div>
 
           {auditEntries.length === 0 ? (
-            <div className="py-6 text-center text-xs text-[var(--text-dim)]">
-              No recorded administrative audit events for this tenant.
-            </div>
+            <EmptyState title="No recorded administrative audit events for this tenant" />
           ) : (
             <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
               {auditEntries.slice(0, 10).map((entry) => (
@@ -401,6 +407,8 @@ export default function WorkspaceDetailPage({ params }: { params: Promise<{ id: 
           </GhostButton>
         </div>
       </Card>
+        </>
+      )}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   api,
   type AIToolCostReport,
@@ -14,7 +14,8 @@ import {
 } from "@/lib/api";
 import { RepoPicker } from "@/components/RepoPicker";
 import { useAccessTokenClaims } from "@/lib/auth";
-import { Badge, Card, Input, LoadingState, PageHeader, PrimaryButton, SecondaryButton } from "@/components/ui";
+import { PanelGridSkeleton, SkeletonBox } from "@/components/Skeletons";
+import { Badge, Card, ErrorState, Input, PageHeader, PrimaryButton, SecondaryButton } from "@/components/ui";
 
 const FLAG_KEYS = [
   "value_stream_view",
@@ -46,11 +47,20 @@ export default function AnalyticsPage() {
   const [start, setStart] = useState(daysAgoISO(30));
   const [end, setEnd] = useState(todayISO());
   const [flags, setFlags] = useState<Record<string, boolean> | null>(null);
+  const [flagsError, setFlagsError] = useState<string | null>(null);
   const workspaceId = useAccessTokenClaims()?.workspace_id ?? null;
 
-  useEffect(() => {
-    api.resolvedFeatureFlags(FLAG_KEYS).then((r) => setFlags(r.flags));
+  const loadFlags = useCallback(() => {
+    setFlagsError(null);
+    api
+      .resolvedFeatureFlags(FLAG_KEYS)
+      .then((r) => setFlags(r.flags))
+      .catch(() => setFlagsError("Couldn't load Analytics workspace configuration from the API."));
   }, []);
+
+  useEffect(() => {
+    queueMicrotask(loadFlags);
+  }, [loadFlags]);
 
   const periodStart = `${start}T00:00:00Z`;
   const periodEnd = `${end}T23:59:59Z`;
@@ -68,8 +78,14 @@ export default function AnalyticsPage() {
         <Input type="date" value={end} onChange={(e) => setEnd(e.target.value)} />
       </div>
 
-      {!flags ? (
-        <p className="mt-8 text-sm text-[var(--text-dim)]">Loading…</p>
+      {flagsError ? (
+        <div className="mt-8">
+          <ErrorState title="Couldn't load Analytics" message={flagsError} onRetry={loadFlags} />
+        </div>
+      ) : !flags ? (
+        <div className="mt-8">
+          <PanelGridSkeleton count={4} />
+        </div>
       ) : (
         <div className="mt-8 grid gap-6">
           <Panel title="Value Stream View" enabled={flags.value_stream_view}>
@@ -99,6 +115,16 @@ export default function AnalyticsPage() {
   );
 }
 
+function AnalyticsPanelSkeleton() {
+  return (
+    <div className="mt-3 space-y-2.5" aria-busy="true">
+      <SkeletonBox className="h-3.5 w-44" />
+      <SkeletonBox className="h-9 w-full rounded-xl" />
+      <SkeletonBox className="h-9 w-full rounded-xl" />
+    </div>
+  );
+}
+
 function Panel({ title, enabled, children }: { title: string; enabled: boolean; children: React.ReactNode }) {
   return (
     <Card>
@@ -114,15 +140,22 @@ function Panel({ title, enabled, children }: { title: string; enabled: boolean; 
 
 function ValueStreamPanel({ repoId, start, end }: { repoId: string; start: string; end: string }) {
   const [data, setData] = useState<ValueStreamReport | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   useEffect(() => {
     // Deferred to a microtask — see dashboard/page.tsx for why.
     queueMicrotask(() => {
       setData(null);
-      api.getValueStream(repoId, start, end).then(setData);
+      setError(null);
+      api
+        .getValueStream(repoId, start, end)
+        .then(setData)
+        .catch(() => setError("Couldn't load value stream timing."));
     });
-  }, [repoId, start, end]);
+  }, [repoId, start, end, reloadKey]);
 
-  if (!data) return <div className="mt-3"><LoadingState /></div>;
+  if (error) return <div className="mt-3"><ErrorState message={error} onRetry={() => setReloadKey((k) => k + 1)} /></div>;
+  if (!data) return <AnalyticsPanelSkeleton />;
   if (data.stages.length === 0) return <p className="mt-2 text-sm text-[var(--text-dim)]">No tracked status transitions in this period yet.</p>;
 
   return (
@@ -142,15 +175,22 @@ function ValueStreamPanel({ repoId, start, end }: { repoId: string; start: strin
 
 function CapitalizationPanel({ repoId, start, end }: { repoId: string; start: string; end: string }) {
   const [data, setData] = useState<CapitalizationReport | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   useEffect(() => {
     // Deferred to a microtask — see dashboard/page.tsx for why.
     queueMicrotask(() => {
       setData(null);
-      api.getCapitalization(repoId, start, end).then(setData);
+      setError(null);
+      api
+        .getCapitalization(repoId, start, end)
+        .then(setData)
+        .catch(() => setError("Couldn't load cost capitalization."));
     });
-  }, [repoId, start, end]);
+  }, [repoId, start, end, reloadKey]);
 
-  if (!data) return <div className="mt-3"><LoadingState /></div>;
+  if (error) return <div className="mt-3"><ErrorState message={error} onRetry={() => setReloadKey((k) => k + 1)} /></div>;
+  if (!data) return <AnalyticsPanelSkeleton />;
 
   return (
     <div className="mt-3">
@@ -175,15 +215,22 @@ function CapitalizationPanel({ repoId, start, end }: { repoId: string; start: st
 
 function AllocationPanel({ workspaceId, start, end }: { workspaceId: string; start: string; end: string }) {
   const [data, setData] = useState<AllocationReport | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   useEffect(() => {
     // Deferred to a microtask — see dashboard/page.tsx for why.
     queueMicrotask(() => {
       setData(null);
-      api.getAllocation(workspaceId, start, end).then(setData);
+      setError(null);
+      api
+        .getAllocation(workspaceId, start, end)
+        .then(setData)
+        .catch(() => setError("Couldn't load investment allocation."));
     });
-  }, [workspaceId, start, end]);
+  }, [workspaceId, start, end, reloadKey]);
 
-  if (!data) return <div className="mt-3"><LoadingState /></div>;
+  if (error) return <div className="mt-3"><ErrorState message={error} onRetry={() => setReloadKey((k) => k + 1)} /></div>;
+  if (!data) return <AnalyticsPanelSkeleton />;
   if (data.by_repo.length === 0) return <p className="mt-2 text-sm text-[var(--text-dim)]">No commit activity in this period yet.</p>;
 
   return (
@@ -216,15 +263,22 @@ function AllocationPanel({ workspaceId, start, end }: { workspaceId: string; sta
 
 function ChangelogPanel({ repoId, start, end }: { repoId: string; start: string; end: string }) {
   const [data, setData] = useState<ChangelogDay[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   useEffect(() => {
     // Deferred to a microtask — see dashboard/page.tsx for why.
     queueMicrotask(() => {
       setData(null);
-      api.getChangelog(repoId, start, end).then(setData);
+      setError(null);
+      api
+        .getChangelog(repoId, start, end)
+        .then(setData)
+        .catch(() => setError("Couldn't load visual changelog."));
     });
-  }, [repoId, start, end]);
+  }, [repoId, start, end, reloadKey]);
 
-  if (!data) return <div className="mt-3"><LoadingState /></div>;
+  if (error) return <div className="mt-3"><ErrorState message={error} onRetry={() => setReloadKey((k) => k + 1)} /></div>;
+  if (!data) return <AnalyticsPanelSkeleton />;
   if (data.length === 0) return <p className="mt-2 text-sm text-[var(--text-dim)]">No merged PRs in this period yet.</p>;
 
   return (
@@ -249,6 +303,7 @@ function AIToolCostPanel({ repoId }: { repoId: string | null }) {
   const role = useAccessTokenClaims()?.role ?? null;
   const isAdmin = role === "workspace_admin";
   const [report, setReport] = useState<AIToolCostReport | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [toolName, setToolName] = useState("");
   const [seatCount, setSeatCount] = useState("1");
@@ -257,9 +312,14 @@ function AIToolCostPanel({ repoId }: { repoId: string | null }) {
   const [startedOn, setStartedOn] = useState(todayISO());
   const [saving, setSaving] = useState(false);
 
-  async function refresh() {
-    setReport(await api.getAIToolCostReport(repoId));
-  }
+  const refresh = useCallback(async () => {
+    setError(null);
+    try {
+      setReport(await api.getAIToolCostReport(repoId));
+    } catch {
+      setError("Couldn't load AI tool cost report.");
+    }
+  }, [repoId]);
 
   useEffect(() => {
     // Deferred to a microtask — see dashboard/page.tsx for why.
@@ -267,7 +327,7 @@ function AIToolCostPanel({ repoId }: { repoId: string | null }) {
       setReport(null);
       refresh();
     });
-  }, [repoId]);
+  }, [refresh]);
 
   async function handleAdd() {
     if (!toolName.trim() || !costPerSeat) return;
@@ -295,7 +355,8 @@ function AIToolCostPanel({ repoId }: { repoId: string | null }) {
     await refresh();
   }
 
-  if (!report) return <div className="mt-3"><LoadingState /></div>;
+  if (error) return <div className="mt-3"><ErrorState message={error} onRetry={refresh} /></div>;
+  if (!report) return <AnalyticsPanelSkeleton />;
 
   return (
     <div className="mt-3">
@@ -369,15 +430,22 @@ function AIToolCostPanel({ repoId }: { repoId: string | null }) {
 
 function ContributionsPanel({ repoId, start, end }: { repoId: string; start: string; end: string }) {
   const [data, setData] = useState<ContributionReport | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   useEffect(() => {
     // Deferred to a microtask — see dashboard/page.tsx for why.
     queueMicrotask(() => {
       setData(null);
-      api.getContributions(repoId, start, end).then(setData);
+      setError(null);
+      api
+        .getContributions(repoId, start, end)
+        .then(setData)
+        .catch(() => setError("Couldn't load AI contribution data."));
     });
-  }, [repoId, start, end]);
+  }, [repoId, start, end, reloadKey]);
 
-  if (!data) return <div className="mt-3"><LoadingState /></div>;
+  if (error) return <div className="mt-3"><ErrorState message={error} onRetry={() => setReloadKey((k) => k + 1)} /></div>;
+  if (!data) return <AnalyticsPanelSkeleton />;
   if (data.contributors.length === 0) return <p className="mt-2 text-sm text-[var(--text-dim)]">No commits in this period yet.</p>;
 
   return (
@@ -425,15 +493,22 @@ function ProvenanceBar({ report }: { report: CodeProvenanceReport }) {
 
 function CodeProvenancePanel({ repoId, start, end }: { repoId: string; start: string; end: string }) {
   const [report, setReport] = useState<CodeProvenanceReport | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   useEffect(() => {
     // Deferred to a microtask — see dashboard/page.tsx for why.
     queueMicrotask(() => {
       setReport(null);
-      api.getCodeProvenance(repoId, start, end).then(setReport);
+      setError(null);
+      api
+        .getCodeProvenance(repoId, start, end)
+        .then(setReport)
+        .catch(() => setError("Couldn't load code provenance."));
     });
-  }, [repoId, start, end]);
+  }, [repoId, start, end, reloadKey]);
 
-  if (!report) return <div className="mt-3"><LoadingState /></div>;
+  if (error) return <div className="mt-3"><ErrorState message={error} onRetry={() => setReloadKey((k) => k + 1)} /></div>;
+  if (!report) return <AnalyticsPanelSkeleton />;
   if (report.commits.length === 0) return <p className="mt-2 text-sm text-[var(--text-dim)]">No commits in this period yet.</p>;
 
   const grandTotal =

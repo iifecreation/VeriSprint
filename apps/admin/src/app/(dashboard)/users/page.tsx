@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api, type AdminUser } from "@/lib/api";
 import { AdminPageHeader, ServerConnectionAlert } from "@/components/AdminShell";
+import { EmptyState, StatGridSkeleton, TableSkeleton } from "@/components/Skeletons";
 import { Card, Badge, Input, StatCard, Select } from "@/components/ui";
 import {
   Users,
@@ -69,17 +70,21 @@ export default function UsersDirectoryPage() {
       {error && <ServerConnectionAlert error={error} onRetry={load} />}
 
       {/* Metric Counters */}
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <StatCard label="Total User Accounts" value={loading ? "…" : users.length} icon={<Users className="h-4 w-4" />} />
-        <StatCard label="Admin / Lead Accounts" value={loading ? "…" : adminRolesCount} accent={adminRolesCount > 0} icon={<Shield className="h-4 w-4" />} />
-        <StatCard label="Engineers / Members" value={loading ? "…" : devRolesCount} icon={<UserCheck className="h-4 w-4" />} />
-        <StatCard
-          label="Recently Active"
-          value={loading ? "…" : users.filter((u) => u.last_login_at !== null).length}
-          sublabel="Logged in at least once"
-          icon={<Clock className="h-4 w-4" />}
-        />
-      </div>
+      {loading && users.length === 0 ? (
+        <StatGridSkeleton count={4} />
+      ) : (
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 animate-fade-in-up">
+          <StatCard label="Total User Accounts" value={users.length} icon={<Users className="h-4 w-4" />} />
+          <StatCard label="Admin / Lead Accounts" value={adminRolesCount} accent={adminRolesCount > 0} icon={<Shield className="h-4 w-4" />} />
+          <StatCard label="Engineers / Members" value={devRolesCount} icon={<UserCheck className="h-4 w-4" />} />
+          <StatCard
+            label="Recently Active"
+            value={users.filter((u) => u.last_login_at !== null).length}
+            sublabel="Logged in at least once"
+            icon={<Clock className="h-4 w-4" />}
+          />
+        </div>
+      )}
 
       {/* Filter & Search Bar */}
       <Card>
@@ -112,18 +117,16 @@ export default function UsersDirectoryPage() {
       </Card>
 
       {/* Users Table */}
-      <Card className="p-0 overflow-hidden">
-        {loading ? (
-          <div className="py-16 text-center text-xs font-mono text-[var(--text-dim)]">
-            Fetching user directory from server…
-          </div>
-        ) : filteredUsers.length === 0 ? (
-          <div className="py-16 text-center">
-            <AlertCircle className="mx-auto h-8 w-8 text-[var(--text-dim)] mb-2" />
-            <p className="text-sm font-semibold text-[var(--foreground)]">No matching users found</p>
-            <p className="mt-1 text-xs text-[var(--text-dim)]">Try adjusting your search criteria.</p>
-          </div>
-        ) : (
+      {loading ? (
+        <TableSkeleton rows={6} />
+      ) : filteredUsers.length === 0 ? (
+        <EmptyState
+          title="No matching users found"
+          body="Try adjusting your search criteria."
+          icon={<AlertCircle className="h-5 w-5" />}
+        />
+      ) : (
+        <Card className="p-0 overflow-hidden animate-fade-in-up">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="border-b border-[var(--line)] bg-[var(--surface)]/60 text-[10px] font-mono uppercase tracking-wider text-[var(--text-dim)]">
@@ -185,8 +188,8 @@ export default function UsersDirectoryPage() {
               </tbody>
             </table>
           </div>
-        )}
-      </Card>
+        </Card>
+      )}
     </div>
   );
 }

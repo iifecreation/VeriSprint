@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api, type AdminErrorEvent, type AdminWebhookEvent } from "@/lib/api";
 import { AdminPageHeader, ServerConnectionAlert } from "@/components/AdminShell";
+import { EmptyState, ListSkeleton, StatGridSkeleton } from "@/components/Skeletons";
 import { Card, Badge, Input, GhostButton, StatCard, Select } from "@/components/ui";
 import {
   AlertTriangle,
@@ -27,6 +28,7 @@ export default function ErrorsObservabilityPage() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   function load() {
     setLoading(true);
@@ -44,11 +46,12 @@ export default function ErrorsObservabilityPage() {
 
   async function replayWebhook(id: string) {
     setReplayingId(id);
+    setActionError(null);
     try {
       await api.adminReplayWebhook(id);
       load();
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : "Webhook replay failed");
+      setActionError(err instanceof Error ? err.message : "Webhook replay failed");
     } finally {
       setReplayingId(null);
     }
@@ -59,11 +62,12 @@ export default function ErrorsObservabilityPage() {
   }, [includeResolved]);
 
   async function resolveError(id: string) {
+    setActionError(null);
     try {
       await api.adminResolveError(id);
       load();
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : "Failed to resolve error event");
+      setActionError(err instanceof Error ? err.message : "Failed to resolve error event");
     }
   }
 
@@ -109,14 +113,19 @@ export default function ErrorsObservabilityPage() {
       />
 
       {error && <ServerConnectionAlert error={error} onRetry={load} />}
+      {actionError && <ServerConnectionAlert error={actionError} />}
 
       {/* KPI Stats */}
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <StatCard label="Total In Scope" value={loading ? "…" : errors.length} icon={<AlertTriangle className="h-4 w-4" />} />
-        <StatCard label="Critical Severity" value={loading ? "…" : criticalCount} accent={criticalCount > 0} icon={<ShieldAlert className="h-4 w-4" />} />
-        <StatCard label="Standard Errors" value={loading ? "…" : errorCount} icon={<Clock className="h-4 w-4" />} />
-        <StatCard label="Resolved Exceptions" value={loading ? "…" : resolvedCount} icon={<CheckCircle2 className="h-4 w-4" />} />
-      </div>
+      {loading && errors.length === 0 ? (
+        <StatGridSkeleton count={4} />
+      ) : (
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 animate-fade-in-up">
+          <StatCard label="Total In Scope" value={errors.length} icon={<AlertTriangle className="h-4 w-4" />} />
+          <StatCard label="Critical Severity" value={criticalCount} accent={criticalCount > 0} icon={<ShieldAlert className="h-4 w-4" />} />
+          <StatCard label="Standard Errors" value={errorCount} icon={<Clock className="h-4 w-4" />} />
+          <StatCard label="Resolved Exceptions" value={resolvedCount} icon={<CheckCircle2 className="h-4 w-4" />} />
+        </div>
+      )}
 
       {/* Search and Filters */}
       <Card>
@@ -150,32 +159,31 @@ export default function ErrorsObservabilityPage() {
       {/* Error Feed */}
       <div className="space-y-4">
         {loading ? (
-          <div className="py-16 text-center text-xs font-mono text-[var(--text-dim)]">
-            Loading error event queue from server…
-          </div>
+          <ListSkeleton count={4} />
         ) : filteredErrors.length === 0 ? (
-          <Card className="py-16 text-center">
-            <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-600 mb-3" />
-            <h3 className="font-bold text-base text-[var(--foreground)]">No Matching Error Incidents</h3>
-            <p className="mt-1 text-xs text-[var(--text-dim)]">
-              {includeResolved
+          <EmptyState
+            title="No Matching Error Incidents"
+            body={
+              includeResolved
                 ? "No errors recorded in the system database."
-                : "All known exceptions have been marked as resolved."}
-            </p>
-          </Card>
+                : "All known exceptions have been marked as resolved."
+            }
+            icon={<CheckCircle2 className="h-5 w-5 text-emerald-600" />}
+          />
         ) : (
-          filteredErrors.map((err) => {
+          filteredErrors.map((err, idx) => {
             const isExpanded = expandedId === err.id;
             return (
               <Card
                 key={err.id}
-                className={`p-5 transition-all ${
+                className={`animate-fade-in-up p-5 transition-all ${
                   err.resolved_at
                     ? "opacity-60 bg-[#f4f5f9]"
                     : err.severity === "critical"
                     ? "border-rose-200 bg-rose-50/70"
                     : ""
                 }`}
+                style={{ animationDelay: `${Math.min(idx, 8) * 35}ms` }}
               >
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                   <div className="min-w-0 flex-1">
