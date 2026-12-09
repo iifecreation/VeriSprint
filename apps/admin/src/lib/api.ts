@@ -258,7 +258,6 @@ export const api = {
   login: (email: string, password: string) =>
     apiFetchNoAuth<TokenPair>("/admin/auth/login", { method: "POST", body: JSON.stringify({ email, password }) }),
   me: () => apiFetch<CurrentAdmin>("/admin/auth/me"),
-  logout: () => apiFetch<{ ok: boolean }>("/admin/auth/logout", { method: "POST" }),
 
   adminOverview: () => apiFetch<AdminOverview>("/admin/overview"),
   adminListWorkspaces: (search?: string) => apiFetch<AdminWorkspace[]>(`/admin/workspaces${search ? `?search=${encodeURIComponent(search)}` : ""}`),

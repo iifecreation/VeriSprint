@@ -253,65 +253,6 @@ export type TokenPair = {
   user: CurrentUser;
 };
 
-export type AdminOverview = {
-  workspace_count: number;
-  active_workspace_count: number;
-  user_count: number;
-  total_mrr: number;
-  open_error_count: number;
-  unresolved_flag_count: number;
-};
-
-export type AdminWorkspace = {
-  id: string;
-  name: string;
-  account_login: string;
-  plan_tier: string;
-  status: string;
-  mrr: number;
-  repo_count: number;
-  user_count: number;
-  created_at: string;
-};
-
-export type AdminUser = {
-  id: string;
-  email: string | null;
-  github_login: string | null;
-  name: string | null;
-  role: string;
-  workspace_id: string | null;
-  workspace_name: string | null;
-  last_login_at: string | null;
-  created_at: string;
-};
-
-export type AdminErrorEvent = {
-  id: string;
-  workspace_id: string | null;
-  source: string;
-  severity: string;
-  message: string;
-  stack_ref: string | null;
-  resolved_at: string | null;
-  created_at: string;
-};
-
-export type AdminSystemMetric = {
-  id: string;
-  metric_name: string;
-  value: number;
-  workspace_id: string | null;
-  recorded_at: string;
-};
-
-export type AdminRevenue = {
-  total_mrr: number;
-  workspace_count: number;
-  by_plan_tier: Record<string, number>;
-  by_status: Record<string, number>;
-};
-
 export type Subscription = {
   id: string;
   workspace_id: string;
@@ -334,17 +275,6 @@ export type PricingPlan = {
   is_active: boolean;
   has_stripe_price: boolean;
   has_paystack_plan: boolean;
-  updated_at: string;
-};
-
-export type AdminFeatureFlag = {
-  id: string;
-  key: string;
-  description: string | null;
-  enabled_globally: boolean;
-  enabled_workspace_ids: string[];
-  min_plan_tier: string | null;
-  created_at: string;
   updated_at: string;
 };
 
@@ -829,7 +759,6 @@ export const api = {
   login: (email: string, password: string) =>
     apiFetchNoAuth<TokenPair>("/auth/login", { method: "POST", body: JSON.stringify({ email, password }) }),
   me: () => apiFetch<CurrentUser>("/auth/me"),
-  logout: () => apiFetch<{ ok: boolean }>("/auth/logout", { method: "POST" }),
   requestPasswordReset: (email: string) =>
     apiFetchNoAuth<{ ok: boolean; message: string }>("/auth/request-password-reset", { method: "POST", body: JSON.stringify({ email }) }),
   resetPassword: (token: string, password: string) =>
@@ -844,23 +773,6 @@ export const api = {
   changeUserRole: (userId: string, role: string) =>
     apiFetch<CurrentUser>(`/auth/users/${userId}/role`, { method: "PATCH", body: JSON.stringify({ role }) }),
   removeUser: (userId: string) => apiFetch<{ ok: boolean }>(`/auth/users/${userId}`, { method: "DELETE" }),
-
-  // --- Super-Admin Dashboard (spec Section 7) ---
-  adminOverview: () => apiFetch<AdminOverview>("/admin/overview"),
-  adminListWorkspaces: (search?: string) => apiFetch<AdminWorkspace[]>(`/admin/workspaces${search ? `?search=${encodeURIComponent(search)}` : ""}`),
-  adminUpdateWorkspace: (workspaceId: string, payload: { status?: string; plan_tier?: string }) =>
-    apiFetch<AdminWorkspace>(`/admin/workspaces/${workspaceId}`, { method: "PATCH", body: JSON.stringify(payload) }),
-  adminListUsers: (search?: string) => apiFetch<AdminUser[]>(`/admin/users${search ? `?search=${encodeURIComponent(search)}` : ""}`),
-  adminListErrors: (includeResolved = false) => apiFetch<AdminErrorEvent[]>(`/admin/errors?include_resolved=${includeResolved}`),
-  adminResolveError: (errorId: string) => apiFetch<AdminErrorEvent>(`/admin/errors/${errorId}/resolve`, { method: "POST" }),
-  adminListMetrics: (metricName?: string) => apiFetch<AdminSystemMetric[]>(`/admin/metrics${metricName ? `?metric_name=${metricName}` : ""}`),
-  adminRevenue: () => apiFetch<AdminRevenue>("/admin/revenue"),
-  adminListFlags: () => apiFetch<AdminFeatureFlag[]>("/admin/flags"),
-  adminCreateFlag: (payload: { key: string; description?: string; enabled_globally?: boolean; min_plan_tier?: string | null }) =>
-    apiFetch<AdminFeatureFlag>("/admin/flags", { method: "POST", body: JSON.stringify(payload) }),
-  adminUpdateFlag: (flagId: string, payload: Partial<{ description: string; enabled_globally: boolean; min_plan_tier: string | null }>) =>
-    apiFetch<AdminFeatureFlag>(`/admin/flags/${flagId}`, { method: "PATCH", body: JSON.stringify(payload) }),
-  adminAuditLog: (limit = 100) => apiFetch<AuditLogEntry[]>(`/admin/audit?limit=${limit}`),
 
   // --- Phase 2/3 competitor-parity features ---
   resolvedFeatureFlags: (keys: string[]) => apiFetch<{ flags: Record<string, boolean> }>(`/billing/feature-flags?keys=${keys.join(",")}`),

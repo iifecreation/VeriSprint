@@ -144,29 +144,6 @@ export function GhostButton({
   );
 }
 
-export function DangerButton({
-  children,
-  onClick,
-  className = "",
-  disabled = false,
-}: {
-  children: ReactNode;
-  onClick?: () => void;
-  className?: string;
-  disabled?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className={`inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-1.5 text-xs font-semibold text-rose-800 transition-all hover:bg-rose-100 active:scale-[0.98] disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed ${className}`}
-    >
-      {children}
-    </button>
-  );
-}
-
 export function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
   return (
     <input
