@@ -20,7 +20,16 @@ import {
 import { clearTokens, useAccessTokenClaims } from "@/lib/auth";
 import { API_BASE_URL } from "@/lib/config";
 import { PanelGridSkeleton, SkeletonBox } from "@/components/Skeletons";
-import { Badge, Card, ErrorState, Input, PageHeader, PrimaryButton, SecondaryButton } from "@/components/ui";
+import {
+  Badge,
+  Card,
+  ErrorState,
+  Input,
+  PageHeader,
+  PrimaryButton,
+  SecondaryButton,
+  Select,
+} from "@/components/ui";
 
 const KNOWN_PROVIDERS = ["linear", "jira", "pagerduty", "datadog", "opsgenie"] as const;
 const INVITABLE_ROLES = ["manager", "developer", "workspace_admin"] as const;
@@ -263,67 +272,83 @@ function BillingSection({ isWorkspaceAdmin }: { isWorkspaceAdmin: boolean }) {
 
   return (
     <Card className="mt-8 space-y-5">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="font-semibold text-[var(--foreground)]">Plan &amp; Billing</h2>
-          <p className="mt-1 text-xs text-[var(--text-dim)]">
-            Current plan: <strong className="text-[var(--text-muted)]">{TIER_LABEL[sub.plan_tier] ?? sub.plan_tier}</strong>
-            {sub.status !== "trialing" && <> · {sub.status}</>}
-            {sub.mrr > 0 && <> · ${sub.mrr.toLocaleString()}/mo</>}
-          </p>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)] pb-3">
+        <div className="flex items-center gap-2">
+          <CreditCard className="h-4 w-4 text-[#014251]" aria-hidden />
+          <div>
+            <h2 className="font-semibold text-[var(--foreground)]">Plan &amp; Billing</h2>
+            <p className="mt-0.5 text-xs text-[var(--text-dim)]">
+              Current plan: <strong className="text-[var(--foreground)]">{TIER_LABEL[sub.plan_tier] ?? sub.plan_tier}</strong>
+              {sub.status !== "trialing" && <> · {sub.status}</>}
+              {sub.mrr > 0 && <> · ${sub.mrr.toLocaleString()}/mo</>}
+            </p>
+          </div>
         </div>
         {isWorkspaceAdmin && sub.plan_tier !== "free" && sub.payment_provider === "stripe" && (
-          <SecondaryButton onClick={openPortal}>Manage billing</SecondaryButton>
+          <SecondaryButton onClick={openPortal} className="px-4 py-2 text-xs">Manage billing</SecondaryButton>
         )}
       </div>
 
-      {/* Checkout and the billing portal are require_role(WORKSPACE_ADMIN)
-          on the backend (billing.py) — for every other role this section is
-          read-only: current plan only, no pay-with selector or Subscribe
-          buttons that would otherwise 403. */}
       {isWorkspaceAdmin && (
         <>
           <div>
-            <p className="text-xs font-semibold text-[var(--text-dim)]">Pay with</p>
-            <div className="mt-1.5 flex gap-2">
+            <p className="text-xs font-semibold text-[var(--text-dim)]">Payment method</p>
+            <div className="mt-1.5 inline-flex rounded-full border border-[var(--line-strong)] bg-[#fafbfd] p-1">
               <button
+                type="button"
                 onClick={() => setProvider("stripe")}
-                className={`rounded-lg border px-3 py-1.5 text-xs font-medium ${provider === "stripe" ? "border-brand bg-brand/10 text-brand" : "border-[var(--line-strong)] text-[var(--text-dim)]"}`}
+                className={`rounded-full px-3.5 py-1 text-xs font-semibold transition-all cursor-pointer ${
+                  provider === "stripe" ? "bg-[#014251] text-white shadow-xs" : "text-[var(--text-muted)] hover:text-[var(--foreground)]"
+                }`}
               >
                 Card (Stripe)
               </button>
               <button
+                type="button"
                 onClick={() => setProvider("paystack")}
-                className={`rounded-lg border px-3 py-1.5 text-xs font-medium ${provider === "paystack" ? "border-brand bg-brand/10 text-brand" : "border-[var(--line-strong)] text-[var(--text-dim)]"}`}
+                className={`rounded-full px-3.5 py-1 text-xs font-semibold transition-all cursor-pointer ${
+                  provider === "paystack" ? "bg-[#014251] text-white shadow-xs" : "text-[var(--text-muted)] hover:text-[var(--foreground)]"
+                }`}
               >
                 Paystack
               </button>
             </div>
-            <p className="mt-1 text-xs text-[var(--text-dim)]">Paystack is for workspaces billed in a country Stripe doesn&apos;t support payouts to.</p>
+            <p className="mt-1.5 text-xs text-[var(--text-dim)]">Paystack is available for workspaces billed in regions Stripe doesn&apos;t support.</p>
           </div>
 
           {plans.length > 0 && (
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-3">
               {plans.map((p) => (
-                <div key={p.tier} className={`rounded-xl border p-4 ${sub.plan_tier === p.tier ? "border-brand bg-brand/5" : "border-[var(--line)]"}`}>
-                  <p className="font-semibold text-[var(--foreground)]">{p.name}</p>
-                  <p className="mt-1 text-2xl font-bold text-[var(--foreground)]">
-                    ${p.price_usd}
-                    <span className="text-xs font-normal text-[var(--text-dim)]">/{p.billing_interval}</span>
-                  </p>
-                  {sub.plan_tier === p.tier ? (
-                    <Badge tone="brand">Current plan</Badge>
-                  ) : (
-                    <SecondaryButton className="mt-3 w-full" onClick={() => subscribe(p.tier)} disabled={busyTier === p.tier}>
-                      {busyTier === p.tier ? "Redirecting…" : "Subscribe"}
-                    </SecondaryButton>
-                  )}
+                <div
+                  key={p.tier}
+                  className={`flex flex-col justify-between rounded-2xl border p-4 transition-colors ${
+                    sub.plan_tier === p.tier
+                      ? "border-[#014251] bg-gradient-to-br from-white to-[#eef5f6]"
+                      : "border-[var(--line)] bg-[#fafbfd]"
+                  }`}
+                >
+                  <div>
+                    <p className="font-semibold text-[var(--foreground)]">{p.name}</p>
+                    <p className="mt-1.5 text-2xl font-bold tabular-nums text-[var(--foreground)]">
+                      ${p.price_usd}
+                      <span className="ml-0.5 text-xs font-normal text-[var(--text-dim)]">/{p.billing_interval}</span>
+                    </p>
+                  </div>
+                  <div className="mt-4">
+                    {sub.plan_tier === p.tier ? (
+                      <Badge tone="brand">Current plan</Badge>
+                    ) : (
+                      <SecondaryButton className="w-full py-2 text-xs" onClick={() => subscribe(p.tier)} disabled={busyTier === p.tier}>
+                        {busyTier === p.tier ? "Redirecting…" : "Subscribe"}
+                      </SecondaryButton>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>
           )}
           {plans.length === 0 && <p className="text-xs text-[var(--text-dim)]">No self-serve plans configured yet.</p>}
-          {error && <p className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">{error}</p>}
+          {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">{error}</p>}
         </>
       )}
     </Card>
@@ -382,11 +407,13 @@ function TeamSection() {
 
   return (
     <Card className="mt-8 space-y-5">
-      <div>
-        <h2 className="font-semibold text-[var(--foreground)]">Team</h2>
+      <div className="border-b border-[var(--line)] pb-3">
+        <div className="flex items-center gap-2">
+          <Users className="h-4 w-4 text-[#014251]" aria-hidden />
+          <h2 className="font-semibold text-[var(--foreground)]">Team Members</h2>
+        </div>
         <p className="mt-1 text-xs text-[var(--text-dim)]">
-          Invite teammates by email — they get a one-time link to set a password and join this workspace. GitHub
-          OAuth remains available as the primary sign-in path for anyone in your GitHub org.
+          Invite teammates by email — they get a one-time link to set a password and join this workspace. GitHub OAuth stays active for org members.
         </p>
       </div>
 
@@ -401,15 +428,17 @@ function TeamSection() {
         </div>
         <div>
           <label className="block text-xs font-semibold text-[var(--text-dim)]">Role</label>
-          <select
-            className="mt-1.5 rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--foreground)]"
-            value={role}
-            onChange={(e) => setRole(e.target.value as (typeof INVITABLE_ROLES)[number])}
-          >
-            {INVITABLE_ROLES.map((r) => (
-              <option key={r} value={r}>{ROLE_LABEL[r]}</option>
-            ))}
-          </select>
+          <div className="mt-1.5">
+            <Select
+              aria-label="Invite role"
+              value={role}
+              onChange={(e) => setRole(e.target.value as (typeof INVITABLE_ROLES)[number])}
+            >
+              {INVITABLE_ROLES.map((r) => (
+                <option key={r} value={r}>{ROLE_LABEL[r]}</option>
+              ))}
+            </Select>
+          </div>
         </div>
         <PrimaryButton onClick={handleInvite} disabled={!email.trim() || status === "inviting"}>
           {status === "inviting" ? "Sending…" : "Send invite"}
@@ -440,15 +469,16 @@ function TeamSection() {
                   <Badge tone="brand">{ROLE_LABEL[m.role] ?? m.role} (you)</Badge>
                 ) : (INVITABLE_ROLES as readonly string[]).includes(m.role) ? (
                   <>
-                    <select
-                      className="rounded-full border border-[var(--line-strong)] bg-[var(--surface)] px-3 py-1 text-xs font-medium text-[var(--text-muted)]"
+                    <Select
+                      aria-label={`Role for ${m.name || m.email || m.github_login}`}
+                      className="rounded-full py-1 text-xs"
                       value={m.role}
                       onChange={(e) => handleRoleChange(m.id, e.target.value)}
                     >
                       {INVITABLE_ROLES.map((r) => (
                         <option key={r} value={r}>{ROLE_LABEL[r]}</option>
                       ))}
-                    </select>
+                    </Select>
                     <SecondaryButton className="px-3 py-1 text-xs" onClick={() => handleRemove(m.id)}>Remove</SecondaryButton>
                   </>
                 ) : (
@@ -518,11 +548,13 @@ function SegmentationSection() {
 
   return (
     <Card className="mt-8 space-y-6">
-      <div>
-        <h2 className="font-semibold text-[var(--foreground)]">Segmentation (Teams &amp; Services)</h2>
+      <div className="border-b border-[var(--line)] pb-3">
+        <div className="flex items-center gap-2">
+          <GitBranch className="h-4 w-4 text-[#014251]" aria-hidden />
+          <h2 className="font-semibold text-[var(--foreground)]">Segmentation (Teams &amp; Services)</h2>
+        </div>
         <p className="mt-1 text-xs text-[var(--text-dim)]">
-          Teams group GitHub logins (filter Git Efficiency Metrics by team instead of one person); Services group
-          repos (scope dashboards by a named multi-repo service instead of one repo).
+          Teams group GitHub logins for efficiency metrics; Services group repositories into logical multi-repo products.
         </p>
       </div>
 
@@ -584,10 +616,11 @@ function SegmentationSection() {
             <p className="text-xs font-semibold text-[var(--text-dim)]">Assign repos to a service</p>
             <div className="mt-2 space-y-1.5">
               {repos.map((r) => (
-                <div key={r.id} className="flex items-center justify-between gap-3 text-sm">
-                  <span className="truncate text-[var(--text-muted)]">{r.full_name}</span>
-                  <select
-                    className="rounded-md border border-[var(--surface-raised)] bg-[var(--surface)] px-2 py-1 text-xs text-[var(--foreground)]"
+                <div key={r.id} className="flex items-center justify-between gap-3 rounded-xl border border-[var(--line)] bg-[#fafbfd] px-3 py-2 text-sm">
+                  <span className="truncate font-mono text-xs text-[var(--foreground)]">{r.full_name}</span>
+                  <Select
+                    aria-label={`Service for ${r.full_name}`}
+                    className="py-1 text-xs"
                     value={r.service_id ?? ""}
                     onChange={(e) => handleAssignService(r.id, e.target.value)}
                   >
@@ -595,7 +628,7 @@ function SegmentationSection() {
                     {services.map((s) => (
                       <option key={s.id} value={s.id}>{s.name}</option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
               ))}
             </div>
@@ -687,11 +720,13 @@ function IntegrationsSection({ workspaceId, isWorkspaceAdmin }: { workspaceId: s
 
   return (
     <Card className="mt-8 space-y-5">
-      <div>
-        <h2 className="font-semibold text-[var(--foreground)]">Integrations</h2>
+      <div className="border-b border-[var(--line)] pb-3">
+        <div className="flex items-center gap-2">
+          <Plug className="h-4 w-4 text-[#014251]" aria-hidden />
+          <h2 className="font-semibold text-[var(--foreground)]">Integrations</h2>
+        </div>
         <p className="mt-1 text-xs text-[var(--text-dim)]">
-          Live ticket sync for Linear and Jira into reconciliation, plus configuration storage scaffolding for PagerDuty,
-          Datadog, and Opsgenie.
+          Live ticket sync for Linear and Jira into reconciliation, plus configuration storage for PagerDuty, Datadog, and Opsgenie.
         </p>
       </div>
 
@@ -710,15 +745,17 @@ function IntegrationsSection({ workspaceId, isWorkspaceAdmin }: { workspaceId: s
             <div className="flex flex-wrap items-end gap-3">
               <div>
                 <label className="block text-xs font-semibold text-[var(--text-dim)]">Provider</label>
-                <select
-                  className="mt-1.5 rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--foreground)]"
-                  value={provider}
-                  onChange={(e) => setProvider(e.target.value as (typeof KNOWN_PROVIDERS)[number])}
-                >
-                  {KNOWN_PROVIDERS.map((p) => (
-                    <option key={p} value={p}>{p}</option>
-                  ))}
-                </select>
+                <div className="mt-1.5">
+                  <Select
+                    aria-label="Integration provider"
+                    value={provider}
+                    onChange={(e) => setProvider(e.target.value as (typeof KNOWN_PROVIDERS)[number])}
+                  >
+                    {KNOWN_PROVIDERS.map((p) => (
+                      <option key={p} value={p}>{p}</option>
+                    ))}
+                  </Select>
+                </div>
               </div>
               <div>
                 <label className="block text-xs font-semibold text-[var(--text-dim)]">API key / token (optional)</label>
@@ -771,15 +808,18 @@ function IntegrationsSection({ workspaceId, isWorkspaceAdmin }: { workspaceId: s
               <div className="flex flex-wrap items-end gap-3">
                 <div>
                   <label className="block text-xs text-[var(--text-dim)]">Repository</label>
-                  <select
-                    className="mt-1 rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] px-3 py-1.5 text-sm text-[var(--foreground)]"
-                    value={syncRepoId}
-                    onChange={(e) => setSyncRepoId(e.target.value)}
-                  >
-                    {repos.map((r) => (
-                      <option key={r.id} value={r.id}>{r.full_name}</option>
-                    ))}
-                  </select>
+                  <div className="mt-1">
+                    <Select
+                      aria-label="Repository for ticket sync"
+                      className="py-1.5 text-sm"
+                      value={syncRepoId}
+                      onChange={(e) => setSyncRepoId(e.target.value)}
+                    >
+                      {repos.map((r) => (
+                        <option key={r.id} value={r.id}>{r.full_name}</option>
+                      ))}
+                    </Select>
+                  </div>
                 </div>
                 <div>
                   <label className="block text-xs text-[var(--text-dim)]">Project / Team key (optional)</label>
@@ -857,8 +897,11 @@ function SSOConfigSection() {
 
   return (
     <Card className="mt-8 space-y-5">
-      <div>
-        <h2 className="font-semibold text-[var(--foreground)]">SSO &amp; SCIM</h2>
+      <div className="border-b border-[var(--line)] pb-3">
+        <div className="flex items-center gap-2">
+          <KeyRound className="h-4 w-4 text-[#014251]" aria-hidden />
+          <h2 className="font-semibold text-[var(--foreground)]">SSO &amp; SCIM</h2>
+        </div>
         <p className="mt-1 text-xs text-[var(--text-dim)]">Per-workspace OIDC configuration. Secrets are never returned once stored — only rotatable.</p>
       </div>
 
@@ -933,11 +976,13 @@ function MCPConfigSection() {
 
   return (
     <Card className="mt-8 space-y-5">
-      <div>
-        <h2 className="font-semibold text-[var(--foreground)]">MCP Server</h2>
+      <div className="border-b border-[var(--line)] pb-3">
+        <div className="flex items-center gap-2">
+          <Settings className="h-4 w-4 text-[#014251]" aria-hidden />
+          <h2 className="font-semibold text-[var(--foreground)]">MCP Server</h2>
+        </div>
         <p className="mt-1 text-xs text-[var(--text-dim)]">
-          Connect Claude Desktop, Cursor, or any MCP-compatible client to your Evidence Ledger — query tickets,
-          Confidence Scores, and Repo Chat directly from your AI tool. The token is never shown again after rotation.
+          Connect Claude Desktop, Cursor, or any MCP-compatible client to your Evidence Ledger — query tickets, Confidence Scores, and Repo Chat directly from your AI tool.
         </p>
       </div>
 
@@ -998,11 +1043,14 @@ function DangerZoneSection() {
 
   return (
     <Card className="mt-8 space-y-4 border-rose-200 bg-rose-50/70">
-      <div>
-        <h2 className="font-semibold text-rose-800">Danger Zone — Erase Workspace Data</h2>
-        <p className="mt-1 text-xs text-[var(--text-dim)]">
+      <div className="border-b border-rose-200/80 pb-3">
+        <div className="flex items-center gap-2 text-rose-800">
+          <ShieldAlert className="h-4 w-4" aria-hidden />
+          <h2 className="font-semibold">Danger Zone — Erase Workspace Data</h2>
+        </div>
+        <p className="mt-1 text-xs text-rose-800/80">
           Permanently deletes repositories, raw diff blobs, commits, evidence items, tickets, reports, SSO/integration secrets,
-          and workspace user accounts. Type <code className="font-mono">DELETE</code> to confirm.
+          and workspace user accounts. Type <code className="font-mono font-semibold">DELETE</code> to confirm.
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-3">
