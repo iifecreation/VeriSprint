@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Section, Card, CheckIcon, PrimaryButton, SecondaryButton } from "@/components/ui";
 import { EditorialPageHero, FAQBand, ClosingCTABanner } from "@/components/PageBlocks";
 import { GsapScrambleBadge, GsapTelemetrySignal } from "@/components/GsapMotion";
+import { InteractivePricingEstimator } from "@/components/InteractivePricingEstimator";
 import { INSTALL_URL, CONTACT_EMAIL, API_BASE_URL } from "@/lib/config";
 import { BorderBeam } from "@/components/magicui/border-beam";
 import { RevealGroup, RevealItem } from "@/components/Reveal";
@@ -184,6 +185,13 @@ export default async function PricingPage() {
         </RevealGroup>
 
         <div className="mx-auto max-w-6xl mt-14">
+          <InteractivePricingEstimator
+            teamPriceOverride={livePlans.team?.price_usd}
+            growthPriceOverride={livePlans.growth?.price_usd}
+          />
+        </div>
+
+        <div className="mx-auto max-w-6xl mt-12">
           <GsapTelemetrySignal
             title="Self-Serve Rollout Track"
             caption="From Free Trial to Production Workspace"

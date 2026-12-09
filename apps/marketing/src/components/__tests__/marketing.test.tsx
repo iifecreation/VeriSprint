@@ -9,6 +9,8 @@ import TeamIntelligencePage from "@/app/platform/team-intelligence/page";
 import { Nav } from "@/components/Nav";
 import { LiveVerificationShowcase } from "@/components/LiveVerificationShowcase";
 import { InteractivePlatformExplorer } from "@/components/InteractivePlatformExplorer";
+import { InteractiveEvidenceLedger } from "@/components/InteractiveEvidenceLedger";
+import { InteractivePricingEstimator } from "@/components/InteractivePricingEstimator";
 import { EditorialPageHero, VisualShowcaseBand } from "@/components/PageBlocks";
 import { PageHeader, Section } from "@/components/ui";
 
@@ -106,7 +108,7 @@ describe("reusable studio blocks, visual assets & GSAP interactive explorer", ()
           eyebrow="Architecture"
           title="Clean visual"
           subtitle="Band narrative."
-          media={{ src: "/images/platform-ecosystem.svg", alt: "Ecosystem diagram" }}
+          media={{ src: "/images/platform-ecosystem.jpg", alt: "Ecosystem diagram" }}
           highlights={["Read-only scopes", "Zero training egress"]}
         />
       </>,
@@ -114,7 +116,7 @@ describe("reusable studio blocks, visual assets & GSAP interactive explorer", ()
 
     expect(screen.getByRole("heading", { name: "Built for verification." })).toBeInTheDocument();
     expect(screen.getByAltText("Hero sculpture render")).toHaveAttribute("src", "/images/hero-evidence-sculpture.jpg");
-    expect(screen.getByAltText("Ecosystem diagram")).toHaveAttribute("src", "/images/platform-ecosystem.svg");
+    expect(screen.getByAltText("Ecosystem diagram")).toHaveAttribute("src", "/images/platform-ecosystem.jpg");
     expect(screen.getByText("Read-only scopes")).toBeInTheDocument();
   });
 
@@ -130,5 +132,25 @@ describe("reusable studio blocks, visual assets & GSAP interactive explorer", ()
     const { container: tiContainer } = render(<TeamIntelligencePage />);
     expect(tiContainer.textContent).toMatch(/11\.0 Hours Total Cycle Time/i);
     expect(tiContainer.textContent).toMatch(/New Value/);
+  });
+
+  it("switches ticket specimens in InteractiveEvidenceLedger and estimates seats in InteractivePricingEstimator", () => {
+    render(
+      <>
+        <InteractiveEvidenceLedger />
+        <InteractivePricingEstimator />
+      </>,
+    );
+
+    expect(screen.getByText(/Implement Stripe Webhook Idempotency/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: /ENG-412/i }));
+    expect(screen.getByText(/Add OAuth Refresh Token Rotation Middleware/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: /ENG-419/i }));
+    expect(screen.getByText(/Enforce Workspace Tenant Scoping/i)).toBeInTheDocument();
+
+    expect(screen.getByText("8 seats · Client Portal: $0")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Team" }));
+    expect(screen.getByText(/Stated Team Direction/i)).toBeInTheDocument();
   });
 });

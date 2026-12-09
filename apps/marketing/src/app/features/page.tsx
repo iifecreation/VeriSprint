@@ -60,7 +60,7 @@ export default function FeaturesPage() {
         accentText="One evidence source."
         subtitle="Nothing here is a self-reported field. If VeriSprint shows you a number, it can show you the evidence behind it — five signature features below in depth, then all six product areas."
         media={{
-          src: "/images/platform-ecosystem.svg",
+          src: "/images/platform-ecosystem.jpg",
           alt: "Six interlocking modular VeriSprint product tiles powered by one evidence ledger",
           caption: "Six Modular Products",
         }}

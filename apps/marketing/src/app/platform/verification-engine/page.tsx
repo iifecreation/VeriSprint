@@ -7,13 +7,13 @@ import {
   FeatureGridSection,
   SectionHeader,
 } from "@/components/PageBlocks";
-import { GsapCascadeGrid, GsapConfidenceRing, GsapScrambleBadge } from "@/components/GsapMotion";
+import { GsapCascadeGrid } from "@/components/GsapMotion";
+import { InteractiveEvidenceLedger } from "@/components/InteractiveEvidenceLedger";
 import { PlatformSubNav, PlatformPagination } from "@/components/PlatformNav";
 import { getProduct } from "@/lib/products";
 import { INSTALL_URL } from "@/lib/config";
 import {
   History,
-  FileCode2,
   Check,
   AlertTriangle,
 } from "lucide-react";
@@ -23,45 +23,6 @@ export const metadata: Metadata = {
   description:
     "Turn raw git commits into a defensible, evidence-backed account of what is actually built. 0–100 Confidence Scores with transparent rationale and inspectable Evidence Ledgers.",
 };
-
-const EVIDENCE_ITEMS = [
-  {
-    kind: "test_added",
-    badge: "+28 pts",
-    badgeColor: "bg-emerald-50 text-emerald-800 border-emerald-200",
-    file: "webhook_handler_test.go:42-118",
-    title: "Unit & Idempotency Tests Added",
-    desc: "4 new test cases covering replay attack prevention, exponential backoff, and duplicate webhook header handling.",
-    code: "func TestHandleWebhook_DuplicateIdempotencyKey(t *testing.T) {\n  // Verifies duplicate payload returns HTTP 200 without DB double-write\n  resp := server.PostWebhook(duplicateEventPayload)\n  assert.Equal(t, http.StatusOK, resp.Code)\n}",
-  },
-  {
-    kind: "call_graph_verified",
-    badge: "+24 pts",
-    badgeColor: "bg-indigo-50 text-indigo-800 border-indigo-200",
-    file: "internal/billing/dispatcher.go:88",
-    title: "Call-Graph Integration Confirmed",
-    desc: "Analysis confirmed that WebhookProcessor.DispatchEvent() calls RecordEventIdempotency() in persistent Postgres store.",
-    code: "err := s.db.WithTransaction(ctx, func(tx *sql.Tx) error {\n  return tx.RecordEventIdempotency(event.ID, event.Timestamp)\n})",
-  },
-  {
-    kind: "no_dead_code",
-    badge: "+18 pts",
-    badgeColor: "bg-teal-50 text-teal-800 border-teal-200",
-    file: "internal/billing/models.go:12-40",
-    title: "Clean Structural Health (No Dead Code)",
-    desc: "Analysis with full file context confirmed all declared struct fields, channels, and error branches are active and consumed.",
-    code: "type WebhookEvent struct {\n  ID        string    `json:\"id\"`\n  Attempts  int       `json:\"attempts\"`\n  // Zero orphaned attributes detected\n}",
-  },
-  {
-    kind: "open_todo",
-    badge: "-6 pts",
-    badgeColor: "bg-amber-50 text-amber-800 border-amber-200",
-    file: "internal/billing/dispatcher.go:142",
-    title: "Open TODO in Error Fallback Path",
-    desc: "Unresolved TODO marker found in the Redis queue fallback handler, reducing confidence score slightly.",
-    code: "// TODO(marcus): add distributed lock fallback if Redis replica lags\nlog.Warn(\"Proceeding with primary DB lock\")",
-  },
-];
 
 const FORMULA_PILLARS = [
   {
@@ -117,73 +78,10 @@ export default function VerificationEnginePage() {
         <SectionHeader
           eyebrow="Inspectable Ground Truth"
           title="Inside the Evidence Ledger"
-          subtitle="Click through a real ticket's Evidence Ledger. Every judgment is linked to a file, line range, and cited rationale. No black-box estimations."
+          subtitle="Click through real ticket specimens to inspect their Evidence Ledger. Every judgment links to a file, line range, and cited rationale."
         />
 
-        <div className="mx-auto max-w-5xl obsidian-panel rounded-2xl shadow-xl overflow-hidden">
-          {/* Ticket Header Bar */}
-          <div className="bg-[var(--background)] border-b border-[var(--line)] p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div>
-              <div className="flex items-center gap-3">
-                <GsapScrambleBadge
-                  text="ENG-409"
-                  className="rounded-md bg-brand/15 px-2.5 py-1 text-xs font-mono font-bold text-brand"
-                />
-                <span className="text-xs text-[var(--text-dim)] font-mono">repo: acme/billing-service</span>
-                <span className="rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-0.5 text-[11px] font-semibold">
-                  PR #312 Merged
-                </span>
-              </div>
-              <h3 className="text-xl font-bold text-[var(--foreground)] mt-2">
-                Implement Stripe Webhook Idempotency & Retries
-              </h3>
-            </div>
-
-            <div className="flex items-center gap-4 bg-[var(--surface)] border border-[var(--line)] rounded-xl px-5 py-3 shrink-0">
-              <div className="text-right">
-                <span className="block text-[11px] font-mono text-[var(--text-dim)] uppercase">Confidence Score</span>
-                <span className="block text-2xl font-bold font-mono text-brand">88 / 100</span>
-              </div>
-              <GsapConfidenceRing score={88} size={58} />
-            </div>
-          </div>
-
-          {/* Evidence Items Breakdown */}
-          <div className="p-6 md:p-8 space-y-6">
-            <div className="flex items-center justify-between pb-2 border-b border-[var(--line)]/60">
-              <h4 className="text-sm font-mono uppercase tracking-wider text-[var(--text-dim)]">
-                Structured Evidence Items (4 Discovered)
-              </h4>
-              <span className="text-xs text-[#014251] font-mono font-semibold">Net Confidence Rationale: +88 pts</span>
-            </div>
-
-            <GsapCascadeGrid className="space-y-4">
-              {EVIDENCE_ITEMS.map((item) => (
-                <div
-                  key={item.file}
-                  className="rounded-xl border border-[var(--line)] bg-[var(--background)]/60 p-5 hover:border-brand/40 transition-all"
-                >
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
-                    <div className="flex items-center gap-2.5">
-                      <FileCode2 className="h-4 w-4 text-[#014251] shrink-0" />
-                      <span className="text-sm font-bold text-[var(--foreground)]">{item.title}</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-mono text-[var(--text-dim)]">{item.file}</span>
-                      <span className={`text-xs font-mono font-bold border rounded-md px-2 py-0.5 ${item.badgeColor}`}>
-                        {item.badge}
-                      </span>
-                    </div>
-                  </div>
-                  <p className="text-xs text-[var(--text-muted)] leading-relaxed mb-3">{item.desc}</p>
-                  <pre className="rounded-lg bg-[#fafafc] p-3 font-mono text-xs text-[var(--foreground)]/80 overflow-x-auto border border-[var(--line)]/50">
-                    <code>{item.code}</code>
-                  </pre>
-                </div>
-              ))}
-            </GsapCascadeGrid>
-          </div>
-        </div>
+        <InteractiveEvidenceLedger />
       </Section>
 
       {/* The Confidence Formula */}

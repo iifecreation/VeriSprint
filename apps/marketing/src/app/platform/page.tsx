@@ -161,7 +161,7 @@ export default function PlatformOverviewPage() {
         accentText="zero duplicated ingestion"
         subtitle="Connect GitHub once and power your Verification Engine, Team Intelligence, Risk Radar, Reporting Portals, Team Health, and Enterprise Governance from a single source of verified diff evidence."
         media={{
-          src: "/images/platform-ecosystem.svg",
+          src: "/images/platform-ecosystem.jpg",
           alt: "Exploded isometric architecture of six modular VeriSprint products anchored by a mineral-teal Verification Engine",
           caption: "6 Modules · 1 Shared Evidence Ledger",
         }}

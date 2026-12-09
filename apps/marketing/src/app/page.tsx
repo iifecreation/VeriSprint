@@ -101,7 +101,7 @@ const STEPS = [
     body: "Tickets get a 0–100 score computed deterministically from their own Evidence Ledger, with the plain-English rationale always visible next to the number.",
     metric: "0–100",
     metricLabel: "Formula-backed & auditable",
-    image: "/images/claimed-vs-shipped-visual.svg",
+    image: "/images/claimed-vs-shipped-visual.jpg",
     alt: "Optical alignment prism reconciling claimed tickets against delivered code",
   },
 ];

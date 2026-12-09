@@ -56,7 +56,7 @@ export default function ClaimedVsShippedPage() {
         accentText="Shipped"
         subtitle="When a ticket says Done and the Evidence Ledger disagrees, VeriSprint raises a specific, answerable question — never a silent score penalty, never an accusation."
         media={{
-          src: "/images/claimed-vs-shipped-visual.svg",
+          src: "/images/claimed-vs-shipped-visual.jpg",
           alt: "Optical alignment prism reconciling claimed tickets against delivered commits",
           caption: "Claim ↔ Code Reconciliation",
         }}
