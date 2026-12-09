@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Activity, AlertTriangle, Calendar, Gauge, HeartPulse, PieChart, Plus, ShieldAlert, Target, X } from "lucide-react";
 import {
   api,
   type BenchmarkedValue,
@@ -17,7 +18,18 @@ import {
 import { RepoPicker } from "@/components/RepoPicker";
 import { useAccessTokenClaims } from "@/lib/auth";
 import { PanelGridSkeleton, SkeletonBox } from "@/components/Skeletons";
-import { Badge, Card, ErrorState, Input, PageHeader } from "@/components/ui";
+import {
+  Badge,
+  Card,
+  ErrorState,
+  FeatureDisabledState,
+  Input,
+  MetricBar,
+  PageHeader,
+  PrimaryButton,
+  SecondaryButton,
+  Select,
+} from "@/components/ui";
 
 const FLAG_KEYS = [
   "dora_panel",
@@ -45,11 +57,8 @@ function daysAgoISO(days: number) {
 }
 
 /**
- * Insights (Phase 2/3 competitor-parity): a curated view of the newer
- * feature set — DORA metrics, code health signals, risk radar, and team
- * goals. Each panel is gated by its own workspace feature flag (Operator
- * Console → Flags); off by default, so most workspaces will see the
- * "not enabled" state here until an admin turns one on.
+ * Insights: DORA metrics, Git efficiency benchmarks, investment profile,
+ * code health signals, risk radar, and cascading team goals.
  */
 export default function InsightsPage() {
   const [repoId, setRepoId] = useState<string | null>(null);
@@ -74,43 +83,60 @@ export default function InsightsPage() {
     api.listServices().then(setServices).catch(() => setServices([]));
   }, []);
 
-  // Git Efficiency Metrics and Investment Profile can be scoped by a whole
-  // Service's member repos instead of one repo (Phase 7 segmentation) — the
-  // other panels below only ever take a single repo_id, so they keep using
-  // repoId regardless of a Service selection.
   const metricsScope: MetricsScope | null = serviceId ? { serviceId } : repoId ? { repoId } : null;
 
   return (
-    <div className="mx-auto max-w-5xl px-6 py-10">
+    <div className="mx-auto max-w-6xl px-6 py-8 lg:py-10">
       <PageHeader
+        eyebrow="Engineering Telemetry"
+        icon={<Activity className="h-5 w-5" aria-hidden />}
         title="Insights"
-        subtitle="DORA metrics, code health, risk radar, and team goals — the competitor-parity feature set."
+        subtitle="DORA metrics, git efficiency benchmarks, investment profile, code health, risk radar, and team goals."
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
             <RepoPicker selectedRepoId={repoId} onChange={setRepoId} />
             {services.length > 0 && (
-              <select
+              <Select
+                aria-label="Service scope"
                 value={serviceId ?? ""}
                 onChange={(e) => setServiceId(e.target.value || null)}
                 title="Scope Git Efficiency Metrics and Investment Profile by a Service instead of the repo above"
-                className="rounded-full border border-[var(--line-strong)] bg-[var(--surface)] px-4 py-2 text-sm font-medium text-[var(--foreground)] focus:border-[var(--accent-neon-hover)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-neon)]/30"
               >
-                <option value="">Service scope: off (use repo above)</option>
+                <option value="">Service scope: off (use repo)</option>
                 {services.map((s) => (
                   <option key={s.id} value={s.id}>
                     Service: {s.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             )}
           </div>
         }
       />
 
-      <div className="mt-6 flex gap-3">
-        <Input type="date" value={start} onChange={(e) => setStart(e.target.value)} />
-        <Input type="date" value={end} onChange={(e) => setEnd(e.target.value)} />
-      </div>
+      <Card className="mt-8 flex flex-wrap items-end gap-4 py-4">
+        <div>
+          <label className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-dim)]">
+            <Calendar className="h-3.5 w-3.5" aria-hidden />
+            From
+          </label>
+          <Input type="date" className="mt-1.5" value={start} onChange={(e) => setStart(e.target.value)} />
+        </div>
+        <div>
+          <label className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-dim)]">
+            <Calendar className="h-3.5 w-3.5" aria-hidden />
+            To
+          </label>
+          <Input type="date" className="mt-1.5" value={end} onChange={(e) => setEnd(e.target.value)} />
+        </div>
+        <div className="ml-auto flex items-center gap-2 text-xs text-[var(--text-dim)]">
+          {flags && (
+            <Badge tone="brand">
+              {Object.values(flags).filter(Boolean).length} / {FLAG_KEYS.length} modules active
+            </Badge>
+          )}
+        </div>
+      </Card>
 
       {flagsError ? (
         <div className="mt-8">
@@ -121,23 +147,23 @@ export default function InsightsPage() {
           <PanelGridSkeleton count={4} />
         </div>
       ) : (
-        <div className="mt-8 grid gap-6 sm:grid-cols-2">
-          <Panel title="DORA Metrics" enabled={flags.dora_panel}>
+        <div className="mt-8 grid gap-6 md:grid-cols-2">
+          <Panel title="DORA Metrics" icon={<Gauge className="h-4 w-4" aria-hidden />} enabled={flags.dora_panel}>
             {repoId && flags.dora_panel && <DoraPanel repoId={repoId} start={start} end={end} />}
           </Panel>
-          <Panel title="Git Efficiency Metrics" enabled={flags.git_efficiency_metrics}>
+          <Panel title="Git Efficiency Metrics" icon={<Activity className="h-4 w-4" aria-hidden />} enabled={flags.git_efficiency_metrics}>
             {metricsScope && flags.git_efficiency_metrics && <EfficiencyPanel scope={metricsScope} start={start} end={end} />}
           </Panel>
-          <Panel title="Investment Profile" enabled={flags.investment_profile}>
+          <Panel title="Investment Profile" icon={<PieChart className="h-4 w-4" aria-hidden />} enabled={flags.investment_profile}>
             {metricsScope && flags.investment_profile && <InvestmentProfilePanel scope={metricsScope} start={start} end={end} />}
           </Panel>
-          <Panel title="Code Health" enabled={flags.code_health_signals}>
+          <Panel title="Code Health" icon={<HeartPulse className="h-4 w-4" aria-hidden />} enabled={flags.code_health_signals}>
             {repoId && flags.code_health_signals && <CodeHealthPanel repoId={repoId} start={start} end={end} />}
           </Panel>
-          <Panel title="Risk Radar" enabled={flags.risk_radar}>
+          <Panel title="Risk Radar" icon={<ShieldAlert className="h-4 w-4" aria-hidden />} enabled={flags.risk_radar}>
             {repoId && flags.risk_radar && <RiskPanel repoId={repoId} />}
           </Panel>
-          <Panel title="Team Goals" enabled={flags.team_goals}>
+          <Panel title="Team Goals" icon={<Target className="h-4 w-4" aria-hidden />} enabled={flags.team_goals}>
             {workspaceId && flags.team_goals && <GoalsPanel workspaceId={workspaceId} />}
           </Panel>
         </div>
@@ -146,43 +172,48 @@ export default function InsightsPage() {
   );
 }
 
-function Panel({ title, enabled, children }: { title: string; enabled: boolean; children: React.ReactNode }) {
+function Panel({
+  title,
+  icon,
+  enabled,
+  children,
+}: {
+  title: string;
+  icon: React.ReactNode;
+  enabled: boolean;
+  children: React.ReactNode;
+}) {
   return (
-    <Card>
-      <h2 className="font-semibold text-[var(--foreground)]">{title}</h2>
-      {enabled ? (
-        children
-      ) : (
-        <p className="mt-2 text-xs text-[var(--text-dim)]">Not enabled for your workspace — a Super Admin can turn this on from the Operator Console.</p>
-      )}
+    <Card interactive className="flex flex-col">
+      <div className="mb-3 flex items-center justify-between gap-2 border-b border-[var(--line)] pb-3">
+        <div className="flex items-center gap-2">
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#cde0e4] bg-[#eef5f6] text-[#014251]">
+            {icon}
+          </span>
+          <h2 className="font-semibold text-[var(--foreground)]">{title}</h2>
+        </div>
+        {enabled && <Badge tone="success">Active</Badge>}
+      </div>
+      {enabled ? children : <FeatureDisabledState feature={title} />}
     </Card>
   );
 }
 
 function Stat({ label, value }: { label: string; value: string | number | null }) {
   return (
-    <div className="mt-2 flex justify-between text-sm">
-      <span className="text-[var(--text-dim)]">{label}</span>
-      <span className="font-semibold text-[var(--foreground)]">{value ?? "—"}</span>
+    <div className="flex items-center justify-between rounded-xl border border-[var(--line)] bg-[#fafbfd] px-3 py-2 text-sm">
+      <span className="text-[var(--text-muted)]">{label}</span>
+      <span className="font-mono text-xs font-bold tabular-nums text-[var(--foreground)]">{value ?? "—"}</span>
     </div>
   );
 }
 
 function PanelBodySkeleton() {
   return (
-    <div className="mt-3 space-y-2.5" aria-busy="true">
-      <div className="flex justify-between">
-        <SkeletonBox className="h-3.5 w-28" />
-        <SkeletonBox className="h-3.5 w-14" />
-      </div>
-      <div className="flex justify-between">
-        <SkeletonBox className="h-3.5 w-32" />
-        <SkeletonBox className="h-3.5 w-16" />
-      </div>
-      <div className="flex justify-between">
-        <SkeletonBox className="h-3.5 w-24" />
-        <SkeletonBox className="h-3.5 w-12" />
-      </div>
+    <div className="mt-2 space-y-2.5" aria-busy="true">
+      <SkeletonBox className="h-9 w-full rounded-xl" />
+      <SkeletonBox className="h-9 w-full rounded-xl" />
+      <SkeletonBox className="h-9 w-full rounded-xl" />
     </div>
   );
 }
@@ -201,14 +232,14 @@ function DoraPanel({ repoId, start, end }: { repoId: string; start: string; end:
         .catch(() => setError("Couldn't load DORA metrics."));
     });
   }, [repoId, start, end, reloadKey]);
-  if (error) return <div className="mt-3"><ErrorState message={error} onRetry={() => setReloadKey((k) => k + 1)} /></div>;
+  if (error) return <div className="mt-2"><ErrorState message={error} onRetry={() => setReloadKey((k) => k + 1)} /></div>;
   if (!data) return <PanelBodySkeleton />;
   return (
-    <div>
+    <div className="space-y-2">
       <Stat label="Merged PRs" value={data.deployed_pr_count} />
       <Stat label="Deploys / day" value={data.deployment_frequency_per_day} />
       <Stat label="Lead time (hrs)" value={data.lead_time_for_changes_hours} />
-      <p className="mt-3 text-xs text-[var(--text-dim)]">{data.unavailable_metrics_note}</p>
+      <p className="pt-1 text-xs text-[var(--text-dim)]">{data.unavailable_metrics_note}</p>
     </div>
   );
 }
@@ -222,10 +253,10 @@ const BAND_TONE = {
 
 function BenchmarkStat({ label, stat }: { label: string; stat: BenchmarkedValue }) {
   return (
-    <div className="mt-2 flex items-center justify-between text-sm">
-      <span className="text-[var(--text-dim)]">{label}</span>
+    <div className="flex items-center justify-between rounded-xl border border-[var(--line)] bg-[#fafbfd] px-3 py-2 text-sm">
+      <span className="text-[var(--text-muted)]">{label}</span>
       <span className="flex items-center gap-2">
-        <span className="font-semibold text-[var(--foreground)]">
+        <span className="font-mono text-xs font-bold tabular-nums text-[var(--foreground)]">
           {stat.value ?? "—"}
           {stat.value !== null && stat.unit ? ` ${stat.unit}` : ""}
         </span>
@@ -261,58 +292,61 @@ function EfficiencyPanel({ scope, start, end }: { scope: MetricsScope; start: st
   }, [JSON.stringify(scope), start, end, person, teamId, reloadKey]);
 
   return (
-    <div>
-      <input
-        value={person}
-        onChange={(e) => {
-          setPerson(e.target.value);
-          if (e.target.value) setTeamId("");
-        }}
-        placeholder="Filter by GitHub login (People segmentation)"
-        className="mb-2 w-full rounded-md border border-[var(--surface-raised)] bg-[var(--surface)] px-2 py-1 text-xs text-[var(--foreground)] placeholder:text-[var(--text-dim)]"
-      />
-      {teams.length > 0 && (
-        <select
-          value={teamId}
+    <div className="space-y-2">
+      <div className="grid gap-2 sm:grid-cols-2">
+        <Input
+          value={person}
           onChange={(e) => {
-            setTeamId(e.target.value);
-            if (e.target.value) setPerson("");
+            setPerson(e.target.value);
+            if (e.target.value) setTeamId("");
           }}
-          className="mb-2 w-full rounded-md border border-[var(--surface-raised)] bg-[var(--surface)] px-2 py-1 text-xs text-[var(--foreground)]"
-        >
-          <option value="">No team filter (Team segmentation)</option>
-          {teams.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.name} ({t.member_github_logins.length})
-            </option>
-          ))}
-        </select>
-      )}
+          placeholder="Filter by GitHub login"
+          className="w-full py-1.5 text-xs"
+        />
+        {teams.length > 0 && (
+          <Select
+            aria-label="Filter by team"
+            value={teamId}
+            onChange={(e) => {
+              setTeamId(e.target.value);
+              if (e.target.value) setPerson("");
+            }}
+            className="w-full py-1.5 text-xs"
+          >
+            <option value="">All teams</option>
+            {teams.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name} ({t.member_github_logins.length})
+              </option>
+            ))}
+          </Select>
+        )}
+      </div>
       {error ? (
-        <div className="mt-3"><ErrorState message={error} onRetry={() => setReloadKey((k) => k + 1)} /></div>
+        <div className="mt-2"><ErrorState message={error} onRetry={() => setReloadKey((k) => k + 1)} /></div>
       ) : !data ? (
         <PanelBodySkeleton />
       ) : (
-        <>
-      <Stat label="Merged PRs" value={data.merged_pr_count} />
-      <BenchmarkStat label="PR size" stat={data.pr_size_lines} />
-      <BenchmarkStat label="Coding time" stat={data.coding_time_hours} />
-      <BenchmarkStat label="Pickup time" stat={data.pr_pickup_time_hours} />
-      <BenchmarkStat label="Review time" stat={data.pr_review_time_hours} />
-      <BenchmarkStat label="Deploy time" stat={data.deploy_time_hours} />
-      <BenchmarkStat label="Cycle time" stat={data.cycle_time_hours} />
-      <BenchmarkStat label="Merge frequency" stat={data.merge_frequency_per_dev_per_week} />
-      <BenchmarkStat label="Rework rate" stat={data.rework_rate_pct} />
-      <BenchmarkStat label="Refactor rate" stat={data.refactor_rate_pct} />
-      <BenchmarkStat label="Change failure rate" stat={data.change_failure_rate_pct} />
-      <BenchmarkStat label="MTTR" stat={data.mttr_hours} />
-      <Stat label="Review depth (reviews/PR)" value={data.review_depth_per_pr} />
-      <Stat
-        label="Merged without review"
-        value={data.prs_merged_without_review_pct !== null ? `${data.prs_merged_without_review_pct}%` : null}
-      />
-      <p className="mt-3 text-xs text-[var(--text-dim)]">{data.method_note}</p>
-        </>
+        <div className="space-y-1.5 pt-1">
+          <Stat label="Merged PRs" value={data.merged_pr_count} />
+          <BenchmarkStat label="PR size" stat={data.pr_size_lines} />
+          <BenchmarkStat label="Coding time" stat={data.coding_time_hours} />
+          <BenchmarkStat label="Pickup time" stat={data.pr_pickup_time_hours} />
+          <BenchmarkStat label="Review time" stat={data.pr_review_time_hours} />
+          <BenchmarkStat label="Deploy time" stat={data.deploy_time_hours} />
+          <BenchmarkStat label="Cycle time" stat={data.cycle_time_hours} />
+          <BenchmarkStat label="Merge frequency" stat={data.merge_frequency_per_dev_per_week} />
+          <BenchmarkStat label="Rework rate" stat={data.rework_rate_pct} />
+          <BenchmarkStat label="Refactor rate" stat={data.refactor_rate_pct} />
+          <BenchmarkStat label="Change failure rate" stat={data.change_failure_rate_pct} />
+          <BenchmarkStat label="MTTR" stat={data.mttr_hours} />
+          <Stat label="Review depth (reviews/PR)" value={data.review_depth_per_pr} />
+          <Stat
+            label="Merged without review"
+            value={data.prs_merged_without_review_pct !== null ? `${data.prs_merged_without_review_pct}%` : null}
+          />
+          <p className="pt-1 text-xs text-[var(--text-dim)]">{data.method_note}</p>
+        </div>
       )}
     </div>
   );
@@ -321,19 +355,19 @@ function EfficiencyPanel({ scope, start, end }: { scope: MetricsScope; start: st
 function InvestmentCategoryBar({ label, pct, targetPct }: { label: string; pct: number; targetPct: number }) {
   const overTarget = pct > targetPct;
   return (
-    <div className="mt-3">
-      <div className="flex justify-between text-sm">
-        <span className="text-[var(--text-muted)]">{label}</span>
-        <span className="text-[var(--text-dim)]">
-          {pct}% <span className="text-[var(--text-dim)]/70">(target {targetPct}%)</span>
+    <div className="rounded-xl border border-[var(--line)] bg-[#fafbfd] p-3">
+      <div className="flex justify-between text-xs">
+        <span className="font-semibold text-[var(--foreground)]">{label}</span>
+        <span className="font-mono text-[var(--text-dim)]">
+          {pct}% <span className="opacity-70">(target {targetPct}%)</span>
         </span>
       </div>
-      <div className="relative mt-1.5 h-1.5 w-full rounded-full bg-[var(--surface-raised)]">
+      <div className="relative mt-2 h-2 w-full rounded-full bg-[var(--surface-raised)]">
         <div
-          className={`h-1.5 rounded-full ${overTarget ? "bg-amber-500" : "bg-[var(--accent-neon)]"}`}
+          className={`h-2 rounded-full transition-all duration-500 ${overTarget ? "bg-amber-500" : "bg-[#014251]"}`}
           style={{ width: `${Math.min(pct, 100)}%` }}
         />
-        <div className="absolute top-0 h-1.5 w-px bg-[var(--text-dim)]" style={{ left: `${Math.min(targetPct, 100)}%` }} />
+        <div className="absolute top-0 h-2 w-0.5 bg-[var(--foreground)]/50" style={{ left: `${Math.min(targetPct, 100)}%` }} />
       </div>
     </div>
   );
@@ -354,10 +388,10 @@ function InvestmentProfilePanel({ scope, start, end }: { scope: MetricsScope; st
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify(scope), start, end, reloadKey]);
-  if (error) return <div className="mt-3"><ErrorState message={error} onRetry={() => setReloadKey((k) => k + 1)} /></div>;
+  if (error) return <div className="mt-2"><ErrorState message={error} onRetry={() => setReloadKey((k) => k + 1)} /></div>;
   if (!data) return <PanelBodySkeleton />;
   return (
-    <div>
+    <div className="space-y-2.5">
       {data.categories.map((c) => (
         <InvestmentCategoryBar
           key={c.category}
@@ -371,7 +405,7 @@ function InvestmentProfilePanel({ scope, start, end }: { scope: MetricsScope; st
         label="Inefficiency pool (rework)"
         value={data.inefficiency_pool_pct !== null ? `${data.inefficiency_pool_pct}%` : null}
       />
-      <p className="mt-3 text-xs text-[var(--text-dim)]">{data.method_note}</p>
+      <p className="pt-1 text-xs text-[var(--text-dim)]">{data.method_note}</p>
     </div>
   );
 }
@@ -390,11 +424,23 @@ function CodeHealthPanel({ repoId, start, end }: { repoId: string; start: string
         .catch(() => setError("Couldn't load code health signals."));
     });
   }, [repoId, start, end, reloadKey]);
-  if (error) return <div className="mt-3"><ErrorState message={error} onRetry={() => setReloadKey((k) => k + 1)} /></div>;
+  if (error) return <div className="mt-2"><ErrorState message={error} onRetry={() => setReloadKey((k) => k + 1)} /></div>;
   if (!data) return <PanelBodySkeleton />;
   return (
-    <div>
-      <Stat label="Health score" value={data.health_score !== null ? `${data.health_score}%` : "Not enough evidence yet"} />
+    <div className="space-y-2">
+      <div className="rounded-xl border border-[var(--line)] bg-[#fafbfd] p-3">
+        <div className="flex justify-between text-xs">
+          <span className="font-semibold text-[var(--foreground)]">Health score</span>
+          <span className="font-mono font-bold text-[#014251]">
+            {data.health_score !== null ? `${data.health_score}%` : "Not enough evidence yet"}
+          </span>
+        </div>
+        {data.health_score !== null && (
+          <div className="mt-2">
+            <MetricBar value={data.health_score} tone={data.health_score >= 75 ? "success" : "warning"} />
+          </div>
+        )}
+      </div>
       <Stat label="Tests added" value={data.test_added_count} />
       <Stat label="Tests missing" value={data.test_missing_count} />
       <Stat label="Dead code / TODOs" value={data.dead_code_count + data.todo_count} />
@@ -416,11 +462,22 @@ function RiskPanel({ repoId }: { repoId: string }) {
         .catch(() => setError("Couldn't load risk radar."));
     });
   }, [repoId, reloadKey]);
-  if (error) return <div className="mt-3"><ErrorState message={error} onRetry={() => setReloadKey((k) => k + 1)} /></div>;
+  if (error) return <div className="mt-2"><ErrorState message={error} onRetry={() => setReloadKey((k) => k + 1)} /></div>;
   if (!data) return <PanelBodySkeleton />;
   return (
-    <div>
-      <Stat label="Risk score" value={`${data.risk_score}%`} />
+    <div className="space-y-2">
+      <div className="rounded-xl border border-[var(--line)] bg-[#fafbfd] p-3">
+        <div className="flex justify-between text-xs">
+          <span className="flex items-center gap-1.5 font-semibold text-[var(--foreground)]">
+            <AlertTriangle className="h-3.5 w-3.5 text-amber-500" aria-hidden />
+            Risk index
+          </span>
+          <span className="font-mono font-bold text-[var(--foreground)]">{data.risk_score}%</span>
+        </div>
+        <div className="mt-2">
+          <MetricBar value={data.risk_score} tone={data.risk_score >= 50 ? "danger" : "warning"} />
+        </div>
+      </div>
       <Stat label="Low-confidence tickets" value={data.low_confidence_ticket_count} />
       <Stat label="Stale in-progress tickets" value={data.stale_in_progress_ticket_count} />
       {Object.entries(data.open_flags_by_type).map(([type, count]) => (
@@ -451,25 +508,27 @@ const GOAL_METRIC_KEYS = [
 
 function GoalRow({ goal, parentName, onDeleted }: { goal: TeamGoal; parentName?: string; onDeleted: () => void }) {
   return (
-    <div className={`mt-3 ${parentName ? "ml-4 border-l border-[var(--surface-raised)] pl-3" : ""}`}>
-      <div className="flex items-center justify-between text-sm">
-        <span className="text-[var(--text-muted)]">
-          {parentName && <span className="text-[var(--text-dim)]">↳ </span>}
+    <div className={`mt-3 rounded-xl border border-[var(--line)] bg-[#fafbfd] p-3 ${parentName ? "ml-4" : ""}`}>
+      <div className="flex items-center justify-between gap-2 text-sm">
+        <span className="font-medium text-[var(--foreground)]">
+          {parentName && <span className="mr-1 text-[var(--text-dim)]">↳</span>}
           {goal.name}
         </span>
-        <span className="flex items-center gap-2 text-[var(--text-dim)]">
+        <span className="flex items-center gap-2 font-mono text-xs text-[var(--text-dim)]">
           {goal.current_value ?? "—"} / {goal.target_value}
           {goal.is_breaching && <Badge tone="danger">off track</Badge>}
-          <button onClick={onDeleted} className="text-[var(--text-dim)] hover:text-[var(--foreground)]" aria-label="Delete goal">
-            ×
+          <button
+            type="button"
+            onClick={onDeleted}
+            className="rounded-md p-0.5 text-[var(--text-dim)] hover:bg-white hover:text-[var(--foreground)] cursor-pointer"
+            aria-label="Delete goal"
+          >
+            <X className="h-3.5 w-3.5" aria-hidden />
           </button>
         </span>
       </div>
-      <div className="mt-1.5 h-1.5 w-full rounded-full bg-[var(--surface-raised)]">
-        <div
-          className={`h-1.5 rounded-full ${goal.is_breaching ? "bg-rose-600" : "bg-[var(--accent-neon)]"}`}
-          style={{ width: `${Math.min(goal.progress_pct ?? 0, 100)}%` }}
-        />
+      <div className="mt-2">
+        <MetricBar value={goal.progress_pct ?? 0} tone={goal.is_breaching ? "danger" : "brand"} />
       </div>
     </div>
   );
@@ -518,7 +577,7 @@ function GoalsPanel({ workspaceId }: { workspaceId: string }) {
 
   return (
     <div>
-      {goals.length === 0 && <p className="mt-2 text-xs text-[var(--text-dim)]">No goals set yet.</p>}
+      {goals.length === 0 && <p className="text-xs text-[var(--text-dim)]">No goals set yet.</p>}
       {topLevel.map((g) => (
         <div key={g.id}>
           <GoalRow goal={g} onDeleted={() => remove(g.id)} />
@@ -527,7 +586,6 @@ function GoalsPanel({ workspaceId }: { workspaceId: string }) {
           ))}
         </div>
       ))}
-      {/* Orphaned children (parent not in this workspace's goal list, e.g. deleted) */}
       {goals
         .filter((g) => g.parent_goal_id && !goalById[g.parent_goal_id])
         .map((g) => (
@@ -535,52 +593,42 @@ function GoalsPanel({ workspaceId }: { workspaceId: string }) {
         ))}
 
       {showForm ? (
-        <div className="mt-4 space-y-2 rounded-lg border border-[var(--surface-raised)] p-3">
-          <Input placeholder="Goal name" value={name} onChange={(e) => setName(e.target.value)} />
-          <select
-            value={metricKey}
-            onChange={(e) => setMetricKey(e.target.value)}
-            className="w-full rounded-md border border-[var(--surface-raised)] bg-[var(--surface)] px-2 py-1.5 text-sm text-[var(--foreground)]"
-          >
+        <div className="mt-4 space-y-2.5 rounded-xl border border-[var(--line)] bg-[#fafbfd] p-3.5">
+          <Input placeholder="Goal name" value={name} onChange={(e) => setName(e.target.value)} className="w-full" />
+          <Select aria-label="Metric key" value={metricKey} onChange={(e) => setMetricKey(e.target.value)} className="w-full">
             {GOAL_METRIC_KEYS.map((k) => (
               <option key={k} value={k}>
                 {k.replace(/_/g, " ")}
               </option>
             ))}
-          </select>
-          <Input type="number" placeholder="Target value" value={targetValue} onChange={(e) => setTargetValue(e.target.value)} />
-          <select
-            value={parentGoalId}
-            onChange={(e) => setParentGoalId(e.target.value)}
-            className="w-full rounded-md border border-[var(--surface-raised)] bg-[var(--surface)] px-2 py-1.5 text-sm text-[var(--foreground)]"
-          >
+          </Select>
+          <Input type="number" placeholder="Target value" value={targetValue} onChange={(e) => setTargetValue(e.target.value)} className="w-full" />
+          <Select aria-label="Parent goal" value={parentGoalId} onChange={(e) => setParentGoalId(e.target.value)} className="w-full">
             <option value="">No parent (org-level objective)</option>
             {goals.map((g) => (
               <option key={g.id} value={g.id}>
                 Cascades from: {g.name}
               </option>
             ))}
-          </select>
-          <div className="flex gap-2">
+          </Select>
+          <div className="flex flex-wrap gap-2">
             <Input type="date" value={periodStart} onChange={(e) => setPeriodStart(e.target.value)} />
             <Input type="date" value={periodEnd} onChange={(e) => setPeriodEnd(e.target.value)} />
           </div>
           <div className="flex gap-2">
-            <button
-              onClick={create}
-              className="rounded-md bg-[var(--accent-neon-hover)] px-3 py-1.5 text-xs font-semibold text-[var(--background)]"
-            >
-              Create
-            </button>
-            <button onClick={() => setShowForm(false)} className="px-3 py-1.5 text-xs text-[var(--text-dim)]">
+            <PrimaryButton onClick={create} className="px-4 py-1.5 text-xs">
+              Create goal
+            </PrimaryButton>
+            <SecondaryButton onClick={() => setShowForm(false)} className="px-4 py-1.5 text-xs">
               Cancel
-            </button>
+            </SecondaryButton>
           </div>
         </div>
       ) : (
-        <button onClick={() => setShowForm(true)} className="mt-4 text-xs font-semibold text-[var(--accent-neon-hover)]">
-          + New goal
-        </button>
+        <SecondaryButton onClick={() => setShowForm(true)} className="mt-4 px-4 py-1.5 text-xs">
+          <Plus className="h-3.5 w-3.5" aria-hidden />
+          New goal
+        </SecondaryButton>
       )}
     </div>
   );

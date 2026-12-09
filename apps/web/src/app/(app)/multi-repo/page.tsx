@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { GitBranch, GitCommitHorizontal, GitFork } from "lucide-react";
 import { api, type LogicalWorkUnit } from "@/lib/api";
 import { useAccessTokenClaims } from "@/lib/auth";
 import { PanelGridSkeleton } from "@/components/Skeletons";
@@ -8,11 +9,8 @@ import { StaggerGroup, StaggerItem } from "@/components/Reveal";
 import { Badge, Card, EmptyState, ErrorState, PageHeader } from "@/components/ui";
 
 /**
- * Multi-Repo / Monorepo Intelligence (spec Section 5.10): commits that share
- * a ticket key across more than one repo, stitched into one logical unit of
- * work instead of being reported on in isolation per-repo. Workspace-scoped
- * (spans every connected repo), not repo-scoped like most other pages here —
- * a single-repo ticket isn't multi-repo intelligence, so those never appear.
+ * Multi-Repo / Monorepo Intelligence (spec Section 5.10): commits sharing
+ * a ticket key across more than one repo stitched into a logical unit.
  */
 export default function MultiRepoPage() {
   const workspaceId = useAccessTokenClaims()?.workspace_id ?? null;
@@ -31,17 +29,18 @@ export default function MultiRepoPage() {
 
   useEffect(() => {
     if (!workspaceId) return;
-    // Deferred to a microtask — see Sidebar.tsx for why.
     queueMicrotask(() => {
       loadUnits();
     });
   }, [workspaceId, loadUnits]);
 
   return (
-    <div className="mx-auto max-w-4xl px-6 py-10">
+    <div className="mx-auto max-w-5xl px-6 py-8 lg:py-10">
       <PageHeader
+        eyebrow="Cross-Repo Graph"
+        icon={<GitFork className="h-5 w-5" aria-hidden />}
         title="Multi-Repo Intelligence"
-        subtitle="Work that genuinely spans more than one repo, stitched into a single unit — a ticket touched in only one repo is just a ticket, and won't show up here."
+        subtitle="Work that spans multiple connected repositories, stitched into one logical unit by shared ticket keys."
       />
 
       {!workspaceId && <p className="mt-8 text-sm text-[var(--text-dim)]">Sign in to a workspace to view this page.</p>}
@@ -61,21 +60,25 @@ export default function MultiRepoPage() {
       {workspaceId && !error && units && units.length === 0 && (
         <div className="mt-8">
           <EmptyState
+            icon={<GitFork className="h-5 w-5" aria-hidden />}
             title="No cross-repo work yet"
-            body="Nothing here until a ticket key shows up in commits across two or more connected repos — connect more than one repo and link commits to the same ticket to see it appear."
+            body="Connect two or more repositories and reference the same ticket key in commits across them to see stitched delivery units."
           />
         </div>
       )}
 
       {workspaceId && !error && units && units.length > 0 && (
-        <StaggerGroup className="mt-8 space-y-4">
+        <StaggerGroup className="mt-8 grid gap-4 md:grid-cols-2">
           {units.map((unit) => (
             <StaggerItem key={unit.ticket_key}>
-              <Card>
+              <Card interactive className="h-full">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <span className="font-mono text-xs text-[var(--text-dim)]">{unit.ticket_key}</span>
-                    <p className="mt-1 text-sm font-semibold text-[var(--foreground)]">
+                    <span className="rounded-md border border-[var(--line)] bg-[#fafbfd] px-2 py-0.5 font-mono text-xs font-semibold text-[var(--foreground)]">
+                      {unit.ticket_key}
+                    </span>
+                    <p className="mt-2 flex items-center gap-1.5 text-sm font-semibold text-[var(--foreground)]">
+                      <GitCommitHorizontal className="h-4 w-4 text-[#014251]" aria-hidden />
                       {unit.commit_count} commit{unit.commit_count === 1 ? "" : "s"} across {unit.repo_full_names.length} repos
                     </p>
                   </div>
@@ -83,9 +86,13 @@ export default function MultiRepoPage() {
                     {new Date(unit.first_committed_at).toLocaleDateString()} – {new Date(unit.last_committed_at).toLocaleDateString()}
                   </Badge>
                 </div>
-                <div className="mt-3 flex flex-wrap gap-2">
+                <div className="mt-4 flex flex-wrap gap-2 border-t border-[var(--line)] pt-3">
                   {unit.repo_full_names.map((name) => (
-                    <span key={name} className="rounded-full bg-[var(--surface-raised)] px-2.5 py-0.5 text-xs font-medium text-[var(--text-muted)]">
+                    <span
+                      key={name}
+                      className="inline-flex items-center gap-1 rounded-full border border-[var(--line)] bg-[#fafbfd] px-2.5 py-1 font-mono text-[11px] font-medium text-[var(--text-muted)]"
+                    >
+                      <GitBranch className="h-3 w-3 text-[#014251]" aria-hidden />
                       {name}
                     </span>
                   ))}

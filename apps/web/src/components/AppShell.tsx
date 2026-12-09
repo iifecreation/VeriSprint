@@ -3,36 +3,56 @@
 import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { Sidebar } from "./Sidebar";
+import { NAV_GROUPS, Sidebar } from "./Sidebar";
 import { TrialBanner } from "./TrialBanner";
 import { NetworkBanner } from "./NetworkBanner";
 import { CookieConsent } from "./CookieConsent";
 
-// Routes that render their own full-page chrome and shouldn't show the
-// authenticated app's nav: the public, white-labeled Client Portal (spec
-// Section 5.2 — a client should never see VeriSprint's own dashboard/settings
-// links), and the login/callback screens, which read better as a clean,
-// centered page than as content next to a sidebar full of links a
-// signed-out visitor can't use yet.
 const HIDDEN_PREFIXES = ["/portal/", "/login", "/auth/callback", "/accept-invite", "/reset-password", "/forgot-password", "/subscribe"];
 
-/** Single source of truth for "does this route show the sidebar" — decided
- * once here so the sidebar itself and <main>'s matching lg:pl-64 offset
- * (there's no sidebar to make room for on a hidden route) can never drift
- * out of sync with each other. */
+function resolveBreadcrumb(pathname: string | null): { group: string; label: string } | null {
+  if (!pathname) return null;
+  for (const group of NAV_GROUPS) {
+    for (const link of group.links) {
+      if (pathname === link.href || pathname.startsWith(link.href + "/")) {
+        return { group: group.label, label: link.label };
+      }
+    }
+  }
+  return null;
+}
+
+/** Single source of truth for chrome visibility across the product app. */
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const showChrome = !(pathname && HIDDEN_PREFIXES.some((prefix) => pathname.startsWith(prefix)));
+  const crumb = showChrome ? resolveBreadcrumb(pathname) : null;
 
   return (
     <>
       {showChrome && <Sidebar />}
-      <main className={`min-w-0 ${showChrome ? "lg:pl-64" : ""}`}>
+      <main className={`min-h-screen min-w-0 ${showChrome ? "bg-studio-grid lg:pl-64" : ""}`}>
         <NetworkBanner />
         {showChrome && <TrialBanner />}
-        {/* Keyed on pathname so each route swap gets its own fade-in — a
-            dashboard full of freshly-fetched data reads as "arrived", not
-            "instantly teleported in", without adding a spinner or delay. */}
+        {showChrome && (
+          <div className="hidden h-14 items-center justify-between border-b border-[var(--line)] bg-white/80 px-6 backdrop-blur-md lg:flex">
+            <div className="flex items-center gap-2 text-xs">
+              <span className="font-mono uppercase tracking-[0.14em] text-[var(--text-dim)]">
+                {crumb?.group ?? "Workspace"}
+              </span>
+              {crumb && (
+                <>
+                  <span className="text-[var(--line-strong)]">/</span>
+                  <span className="font-semibold text-[var(--foreground)]">{crumb.label}</span>
+                </>
+              )}
+            </div>
+            <div className="flex items-center gap-2 rounded-full border border-[#cde0e4] bg-[#eef5f6]/75 px-3 py-1 font-mono text-[11px] font-medium text-[#014251]">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" aria-hidden />
+              <span>Verification engine online</span>
+            </div>
+          </div>
+        )}
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={pathname}

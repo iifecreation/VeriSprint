@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Check, CreditCard, GitBranch, KeyRound, Palette, Plug, Settings, ShieldAlert, Users } from "lucide-react";
 import {
   api,
   type CurrentUser,
@@ -69,17 +70,17 @@ export default function SettingsPage() {
   const role = useAccessTokenClaims()?.role;
   const isWorkspaceAdmin = role === "workspace_admin";
 
-  if (!workspaceId) return <div className="mx-auto max-w-lg px-6 py-16 text-sm text-[var(--text-dim)]">Sign in to a workspace to manage settings.</div>;
+  if (!workspaceId) return <div className="mx-auto max-w-4xl px-6 py-16 text-sm text-[var(--text-dim)]">Sign in to a workspace to manage settings.</div>;
   if (loadError) {
     return (
-      <div className="mx-auto max-w-lg px-6 py-16">
+      <div className="mx-auto max-w-4xl px-6 py-16">
         <ErrorState title="Couldn't load settings" message={loadError} onRetry={loadSettings} />
       </div>
     );
   }
   if (!settings) {
     return (
-      <div className="mx-auto max-w-lg px-6 py-10 space-y-6">
+      <div className="mx-auto max-w-5xl px-6 py-10 space-y-6">
         <div className="space-y-2">
           <SkeletonBox className="h-8 w-40" />
           <SkeletonBox className="h-4 w-72" />
@@ -89,54 +90,128 @@ export default function SettingsPage() {
     );
   }
 
+  const navPills = [
+    { href: "#branding-roi", label: "Branding & ROI", icon: Palette },
+    { href: "#billing", label: "Billing", icon: CreditCard },
+    { href: "#segmentation", label: "Teams & Services", icon: GitBranch },
+    { href: "#integrations", label: "Integrations", icon: Plug },
+    ...(isWorkspaceAdmin
+      ? [
+          { href: "#members", label: "Members", icon: Users },
+          { href: "#sso", label: "SSO / SCIM", icon: KeyRound },
+          { href: "#mcp", label: "MCP", icon: Settings },
+          { href: "#danger-zone", label: "Danger Zone", icon: ShieldAlert },
+        ]
+      : []),
+  ];
+
   return (
-    <div className="mx-auto max-w-lg px-6 py-10">
-      <PageHeader title="Settings" subtitle="White-label branding for the Client Portal, plus the inputs the ROI calculator uses." />
+    <div className="mx-auto max-w-5xl px-6 py-8 lg:py-10">
+      <PageHeader
+        eyebrow="Workspace Administration"
+        icon={<Settings className="h-5 w-5" aria-hidden />}
+        title="Settings"
+        subtitle="White-label branding for the Client Portal, ROI inputs, billing, segmentation, integrations, and access controls."
+      />
 
-      <Card className="mt-8 space-y-5">
-        <Field label="Workspace / agency name (Client Portal branding)">
-          <Input className="w-full" value={settings.name} onChange={(e) => setSettings({ ...settings, name: e.target.value })} />
-        </Field>
-        <Field label="Logo URL">
-          <Input className="w-full" value={settings.logo_url ?? ""} onChange={(e) => setSettings({ ...settings, logo_url: e.target.value || null })} />
-        </Field>
-        <Field label="Primary color">
-          <input
-            type="color"
-            className="h-10 w-16 rounded-lg border border-[var(--line-strong)]"
-            value={settings.primary_color_hex}
-            onChange={(e) => setSettings({ ...settings, primary_color_hex: e.target.value })}
-          />
-        </Field>
-        <Field label="Average standup length (minutes) — used by the ROI calculator">
-          <Input type="number" className="w-24" value={settings.avg_standup_minutes} onChange={(e) => setSettings({ ...settings, avg_standup_minutes: Number(e.target.value) })} />
-        </Field>
-        <Field label="Hourly rate (USD) — leave blank to keep dollar figures hidden everywhere">
-          <Input
-            type="number"
-            className="w-32"
-            value={settings.hourly_rate_usd ?? ""}
-            onChange={(e) => setSettings({ ...settings, hourly_rate_usd: e.target.value ? Number(e.target.value) : null })}
-          />
-        </Field>
+      <nav aria-label="Settings sections" className="mt-6 flex flex-wrap gap-2">
+        {navPills.map((item) => {
+          const Icon = item.icon;
+          return (
+            <a
+              key={item.href}
+              href={item.href}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--line)] bg-white px-3.5 py-1.5 text-xs font-semibold text-[var(--text-muted)] shadow-2xs transition-colors hover:border-[#cde0e4] hover:bg-[#eef5f6]/60 hover:text-[#014251]"
+            >
+              <Icon className="h-3.5 w-3.5" aria-hidden />
+              <span>{item.label}</span>
+            </a>
+          );
+        })}
+      </nav>
 
-        <div className="flex items-center gap-3 pt-2">
-          <PrimaryButton onClick={handleSave}>Save</PrimaryButton>
-          {saved && <span className="text-sm font-medium text-emerald-600">Saved.</span>}
-        </div>
-      </Card>
+      <div id="branding-roi" className="mt-8 scroll-mt-20">
+        <Card className="space-y-5">
+          <div className="flex items-center gap-2 border-b border-[var(--line)] pb-3">
+            <Palette className="h-4 w-4 text-[#014251]" aria-hidden />
+            <h2 className="font-semibold text-[var(--foreground)]">Branding &amp; ROI Calibration</h2>
+          </div>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Field label="Workspace / agency name (Client Portal branding)">
+              <Input className="w-full" value={settings.name} onChange={(e) => setSettings({ ...settings, name: e.target.value })} />
+            </Field>
+            <Field label="Logo URL">
+              <Input className="w-full" value={settings.logo_url ?? ""} onChange={(e) => setSettings({ ...settings, logo_url: e.target.value || null })} />
+            </Field>
+            <Field label="Primary color">
+              <div className="flex items-center gap-3">
+                <input
+                  type="color"
+                  className="h-10 w-16 rounded-xl border border-[var(--line-strong)] cursor-pointer"
+                  value={settings.primary_color_hex}
+                  onChange={(e) => setSettings({ ...settings, primary_color_hex: e.target.value })}
+                />
+                <span className="font-mono text-xs text-[var(--text-dim)]">{settings.primary_color_hex}</span>
+              </div>
+            </Field>
+            <Field label="Average standup length (minutes) — ROI calculator">
+              <Input type="number" className="w-32" value={settings.avg_standup_minutes} onChange={(e) => setSettings({ ...settings, avg_standup_minutes: Number(e.target.value) })} />
+            </Field>
+            <Field label="Hourly rate (USD) — leave blank to keep dollar figures hidden">
+              <Input
+                type="number"
+                className="w-40"
+                value={settings.hourly_rate_usd ?? ""}
+                onChange={(e) => setSettings({ ...settings, hourly_rate_usd: e.target.value ? Number(e.target.value) : null })}
+              />
+            </Field>
+          </div>
 
-      <BillingSection isWorkspaceAdmin={isWorkspaceAdmin} />
-      <SegmentationSection />
-      <IntegrationsSection workspaceId={workspaceId} isWorkspaceAdmin={isWorkspaceAdmin} />
+          <div className="flex items-center gap-3 border-t border-[var(--line)] pt-4">
+            <PrimaryButton onClick={handleSave}>Save branding &amp; ROI</PrimaryButton>
+            {saved && (
+              <span className="inline-flex items-center gap-1 text-sm font-medium text-emerald-600">
+                <Check className="h-4 w-4" aria-hidden />
+                Saved.
+              </span>
+            )}
+          </div>
+        </Card>
+      </div>
+
+      <div id="billing" className="scroll-mt-20">
+        <BillingSection isWorkspaceAdmin={isWorkspaceAdmin} />
+      </div>
+      <div id="segmentation" className="scroll-mt-20">
+        <SegmentationSection />
+      </div>
+      <div id="integrations" className="scroll-mt-20">
+        <IntegrationsSection workspaceId={workspaceId} isWorkspaceAdmin={isWorkspaceAdmin} />
+      </div>
       {/* Team management, SSO/SCIM, and MCP tokens are Workspace-Admin-only
           on the backend (require_role(WORKSPACE_ADMIN) in auth.py,
           sso_config.py, mcp_config.py) — gated here too so a Manager or
           Developer never fires a request that's guaranteed to 403. */}
-      {isWorkspaceAdmin && <TeamSection />}
-      {isWorkspaceAdmin && <SSOConfigSection />}
-      {isWorkspaceAdmin && <MCPConfigSection />}
-      {isWorkspaceAdmin && <DangerZoneSection />}
+      {isWorkspaceAdmin && (
+        <div id="members" className="scroll-mt-20">
+          <TeamSection />
+        </div>
+      )}
+      {isWorkspaceAdmin && (
+        <div id="sso" className="scroll-mt-20">
+          <SSOConfigSection />
+        </div>
+      )}
+      {isWorkspaceAdmin && (
+        <div id="mcp" className="scroll-mt-20">
+          <MCPConfigSection />
+        </div>
+      )}
+      {isWorkspaceAdmin && (
+        <div id="danger-zone" className="scroll-mt-20">
+          <DangerZoneSection />
+        </div>
+      )}
     </div>
   );
 }

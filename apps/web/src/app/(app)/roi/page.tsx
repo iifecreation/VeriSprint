@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { Calendar, Clock, DollarSign, FileCheck2, TrendingUp, Users } from "lucide-react";
 import { api, type ROISummary } from "@/lib/api";
 import { RepoPicker } from "@/components/RepoPicker";
 import { StatGridSkeleton } from "@/components/Skeletons";
 import { StaggerGroup, StaggerItem } from "@/components/Reveal";
-import { ErrorState, Input, PageHeader, StatCard } from "@/components/ui";
+import { Card, ErrorState, Input, PageHeader, StatCard } from "@/components/ui";
 
 function todayISO() {
   return new Date().toISOString().slice(0, 10);
@@ -44,19 +45,37 @@ export default function RoiPage() {
   }, [repoId, loadRoi]);
 
   return (
-    <div className="mx-auto max-w-2xl px-6 py-10">
+    <div className="mx-auto max-w-4xl px-6 py-8 lg:py-10">
       <PageHeader
+        eyebrow="Efficiency Impact"
+        icon={<TrendingUp className="h-5 w-5" aria-hidden />}
         title="Time-Saved / ROI"
-        subtitle="Real standup meetings avoided via async reports — never a guessed dollar figure unless an hourly rate is configured in Settings."
+        subtitle="Real standup meetings avoided via async commit reports — dollar savings are only computed when a real hourly rate is set in Settings."
         actions={<RepoPicker selectedRepoId={repoId} onChange={setRepoId} />}
       />
 
-      <div className="mt-8 flex gap-3">
-        <Input type="date" value={start} onChange={(e) => setStart(e.target.value)} />
-        <Input type="date" value={end} onChange={(e) => setEnd(e.target.value)} />
-      </div>
+      <Card className="mt-8 flex flex-wrap items-end gap-4">
+        <div>
+          <label className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-dim)]">
+            <Calendar className="h-3.5 w-3.5" aria-hidden />
+            From
+          </label>
+          <Input type="date" className="mt-1.5" value={start} onChange={(e) => setStart(e.target.value)} />
+        </div>
+        <div>
+          <label className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-dim)]">
+            <Calendar className="h-3.5 w-3.5" aria-hidden />
+            To
+          </label>
+          <Input type="date" className="mt-1.5" value={end} onChange={(e) => setEnd(e.target.value)} />
+        </div>
+      </Card>
 
-      {loading && <StatGridSkeleton count={4} />}
+      {loading && (
+        <div className="mt-6">
+          <StatGridSkeleton count={4} />
+        </div>
+      )}
 
       {!loading && error && (
         <div className="mt-6">
@@ -65,15 +84,38 @@ export default function RoiPage() {
       )}
 
       {!loading && !error && summary && (
-        <StaggerGroup className="mt-6 grid grid-cols-2 gap-4">
-          <StaggerItem><StatCard label="Team report days" value={summary.team_report_days} /></StaggerItem>
-          <StaggerItem><StatCard label="People covered" value={summary.people_covered} /></StaggerItem>
-          <StaggerItem><StatCard label="Hours saved" value={summary.hours_saved} /></StaggerItem>
+        <StaggerGroup className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <StaggerItem>
+            <StatCard
+              label="Team report days"
+              value={summary.team_report_days}
+              icon={<FileCheck2 className="h-4 w-4" aria-hidden />}
+              hint="Async standup drafts replacing live syncs"
+            />
+          </StaggerItem>
+          <StaggerItem>
+            <StatCard
+              label="People covered"
+              value={summary.people_covered}
+              icon={<Users className="h-4 w-4" aria-hidden />}
+              hint="Unique contributors in window"
+            />
+          </StaggerItem>
+          <StaggerItem>
+            <StatCard
+              label="Hours saved"
+              value={`${summary.hours_saved}h`}
+              icon={<Clock className="h-4 w-4" aria-hidden />}
+              hint="Computed from configured standup duration"
+            />
+          </StaggerItem>
           <StaggerItem>
             <StatCard
               label="Dollars saved"
-              value={summary.dollars_saved !== null ? `$${summary.dollars_saved.toLocaleString()}` : "Set a rate in Settings"}
+              value={summary.dollars_saved !== null ? `$${summary.dollars_saved.toLocaleString()}` : "Set rate in Settings"}
               accent={summary.dollars_saved !== null}
+              icon={<DollarSign className="h-4 w-4" aria-hidden />}
+              hint={summary.dollars_saved !== null ? "Based on configured team hourly rate" : "No synthetic dollar estimate shown"}
             />
           </StaggerItem>
         </StaggerGroup>

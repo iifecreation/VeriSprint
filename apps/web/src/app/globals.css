@@ -60,6 +60,31 @@ body {
   background: #f3f5fa;
 }
 
+.bg-studio-grid {
+  background-color: var(--background);
+  background-image: radial-gradient(rgba(1, 66, 81, 0.065) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+.table-wrapper {
+  overflow: auto;
+  max-inline-size: 100%;
+  container-type: inline-size;
+}
+
+.table-wrapper table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.table-wrapper thead th {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  background: rgba(248, 249, 252, 0.96);
+  backdrop-filter: blur(8px);
+}
+
 .bg-dark-section {
   background-color: var(--dark-bg);
   color: #ffffff;

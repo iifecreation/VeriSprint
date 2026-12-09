@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { Target } from "lucide-react";
 import { api, type AccuracyPoint } from "@/lib/api";
 import { RepoPicker } from "@/components/RepoPicker";
 import { TableSkeleton } from "@/components/Skeletons";
 import { FadeIn } from "@/components/Reveal";
-import { Card, EmptyState, ErrorState, PageHeader } from "@/components/ui";
+import { Badge, DataTableWrapper, EmptyState, ErrorState, MetricBar, PageHeader } from "@/components/ui";
 
 /** Historical Accuracy Score (spec Phase 2) — calibration, not punishment. */
 export default function AccuracyPage() {
@@ -33,10 +34,12 @@ export default function AccuracyPage() {
   }, [repoId, loadAccuracy]);
 
   return (
-    <div className="mx-auto max-w-4xl px-6 py-10">
+    <div className="mx-auto max-w-5xl px-6 py-8 lg:py-10">
       <PageHeader
+        eyebrow="Calibration Signal"
+        icon={<Target className="h-5 w-5" aria-hidden />}
         title="Historical Accuracy"
-        subtitle="How often claimed progress matched shipped code, per person per month — a calibration signal, not a scorecard."
+        subtitle="How often claimed progress matched shipped code per person per month — used for planning calibration, never individual ranking."
         actions={<RepoPicker selectedRepoId={repoId} onChange={setRepoId} />}
       />
 
@@ -55,40 +58,59 @@ export default function AccuracyPage() {
       {!loading && !error && points.length === 0 && repoId && (
         <div className="mt-8">
           <EmptyState
+            icon={<Target className="h-5 w-5" aria-hidden />}
             title="No calibration history yet"
-            body="No confidence-scored tickets with an assignee yet."
+            body="Historical accuracy populates once confidence-scored tickets with an assignee are completed."
           />
         </div>
       )}
 
       {!loading && !error && points.length > 0 && (
-        <FadeIn>
-          <Card className="mt-8 overflow-x-auto p-0">
+        <FadeIn className="mt-8">
+          <DataTableWrapper label="Historical accuracy calibration table">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-[var(--line)] text-left text-xs font-semibold uppercase tracking-wide text-[var(--text-dim)]">
-                  <th className="px-5 py-3">Month</th>
-                  <th className="px-5 py-3">Person</th>
-                  <th className="px-5 py-3">Tickets</th>
-                  <th className="px-5 py-3">Open flags</th>
-                  <th className="px-5 py-3">Avg. confidence</th>
-                  <th className="px-5 py-3">Accuracy</th>
+                <tr className="border-b border-[var(--line)] text-left font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--text-dim)]">
+                  <th className="px-5 py-3.5">Month</th>
+                  <th className="px-5 py-3.5">Engineer</th>
+                  <th className="px-5 py-3.5">Tickets</th>
+                  <th className="px-5 py-3.5">Open flags</th>
+                  <th className="px-5 py-3.5">Avg. confidence</th>
+                  <th className="px-5 py-3.5">Accuracy</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-[var(--line)]">
                 {points.map((p, i) => (
-                  <tr key={i} className="border-b border-[var(--line)] last:border-0">
-                    <td className="px-5 py-3 font-mono text-xs text-[var(--text-muted)]">{p.month}</td>
-                    <td className="px-5 py-3 text-[var(--text-muted)]">@{p.person_github_login}</td>
-                    <td className="px-5 py-3 text-[var(--text-muted)]">{p.tickets_completed}</td>
-                    <td className="px-5 py-3 text-[var(--text-muted)]">{p.tickets_with_unresolved_flags}</td>
-                    <td className="px-5 py-3 text-[var(--text-muted)]">{p.avg_confidence_score ?? "—"}</td>
-                    <td className="px-5 py-3 font-bold text-[var(--foreground)]">{p.accuracy_pct}%</td>
+                  <tr key={i} className="transition-colors hover:bg-[#fafbfd]">
+                    <td className="px-5 py-3.5 font-mono text-xs font-medium text-[var(--foreground)]">{p.month}</td>
+                    <td className="px-5 py-3.5 font-mono text-xs text-[var(--text-muted)]">@{p.person_github_login}</td>
+                    <td className="px-5 py-3.5 tabular-nums text-[var(--text-muted)]">{p.tickets_completed}</td>
+                    <td className="px-5 py-3.5 tabular-nums">
+                      {p.tickets_with_unresolved_flags > 0 ? (
+                        <Badge tone="warning">{p.tickets_with_unresolved_flags}</Badge>
+                      ) : (
+                        <span className="text-[var(--text-dim)]">0</span>
+                      )}
+                    </td>
+                    <td className="px-5 py-3.5 tabular-nums text-[var(--text-muted)]">{p.avg_confidence_score ?? "—"}</td>
+                    <td className="px-5 py-3.5">
+                      <div className="flex items-center gap-3">
+                        <div className="w-20">
+                          <MetricBar
+                            value={p.accuracy_pct}
+                            tone={p.accuracy_pct >= 80 ? "success" : p.accuracy_pct >= 60 ? "warning" : "danger"}
+                          />
+                        </div>
+                        <span className="font-mono text-xs font-bold tabular-nums text-[var(--foreground)]">
+                          {p.accuracy_pct}%
+                        </span>
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          </Card>
+          </DataTableWrapper>
         </FadeIn>
       )}
     </div>

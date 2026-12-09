@@ -1,18 +1,30 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { BookOpenCheck, HeartHandshake, Send, Users } from "lucide-react";
 import { api, type PulseSurvey, type WorkingAgreement } from "@/lib/api";
 import { useAccessTokenClaims } from "@/lib/auth";
 import { PanelGridSkeleton, TicketListSkeleton } from "@/components/Skeletons";
 import { StaggerGroup, StaggerItem } from "@/components/Reveal";
-import { Card, EmptyState, ErrorState, Input, PageHeader, PrimaryButton, SecondaryButton } from "@/components/ui";
+import {
+  Badge,
+  Card,
+  EmptyState,
+  ErrorState,
+  FeatureDisabledState,
+  Input,
+  MetricBar,
+  PageHeader,
+  PrimaryButton,
+  SecondaryButton,
+  Select,
+} from "@/components/ui";
 
 const FLAG_KEY = "pulse_surveys";
 
 /**
  * Team: Pulse Surveys (anonymous, single-question sentiment checks) and
- * Working Agreements (team-authored, versioned — never LLM-generated on
- * their behalf). Both share the same `pulse_surveys` feature flag.
+ * Working Agreements (team-authored, versioned).
  */
 export default function TeamPage() {
   const [enabled, setEnabled] = useState<boolean | null>(null);
@@ -35,8 +47,13 @@ export default function TeamPage() {
   }, [loadFlags]);
 
   return (
-    <div className="mx-auto max-w-4xl px-6 py-10">
-      <PageHeader title="Team" subtitle="Pulse surveys and working agreements — how the team is doing, and how the team agreed to work." />
+    <div className="mx-auto max-w-5xl px-6 py-8 lg:py-10">
+      <PageHeader
+        eyebrow="Team Health & Norms"
+        icon={<Users className="h-5 w-5" aria-hidden />}
+        title="Team"
+        subtitle="Anonymous pulse sentiment checks and team-authored working agreements."
+      />
 
       {enabled === null && !flagError && (
         <div className="mt-8">
@@ -51,13 +68,13 @@ export default function TeamPage() {
       )}
 
       {enabled === false && (
-        <Card className="mt-8">
-          <p className="text-sm text-[var(--text-dim)]">Not enabled for your workspace — a Super Admin can turn this on from the Operator Console.</p>
-        </Card>
+        <div className="mt-8">
+          <FeatureDisabledState feature="Pulse Surveys & Working Agreements" />
+        </div>
       )}
 
       {enabled && workspaceId && (
-        <div className="mt-8 space-y-8">
+        <div className="mt-8 space-y-10">
           <PulseSurveysSection workspaceId={workspaceId} canManage={canManage} />
           <WorkingAgreementsSection workspaceId={workspaceId} canManage={canManage} />
         </div>
@@ -92,7 +109,6 @@ function PulseSurveysSection({ workspaceId, canManage }: { workspaceId: string; 
   }, [workspaceId]);
 
   useEffect(() => {
-    // Deferred to a microtask — see dashboard/page.tsx for why.
     queueMicrotask(() => {
       refresh();
     });
@@ -119,16 +135,24 @@ function PulseSurveysSection({ workspaceId, canManage }: { workspaceId: string; 
 
   return (
     <section>
-      <h2 className="text-lg font-bold text-[var(--foreground)]">Pulse surveys</h2>
-      <p className="mt-1 text-sm text-[var(--text-dim)]">Responses are genuinely anonymous — no name is ever attached, even in the audit trail.</p>
+      <div className="flex items-center gap-2">
+        <HeartHandshake className="h-4 w-4 text-[#014251]" aria-hidden />
+        <h2 className="text-lg font-semibold text-[var(--foreground)]">Pulse surveys</h2>
+      </div>
+      <p className="mt-1 text-sm text-[var(--text-muted)]">
+        Responses are strictly anonymous — no user identity is ever recorded on responses or audit logs.
+      </p>
 
       {canManage && (
         <Card className="mt-4 flex flex-wrap items-end gap-3">
           <div className="min-w-[280px] flex-1">
-            <label className="block text-xs font-semibold text-[var(--text-dim)]">New question</label>
+            <label className="block text-xs font-semibold text-[var(--text-dim)]">New pulse question</label>
             <Input className="mt-1.5 w-full" value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="How sustainable does this sprint's pace feel?" />
           </div>
-          <PrimaryButton onClick={handleCreate} disabled={!question.trim()}>Send survey</PrimaryButton>
+          <PrimaryButton onClick={handleCreate} disabled={!question.trim()}>
+            <Send className="h-3.5 w-3.5" aria-hidden />
+            Send survey
+          </PrimaryButton>
         </Card>
       )}
 
@@ -148,27 +172,42 @@ function PulseSurveysSection({ workspaceId, canManage }: { workspaceId: string; 
           <StaggerGroup className="space-y-3">
             {surveys.map((s) => (
               <StaggerItem key={s.id}>
-                <Card>
-                  <p className="font-medium text-[var(--foreground)]">{s.question}</p>
-                  <p className="mt-1 text-xs text-[var(--text-dim)]">
-                    {s.response_count} response(s){s.average_score !== null && <> · avg {s.average_score}/5</>}
-                    {s.closes_at && <> · closes {new Date(s.closes_at).toLocaleDateString()}</>}
-                  </p>
+                <Card interactive>
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <p className="font-semibold text-[var(--foreground)]">{s.question}</p>
+                    <Badge tone="brand">{s.response_count} response(s)</Badge>
+                  </div>
+                  {s.average_score !== null && (
+                    <div className="mt-3 max-w-xs space-y-1">
+                      <div className="flex justify-between text-xs text-[var(--text-muted)]">
+                        <span>Average rating</span>
+                        <span className="font-mono font-semibold text-[var(--foreground)]">{s.average_score}/5</span>
+                      </div>
+                      <MetricBar value={s.average_score} max={5} tone="brand" />
+                    </div>
+                  )}
+                  {s.closes_at && (
+                    <p className="mt-2 text-xs text-[var(--text-dim)]">Closes {new Date(s.closes_at).toLocaleDateString()}</p>
+                  )}
                   {!responded[s.id] && (
-                    <div className="mt-3 flex items-center gap-2">
-                      <select
-                        className="rounded-full border border-[var(--line-strong)] bg-[var(--surface)] px-3 py-1.5 text-sm"
+                    <div className="mt-4 flex items-center gap-2.5">
+                      <Select
+                        aria-label={`Score for ${s.question}`}
                         value={respondScore[s.id] ?? 3}
                         onChange={(e) => setRespondScore((r) => ({ ...r, [s.id]: Number(e.target.value) }))}
                       >
                         {[1, 2, 3, 4, 5].map((n) => (
-                          <option key={n} value={n}>{n}</option>
+                          <option key={n} value={n}>{n} / 5</option>
                         ))}
-                      </select>
-                      <SecondaryButton onClick={() => handleRespond(s.id)}>Respond anonymously</SecondaryButton>
+                      </Select>
+                      <SecondaryButton onClick={() => handleRespond(s.id)} className="px-4 py-2 text-xs">
+                        Respond anonymously
+                      </SecondaryButton>
                     </div>
                   )}
-                  {responded[s.id] && <p className="mt-3 text-xs font-medium text-emerald-600">Thanks — your response was recorded anonymously.</p>}
+                  {responded[s.id] && (
+                    <p className="mt-3 text-xs font-medium text-emerald-600">Thanks — your response was recorded anonymously.</p>
+                  )}
                 </Card>
               </StaggerItem>
             ))}
@@ -200,7 +239,6 @@ function WorkingAgreementsSection({ workspaceId, canManage }: { workspaceId: str
   }, [workspaceId]);
 
   useEffect(() => {
-    // Deferred to a microtask — see dashboard/page.tsx for why.
     queueMicrotask(() => {
       refresh();
     });
@@ -223,8 +261,11 @@ function WorkingAgreementsSection({ workspaceId, canManage }: { workspaceId: str
 
   return (
     <section>
-      <h2 className="text-lg font-bold text-[var(--foreground)]">Working agreements</h2>
-      <p className="mt-1 text-sm text-[var(--text-dim)]">Real text the team wrote — never generated on their behalf.</p>
+      <div className="flex items-center gap-2">
+        <BookOpenCheck className="h-4 w-4 text-[#014251]" aria-hidden />
+        <h2 className="text-lg font-semibold text-[var(--foreground)]">Working agreements</h2>
+      </div>
+      <p className="mt-1 text-sm text-[var(--text-muted)]">Real team norms authored and versioned by your team.</p>
 
       {canManage && (
         <Card className="mt-4 space-y-3">
@@ -235,15 +276,21 @@ function WorkingAgreementsSection({ workspaceId, canManage }: { workspaceId: str
           <div>
             <label className="block text-xs font-semibold text-[var(--text-dim)]">Agreement text (Markdown)</label>
             <textarea
-              className="mt-1.5 w-full rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--foreground)] focus:border-[var(--accent-neon-hover)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-neon)]/30"
+              className="mt-1.5 w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2 text-sm text-[var(--foreground)] focus:border-[var(--accent-neon-hover)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-neon)]/25"
               rows={4}
               value={body}
               onChange={(e) => setBody(e.target.value)}
             />
           </div>
           <div className="flex items-center gap-3">
-            <PrimaryButton onClick={handleSave} disabled={!title.trim() || !body.trim()}>{editingTitle ? "Save changes" : "Add agreement"}</PrimaryButton>
-            {editingTitle && <SecondaryButton onClick={() => { setTitle(""); setBody(""); setEditingTitle(null); }}>Cancel</SecondaryButton>}
+            <PrimaryButton onClick={handleSave} disabled={!title.trim() || !body.trim()}>
+              {editingTitle ? "Save changes" : "Add agreement"}
+            </PrimaryButton>
+            {editingTitle && (
+              <SecondaryButton onClick={() => { setTitle(""); setBody(""); setEditingTitle(null); }}>
+                Cancel
+              </SecondaryButton>
+            )}
           </div>
         </Card>
       )}
@@ -258,13 +305,13 @@ function WorkingAgreementsSection({ workspaceId, canManage }: { workspaceId: str
           <StaggerGroup className="space-y-3">
             {agreements.map((a) => (
               <StaggerItem key={a.id}>
-                <Card>
+                <Card interactive>
                   <div className="flex items-start justify-between gap-3">
                     <h3 className="font-semibold text-[var(--foreground)]">{a.title}</h3>
                     {canManage && <SecondaryButton className="px-3 py-1 text-xs" onClick={() => startEdit(a)}>Edit</SecondaryButton>}
                   </div>
-                  <p className="mt-2 whitespace-pre-wrap text-sm text-[var(--text-muted)]">{a.body_markdown}</p>
-                  <p className="mt-2 text-xs text-[var(--text-dim)]">Updated {new Date(a.updated_at).toLocaleDateString()}</p>
+                  <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-[var(--text-muted)]">{a.body_markdown}</p>
+                  <p className="mt-2 font-mono text-xs text-[var(--text-dim)]">Updated {new Date(a.updated_at).toLocaleDateString()}</p>
                 </Card>
               </StaggerItem>
             ))}

@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { Download, ShieldCheck } from "lucide-react";
 import { api, type AuditLogEntry } from "@/lib/api";
 import { RepoPicker } from "@/components/RepoPicker";
 import { TicketListSkeleton } from "@/components/Skeletons";
 import { StaggerGroup, StaggerItem } from "@/components/Reveal";
-import { Card, EmptyState, ErrorState, PageHeader, SecondaryButton } from "@/components/ui";
+import { Badge, Card, EmptyState, ErrorState, PageHeader, SecondaryButton } from "@/components/ui";
 
 /** Compliance & Audit Trail mode (spec Section 5.12) — every state change, timestamped and exportable. */
 export default function AuditPage() {
@@ -33,37 +34,53 @@ export default function AuditPage() {
   }, [repoId, loadAudit]);
 
   return (
-    <div className="mx-auto max-w-4xl px-6 py-10">
+    <div className="mx-auto max-w-5xl px-6 py-8 lg:py-10">
       <PageHeader
+        eyebrow="Compliance Trail"
+        icon={<ShieldCheck className="h-5 w-5" aria-hidden />}
         title="Audit Log"
-        subtitle="Every meaningful state change, append-only and exportable — for regulated-industry compliance."
+        subtitle="Append-only ledger of workspace, ticket, and verification events — exportable as CSV for compliance reviews."
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
             <RepoPicker selectedRepoId={repoId} onChange={setRepoId} />
-            {repoId && <SecondaryButton href={api.auditExportUrl(repoId)}>Export CSV</SecondaryButton>}
+            {repoId && (
+              <SecondaryButton href={api.auditExportUrl(repoId)} className="px-4 py-2 text-xs">
+                <Download className="h-3.5 w-3.5" aria-hidden />
+                Export CSV
+              </SecondaryButton>
+            )}
           </div>
         }
       />
 
-      <div className="mt-8 space-y-2">
+      <div className="mt-8 space-y-2.5">
         {loading && <TicketListSkeleton count={4} />}
         {!loading && error && (
           <ErrorState title="Couldn't load audit log" message={error} onRetry={loadAudit} />
         )}
         {!loading && !error && entries.length === 0 && repoId && (
-          <EmptyState title="No audit entries for this repo yet" />
+          <EmptyState
+            icon={<ShieldCheck className="h-5 w-5" aria-hidden />}
+            title="No audit entries for this repo yet"
+            body="Events appear here automatically as tickets, reviews, and settings change."
+          />
         )}
         {!loading && !error && entries.length > 0 && (
-          <StaggerGroup className="space-y-2">
+          <StaggerGroup className="space-y-2.5">
             {entries.map((e) => (
               <StaggerItem key={e.id}>
-                <Card className="py-3.5">
-                  <div className="flex items-center justify-between">
-                    <span className="font-semibold text-[var(--foreground)]">{e.action}</span>
-                    <span className="text-xs text-[var(--text-dim)]">{new Date(e.created_at).toLocaleString()}</span>
+                <Card interactive className="py-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <Badge tone="brand">{e.entity_type}</Badge>
+                      <span className="font-semibold text-[var(--foreground)]">{e.action}</span>
+                    </div>
+                    <span className="font-mono text-xs text-[var(--text-dim)]">
+                      {new Date(e.created_at).toLocaleString()}
+                    </span>
                   </div>
-                  <p className="mt-0.5 text-xs text-[var(--text-dim)]">
-                    {e.actor} · {e.entity_type} {e.entity_id.slice(0, 8)}
+                  <p className="mt-1.5 font-mono text-xs text-[var(--text-dim)]">
+                    actor: {e.actor} · entity: {e.entity_id.slice(0, 8)}
                   </p>
                 </Card>
               </StaggerItem>

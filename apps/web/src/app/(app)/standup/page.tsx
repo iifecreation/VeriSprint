@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { CalendarCheck2, Check, Copy, RefreshCw, Sparkles, User } from "lucide-react";
 import { api, type StandupUpdate } from "@/lib/api";
 import { RepoPicker } from "@/components/RepoPicker";
 import { TicketListSkeleton } from "@/components/Skeletons";
 import { StaggerGroup, StaggerItem } from "@/components/Reveal";
-import { Card, EmptyState, ErrorState, Input, PageHeader, PrimaryButton, SecondaryButton } from "@/components/ui";
+import { Badge, Card, EmptyState, ErrorState, GhostButton, Input, PageHeader, PrimaryButton, SecondaryButton } from "@/components/ui";
 
 function today(): string {
   return new Date().toISOString().slice(0, 10);
@@ -18,6 +19,16 @@ export default function StandupPage() {
   const [standups, setStandups] = useState<StandupUpdate[]>([]);
   const [status, setStatus] = useState<"idle" | "loading" | "generating" | "error">("idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  useEffect(() => {
+    api
+      .me()
+      .then((me) => {
+        if (me.github_login) setGithubLogin((prev) => prev || me.github_login || "");
+      })
+      .catch(() => {});
+  }, []);
 
   async function refresh() {
     if (!repoId) return;
@@ -38,7 +49,6 @@ export default function StandupPage() {
     setErrorMessage(null);
     try {
       await api.generateStandup(repoId, githubLogin, day);
-      // Generation runs on the background worker — give it a moment, then poll.
       await new Promise((resolve) => setTimeout(resolve, 3000));
       setStandups(await api.listStandups(repoId, day));
       setStatus("idle");
@@ -48,31 +58,55 @@ export default function StandupPage() {
     }
   }
 
-  return (
-    <div className="mx-auto max-w-3xl px-6 py-10">
-      <PageHeader title="Auto-drafted standups" subtitle="One person, one day, generated straight from that day's analyzed commits — no typing required." />
+  async function copyDraft(item: StandupUpdate) {
+    try {
+      await navigator.clipboard.writeText(item.draft_text);
+      setCopiedId(item.id);
+      setTimeout(() => setCopiedId(null), 2000);
+    } catch {
+      // Clipboard may be unavailable in restricted contexts
+    }
+  }
 
-      <Card className="mt-8 flex flex-wrap items-end gap-4">
-        <div>
-          <label className="block text-xs font-semibold text-[var(--text-dim)]">Repo</label>
-          <div className="mt-1.5">
-            <RepoPicker selectedRepoId={repoId} onChange={setRepoId} />
+  return (
+    <div className="mx-auto max-w-4xl px-6 py-8 lg:py-10">
+      <PageHeader
+        eyebrow="Async Rituals"
+        icon={<CalendarCheck2 className="h-5 w-5" aria-hidden />}
+        title="Auto-drafted Standups"
+        subtitle="Daily summaries drafted straight from analyzed commits and PR merges — ready to paste into Slack with zero manual writeup."
+        actions={<RepoPicker selectedRepoId={repoId} onChange={setRepoId} />}
+      />
+
+      <Card className="mt-8">
+        <div className="flex flex-wrap items-end gap-4">
+          <div className="min-w-[180px] flex-1">
+            <label className="block text-xs font-semibold text-[var(--text-dim)]">GitHub username</label>
+            <div className="relative mt-1.5">
+              <User className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-dim)]" aria-hidden />
+              <Input
+                className="w-full pl-8"
+                value={githubLogin}
+                onChange={(e) => setGithubLogin(e.target.value)}
+                placeholder="octocat"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-[var(--text-dim)]">Date</label>
+            <Input type="date" className="mt-1.5" value={day} onChange={(e) => setDay(e.target.value)} />
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <PrimaryButton onClick={handleGenerate} disabled={!repoId || !githubLogin || status === "generating"}>
+              <Sparkles className="h-4 w-4" aria-hidden />
+              {status === "generating" ? "Generating…" : "Generate standup"}
+            </PrimaryButton>
+            <SecondaryButton disabled={!repoId || status === "loading" || status === "generating"} onClick={refresh}>
+              <RefreshCw className="h-4 w-4" aria-hidden />
+              {status === "loading" ? "Refreshing…" : "Refresh"}
+            </SecondaryButton>
           </div>
         </div>
-        <div>
-          <label className="block text-xs font-semibold text-[var(--text-dim)]">GitHub username</label>
-          <Input className="mt-1.5" value={githubLogin} onChange={(e) => setGithubLogin(e.target.value)} placeholder="octocat" />
-        </div>
-        <div>
-          <label className="block text-xs font-semibold text-[var(--text-dim)]">Date</label>
-          <Input type="date" className="mt-1.5" value={day} onChange={(e) => setDay(e.target.value)} />
-        </div>
-        <PrimaryButton onClick={handleGenerate} disabled={!repoId || !githubLogin || status === "generating"}>
-          {status === "generating" ? "Generating…" : "Generate"}
-        </PrimaryButton>
-        <SecondaryButton disabled={!repoId || status === "loading" || status === "generating"} onClick={refresh}>
-          {status === "loading" ? "Refreshing…" : "Refresh"}
-        </SecondaryButton>
       </Card>
 
       {status === "error" && (
@@ -89,16 +123,36 @@ export default function StandupPage() {
         {(status === "loading" || status === "generating") && <TicketListSkeleton count={2} />}
         {status === "idle" && standups.length === 0 && (
           <EmptyState
+            icon={<CalendarCheck2 className="h-5 w-5" aria-hidden />}
             title="No standup drafted yet"
-            body="Generate one, or it wasn't needed because they had no commits that day."
+            body="Generate one above from today's commit trail, or no commits landed on this date."
           />
         )}
         {standups.length > 0 && (
           <StaggerGroup className="space-y-4">
             {standups.map((s) => (
               <StaggerItem key={s.id}>
-                <Card className="whitespace-pre-wrap text-sm text-[var(--text-muted)]">
-                  {s.draft_text}
+                <Card interactive>
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] pb-3">
+                    <div className="flex items-center gap-2">
+                      <Badge tone="brand">Commit-backed draft</Badge>
+                      <span className="font-mono text-xs text-[var(--text-dim)]">{day}</span>
+                    </div>
+                    <GhostButton onClick={() => copyDraft(s)}>
+                      {copiedId === s.id ? (
+                        <>
+                          <Check className="h-3.5 w-3.5 text-emerald-600" aria-hidden />
+                          <span>Copied</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3.5 w-3.5" aria-hidden />
+                          <span>Copy text</span>
+                        </>
+                      )}
+                    </GhostButton>
+                  </div>
+                  <p className="whitespace-pre-wrap text-sm leading-relaxed text-[var(--foreground)]">{s.draft_text}</p>
                 </Card>
               </StaggerItem>
             ))}

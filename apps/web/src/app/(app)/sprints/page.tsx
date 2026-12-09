@@ -1,11 +1,23 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Plus, RefreshCw, Timer, TrendingUp } from "lucide-react";
 import { api, type Burndown, type DeliveryAccuracyReport, type DeliveryForecast, type Sprint } from "@/lib/api";
 import { RepoPicker } from "@/components/RepoPicker";
 import { PanelGridSkeleton, SkeletonBox } from "@/components/Skeletons";
 import { FadeIn } from "@/components/Reveal";
-import { Badge, Card, EmptyState, ErrorState, Input, PageHeader, PrimaryButton, SecondaryButton } from "@/components/ui";
+import {
+  Badge,
+  Card,
+  EmptyState,
+  ErrorState,
+  Input,
+  MetricBar,
+  PageHeader,
+  PrimaryButton,
+  SecondaryButton,
+  Select,
+} from "@/components/ui";
 
 const RISK_QUADRANT_LABELS: Record<string, { label: string; tone: "success" | "warning" | "danger" | "brand" }> = {
   on_track: { label: "On track", tone: "success" },
@@ -73,7 +85,6 @@ export default function SprintsPage() {
   }
 
   useEffect(() => {
-    // Deferred to a microtask — see dashboard/page.tsx for why.
     queueMicrotask(() => {
       refreshSprints();
     });
@@ -81,7 +92,6 @@ export default function SprintsPage() {
   }, [repoId]);
 
   useEffect(() => {
-    // Deferred to a microtask — see dashboard/page.tsx for why.
     queueMicrotask(() => {
       if (selectedSprintId) {
         refreshBurndown(selectedSprintId);
@@ -144,29 +154,41 @@ export default function SprintsPage() {
   const maxWeighted = burndown ? Math.max(1, ...burndown.points.map((p) => p.planned_tickets)) : 1;
 
   return (
-    <div className="mx-auto max-w-4xl px-6 py-10">
-      <PageHeader title="Sprints & Burndown" subtitle="A burndown built from real Confidence Score history — never a self-reported percentage." actions={<RepoPicker selectedRepoId={repoId} onChange={setRepoId} />} />
+    <div className="mx-auto max-w-5xl px-6 py-8 lg:py-10">
+      <PageHeader
+        eyebrow="Iteration Health"
+        icon={<Timer className="h-5 w-5" aria-hidden />}
+        title="Sprints & Burndown"
+        subtitle="Confidence-weighted completion history built from verified code evidence — never a self-reported percentage."
+        actions={<RepoPicker selectedRepoId={repoId} onChange={setRepoId} />}
+      />
 
-      <Card className="mt-8 flex flex-wrap items-end gap-4">
-        <div>
-          <label className="block text-xs font-semibold text-[var(--text-dim)]">Sprint name</label>
-          <Input className="mt-1.5" value={name} onChange={(e) => setName(e.target.value)} placeholder="Sprint 12" />
+      <Card className="mt-8">
+        <p className="mb-4 font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--text-dim)]">
+          Start tracking a sprint window
+        </p>
+        <div className="flex flex-wrap items-end gap-4">
+          <div>
+            <label className="block text-xs font-semibold text-[var(--text-dim)]">Sprint name</label>
+            <Input className="mt-1.5" value={name} onChange={(e) => setName(e.target.value)} placeholder="Sprint 12" />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-[var(--text-dim)]">Start</label>
+            <Input type="date" className="mt-1.5" value={start} onChange={(e) => setStart(e.target.value)} />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-[var(--text-dim)]">End</label>
+            <Input type="date" className="mt-1.5" value={end} onChange={(e) => setEnd(e.target.value)} />
+          </div>
+          <div className="min-w-[200px] flex-1">
+            <label className="block text-xs font-semibold text-[var(--text-dim)]">Planned ticket keys (comma-separated)</label>
+            <Input className="mt-1.5 w-full" value={ticketKeys} onChange={(e) => setTicketKeys(e.target.value)} placeholder="ENG-1, ENG-2" />
+          </div>
+          <PrimaryButton onClick={handleCreate} disabled={!repoId || !name.trim()}>
+            <Plus className="h-4 w-4" aria-hidden />
+            Create sprint
+          </PrimaryButton>
         </div>
-        <div>
-          <label className="block text-xs font-semibold text-[var(--text-dim)]">Start</label>
-          <Input type="date" className="mt-1.5" value={start} onChange={(e) => setStart(e.target.value)} />
-        </div>
-        <div>
-          <label className="block text-xs font-semibold text-[var(--text-dim)]">End</label>
-          <Input type="date" className="mt-1.5" value={end} onChange={(e) => setEnd(e.target.value)} />
-        </div>
-        <div className="min-w-[200px] flex-1">
-          <label className="block text-xs font-semibold text-[var(--text-dim)]">Planned ticket keys (comma-separated)</label>
-          <Input className="mt-1.5 w-full" value={ticketKeys} onChange={(e) => setTicketKeys(e.target.value)} placeholder="ENG-1, ENG-2" />
-        </div>
-        <PrimaryButton onClick={handleCreate} disabled={!repoId || !name.trim()}>
-          Create sprint
-        </PrimaryButton>
       </Card>
 
       {sprintsLoading && (
@@ -182,25 +204,22 @@ export default function SprintsPage() {
       )}
 
       {sprints.length > 0 && (
-        <div className="mt-6">
-          <select
-            className="rounded-full border border-[var(--line-strong)] bg-[var(--surface)] px-4 py-2 text-sm font-medium text-[var(--foreground)]"
-            value={selectedSprintId ?? ""}
-            onChange={(e) => setSelectedSprintId(e.target.value)}
-          >
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+          <Select aria-label="Select sprint" value={selectedSprintId ?? ""} onChange={(e) => setSelectedSprintId(e.target.value)}>
             {sprints.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
               </option>
             ))}
-          </select>
+          </Select>
+          <span className="font-mono text-xs text-[var(--text-dim)]">{sprints.length} sprint(s) indexed</span>
         </div>
       )}
 
       {burndownLoading && !burndown && (
         <Card className="mt-6 space-y-4">
           <SkeletonBox className="h-4 w-72" />
-          <SkeletonBox className="h-40 w-full rounded-xl" />
+          <SkeletonBox className="h-44 w-full rounded-xl" />
           <SkeletonBox className="h-3 w-3/4" />
         </Card>
       )}
@@ -214,124 +233,166 @@ export default function SprintsPage() {
       {burndown && !burndownError && (
         <FadeIn>
           <Card className="mt-6">
-            <h2 className="text-sm font-semibold text-[var(--foreground)]">
-              {burndown.sprint.name} — confidence-weighted completion (real evidence, not self-reported %)
-            </h2>
-            <div className="mt-6 flex items-end gap-1.5" style={{ height: 160 }}>
-              {burndown.points.map((p) => (
-                <div
-                  key={p.day}
-                  className="flex flex-1 flex-col items-center justify-end gap-1"
-                  title={`${new Date(p.day).toLocaleDateString()}: ${p.confidence_weighted_complete}/${p.planned_tickets}`}
-                >
-                  <div
-                    className="w-full rounded-t-md bg-[var(--accent-neon-hover)] transition-all duration-300"
-                    style={{ height: `${maxWeighted ? (p.confidence_weighted_complete / maxWeighted) * 140 : 0}px` }}
-                  />
-                  <div
-                    className="w-full rounded-t-md bg-[var(--line)] transition-all duration-300"
-                    style={{ height: `${maxWeighted ? ((p.planned_tickets - p.confidence_weighted_complete) / maxWeighted) * 140 : 0}px` }}
-                  />
-                </div>
-              ))}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-semibold text-[var(--foreground)]">{burndown.sprint.name}</h2>
+                <p className="text-xs text-[var(--text-muted)]">Confidence-weighted completion across {burndown.points.length} observed day(s)</p>
+              </div>
+              <div className="flex items-center gap-4 text-xs text-[var(--text-muted)]">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2.5 w-2.5 rounded-sm bg-[#014251]" aria-hidden />
+                  Verified complete
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2.5 w-2.5 rounded-sm bg-[#e7e9f0]" aria-hidden />
+                  Remaining scope
+                </span>
+              </div>
             </div>
-            <p className="mt-4 text-xs text-[var(--text-dim)]">
-              Green = confidence-weighted complete (sum of score/100 across planned tickets), grey = remaining. {burndown.points.length} day(s) of real
-              data — no synthetic points for days that haven&apos;t happened yet.
+
+            <div className="mt-6 rounded-2xl border border-[var(--line)] bg-[#fafbfd] p-4">
+              <div className="flex items-end gap-2" style={{ height: 170 }}>
+                {burndown.points.map((p) => {
+                  const completePx = maxWeighted ? (p.confidence_weighted_complete / maxWeighted) * 140 : 0;
+                  const remainPx = maxWeighted ? Math.max(0, (p.planned_tickets - p.confidence_weighted_complete) / maxWeighted) * 140 : 0;
+                  return (
+                    <div
+                      key={p.day}
+                      className="flex flex-1 flex-col items-center justify-end gap-1 group"
+                      title={`${new Date(p.day).toLocaleDateString()}: ${p.confidence_weighted_complete}/${p.planned_tickets}`}
+                    >
+                      <div className="w-full max-w-[32px] overflow-hidden rounded-t-md bg-[#e7e9f0] transition-all">
+                        <div className="w-full bg-[#e7e9f0]" style={{ height: `${remainPx}px` }} />
+                        <div className="w-full bg-[#014251] transition-all duration-300 group-hover:bg-[#025b6f]" style={{ height: `${completePx}px` }} />
+                      </div>
+                      <span className="font-mono text-[10px] text-[var(--text-dim)]">
+                        {new Date(p.day).toLocaleDateString(undefined, { month: "numeric", day: "numeric" })}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <p className="mt-3 text-xs text-[var(--text-dim)]">
+              Weighted complete = sum of ticket confidence (score/100) across planned keys. No synthetic interpolation for future days.
             </p>
           </Card>
         </FadeIn>
       )}
 
-      {selectedSprintId && forecastEnabled && (
-        <Card className="mt-6">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-sm font-semibold text-[var(--foreground)]">Delivery forecast</h2>
-            <SecondaryButton onClick={handleForecast} disabled={forecastStatus === "loading"}>
-              {forecastStatus === "loading" ? "Projecting…" : forecast ? "Refresh" : "Project completion"}
-            </SecondaryButton>
-          </div>
-          {forecastStatus === "error" && (
-            <div className="mt-3">
-              <ErrorState title="Projection failed" message="Couldn't reach the API to project this sprint." onRetry={handleForecast} />
+      <div className="mt-6 grid gap-6 md:grid-cols-2">
+        {selectedSprintId && forecastEnabled && (
+          <Card>
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <TrendingUp className="h-4 w-4 text-[#014251]" aria-hidden />
+                <h2 className="text-sm font-semibold text-[var(--foreground)]">Delivery forecast</h2>
+              </div>
+              <SecondaryButton onClick={handleForecast} disabled={forecastStatus === "loading"} className="px-3.5 py-1.5 text-xs">
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden />
+                {forecastStatus === "loading" ? "Projecting…" : forecast ? "Refresh" : "Project completion"}
+              </SecondaryButton>
             </div>
-          )}
-          {forecastStatus === "loading" && (
-            <div className="mt-3 space-y-2">
-              <SkeletonBox className="h-4 w-2/3" />
-              <SkeletonBox className="h-4 w-1/2" />
-            </div>
-          )}
-          {forecast && (
-            <div className="mt-3 space-y-1 text-sm text-[var(--text-muted)]">
-              <p>
-                {forecast.current_confidence_weighted_complete.toFixed(1)} / {forecast.planned_tickets} confidence-weighted complete so far
-                {forecast.velocity_per_day !== null && <> · {forecast.velocity_per_day}/day velocity</>}
-              </p>
-              {forecast.projected_completion_date ? (
-                <p className="font-semibold text-[var(--foreground)]">
-                  Projected completion: {new Date(forecast.projected_completion_date).toLocaleDateString()}
-                </p>
-              ) : (
-                forecast.projection_note && <p className="text-[var(--text-dim)]">{forecast.projection_note}</p>
-              )}
-              <p className="mt-2 text-xs text-[var(--text-dim)]">{forecast.method}</p>
-            </div>
-          )}
-        </Card>
-      )}
+            {forecastStatus === "error" && (
+              <div className="mt-4">
+                <ErrorState title="Projection failed" message="Couldn't reach the API to project this sprint." onRetry={handleForecast} />
+              </div>
+            )}
+            {forecastStatus === "loading" && (
+              <div className="mt-4 space-y-2">
+                <SkeletonBox className="h-4 w-2/3" />
+                <SkeletonBox className="h-4 w-1/2" />
+              </div>
+            )}
+            {forecast && (
+              <div className="mt-4 space-y-3 text-sm text-[var(--text-muted)]">
+                <div className="flex items-baseline justify-between">
+                  <span>Confidence-weighted done</span>
+                  <span className="font-mono font-semibold text-[var(--foreground)]">
+                    {forecast.current_confidence_weighted_complete.toFixed(1)} / {forecast.planned_tickets}
+                  </span>
+                </div>
+                <MetricBar value={forecast.current_confidence_weighted_complete} max={Math.max(1, forecast.planned_tickets)} />
+                {forecast.velocity_per_day !== null && (
+                  <p className="text-xs text-[var(--text-dim)]">Observed pace: {forecast.velocity_per_day}/day</p>
+                )}
+                {forecast.projected_completion_date ? (
+                  <Badge tone="brand">
+                    Projected completion: {new Date(forecast.projected_completion_date).toLocaleDateString()}
+                  </Badge>
+                ) : (
+                  forecast.projection_note && <p className="text-xs text-[var(--text-dim)]">{forecast.projection_note}</p>
+                )}
+                <p className="text-xs text-[var(--text-dim)]">{forecast.method}</p>
+              </div>
+            )}
+          </Card>
+        )}
 
-      {selectedSprintId && accuracyEnabled && (
-        <Card className="mt-6">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-sm font-semibold text-[var(--foreground)]">Planning &amp; Capacity Accuracy</h2>
-            <SecondaryButton onClick={handleAccuracy} disabled={accuracyStatus === "loading"}>
-              {accuracyStatus === "loading" ? "Computing…" : accuracy ? "Refresh" : "Compute"}
-            </SecondaryButton>
-          </div>
-          {accuracyStatus === "error" && (
-            <div className="mt-3">
-              <ErrorState title="Accuracy calculation failed" message="Couldn't reach the API to compute accuracy for this sprint." onRetry={handleAccuracy} />
+        {selectedSprintId && accuracyEnabled && (
+          <Card>
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-sm font-semibold text-[var(--foreground)]">Planning &amp; Capacity Accuracy</h2>
+              <SecondaryButton onClick={handleAccuracy} disabled={accuracyStatus === "loading"} className="px-3.5 py-1.5 text-xs">
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden />
+                {accuracyStatus === "loading" ? "Computing…" : accuracy ? "Refresh" : "Compute"}
+              </SecondaryButton>
             </div>
-          )}
-          {accuracyStatus === "loading" && (
-            <div className="mt-3 space-y-2">
-              <SkeletonBox className="h-4 w-2/3" />
-              <SkeletonBox className="h-4 w-1/2" />
-            </div>
-          )}
-          {accuracy && (
-            <div className="mt-3 space-y-3">
-              {accuracy.risk_quadrant && (
-                <Badge tone={RISK_QUADRANT_LABELS[accuracy.risk_quadrant].tone}>
-                  {RISK_QUADRANT_LABELS[accuracy.risk_quadrant].label}
-                </Badge>
-              )}
-              <div className="flex justify-between text-sm">
-                <span className="text-[var(--text-dim)]">Planning accuracy</span>
-                <span className="font-semibold text-[var(--foreground)]">
-                  {accuracy.planning_accuracy.value ?? "—"}% {accuracy.planning_accuracy.band && `(${accuracy.planning_accuracy.band.replace("_", " ")})`}
-                </span>
+            {accuracyStatus === "error" && (
+              <div className="mt-4">
+                <ErrorState title="Accuracy calculation failed" message="Couldn't reach the API to compute accuracy for this sprint." onRetry={handleAccuracy} />
               </div>
-              <div className="flex justify-between text-sm">
-                <span className="text-[var(--text-dim)]">Capacity accuracy</span>
-                <span className="font-semibold text-[var(--foreground)]">
-                  {accuracy.capacity_accuracy.value ?? "—"}% {accuracy.capacity_accuracy.band && `(${accuracy.capacity_accuracy.band.replace("_", " ")})`}
-                </span>
+            )}
+            {accuracyStatus === "loading" && (
+              <div className="mt-4 space-y-2">
+                <SkeletonBox className="h-4 w-2/3" />
+                <SkeletonBox className="h-4 w-1/2" />
               </div>
-              <p className="text-xs text-[var(--text-dim)]">
-                {accuracy.planned_completed_count} of {accuracy.planned_ticket_count} planned tickets done, plus{" "}
-                {accuracy.added_completed_count} unplanned — {accuracy.total_completed_count} total completed in this sprint&apos;s window.
-              </p>
-              <p className="text-xs text-[var(--text-dim)]">{accuracy.method_note}</p>
-            </div>
-          )}
-        </Card>
-      )}
+            )}
+            {accuracy && (
+              <div className="mt-4 space-y-3">
+                {accuracy.risk_quadrant && (
+                  <Badge tone={RISK_QUADRANT_LABELS[accuracy.risk_quadrant].tone}>
+                    {RISK_QUADRANT_LABELS[accuracy.risk_quadrant].label}
+                  </Badge>
+                )}
+                <div className="space-y-1.5">
+                  <div className="flex justify-between text-xs">
+                    <span className="text-[var(--text-dim)]">Planning accuracy</span>
+                    <span className="font-mono font-semibold text-[var(--foreground)]">
+                      {accuracy.planning_accuracy.value ?? "—"}% {accuracy.planning_accuracy.band && `(${accuracy.planning_accuracy.band.replace("_", " ")})`}
+                    </span>
+                  </div>
+                  {accuracy.planning_accuracy.value !== null && <MetricBar value={accuracy.planning_accuracy.value} />}
+                </div>
+                <div className="space-y-1.5">
+                  <div className="flex justify-between text-xs">
+                    <span className="text-[var(--text-dim)]">Capacity accuracy</span>
+                    <span className="font-mono font-semibold text-[var(--foreground)]">
+                      {accuracy.capacity_accuracy.value ?? "—"}% {accuracy.capacity_accuracy.band && `(${accuracy.capacity_accuracy.band.replace("_", " ")})`}
+                    </span>
+                  </div>
+                  {accuracy.capacity_accuracy.value !== null && <MetricBar value={accuracy.capacity_accuracy.value} tone="success" />}
+                </div>
+                <p className="text-xs text-[var(--text-muted)]">
+                  {accuracy.planned_completed_count} of {accuracy.planned_ticket_count} planned done, plus{" "}
+                  {accuracy.added_completed_count} unplanned ({accuracy.total_completed_count} total).
+                </p>
+                <p className="text-xs text-[var(--text-dim)]">{accuracy.method_note}</p>
+              </div>
+            )}
+          </Card>
+        )}
+      </div>
 
       {!sprintsLoading && !sprintsError && sprints.length === 0 && repoId && (
         <div className="mt-6">
-          <EmptyState title="No sprints yet" body="Create one above." />
+          <EmptyState
+            icon={<Timer className="h-5 w-5" aria-hidden />}
+            title="No sprints tracked yet"
+            body="Create a sprint window above to monitor confidence-weighted burndown."
+          />
         </div>
       )}
     </div>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { Badge, Card, PageHeader, StatCard } from "../ui";
+import { Badge, Card, DataTableWrapper, FeatureDisabledState, MetricBar, PageHeader, StatCard } from "../ui";
 
 describe("Badge", () => {
   it("renders its children", () => {
@@ -51,5 +51,29 @@ describe("PageHeader", () => {
   it("renders actions when provided", () => {
     render(<PageHeader title="Insights" actions={<button>Export</button>} />);
     expect(screen.getByRole("button", { name: "Export" })).toBeInTheDocument();
+  });
+});
+
+describe("Dashboard data & feature primitives", () => {
+  it("renders MetricBar, FeatureDisabledState, and accessible DataTableWrapper", () => {
+    const { container } = render(
+      <div>
+        <MetricBar value={75} max={100} />
+        <FeatureDisabledState feature="DORA Metrics" />
+        <DataTableWrapper label="Accuracy table">
+          <table>
+            <tbody>
+              <tr>
+                <td>Row</td>
+              </tr>
+            </tbody>
+          </table>
+        </DataTableWrapper>
+      </div>,
+    );
+
+    expect(container.querySelector('[style*="75%"]')).toBeInTheDocument();
+    expect(screen.getByText("DORA Metrics is not enabled for this workspace")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Accuracy table" })).toHaveAttribute("tabindex", "0");
   });
 });

@@ -1,16 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { FileCode2, GitPullRequest, Sparkles, UserCheck } from "lucide-react";
 import { api, type PRAutoRouteResult, type PullRequest } from "@/lib/api";
 import { RepoPicker } from "@/components/RepoPicker";
 import { PanelGridSkeleton, SkeletonBox } from "@/components/Skeletons";
 import { FadeIn, StaggerGroup, StaggerItem } from "@/components/Reveal";
-import { Badge, Card, EmptyState, ErrorState, PageHeader, PrimaryButton } from "@/components/ui";
+import { Badge, Card, EmptyState, ErrorState, FeatureDisabledState, PageHeader, PrimaryButton, Select } from "@/components/ui";
 
 /**
  * PR AutoRoute (Phase 3 competitor-parity): suggests reviewers for a PR based
- * on real, recent commit history touching the same files — not a guess at
- * expertise. Gated behind the `pr_autoroute` feature flag.
+ * on real commit history touching the same files.
  */
 export default function ReviewersPage() {
   const [repoId, setRepoId] = useState<string | null>(null);
@@ -44,7 +44,6 @@ export default function ReviewersPage() {
 
   useEffect(() => {
     if (!repoId || !enabled) return;
-    // Deferred to a microtask — see dashboard/page.tsx for why.
     queueMicrotask(() => {
       setPrs([]);
       setSelectedPrId(null);
@@ -67,10 +66,12 @@ export default function ReviewersPage() {
   const selectedPr = prs.find((p) => p.id === selectedPrId) ?? null;
 
   return (
-    <div className="mx-auto max-w-4xl px-6 py-10">
+    <div className="mx-auto max-w-5xl px-6 py-8 lg:py-10">
       <PageHeader
+        eyebrow="Review Intelligence"
+        icon={<GitPullRequest className="h-5 w-5" aria-hidden />}
         title="PR AutoRoute"
-        subtitle="Reviewer suggestions from real commit history in the same files — who else has actually worked here, not a guess at expertise."
+        subtitle="Reviewer routing grounded in real file-level commit authorship — never a synthetic expertise guess."
         actions={<RepoPicker selectedRepoId={repoId} onChange={setRepoId} />}
       />
 
@@ -81,9 +82,9 @@ export default function ReviewersPage() {
       )}
 
       {enabled === false && (
-        <Card className="mt-8">
-          <p className="text-sm text-[var(--text-dim)]">Not enabled for your workspace — a Super Admin can turn this on from the Operator Console.</p>
-        </Card>
+        <div className="mt-8">
+          <FeatureDisabledState feature="PR AutoRoute" />
+        </div>
       )}
 
       {enabled && (
@@ -92,27 +93,30 @@ export default function ReviewersPage() {
             <div className="min-w-[280px] flex-1">
               <label className="block text-xs font-semibold text-[var(--text-dim)]">Pull request</label>
               {prsLoading ? (
-                <SkeletonBox className="mt-1.5 h-10 w-full rounded-full" />
+                <SkeletonBox className="mt-1.5 h-10 w-full rounded-xl" />
               ) : prs.length === 0 ? (
                 <p className="mt-2 text-sm text-[var(--text-dim)]">{repoId ? "No pull requests ingested yet for this repo." : "Pick a repo above."}</p>
               ) : (
-                <select
-                  className="mt-1.5 w-full rounded-full border border-[var(--line-strong)] bg-[var(--surface)] px-4 py-2 text-sm font-medium text-[var(--foreground)]"
-                  value={selectedPrId ?? ""}
-                  onChange={(e) => {
-                    setSelectedPrId(e.target.value);
-                    setResult(null);
-                  }}
-                >
-                  {prs.map((pr) => (
-                    <option key={pr.id} value={pr.id}>
-                      #{pr.number} {pr.title} ({pr.state})
-                    </option>
-                  ))}
-                </select>
+                <div className="mt-1.5">
+                  <Select
+                    className="w-full"
+                    value={selectedPrId ?? ""}
+                    onChange={(e) => {
+                      setSelectedPrId(e.target.value);
+                      setResult(null);
+                    }}
+                  >
+                    {prs.map((pr) => (
+                      <option key={pr.id} value={pr.id}>
+                        #{pr.number} {pr.title} ({pr.state})
+                      </option>
+                    ))}
+                  </Select>
+                </div>
               )}
             </div>
             <PrimaryButton onClick={handleSuggest} disabled={!selectedPrId || prsLoading || status === "loading"}>
+              <Sparkles className="h-4 w-4" aria-hidden />
               {status === "loading" ? "Suggesting…" : "Suggest reviewers"}
             </PrimaryButton>
           </Card>
@@ -136,7 +140,7 @@ export default function ReviewersPage() {
           )}
 
           {selectedPr && (
-            <p className="mt-4 text-xs text-[var(--text-dim)]">
+            <p className="mt-4 font-mono text-xs text-[var(--text-dim)]">
               @{selectedPr.author_github_login} opened #{selectedPr.number} on {new Date(selectedPr.opened_at).toLocaleDateString()}
               {selectedPr.linked_ticket_key && <> · linked to {selectedPr.linked_ticket_key}</>}
             </p>
@@ -147,10 +151,9 @@ export default function ReviewersPage() {
               selectedPr.policy_reviewers_requested.length > 0 ||
               selectedPr.policy_auto_approved_sha) && (
               <Card className="mt-4">
-                <h2 className="text-sm font-semibold text-[var(--foreground)]">PR Workflow Automation — already done to this PR</h2>
+                <h2 className="text-sm font-semibold text-[var(--foreground)]">PR Workflow Automation</h2>
                 <p className="mt-1 text-xs text-[var(--text-dim)]">
-                  Real actions VeriSprint took on GitHub, not suggestions — see Operator Console → Flags for
-                  pr_policy_labeling / pr_policy_reviewer_assignment / pr_policy_auto_approve.
+                  Actions executed on GitHub under workspace PR policy flags.
                 </p>
                 {selectedPr.policy_labels_applied.length > 0 && (
                   <div className="mt-3 flex flex-wrap gap-2">
@@ -179,7 +182,10 @@ export default function ReviewersPage() {
             <FadeIn>
               <div className="mt-6 space-y-4">
                 <Card>
-                  <h2 className="text-sm font-semibold text-[var(--foreground)]">Top suggested reviewers</h2>
+                  <div className="flex items-center gap-2">
+                    <UserCheck className="h-4 w-4 text-[#014251]" aria-hidden />
+                    <h2 className="text-sm font-semibold text-[var(--foreground)]">Top suggested reviewers</h2>
+                  </div>
                   <div className="mt-3 flex flex-wrap gap-2">
                     {result.top_suggested_reviewers.length === 0 ? (
                       <p className="text-sm text-[var(--text-dim)]">No history found for this PR&apos;s files — no reviewer has touched them before.</p>
@@ -195,13 +201,16 @@ export default function ReviewersPage() {
 
                 {result.suggestions.length > 0 && (
                   <Card>
-                    <h2 className="text-sm font-semibold text-[var(--foreground)]">By file</h2>
-                    <StaggerGroup className="mt-3 space-y-3">
+                    <div className="flex items-center gap-2">
+                      <FileCode2 className="h-4 w-4 text-[#014251]" aria-hidden />
+                      <h2 className="text-sm font-semibold text-[var(--foreground)]">By touched file</h2>
+                    </div>
+                    <StaggerGroup className="mt-3 space-y-2.5">
                       {result.suggestions.map((s) => (
                         <StaggerItem key={s.file_path}>
-                          <li className="list-none rounded-xl bg-[var(--background)] p-3 text-sm">
-                            <p className="font-mono text-xs text-[var(--text-dim)]">{s.file_path}</p>
-                            <p className="mt-1 text-[var(--text-muted)]">
+                          <li className="list-none rounded-xl border border-[var(--line)] bg-[#fafbfd] p-3 text-sm">
+                            <p className="font-mono text-xs font-medium text-[var(--foreground)]">{s.file_path}</p>
+                            <p className="mt-1 text-xs font-semibold text-[#014251]">
                               {s.suggested_reviewers.map((r) => `@${r}`).join(", ")}
                             </p>
                             <p className="mt-1 text-xs text-[var(--text-dim)]">{s.basis}</p>
@@ -217,7 +226,11 @@ export default function ReviewersPage() {
 
           {!prsLoading && !prsError && !result && prs.length === 0 && repoId && (
             <div className="mt-6">
-              <EmptyState title="No pull requests yet" body="PRs show up here once the GitHub App has ingested them." />
+              <EmptyState
+                icon={<GitPullRequest className="h-5 w-5" aria-hidden />}
+                title="No pull requests yet"
+                body="PRs appear here as soon as the GitHub App ingests repository pull requests."
+              />
             </div>
           )}
         </>
