@@ -46,8 +46,17 @@ export default function ForgotPasswordPage() {
               <p className="mt-1 text-sm text-[var(--text-muted)]">Enter your email and we&apos;ll send a link to set a new password.</p>
               <form onSubmit={handleSubmit} className="mt-6 space-y-4">
                 <div>
-                  <label className="block text-xs font-semibold text-[var(--text-dim)]">Email</label>
-                  <Input type="email" required className="mt-1.5 w-full" value={email} onChange={(e) => setEmail(e.target.value)} />
+                  <label htmlFor="forgot-email" className="block text-xs font-semibold text-[var(--text-dim)]">Email</label>
+                  <Input
+                    id="forgot-email"
+                    type="email"
+                    required
+                    autoComplete="email"
+                    placeholder="you@company.com"
+                    className="mt-1.5 w-full"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                  />
                 </div>
                 <PrimaryButton type="submit" disabled={loading} className="w-full">
                   {loading ? "Sending…" : "Send reset link"}

@@ -77,13 +77,32 @@ export default function ResetPasswordPage() {
 
           <form onSubmit={handleSubmit} className="mt-6 space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-[var(--text-dim)]">New password</label>
-              <Input type="password" required minLength={10} className="mt-1.5 w-full" value={password} onChange={(e) => setPassword(e.target.value)} />
+              <label htmlFor="reset-password" className="block text-xs font-semibold text-[var(--text-dim)]">New password</label>
+              <Input
+                id="reset-password"
+                type="password"
+                required
+                minLength={10}
+                autoComplete="new-password"
+                placeholder="At least 10 characters"
+                className="mt-1.5 w-full"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
               <p className="mt-1 text-xs text-[var(--text-dim)]">At least 10 characters.</p>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[var(--text-dim)]">Confirm new password</label>
-              <Input type="password" required className="mt-1.5 w-full" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+              <label htmlFor="reset-confirm" className="block text-xs font-semibold text-[var(--text-dim)]">Confirm new password</label>
+              <Input
+                id="reset-confirm"
+                type="password"
+                required
+                autoComplete="new-password"
+                placeholder="Re-enter your password"
+                className="mt-1.5 w-full"
+                value={confirm}
+                onChange={(e) => setConfirm(e.target.value)}
+              />
             </div>
             {error && <p className="text-sm text-rose-600">{error}</p>}
             <PrimaryButton type="submit" disabled={loading || !tokenChecked || !token} className="w-full">

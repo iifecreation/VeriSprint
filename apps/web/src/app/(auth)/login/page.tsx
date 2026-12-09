@@ -47,17 +47,35 @@ export default function LoginPage() {
 
           <form onSubmit={handleSubmit} className="mt-6 space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-[var(--text-dim)]">Email</label>
-              <Input type="email" required className="mt-1.5 w-full" value={email} onChange={(e) => setEmail(e.target.value)} />
+              <label htmlFor="login-email" className="block text-xs font-semibold text-[var(--text-dim)]">Email</label>
+              <Input
+                id="login-email"
+                type="email"
+                required
+                autoComplete="email"
+                placeholder="you@company.com"
+                className="mt-1.5 w-full"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
             </div>
             <div>
               <div className="flex items-center justify-between">
-                <label className="block text-xs font-semibold text-[var(--text-dim)]">Password</label>
+                <label htmlFor="login-password" className="block text-xs font-semibold text-[var(--text-dim)]">Password</label>
                 <a href="/forgot-password" className="text-xs font-medium text-[var(--text-dim)] hover:text-[var(--text-muted)]">
                   Forgot password?
                 </a>
               </div>
-              <Input type="password" required className="mt-1.5 w-full" value={password} onChange={(e) => setPassword(e.target.value)} />
+              <Input
+                id="login-password"
+                type="password"
+                required
+                autoComplete="current-password"
+                placeholder="Enter your password"
+                className="mt-1.5 w-full"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
             </div>
             {error && <p className="text-sm text-rose-600">{error}</p>}
             <PrimaryButton type="submit" disabled={loading} className="w-full">
