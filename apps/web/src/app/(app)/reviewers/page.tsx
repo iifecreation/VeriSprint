@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { FileCode2, GitPullRequest, Sparkles, UserCheck } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { CheckCircle2, FileCode2, GitPullRequest, Link2Off, Sparkles, UserCheck } from "lucide-react";
 import { api, type PRAutoRouteResult, type PullRequest } from "@/lib/api";
 import { RepoPicker } from "@/components/RepoPicker";
 import { PanelGridSkeleton, SkeletonBox } from "@/components/Skeletons";
 import { FadeIn, StaggerGroup, StaggerItem } from "@/components/Reveal";
-import { Badge, Card, ConnectRepoPrompt, EmptyState, ErrorState, FeatureDisabledState, PageContainer, PageHeader, PrimaryButton, Select } from "@/components/ui";
+import { Badge, Card, ConnectRepoPrompt, EmptyState, ErrorState, FeatureDisabledState, PageContainer, PageHeader, PrimaryButton, Select, StatCard } from "@/components/ui";
+
+type PrFilter = "all" | "open" | "unlinked";
 
 /**
  * PR AutoRoute (Phase 3 competitor-parity): suggests reviewers for a PR based
@@ -19,6 +21,7 @@ export default function ReviewersPage() {
   const [prsLoading, setPrsLoading] = useState(false);
   const [prsError, setPrsError] = useState<string | null>(null);
   const [selectedPrId, setSelectedPrId] = useState<string | null>(null);
+  const [prFilter, setPrFilter] = useState<PrFilter>("all");
   const [result, setResult] = useState<PRAutoRouteResult | null>(null);
   const [status, setStatus] = useState<"idle" | "loading" | "error">("idle");
 
@@ -52,18 +55,33 @@ export default function ReviewersPage() {
     });
   }, [repoId, enabled]);
 
+  const openPrCount = useMemo(() => prs.filter((p) => p.state === "open").length, [prs]);
+  const mergedPrCount = useMemo(() => prs.filter((p) => p.state === "merged").length, [prs]);
+  const unlinkedPrCount = useMemo(() => prs.filter((p) => !p.linked_ticket_key).length, [prs]);
+
+  const filteredPrs = useMemo(() => {
+    if (prFilter === "open") return prs.filter((p) => p.state === "open");
+    if (prFilter === "unlinked") return prs.filter((p) => !p.linked_ticket_key);
+    return prs;
+  }, [prs, prFilter]);
+
+  const activePrId = useMemo(() => {
+    if (filteredPrs.some((p) => p.id === selectedPrId)) return selectedPrId;
+    return filteredPrs[0]?.id ?? null;
+  }, [filteredPrs, selectedPrId]);
+
+  const selectedPr = filteredPrs.find((p) => p.id === activePrId) ?? null;
+
   async function handleSuggest() {
-    if (!selectedPrId) return;
+    if (!activePrId) return;
     setStatus("loading");
     try {
-      setResult(await api.suggestReviewers(selectedPrId));
+      setResult(await api.suggestReviewers(activePrId));
       setStatus("idle");
     } catch {
       setStatus("error");
     }
   }
-
-  const selectedPr = prs.find((p) => p.id === selectedPrId) ?? null;
 
   return (
     <PageContainer>
@@ -89,36 +107,96 @@ export default function ReviewersPage() {
 
       {enabled && (
         <>
-          <Card className="mt-8 flex flex-wrap items-end gap-4">
-            <div className="min-w-[280px] flex-1">
-              <label className="block text-xs font-semibold text-[var(--text-dim)]">Pull request</label>
-              {prsLoading ? (
-                <SkeletonBox className="mt-1.5 h-10 w-full rounded-xl" />
-              ) : prs.length === 0 ? (
-                <p className="mt-2 text-sm text-[var(--text-dim)]">{repoId ? "No pull requests ingested yet for this repo." : "Pick a repo above."}</p>
-              ) : (
-                <div className="mt-1.5">
-                  <Select
-                    className="w-full"
-                    value={selectedPrId ?? ""}
-                    onChange={(e) => {
-                      setSelectedPrId(e.target.value);
+          {prs.length > 0 && !prsLoading && (
+            <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <StatCard
+                label="Open PRs"
+                value={openPrCount}
+                icon={<GitPullRequest className="h-4 w-4" aria-hidden />}
+                hint="Awaiting review or merge"
+              />
+              <StatCard
+                label="Merged PRs"
+                value={mergedPrCount}
+                icon={<CheckCircle2 className="h-4 w-4" aria-hidden />}
+                hint="Completed in ingested history"
+              />
+              <StatCard
+                label="Missing ticket link"
+                value={unlinkedPrCount}
+                accent={unlinkedPrCount > 0}
+                icon={<Link2Off className="h-4 w-4" aria-hidden />}
+                hint="PRs without a Jira/Linear key"
+              />
+            </div>
+          )}
+
+          <Card className={`${prs.length > 0 && !prsLoading ? "mt-6" : "mt-8"} space-y-4`}>
+            {prs.length > 0 && !prsLoading && (
+              <div className="inline-flex flex-wrap items-center gap-1 rounded-full border border-[var(--line)] bg-[#fafbfd] p-1">
+                {(
+                  [
+                    { id: "all", label: `All (${prs.length})` },
+                    { id: "open", label: `Open (${openPrCount})` },
+                    { id: "unlinked", label: `Unlinked (${unlinkedPrCount})` },
+                  ] as { id: PrFilter; label: string }[]
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => {
+                      setPrFilter(tab.id);
                       setResult(null);
                     }}
+                    className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors cursor-pointer ${
+                      prFilter === tab.id
+                        ? "bg-[#014251] text-white"
+                        : "text-[var(--text-muted)] hover:bg-white hover:text-[var(--foreground)]"
+                    }`}
                   >
-                    {prs.map((pr) => (
-                      <option key={pr.id} value={pr.id}>
-                        #{pr.number} {pr.title} ({pr.state})
-                      </option>
-                    ))}
-                  </Select>
-                </div>
-              )}
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-end gap-4">
+              <div className="min-w-[280px] flex-1">
+                <label className="block text-xs font-semibold text-[var(--text-dim)]">Pull request</label>
+                {prsLoading ? (
+                  <SkeletonBox className="mt-1.5 h-10 w-full rounded-xl" />
+                ) : filteredPrs.length === 0 ? (
+                  <p className="mt-2 text-sm text-[var(--text-dim)]">
+                    {repoId
+                      ? prs.length === 0
+                        ? "No pull requests ingested yet for this repo."
+                        : "No pull requests match the current filter."
+                      : "Pick a repo above."}
+                  </p>
+                ) : (
+                  <div className="mt-1.5">
+                    <Select
+                      className="w-full"
+                      value={activePrId ?? ""}
+                      onChange={(e) => {
+                        setSelectedPrId(e.target.value);
+                        setResult(null);
+                      }}
+                    >
+                      {filteredPrs.map((pr) => (
+                        <option key={pr.id} value={pr.id}>
+                          #{pr.number} {pr.title} ({pr.state})
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                )}
+              </div>
+              <PrimaryButton onClick={handleSuggest} disabled={!activePrId || prsLoading || status === "loading"}>
+                <Sparkles className="h-4 w-4" aria-hidden />
+                {status === "loading" ? "Suggesting…" : "Suggest reviewers"}
+              </PrimaryButton>
             </div>
-            <PrimaryButton onClick={handleSuggest} disabled={!selectedPrId || prsLoading || status === "loading"}>
-              <Sparkles className="h-4 w-4" aria-hidden />
-              {status === "loading" ? "Suggesting…" : "Suggest reviewers"}
-            </PrimaryButton>
           </Card>
 
           {prsError && repoId && (
