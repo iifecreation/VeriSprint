@@ -2,6 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { ArrowRight } from "lucide-react";
 import { CONTACT_EMAIL, INSTALL_URL } from "@/lib/config";
+import { CookiePreferencesButton } from "@/components/CookieConsent";
 
 const COLUMNS: { index: string; title: string; links: { href: string; label: string }[] }[] = [
   {
@@ -127,6 +128,11 @@ export function Footer() {
                     </Link>
                   </li>
                 ))}
+                {col.title === "Legal" && (
+                  <li>
+                    <CookiePreferencesButton className="inline-block text-[#b8bfd0] transition-all duration-200 hover:translate-x-1 hover:text-white cursor-pointer" />
+                  </li>
+                )}
               </ul>
             </div>
           ))}
@@ -146,6 +152,7 @@ export function Footer() {
               <Link href="/dpa" className="transition-colors hover:text-white">
                 DPA
               </Link>
+              <CookiePreferencesButton />
               <a href={`mailto:${CONTACT_EMAIL}`} className="text-[#b8bfd0] transition-colors hover:text-[#7ce0eb]">
                 {CONTACT_EMAIL}
               </a>

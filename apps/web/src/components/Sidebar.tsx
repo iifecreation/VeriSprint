@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { bootstrapSession, decodeAccessTokenClaims, getAccessToken, logout } from "@/lib/auth";
+import { CookiePreferencesButton } from "./CookieConsent";
 
 type NavLink = { href: string; label: string; roles?: string[] };
 type NavGroup = { label: string; links: NavLink[] };
@@ -137,7 +138,7 @@ export function Sidebar() {
   })).filter((group) => group.links.length > 0);
 
   const footer = (onNavigate?: () => void) => (
-    <div className="shrink-0 border-t border-[var(--line)] p-3">
+    <div className="shrink-0 space-y-1 border-t border-[var(--line)] p-3">
       {loggedIn ? (
         <button
           onClick={async () => {
@@ -158,6 +159,7 @@ export function Sidebar() {
           Sign in
         </Link>
       )}
+      <CookiePreferencesButton className="w-full rounded-lg px-3 py-1.5 text-left text-xs font-medium text-[var(--text-dim)] transition-colors hover:bg-[var(--surface-raised)] hover:text-[var(--foreground)] cursor-pointer" />
     </div>
   );
 

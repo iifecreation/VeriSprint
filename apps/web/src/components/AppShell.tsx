@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Sidebar } from "./Sidebar";
 import { TrialBanner } from "./TrialBanner";
 import { NetworkBanner } from "./NetworkBanner";
+import { CookieConsent } from "./CookieConsent";
 
 // Routes that render their own full-page chrome and shouldn't show the
 // authenticated app's nav: the public, white-labeled Client Portal (spec
@@ -43,6 +44,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </motion.div>
         </AnimatePresence>
       </main>
+      <CookieConsent />
     </>
   );
 }

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { LegalLayout } from "@/components/LegalLayout";
+import { CookiePreferencesButton } from "@/components/CookieConsent";
 import { CONTACT_EMAIL } from "@/lib/config";
 
 export const metadata: Metadata = {
@@ -160,11 +161,15 @@ export default function PrivacyPage() {
         and we&apos;ll handle it manually while that self-serve tooling matures. We aim to respond within 30 days.
       </p>
 
-      <h2>9. Cookies</h2>
+      <h2 id="cookies">9. Cookies &amp; consent</h2>
       <p>
-        The authenticated app sets one strictly-necessary session cookie/token to keep you signed in — this isn&apos;t
-        optional and isn&apos;t covered by a cookie-consent banner, the same way a bank&apos;s login session
-        wouldn&apos;t be. The public marketing site sets no tracking or advertising cookies at all.
+        The authenticated app sets one strictly-necessary <code className="font-mono text-xs">HttpOnly</code> session
+        cookie (<code className="font-mono text-xs">verisprint_refresh</code>) to keep you signed in securely, plus a
+        first-party consent record (<code className="font-mono text-xs">verisprint_consent</code>) remembering your
+        cookie preferences. Optional categories — workspace UI preferences and aggregate product diagnostics — remain
+        off unless you explicitly opt in (and respect browser Global Privacy Control signals automatically). We never
+        load third-party advertising trackers.{" "}
+        <CookiePreferencesButton className="font-semibold text-brand underline underline-offset-2 cursor-pointer" />
       </p>
 
       <h2>10. Children&apos;s privacy</h2>
