@@ -90,16 +90,18 @@ export function SecondaryButton({
   children,
   onClick,
   href,
+  type = "button",
   className = "",
   disabled = false,
 }: {
   children: ReactNode;
   onClick?: () => void;
   href?: string;
+  type?: "button" | "submit";
   className?: string;
   disabled?: boolean;
 }) {
-  const cls = `inline-flex items-center justify-center rounded-full border border-[var(--line-strong)] bg-[var(--surface)] px-5 py-2.5 text-sm font-semibold text-[var(--foreground)] transition-colors hover:bg-[var(--surface-raised)] disabled:opacity-50 disabled:hover:bg-[var(--surface)] ${className}`;
+  const cls = `inline-flex items-center justify-center rounded-full border border-[var(--line-strong)] bg-[var(--surface)] px-5 py-2.5 text-sm font-semibold text-[var(--foreground)] transition-colors hover:bg-[var(--surface-raised)] disabled:opacity-50 disabled:hover:bg-[var(--surface)] cursor-pointer disabled:cursor-not-allowed ${className}`;
   if (href) {
     // Anchor elements have no `disabled` attribute — fall back to inert styling + no-op.
     return disabled ? (
@@ -111,7 +113,7 @@ export function SecondaryButton({
     );
   }
   return (
-    <button onClick={onClick} disabled={disabled} className={cls}>
+    <button type={type} onClick={onClick} disabled={disabled} className={cls}>
       {children}
     </button>
   );

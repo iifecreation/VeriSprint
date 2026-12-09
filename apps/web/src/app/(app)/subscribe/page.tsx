@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { api, type PricingPlan, type Subscription } from "@/lib/api";
 import { logout } from "@/lib/auth";
-import { Badge, Card, PrimaryButton, SecondaryButton } from "@/components/ui";
+import { PanelGridSkeleton } from "@/components/Skeletons";
+import { Badge, Card, ErrorState, PrimaryButton, SecondaryButton } from "@/components/ui";
 
 const TIER_LABEL: Record<string, string> = { free: "Free", team: "Team", growth: "Growth", agency: "Agency", enterprise: "Enterprise" };
 
@@ -15,16 +17,39 @@ const TIER_LABEL: Record<string, string> = { free: "Free", team: "Team", growth:
  * wall, not a page you can navigate around.
  */
 export default function SubscribePage() {
+  const router = useRouter();
   const [sub, setSub] = useState<Subscription | null>(null);
   const [plans, setPlans] = useState<PricingPlan[]>([]);
+  const [plansLoading, setPlansLoading] = useState(true);
+  const [plansError, setPlansError] = useState<string | null>(null);
   const [provider, setProvider] = useState<"stripe" | "paystack">("stripe");
   const [busyTier, setBusyTier] = useState<string | null>(null);
+  const [loggingOut, setLoggingOut] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const loadPlans = useCallback(() => {
+    setPlansLoading(true);
+    setPlansError(null);
+    api
+      .listPricingPlans()
+      .then(setPlans)
+      .catch(() => setPlansError("Couldn't load subscription plans from the API."))
+      .finally(() => setPlansLoading(false));
+  }, []);
 
   useEffect(() => {
     api.getSubscription().then(setSub).catch(() => {});
-    api.listPricingPlans().then(setPlans);
-  }, []);
+    queueMicrotask(loadPlans);
+  }, [loadPlans]);
+
+  async function handleLogout() {
+    setLoggingOut(true);
+    try {
+      await logout();
+    } finally {
+      router.push("/login");
+    }
+  }
 
   async function subscribe(tier: string) {
     setError(null);
@@ -78,7 +103,15 @@ export default function SubscribePage() {
           </button>
         </div>
 
-        {plans.length > 0 ? (
+        {plansLoading ? (
+          <div className="mt-8 w-full">
+            <PanelGridSkeleton count={2} />
+          </div>
+        ) : plansError ? (
+          <div className="mt-8 w-full">
+            <ErrorState title="Couldn't load plans" message={plansError} onRetry={loadPlans} />
+          </div>
+        ) : plans.length > 0 ? (
           <div className="mt-8 grid w-full gap-4 sm:grid-cols-2">
             {plans.map((p) => (
               <Card key={p.tier} className="flex flex-col">
@@ -106,7 +139,9 @@ export default function SubscribePage() {
 
         <div className="mt-8 flex items-center gap-3 text-sm">
           {sub && <Badge tone={sub.has_active_access ? "success" : "warning"}>{sub.has_active_access ? "Access active" : "Access paused"}</Badge>}
-          <SecondaryButton onClick={() => logout()}>Log out</SecondaryButton>
+          <SecondaryButton onClick={handleLogout} disabled={loggingOut}>
+            {loggingOut ? "Logging out…" : "Log out"}
+          </SecondaryButton>
         </div>
       </div>
     </div>

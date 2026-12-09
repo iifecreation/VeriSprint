@@ -15,6 +15,7 @@ import { API_BASE_URL } from "./config";
  */
 
 let accessToken: string | null = null;
+let authEpoch = 0;
 
 // One-time scrub of the pre-migration keys — any browser that still holds
 // the old localStorage tokens gets them removed on first load (best effort,
@@ -44,8 +45,10 @@ export function setAccessToken(token: string): void {
 /** Test/localStorage-migration helper: clears the in-memory token. Logout
  * and a failed refresh both funnel through here. */
 export function clearTokens(): void {
+  authEpoch += 1;
   accessToken = null;
   bootstrapPromise = null;
+  sessionInFlight = null;
 }
 
 export function isLoggedIn(): boolean {
@@ -72,6 +75,7 @@ let sessionInFlight: Promise<string | null> | null = null;
 
 async function requestSession(): Promise<string | null> {
   if (!sessionInFlight) {
+    const requestEpoch = authEpoch;
     sessionInFlight = (async () => {
       try {
         const res = await fetch(`${API_BASE_URL}/auth/session`, {
@@ -80,8 +84,10 @@ async function requestSession(): Promise<string | null> {
         });
         if (!res.ok) return null;
         const session: SessionToken = await res.json();
-        accessToken = session.access_token;
-        return session.access_token;
+        if (requestEpoch === authEpoch) {
+          accessToken = session.access_token;
+        }
+        return requestEpoch === authEpoch ? session.access_token : null;
       } catch {
         return null;
       } finally {
