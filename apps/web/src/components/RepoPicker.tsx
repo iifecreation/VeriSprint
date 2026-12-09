@@ -5,6 +5,24 @@ import { AlertCircle, ChevronDown, GitBranch, RefreshCw } from "lucide-react";
 import { api, API_BASE_URL, type Repo } from "@/lib/api";
 import { useAccessTokenClaims } from "@/lib/auth";
 
+const STORAGE_KEY = "verisprint_selected_repo_id";
+
+function readStoredRepoId(): string | null {
+  try {
+    return typeof window !== "undefined" ? window.localStorage.getItem(STORAGE_KEY) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredRepoId(repoId: string) {
+  try {
+    if (typeof window !== "undefined") window.localStorage.setItem(STORAGE_KEY, repoId);
+  } catch {
+    // Ignore storage errors in restricted contexts
+  }
+}
+
 export function RepoPicker({
   selectedRepoId,
   onChange,
@@ -27,7 +45,12 @@ export function RepoPicker({
         .listRepos()
         .then((data) => {
           setRepos(data);
-          if (!selectedRepoId && data.length > 0) onChange(data[0].id);
+          if (!selectedRepoId && data.length > 0) {
+            const stored = readStoredRepoId();
+            const preferred = stored && data.some((r) => r.id === stored) ? stored : data[0].id;
+            writeStoredRepoId(preferred);
+            onChange(preferred);
+          }
         })
         .catch(() => setError("Couldn't reach the API — is it running on NEXT_PUBLIC_API_BASE_URL?"))
         .finally(() => setLoading(false));
@@ -90,7 +113,10 @@ export function RepoPicker({
         aria-label="Select repository"
         className="h-10 appearance-none rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] pl-9 pr-9 text-sm font-medium text-[var(--foreground)] shadow-2xs transition-colors hover:border-[#b9c0d4] focus:border-[var(--accent-neon-hover)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-neon)]/25 cursor-pointer"
         value={selectedRepoId ?? ""}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e) => {
+          writeStoredRepoId(e.target.value);
+          onChange(e.target.value);
+        }}
       >
         {repos.map((repo) => (
           <option key={repo.id} value={repo.id}>

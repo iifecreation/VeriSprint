@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Plus, RefreshCw, Timer, TrendingUp } from "lucide-react";
 import { api, type Burndown, type DeliveryAccuracyReport, type DeliveryForecast, type Sprint } from "@/lib/api";
 import { RepoPicker } from "@/components/RepoPicker";
@@ -37,6 +37,7 @@ export default function SprintsPage() {
   const [sprints, setSprints] = useState<Sprint[]>([]);
   const [sprintsLoading, setSprintsLoading] = useState(false);
   const [sprintsError, setSprintsError] = useState<string | null>(null);
+  const [createError, setCreateError] = useState<string | null>(null);
   const [selectedSprintId, setSelectedSprintId] = useState<string | null>(null);
   const [burndown, setBurndown] = useState<Burndown | null>(null);
   const [burndownLoading, setBurndownLoading] = useState(false);
@@ -53,22 +54,24 @@ export default function SprintsPage() {
   const [end, setEnd] = useState(todayISO());
   const [ticketKeys, setTicketKeys] = useState("");
 
-  async function refreshSprints() {
+  const refreshSprints = useCallback(async () => {
     if (!repoId) return;
     setSprintsLoading(true);
     setSprintsError(null);
+    setSelectedSprintId(null);
+    setBurndown(null);
     try {
       const data = await api.listSprints(repoId);
       setSprints(data);
-      if (data.length > 0 && !selectedSprintId) setSelectedSprintId(data[0].id);
+      if (data.length > 0) setSelectedSprintId(data[0].id);
     } catch {
       setSprintsError("Couldn't load sprints for this repository.");
     } finally {
       setSprintsLoading(false);
     }
-  }
+  }, [repoId]);
 
-  async function refreshBurndown(id: string) {
+  const refreshBurndown = useCallback(async (id: string) => {
     setBurndownLoading(true);
     setBurndownError(null);
     try {
@@ -78,14 +81,35 @@ export default function SprintsPage() {
     } finally {
       setBurndownLoading(false);
     }
-  }
+  }, []);
 
   useEffect(() => {
     queueMicrotask(() => {
       refreshSprints();
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [repoId]);
+  }, [refreshSprints]);
+
+  const handleForecast = useCallback(async () => {
+    if (!selectedSprintId) return;
+    setForecastStatus("loading");
+    try {
+      setForecast(await api.getDeliveryForecast(selectedSprintId));
+      setForecastStatus("idle");
+    } catch {
+      setForecastStatus("error");
+    }
+  }, [selectedSprintId]);
+
+  const handleAccuracy = useCallback(async () => {
+    if (!selectedSprintId) return;
+    setAccuracyStatus("loading");
+    try {
+      setAccuracy(await api.getDeliveryAccuracy(selectedSprintId));
+      setAccuracyStatus("idle");
+    } catch {
+      setAccuracyStatus("error");
+    }
+  }, [selectedSprintId]);
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -95,7 +119,23 @@ export default function SprintsPage() {
       setForecast(null);
       setAccuracy(null);
     });
-  }, [selectedSprintId]);
+  }, [selectedSprintId, refreshBurndown]);
+
+  useEffect(() => {
+    if (selectedSprintId && forecastEnabled) {
+      queueMicrotask(() => {
+        handleForecast();
+      });
+    }
+  }, [selectedSprintId, forecastEnabled, handleForecast]);
+
+  useEffect(() => {
+    if (selectedSprintId && accuracyEnabled) {
+      queueMicrotask(() => {
+        handleAccuracy();
+      });
+    }
+  }, [selectedSprintId, accuracyEnabled, handleAccuracy]);
 
   useEffect(() => {
     api
@@ -110,41 +150,24 @@ export default function SprintsPage() {
       });
   }, []);
 
-  async function handleForecast() {
-    if (!selectedSprintId) return;
-    setForecastStatus("loading");
-    try {
-      setForecast(await api.getDeliveryForecast(selectedSprintId));
-      setForecastStatus("idle");
-    } catch {
-      setForecastStatus("error");
-    }
-  }
-
-  async function handleAccuracy() {
-    if (!selectedSprintId) return;
-    setAccuracyStatus("loading");
-    try {
-      setAccuracy(await api.getDeliveryAccuracy(selectedSprintId));
-      setAccuracyStatus("idle");
-    } catch {
-      setAccuracyStatus("error");
-    }
-  }
-
   async function handleCreate() {
     if (!repoId || !name.trim()) return;
-    const sprint = await api.createSprint({
-      repo_id: repoId,
-      name: name.trim(),
-      start_date: `${start}T00:00:00Z`,
-      end_date: `${end}T23:59:59Z`,
-      planned_ticket_keys: ticketKeys.split(",").map((k) => k.trim()).filter(Boolean),
-    });
-    setName("");
-    setTicketKeys("");
-    await refreshSprints();
-    setSelectedSprintId(sprint.id);
+    setCreateError(null);
+    try {
+      const sprint = await api.createSprint({
+        repo_id: repoId,
+        name: name.trim(),
+        start_date: `${start}T00:00:00Z`,
+        end_date: `${end}T23:59:59Z`,
+        planned_ticket_keys: ticketKeys.split(",").map((k) => k.trim()).filter(Boolean),
+      });
+      setName("");
+      setTicketKeys("");
+      await refreshSprints();
+      setSelectedSprintId(sprint.id);
+    } catch {
+      setCreateError("Couldn't create sprint window — verify dates and ticket keys.");
+    }
   }
 
   const maxWeighted = burndown ? Math.max(1, ...burndown.points.map((p) => p.planned_tickets)) : 1;
@@ -185,6 +208,11 @@ export default function SprintsPage() {
             Create sprint
           </PrimaryButton>
         </div>
+        {createError && (
+          <div className="mt-4">
+            <ErrorState title="Create sprint failed" message={createError} />
+          </div>
+        )}
       </Card>
 
       {sprintsLoading && (
