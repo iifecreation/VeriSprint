@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { bootstrapSession } from "@/lib/auth";
+import { LoadingState } from "@/components/ui";
 
 /**
  * The product app's own root is just a redirect now — apps/marketing is the
@@ -23,5 +25,12 @@ export default function HomePage() {
     });
   }, [router]);
 
-  return <div className="flex min-h-[70vh] items-center justify-center text-sm text-[var(--text-dim)]">Redirecting…</div>;
+  return (
+    <div className="min-h-screen bg-sky-gradient flex flex-col items-center justify-center gap-4 px-6">
+      <span className="inline-flex h-12 w-12 items-center justify-center rounded-xl border border-[var(--line)] bg-white shadow-xs">
+        <Image src="/verisprint-color-logo.svg" alt="VeriSprint logo" width={28} height={28} className="h-7 w-7" />
+      </span>
+      <LoadingState label="Opening your workspace…" />
+    </div>
+  );
 }

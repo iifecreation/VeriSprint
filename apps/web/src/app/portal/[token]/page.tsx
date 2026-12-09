@@ -1,37 +1,52 @@
 "use client";
 
-import { use, useEffect, useState } from "react";
+import { use, useCallback, useEffect, useState } from "react";
 import { api, type PublicPortalReport } from "@/lib/api";
+import { PanelGridSkeleton } from "@/components/Skeletons";
+import { FadeIn } from "@/components/Reveal";
+import { Badge, Card, ErrorState } from "@/components/ui";
 
 /**
  * Client Proof-of-Work Portal (spec Section 5.2) — public, unauthenticated,
  * white-labeled. No login sharing needed, no raw code shown. Deliberately
- * NOT styled with VeriSprint's own brand accent (neon-lime) — this page
- * wears the agency's own branding (logo, primary_color_hex), which is the
- * whole point of white-labeling it.
+ * NOT styled with VeriSprint's own brand accent — this page wears the agency's
+ * own branding (logo, primary_color_hex), which is the whole point of
+ * white-labeling it.
  */
 export default function PublicPortalPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = use(params);
   const [report, setReport] = useState<PublicPortalReport | null>(null);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const loadReport = useCallback(() => {
+    setLoading(true);
+    setError(null);
     api
       .getPublicPortalReport(token)
       .then(setReport)
-      .catch(() => setError("This link is invalid or has expired."));
+      .catch(() => setError("This link is invalid or has expired."))
+      .finally(() => setLoading(false));
   }, [token]);
+
+  useEffect(() => {
+    queueMicrotask(loadReport);
+  }, [loadReport]);
 
   if (error) {
     return (
-      <div className="mx-auto flex min-h-screen max-w-lg flex-col items-center justify-center px-6 text-center text-[var(--text-dim)]">
-        <p>{error}</p>
+      <div className="mx-auto flex min-h-screen max-w-lg flex-col items-center justify-center px-6">
+        <ErrorState title="Portal unavailable" message={error} onRetry={loadReport} />
       </div>
     );
   }
 
-  if (!report) {
-    return <div className="mx-auto flex min-h-screen max-w-lg items-center justify-center px-6 text-center text-[var(--text-dim)]">Loading…</div>;
+  if (loading || !report) {
+    return (
+      <div className="mx-auto flex min-h-screen max-w-2xl flex-col justify-center px-6 py-14">
+        <PanelGridSkeleton count={1} />
+      </div>
+    );
   }
 
   const accent = report.branding.primary_color_hex;
@@ -49,22 +64,31 @@ export default function PublicPortalPage({ params }: { params: Promise<{ token: 
       </header>
 
       <main className="mx-auto max-w-2xl px-6 py-14">
-        <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-8 shadow-sm">
-          <h1 className="text-2xl font-bold text-[var(--foreground)]">{report.title}</h1>
-          {report.period_start && report.period_end && (
-            <p className="mt-1.5 text-sm text-[var(--text-dim)]">
-              {new Date(report.period_start).toLocaleDateString()} – {new Date(report.period_end).toLocaleDateString()}
-            </p>
-          )}
+        <FadeIn>
+          <Card className="p-8">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h1 className="text-2xl font-bold text-[var(--foreground)]">{report.title}</h1>
+                {report.period_start && report.period_end && (
+                  <p className="mt-1.5 text-sm text-[var(--text-dim)]">
+                    {new Date(report.period_start).toLocaleDateString()} – {new Date(report.period_end).toLocaleDateString()}
+                  </p>
+                )}
+              </div>
+              <Badge tone={report.status === "ready" ? "success" : report.status === "failed" ? "danger" : "warning"}>
+                {report.status}
+              </Badge>
+            </div>
 
-          {report.status === "generating" && (
-            <p className="mt-8 text-sm text-[var(--text-dim)]">This summary is still being prepared — check back shortly.</p>
-          )}
-          {report.status === "failed" && <p className="mt-8 text-sm text-rose-600">This summary couldn&apos;t be generated. Contact your agency contact.</p>}
-          {report.status === "ready" && (
-            <p className="mt-8 whitespace-pre-wrap leading-relaxed text-[var(--text-muted)]">{report.summary_text}</p>
-          )}
-        </div>
+            {report.status === "generating" && (
+              <p className="mt-8 text-sm text-[var(--text-dim)]">This summary is still being prepared — check back shortly.</p>
+            )}
+            {report.status === "failed" && <p className="mt-8 text-sm text-rose-600">This summary couldn&apos;t be generated. Contact your agency contact.</p>}
+            {report.status === "ready" && (
+              <p className="mt-8 whitespace-pre-wrap leading-relaxed text-[var(--text-muted)]">{report.summary_text}</p>
+            )}
+          </Card>
+        </FadeIn>
 
         <p className="mt-8 text-center text-xs text-[var(--text-dim)]">
           Verified by {report.branding.name} — proof of work, not a claim. Powered by VeriSprint.

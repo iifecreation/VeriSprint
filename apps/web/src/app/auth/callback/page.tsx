@@ -1,8 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { setAccessToken } from "@/lib/auth";
+import { ErrorState, LoadingState } from "@/components/ui";
 
 /**
  * Landing point for the GitHub OAuth / SSO redirect (spec Section 6), and for
@@ -44,19 +47,23 @@ export default function AuthCallbackPage() {
 
   if (error) {
     return (
-      <div className="mx-auto flex min-h-[70vh] max-w-sm flex-col items-center justify-center px-6 text-center text-sm text-rose-600">
-        {error}{" "}
-        <a href="/login" className="mt-2 font-semibold underline">
-          Back to sign in
-        </a>
+      <div className="min-h-screen bg-sky-gradient flex items-center justify-center px-6">
+        <div className="w-full max-w-md space-y-4 text-center">
+          <ErrorState title="Sign-in incomplete" message={error} />
+          <Link href="/login" className="inline-block text-sm font-semibold text-[#014251] underline">
+            Back to sign in
+          </Link>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="flex min-h-[70vh] items-center justify-center gap-2 text-sm text-[var(--text-dim)]">
-      <span className="inline-block h-3 w-3 animate-pulse rounded-full bg-[var(--accent-neon)]" />
-      Signing you in…
+    <div className="min-h-screen bg-sky-gradient flex flex-col items-center justify-center gap-4 px-6">
+      <span className="inline-flex h-12 w-12 items-center justify-center rounded-xl border border-[var(--line)] bg-white shadow-xs">
+        <Image src="/verisprint-color-logo.svg" alt="VeriSprint logo" width={28} height={28} className="h-7 w-7" />
+      </span>
+      <LoadingState label="Signing you in…" />
     </div>
   );
 }
