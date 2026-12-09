@@ -185,7 +185,7 @@ export default function WorkspaceDetailPage({ params }: { params: Promise<{ id: 
       ) : (
         <>
       {/* Workspace Overrides Banner */}
-      <Card className="border-[var(--line)] bg-[var(--surface)]/40 p-6">
+      <Card className="border-[var(--line)] bg-white p-6">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-1">
             <div className="flex items-center gap-2.5">
@@ -372,7 +372,7 @@ export default function WorkspaceDetailPage({ params }: { params: Promise<{ id: 
               {auditEntries.slice(0, 10).map((entry) => (
                 <div
                   key={entry.id}
-                  className="rounded-xl border border-[var(--line)]/50 bg-[var(--surface)]/30 p-2.5 text-xs flex items-center justify-between gap-3"
+                  className="rounded-xl border border-[var(--line)] bg-[#fafbfd] p-2.5 text-xs flex items-center justify-between gap-3"
                 >
                   <div className="min-w-0">
                     <span className="font-mono font-semibold text-[var(--foreground)]">{entry.action}</span>

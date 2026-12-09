@@ -126,7 +126,7 @@ export default function ComplianceAuditPage() {
         <Card className="p-0 overflow-hidden animate-fade-in-up">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-[var(--line)] bg-[var(--surface)]/60 text-[10px] font-mono uppercase tracking-wider text-[var(--text-dim)]">
+              <thead className="border-b border-[var(--line)] bg-[#fafbfd] text-[10px] font-mono uppercase tracking-wider text-[var(--text-dim)]">
                 <tr>
                   <th className="px-6 py-3.5 font-bold">Action</th>
                   <th className="px-6 py-3.5 font-bold">Actor</th>
@@ -141,7 +141,7 @@ export default function ComplianceAuditPage() {
                   const isExpanded = expandedId === entry.id;
                   const hasDetails = entry.before_json || entry.after_json;
                   return (
-                    <tr key={entry.id} className="hover:bg-[var(--surface)]/30 transition-colors">
+                    <tr key={entry.id} className="hover:bg-[#fafbfd] transition-colors">
                       <td className="px-6 py-3.5 font-bold text-[var(--foreground)]">
                         <span className="inline-flex items-center gap-1.5">
                           <Terminal className="h-3 w-3 text-brand" />

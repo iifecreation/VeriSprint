@@ -144,7 +144,7 @@ export default function ContactMessagesPage() {
             <Card
               key={msg.id}
               className={`animate-fade-in-up p-6 transition-all ${
-                msg.resolved_at ? "opacity-60 bg-[var(--surface)]/20" : "bg-[var(--surface)]/40"
+                msg.resolved_at ? "opacity-60 bg-[#f4f5f9]" : "bg-white"
               }`}
               style={{ animationDelay: `${Math.min(idx, 8) * 35}ms` }}
             >

@@ -243,7 +243,7 @@ export function AdminShell({ children, title, description, actions }: AdminShell
         {/* Header */}
         <div className="p-5 border-b border-[var(--line)]">
           <Link href="/" className="flex items-center gap-3">
-            <Image src="/verisprint-color-logo.svg" alt="VeriSprint Logo" width={32} height={32} className="h-8 w-8 shrink-0" />
+            <Image src="/verisprint-color-logo.svg" alt="VeriSprint Logo" width={30} height={28} className="h-7 w-auto shrink-0" />
             <div>
               <div className="flex items-center gap-2">
                 <span className="font-bold text-base tracking-tight text-[var(--foreground)]">VeriSprint</span>
@@ -265,7 +265,7 @@ export function AdminShell({ children, title, description, actions }: AdminShell
               </p>
               <nav className="space-y-1">
                 {section.items.map((item) => {
-                  const isActive = pathname === item.href;
+                  const isActive = item.href === "/" ? pathname === "/" : pathname === item.href || pathname.startsWith(item.href + "/");
                   const Icon = item.icon;
                   return (
                     <Link
@@ -342,7 +342,7 @@ export function AdminShell({ children, title, description, actions }: AdminShell
       {/* Main Content Area */}
       <div className="flex-1 lg:pl-72 flex flex-col min-w-0">
         {/* Top Navbar */}
-        <header className="sticky top-0 z-20 border-b border-[var(--line)] bg-[var(--background)]/85 backdrop-blur-md px-6 py-3.5 flex items-center justify-between gap-4">
+        <header className="sticky top-0 z-20 border-b border-[var(--line)] bg-white/85 backdrop-blur-md px-6 py-3.5 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
@@ -499,7 +499,7 @@ export function AdminShell({ children, title, description, actions }: AdminShell
 
         {/* Page Header (if title provided directly) */}
         {(title || actions) && (
-          <div className="border-b border-[var(--line)] bg-[var(--surface)]/30 px-6 py-6 sm:px-8">
+          <div className="border-b border-[var(--line)] bg-[#fafbfd] px-6 py-6 sm:px-8">
             <div className="mx-auto max-w-7xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 {title && <h1 className="text-2xl font-bold tracking-tight text-[var(--foreground)]">{title}</h1>}
@@ -511,7 +511,7 @@ export function AdminShell({ children, title, description, actions }: AdminShell
         )}
 
         {/* Child Content */}
-        <main className="flex-1 p-6 sm:p-8">
+        <main className="bg-studio-grid flex-1 p-6 sm:p-8">
           <div className="mx-auto max-w-7xl">{children}</div>
         </main>
       </div>

@@ -117,9 +117,9 @@ export default function RevenueOperationsPage() {
                         {count} tenants ({pct.toFixed(0)}%)
                       </span>
                     </div>
-                    <div className="h-2 w-full rounded-full bg-[var(--surface)] overflow-hidden">
+                    <div className="h-2 w-full rounded-full bg-[#f2f4f8] overflow-hidden">
                       <div
-                        className="h-full rounded-full bg-brand"
+                        className="h-full rounded-full bg-[#014251]"
                         style={{ width: `${Math.max(pct, 2)}%` }}
                       />
                     </div>

@@ -129,7 +129,7 @@ export default function UsersDirectoryPage() {
         <Card className="p-0 overflow-hidden animate-fade-in-up">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-[var(--line)] bg-[var(--surface)]/60 text-[10px] font-mono uppercase tracking-wider text-[var(--text-dim)]">
+              <thead className="border-b border-[var(--line)] bg-[#fafbfd] text-[10px] font-mono uppercase tracking-wider text-[var(--text-dim)]">
                 <tr>
                   <th className="px-6 py-3.5 font-bold">User Identity</th>
                   <th className="px-6 py-3.5 font-bold">Role</th>
@@ -141,7 +141,7 @@ export default function UsersDirectoryPage() {
               </thead>
               <tbody className="divide-y divide-[var(--line)]">
                 {filteredUsers.map((u) => (
-                  <tr key={u.id} className="hover:bg-[var(--surface)]/30 transition-colors">
+                  <tr key={u.id} className="hover:bg-[#fafbfd] transition-colors">
                     <td className="px-6 py-4">
                       <div className="min-w-0">
                         <span className="font-bold text-sm text-[var(--foreground)] block truncate">

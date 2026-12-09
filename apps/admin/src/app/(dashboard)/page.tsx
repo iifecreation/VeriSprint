@@ -357,28 +357,28 @@ export default function AdminOverviewDashboard() {
           <div className="space-y-2.5">
             <Link
               href="/pricing"
-              className="flex items-center justify-between rounded-xl border border-[var(--line)] bg-[var(--surface)]/50 p-3 text-xs font-semibold text-[var(--foreground)] hover:border-brand/50 hover:bg-[var(--surface)] transition-all"
+              className="flex items-center justify-between rounded-xl border border-[var(--line)] bg-[#fafbfd] p-3 text-xs font-semibold text-[var(--foreground)] hover:border-[#cde0e4] hover:bg-[#eef5f6]/60 transition-all"
             >
               <span>Catalog & Pricing Tier Management</span>
               <ArrowRight className="h-3.5 w-3.5 text-[var(--text-dim)]" />
             </Link>
             <Link
               href="/flags"
-              className="flex items-center justify-between rounded-xl border border-[var(--line)] bg-[var(--surface)]/50 p-3 text-xs font-semibold text-[var(--foreground)] hover:border-brand/50 hover:bg-[var(--surface)] transition-all"
+              className="flex items-center justify-between rounded-xl border border-[var(--line)] bg-[#fafbfd] p-3 text-xs font-semibold text-[var(--foreground)] hover:border-[#cde0e4] hover:bg-[#eef5f6]/60 transition-all"
             >
               <span>Global Feature Flags & Killswitches</span>
               <ArrowRight className="h-3.5 w-3.5 text-[var(--text-dim)]" />
             </Link>
             <Link
               href="/metrics"
-              className="flex items-center justify-between rounded-xl border border-[var(--line)] bg-[var(--surface)]/50 p-3 text-xs font-semibold text-[var(--foreground)] hover:border-brand/50 hover:bg-[var(--surface)] transition-all"
+              className="flex items-center justify-between rounded-xl border border-[var(--line)] bg-[#fafbfd] p-3 text-xs font-semibold text-[var(--foreground)] hover:border-[#cde0e4] hover:bg-[#eef5f6]/60 transition-all"
             >
               <span>Real-Time Ingestion Telemetry</span>
               <ArrowRight className="h-3.5 w-3.5 text-[var(--text-dim)]" />
             </Link>
             <Link
               href="/audit"
-              className="flex items-center justify-between rounded-xl border border-[var(--line)] bg-[var(--surface)]/50 p-3 text-xs font-semibold text-[var(--foreground)] hover:border-brand/50 hover:bg-[var(--surface)] transition-all"
+              className="flex items-center justify-between rounded-xl border border-[var(--line)] bg-[#fafbfd] p-3 text-xs font-semibold text-[var(--foreground)] hover:border-[#cde0e4] hover:bg-[#eef5f6]/60 transition-all"
             >
               <span>Compliance & Operator Audit Trail</span>
               <ArrowRight className="h-3.5 w-3.5 text-[var(--text-dim)]" />

@@ -168,7 +168,7 @@ export default function WorkspacesDirectoryPage() {
         <Card className="p-0 overflow-hidden animate-fade-in-up">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-[var(--line)] bg-[var(--surface)]/60 text-[10px] font-mono uppercase tracking-wider text-[var(--text-dim)]">
+              <thead className="border-b border-[var(--line)] bg-[#fafbfd] text-[10px] font-mono uppercase tracking-wider text-[var(--text-dim)]">
                 <tr>
                   <th className="px-6 py-3.5 font-bold">Workspace</th>
                   <th className="px-6 py-3.5 font-bold">Tier</th>
@@ -181,7 +181,7 @@ export default function WorkspacesDirectoryPage() {
               </thead>
               <tbody className="divide-y divide-[var(--line)]">
                 {filteredWorkspaces.map((ws) => (
-                  <tr key={ws.id} className="hover:bg-[var(--surface)]/30 transition-colors">
+                  <tr key={ws.id} className="hover:bg-[#fafbfd] transition-colors">
                     <td className="px-6 py-4">
                       <div className="min-w-0">
                         <Link

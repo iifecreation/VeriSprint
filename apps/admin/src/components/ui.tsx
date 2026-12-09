@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
+import { ChevronDown } from "lucide-react";
 
 export function Card({
   children,
@@ -148,7 +149,7 @@ export function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
   return (
     <input
       {...props}
-      className={`rounded-xl border border-[var(--line)] bg-[var(--panel-bg)]/80 px-3.5 py-2 text-sm text-[var(--foreground)] placeholder:text-[var(--text-dim)] focus:border-[var(--accent-neon)] focus:ring-1 focus:ring-[var(--accent-neon)]/30 focus:outline-none transition-all ${
+      className={`h-10 w-full rounded-xl border border-[var(--line-strong)] bg-white px-3.5 text-sm text-[var(--foreground)] shadow-2xs placeholder:text-[var(--text-dim)] focus:border-[var(--accent-neon)] focus:ring-2 focus:ring-[var(--accent-neon)]/20 focus:outline-none transition-all ${
         props.className ?? ""
       }`}
     />
@@ -157,14 +158,17 @@ export function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
 
 export function Select(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
   return (
-    <select
-      {...props}
-      className={`rounded-xl border border-[var(--line)] bg-[var(--panel-bg)]/80 px-3.5 py-2 text-sm text-[var(--foreground)] focus:border-[var(--accent-neon)] focus:ring-1 focus:ring-[var(--accent-neon)]/30 focus:outline-none transition-all ${
-        props.className ?? ""
-      }`}
-    >
-      {props.children}
-    </select>
+    <div className="relative inline-flex items-center">
+      <select
+        {...props}
+        className={`h-10 appearance-none rounded-xl border border-[var(--line-strong)] bg-white pl-3.5 pr-9 text-sm font-medium text-[var(--foreground)] shadow-2xs transition-all hover:border-[#b9c0d4] focus:border-[var(--accent-neon)] focus:ring-2 focus:ring-[var(--accent-neon)]/20 focus:outline-none cursor-pointer ${
+          props.className ?? ""
+        }`}
+      >
+        {props.children}
+      </select>
+      <ChevronDown className="pointer-events-none absolute right-3 h-4 w-4 text-[var(--text-dim)]" aria-hidden />
+    </div>
   );
 }
 

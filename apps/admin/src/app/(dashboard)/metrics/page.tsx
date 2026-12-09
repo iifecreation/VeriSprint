@@ -154,7 +154,7 @@ export default function SystemMetricsPage() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs font-mono">
-              <thead className="border-b border-[var(--line)] bg-[var(--surface)]/60 text-[10px] uppercase text-[var(--text-dim)]">
+              <thead className="border-b border-[var(--line)] bg-[#fafbfd] text-[10px] uppercase text-[var(--text-dim)]">
                 <tr>
                   <th className="px-4 py-3">Metric Name</th>
                   <th className="px-4 py-3">Value</th>
@@ -164,7 +164,7 @@ export default function SystemMetricsPage() {
               </thead>
               <tbody className="divide-y divide-[var(--line)]">
                 {metrics.map((m) => (
-                  <tr key={m.id} className="hover:bg-[var(--surface)]/30 transition-colors">
+                  <tr key={m.id} className="hover:bg-[#fafbfd] transition-colors">
                     <td className="px-4 py-3 font-semibold text-[var(--foreground)]">{m.metric_name}</td>
                     <td className="px-4 py-3 text-brand">{m.value}</td>
                     <td className="px-4 py-3 text-[var(--text-dim)]">{m.workspace_id ? m.workspace_id.slice(0, 8) + "…" : "global"}</td>
