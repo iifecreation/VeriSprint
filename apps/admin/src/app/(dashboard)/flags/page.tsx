@@ -1,16 +1,29 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api, type AdminFeatureFlag } from "@/lib/api";
 import { AdminPageHeader, ServerConnectionAlert } from "@/components/AdminShell";
 import { EmptyState, ListSkeleton } from "@/components/Skeletons";
-import { Card, Badge, Input, PrimaryButton, Select } from "@/components/ui";
+import { Card, Badge, Input, PrimaryButton, Select, GhostButton } from "@/components/ui";
 import {
   Plus,
   ToggleLeft,
   ToggleRight,
   RefreshCw,
+  Search,
+  Sparkles,
 } from "lucide-react";
+
+const CORE_SEI_FLAG_KEYS = new Set([
+  "dora_panel",
+  "git_efficiency_metrics",
+  "investment_profile",
+  "code_health_signals",
+  "risk_radar",
+  "team_goals",
+  "code_provenance",
+  "blocker_nudge_bot",
+]);
 
 export default function FeatureFlagsControlPage() {
   const [flags, setFlags] = useState<AdminFeatureFlag[]>([]);
@@ -20,6 +33,9 @@ export default function FeatureFlagsControlPage() {
   const [newGlobal, setNewGlobal] = useState(false);
   const [creating, setCreating] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [enablingSei, setEnablingSei] = useState(false);
+  const [filterMode, setFilterMode] = useState<"all" | "global" | "restricted">("all");
+  const [query, setQuery] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -87,13 +103,54 @@ export default function FeatureFlagsControlPage() {
     }
   }
 
+  const disabledCoreSeiFlags = useMemo(
+    () => flags.filter((f) => CORE_SEI_FLAG_KEYS.has(f.key) && !f.enabled_globally),
+    [flags],
+  );
+
+  async function enableCoreSeiPack() {
+    if (disabledCoreSeiFlags.length === 0) return;
+    setEnablingSei(true);
+    setActionError(null);
+    try {
+      await Promise.all(
+        disabledCoreSeiFlags.map((flag) => api.adminUpdateFlag(flag.id, { enabled_globally: true })),
+      );
+      load();
+    } catch (err: unknown) {
+      setActionError(err instanceof Error ? err.message : "Failed to enable core SEI flags.");
+    } finally {
+      setEnablingSei(false);
+    }
+  }
+
+  const filteredFlags = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return flags.filter((flag) => {
+      if (filterMode === "global" && !flag.enabled_globally) return false;
+      if (filterMode === "restricted" && flag.enabled_globally) return false;
+      if (!q) return true;
+      return flag.key.toLowerCase().includes(q) || (flag.description ?? "").toLowerCase().includes(q);
+    });
+  }, [flags, filterMode, query]);
+
   return (
     <div className="space-y-8">
       <AdminPageHeader
         title="Feature Flags & Killswitches"
         description="Cross-tenant feature switches, beta rollouts, and runtime killswitch controls evaluated per-request."
         actions={
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            {disabledCoreSeiFlags.length > 0 && (
+              <GhostButton
+                onClick={enableCoreSeiPack}
+                disabled={enablingSei || loading}
+                className="border-brand/25 bg-brand/5 text-brand hover:bg-brand/10 text-xs"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>{enablingSei ? "Enabling SEI Pack…" : `Enable SEI Pack (${disabledCoreSeiFlags.length})`}</span>
+              </GhostButton>
+            )}
             <span className="text-xs font-mono text-[var(--text-dim)]">Total: {flags.length} flags</span>
             <button
               onClick={load}
@@ -179,13 +236,46 @@ export default function FeatureFlagsControlPage() {
 
       {/* Flag List */}
       <div className="space-y-4">
+        {flags.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="inline-flex items-center gap-1 rounded-full border border-[var(--line)] bg-[var(--surface)] p-1">
+              {(["all", "global", "restricted"] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => setFilterMode(mode)}
+                  className={`rounded-full px-3 py-1 text-xs font-semibold capitalize transition-colors ${
+                    filterMode === mode
+                      ? "bg-[#014251] text-white"
+                      : "text-[var(--text-muted)] hover:text-[var(--foreground)]"
+                  }`}
+                >
+                  {mode}
+                </button>
+              ))}
+            </div>
+            <div className="relative min-w-[220px] flex-1 sm:max-w-xs">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-dim)]" />
+              <Input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Filter flags by key…"
+                className="w-full pl-8 text-xs"
+              />
+            </div>
+          </div>
+        )}
         {actionError && <ServerConnectionAlert error={actionError} />}
         {loading ? (
           <ListSkeleton count={4} />
-        ) : flags.length === 0 ? (
-          <EmptyState title="No feature flags found in database" body="Create a global flag or tier restriction above." />
+        ) : filteredFlags.length === 0 ? (
+          <EmptyState
+            title={flags.length === 0 ? "No feature flags found in database" : "No matching feature flags"}
+            body={flags.length === 0 ? "Create a global flag or tier restriction above." : "Clear your filter or search query."}
+          />
         ) : (
-          flags.map((flag, idx) => (
+          filteredFlags.map((flag, idx) => (
             <Card key={flag.id} className="animate-fade-in-up p-6" style={{ animationDelay: `${Math.min(idx, 8) * 35}ms` }}>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="space-y-1">

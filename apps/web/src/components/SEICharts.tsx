@@ -2,7 +2,16 @@
 
 import type { ReactNode } from "react";
 import { AlertCircle, Calendar, CheckCircle2, Clock, Flame, Layers, ShieldCheck, Zap } from "lucide-react";
-import type { AllocationEntry, BenchmarkedValue, DORAMetrics, EfficiencyReport, InvestmentProfileReport } from "@/lib/api";
+import type {
+  AllocationEntry,
+  BenchmarkedValue,
+  ChangelogDay,
+  DailyActivityPoint,
+  DORAMetrics,
+  EfficiencyReport,
+  EfficiencyTrendPoint,
+  InvestmentProfileReport,
+} from "@/lib/api";
 import { Badge, Card, Input } from "./ui";
 
 const BAND_STYLE: Record<
@@ -411,6 +420,177 @@ export function AllocationDistributionBar({ entries, title = "Commit Distributio
               <span className={`h-2 w-2 rounded-full ${tone.dot}`} aria-hidden />
               {entry.label} ({entry.pct_of_commits}%)
             </span>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+export function DeliveryPulseChart({ days }: { days: DailyActivityPoint[] }) {
+  if (!days || days.length === 0) return null;
+  const maxVal = Math.max(1, ...days.map((d) => d.commits + d.merged_prs));
+  const totalCommits = days.reduce((acc, d) => acc + d.commits, 0);
+  const totalPrs = days.reduce((acc, d) => acc + d.merged_prs, 0);
+
+  return (
+    <div>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+        <span className="font-mono uppercase tracking-wider">14-day commit &amp; PR pulse</span>
+        <span className="font-mono">
+          {totalCommits} commit{totalCommits === 1 ? "" : "s"} · {totalPrs} merged PR{totalPrs === 1 ? "" : "s"}
+        </span>
+      </div>
+      <div className="flex h-12 items-end gap-1 rounded-xl border border-white/10 bg-white/[0.03] px-2.5 py-2" role="img" aria-label="14-day commit and merged PR pulse">
+        {days.map((day) => {
+          const total = day.commits + day.merged_prs;
+          const heightPct = total === 0 ? 6 : Math.max(14, Math.round((total / maxVal) * 100));
+          const prPct = total === 0 ? 0 : Math.round((day.merged_prs / total) * 100);
+          return (
+            <div
+              key={day.date}
+              className="group relative flex h-full flex-1 flex-col justify-end"
+              title={`${day.date}: ${day.commits} commit(s), ${day.merged_prs} merged PR(s)`}
+            >
+              <div
+                className="flex w-full flex-col justify-end overflow-hidden rounded-sm bg-emerald-400/80 transition-all group-hover:bg-emerald-300"
+                style={{ height: `${heightPct}%` }}
+              >
+                {prPct > 0 && <div className="w-full bg-sky-400" style={{ height: `${prPct}%` }} />}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+export function EfficiencyTrendChart({ points }: { points: EfficiencyTrendPoint[] }) {
+  if (!points || points.length === 0) return null;
+  const maxPrs = Math.max(1, ...points.map((p) => p.merged_pr_count));
+  const cycleValues = points.map((p) => p.avg_cycle_time_hours).filter((v): v is number => v !== null);
+  const maxCycle = Math.max(1, ...cycleValues);
+
+  const width = 560;
+  const height = 140;
+  const padX = 24;
+  const padY = 16;
+  const chartW = width - padX * 2;
+  const chartH = height - padY * 2;
+
+  const linePoints = points
+    .map((pt, idx) => {
+      if (pt.avg_cycle_time_hours === null) return null;
+      const x = points.length === 1 ? padX + chartW / 2 : padX + (idx / (points.length - 1)) * chartW;
+      const y = padY + chartH - (pt.avg_cycle_time_hours / maxCycle) * chartH;
+      return { x, y, pt };
+    })
+    .filter((v): v is { x: number; y: number; pt: EfficiencyTrendPoint } => v !== null);
+
+  const polyline = linePoints.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+
+  return (
+    <div className="rounded-xl border border-[var(--line)] bg-[#fafbfd] p-4">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <span className="font-semibold text-[var(--foreground)]">Weekly Cycle Time &amp; PR Throughput Trend</span>
+        <div className="flex items-center gap-3 font-mono text-[11px] text-[var(--text-dim)]">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-sm bg-[#014251]/20" aria-hidden />
+            Merged PRs
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-[#014251]" aria-hidden />
+            Avg Cycle Time (h)
+          </span>
+        </div>
+      </div>
+
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        className="h-36 w-full overflow-visible"
+        role="img"
+        aria-label="Weekly cycle time and merged PR throughput trend"
+      >
+        <line x1={padX} y1={padY + chartH} x2={padX + chartW} y2={padY + chartH} stroke="#e7e9f0" strokeWidth="1" />
+        <line x1={padX} y1={padY + chartH / 2} x2={padX + chartW} y2={padY + chartH / 2} stroke="#e7e9f0" strokeDasharray="3 3" strokeWidth="1" />
+
+        {points.map((pt, idx) => {
+          const slotW = chartW / Math.max(1, points.length);
+          const barW = Math.min(24, Math.max(8, slotW * 0.45));
+          const xCenter = points.length === 1 ? padX + chartW / 2 : padX + (idx / (points.length - 1)) * chartW;
+          const barH = (pt.merged_pr_count / maxPrs) * (chartH * 0.85);
+          return (
+            <g key={pt.week_start}>
+              <rect
+                x={xCenter - barW / 2}
+                y={padY + chartH - barH}
+                width={barW}
+                height={Math.max(2, barH)}
+                rx="3"
+                fill="rgba(1, 66, 81, 0.16)"
+              >
+                <title>{`Week of ${pt.week_start}: ${pt.merged_pr_count} merged PR(s)`}</title>
+              </rect>
+            </g>
+          );
+        })}
+
+        {linePoints.length > 1 && (
+          <polyline fill="none" stroke="#014251" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" points={polyline} />
+        )}
+
+        {linePoints.map(({ x, y, pt }) => (
+          <circle key={pt.week_start} cx={x} cy={y} r="4" fill="#014251" stroke="#ffffff" strokeWidth="1.5">
+            <title>{`Week of ${pt.week_start}: ${pt.avg_cycle_time_hours}h avg cycle time (${pt.merged_pr_count} PRs)`}</title>
+          </circle>
+        ))}
+      </svg>
+
+      <div className="mt-1 flex items-center justify-between font-mono text-[10px] text-[var(--text-dim)]">
+        <span>{points[0].week_start}</span>
+        {points.length > 2 && <span>{points[Math.floor(points.length / 2)].week_start}</span>}
+        <span>{points[points.length - 1].week_start}</span>
+      </div>
+    </div>
+  );
+}
+
+export function ChangelogTrendChart({ days }: { days: ChangelogDay[] }) {
+  if (!days || days.length === 0) return null;
+  const chronological = [...days].reverse().slice(-14);
+  const maxActivity = Math.max(1, ...chronological.map((d) => d.commit_count + d.merged_pr_count));
+
+  return (
+    <div className="rounded-xl border border-[var(--line)] bg-[#fafbfd] p-3.5">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <span className="font-semibold text-[var(--foreground)]">Daily Shipped Activity</span>
+        <div className="flex items-center gap-3 font-mono text-[10px] text-[var(--text-dim)]">
+          <span className="inline-flex items-center gap-1">
+            <span className="h-2 w-2 rounded-full bg-[#014251]" aria-hidden />
+            Commits
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden />
+            Merged PRs
+          </span>
+        </div>
+      </div>
+      <div className="flex h-20 items-end gap-1.5" role="img" aria-label="Daily shipped commit and merged PR trend">
+        {chronological.map((day) => {
+          const total = day.commit_count + day.merged_pr_count;
+          const pct = total === 0 ? 4 : Math.max(12, Math.round((total / maxActivity) * 100));
+          const prRatio = total === 0 ? 0 : Math.round((day.merged_pr_count / total) * 100);
+          return (
+            <div
+              key={day.day}
+              className="flex h-full flex-1 flex-col items-center justify-end gap-1"
+              title={`${day.day}: ${day.commit_count} commit(s), ${day.merged_pr_count} merged PR(s)`}
+            >
+              <div className="flex w-full max-w-[20px] flex-col justify-end overflow-hidden rounded-t-sm bg-[#014251]" style={{ height: `${pct}%` }}>
+                {prRatio > 0 && <div className="w-full bg-emerald-500" style={{ height: `${prRatio}%` }} />}
+              </div>
+            </div>
           );
         })}
       </div>

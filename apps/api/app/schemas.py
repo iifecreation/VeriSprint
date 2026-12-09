@@ -969,6 +969,13 @@ class BenchmarkedValue(BaseModel):
     unit: str = ""
 
 
+class EfficiencyTrendPoint(BaseModel):
+    week_start: date
+    merged_pr_count: int
+    avg_cycle_time_hours: float | None = None
+    avg_pr_size_lines: float | None = None
+
+
 class EfficiencyReport(BaseModel):
     period_start: datetime
     period_end: datetime
@@ -986,6 +993,7 @@ class EfficiencyReport(BaseModel):
     refactor_rate_pct: BenchmarkedValue
     change_failure_rate_pct: BenchmarkedValue
     mttr_hours: BenchmarkedValue
+    weekly_trend: list[EfficiencyTrendPoint] = Field(default_factory=list)
     method_note: str = (
         "Rework Rate and Refactor Rate are file-level/shape-based heuristics, not true git-blame "
         "analysis — see app/metrics.py. Deploy Time, Change Failure Rate, and MTTR are null until "

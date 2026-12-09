@@ -16,7 +16,8 @@ doesn't keep (commits are ingested as diffs via the GitHub API, not a clone).
 What's here instead is a file-level proxy, documented at each function.
 """
 from collections import defaultdict
-from datetime import datetime, timedelta
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta, timezone
 from uuid import UUID
 
 from sqlalchemy import select
@@ -25,6 +26,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.models import Commit, Deployment, PullRequest, PullRequestReview
 
 REWORK_LOOKBACK_DAYS = 21
+
+
+@dataclass
+class EfficiencyTrendBucket:
+    week_start: date
+    merged_pr_count: int
+    avg_cycle_time_hours: float | None
+    avg_pr_size_lines: float | None
 
 
 class EfficiencyMetrics:
@@ -45,6 +54,7 @@ class EfficiencyMetrics:
         self.refactor_rate_pct: float | None = None
         self.change_failure_rate_pct: float | None = None
         self.mttr_hours: float | None = None
+        self.weekly_trend: list[EfficiencyTrendBucket] = []
 
 
 def _avg(values: list[float]) -> float | None:
@@ -125,17 +135,30 @@ async def compute_efficiency_metrics(
     coding_times, pickup_times, review_times, cycle_times, sizes = [], [], [], [], []
     authors: set[str] = set()
     reviewed_pr_count = 0
+    weekly_pr_counts: dict[date, int] = defaultdict(int)
+    weekly_cycle_hours: dict[date, list[float]] = defaultdict(list)
+    weekly_sizes: dict[date, list[float]] = defaultdict(list)
 
     for pr in prs:
         authors.add(pr.author_github_login)
-        sizes.append(float(pr.additions + pr.deletions))
+        pr_size = float(pr.additions + pr.deletions)
+        sizes.append(pr_size)
+        week_key: date | None = None
+        if pr.merged_at is not None:
+            merged_day = pr.merged_at.astimezone(timezone.utc).date()
+            week_key = merged_day - timedelta(days=merged_day.weekday())
+            weekly_pr_counts[week_key] += 1
+            weekly_sizes[week_key].append(pr_size)
 
         start = first_commit_at.get(pr.id)
         if start is not None:
             if pr.opened_at >= start:
                 coding_times.append((pr.opened_at - start).total_seconds() / 3600)
             if pr.merged_at is not None and pr.merged_at >= start:
-                cycle_times.append((pr.merged_at - start).total_seconds() / 3600)
+                cycle_hrs = (pr.merged_at - start).total_seconds() / 3600
+                cycle_times.append(cycle_hrs)
+                if week_key is not None:
+                    weekly_cycle_hours[week_key].append(cycle_hrs)
 
         first_review_at = reviews_by_pr.get(pr.id, [None])[0]
         if first_review_at is not None:
@@ -159,6 +182,25 @@ async def compute_efficiency_metrics(
     )
 
     metrics.deploy_time_hours = await _compute_deploy_time(db, prs)
+
+    end_day = period_end.astimezone(timezone.utc).date()
+    start_day = period_start.astimezone(timezone.utc).date()
+    end_week = end_day - timedelta(days=end_day.weekday())
+    start_week = max(
+        start_day - timedelta(days=start_day.weekday()),
+        end_week - timedelta(weeks=25),
+    )
+    cursor = start_week
+    while cursor <= end_week:
+        metrics.weekly_trend.append(
+            EfficiencyTrendBucket(
+                week_start=cursor,
+                merged_pr_count=weekly_pr_counts[cursor],
+                avg_cycle_time_hours=_avg(weekly_cycle_hours[cursor]),
+                avg_pr_size_lines=_avg(weekly_sizes[cursor]),
+            )
+        )
+        cursor += timedelta(weeks=1)
 
     return metrics
 

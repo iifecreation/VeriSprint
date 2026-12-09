@@ -2,13 +2,16 @@ import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import {
   AllocationDistributionBar,
+  ChangelogTrendChart,
   CycleTimePipeline,
   DateRangeToolbar,
+  DeliveryPulseChart,
   DeliveryRiskMatrix,
   DoraScoreboard,
+  EfficiencyTrendChart,
   InvestmentPortfolioChart,
 } from "../SEICharts";
-import type { AllocationEntry, DORAMetrics, EfficiencyReport, InvestmentProfileReport } from "@/lib/api";
+import type { AllocationEntry, ChangelogDay, DailyActivityPoint, DORAMetrics, EfficiencyReport, EfficiencyTrendPoint, InvestmentProfileReport } from "@/lib/api";
 
 const SAMPLE_EFFICIENCY: EfficiencyReport = {
   period_start: "2026-11-01",
@@ -116,5 +119,36 @@ describe("SEICharts", () => {
     expect(screen.getByText(/50 commits · Lead: verisprint\/api \(64%\)/)).toBeInTheDocument();
     expect(screen.getByText("verisprint/api (64%)")).toBeInTheDocument();
     expect(screen.getByText("verisprint/web (36%)")).toBeInTheDocument();
+  });
+
+  it("renders DeliveryPulseChart 14-day commit & PR totals", () => {
+    const days: DailyActivityPoint[] = [
+      { date: "2026-12-08", commits: 4, merged_prs: 1 },
+      { date: "2026-12-09", commits: 6, merged_prs: 2 },
+    ];
+    render(<DeliveryPulseChart days={days} />);
+    expect(screen.getByText("10 commits · 3 merged PRs")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "14-day commit and merged PR pulse" })).toBeInTheDocument();
+  });
+
+  it("renders EfficiencyTrendChart SVG weekly series", () => {
+    const points: EfficiencyTrendPoint[] = [
+      { week_start: "2026-11-23", merged_pr_count: 5, avg_cycle_time_hours: 12.4, avg_pr_size_lines: 180 },
+      { week_start: "2026-11-30", merged_pr_count: 8, avg_cycle_time_hours: 8.2, avg_pr_size_lines: 140 },
+    ];
+    render(<EfficiencyTrendChart points={points} />);
+    expect(screen.getByText("Weekly Cycle Time & PR Throughput Trend")).toBeInTheDocument();
+    expect(screen.getByText("2026-11-23")).toBeInTheDocument();
+    expect(screen.getByText("2026-11-30")).toBeInTheDocument();
+  });
+
+  it("renders ChangelogTrendChart daily shipped bar visualization", () => {
+    const days: ChangelogDay[] = [
+      { day: "2026-12-08", merged_pr_count: 2, commit_count: 5, entries: ["PR #1"] },
+      { day: "2026-12-09", merged_pr_count: 1, commit_count: 3, entries: ["PR #2"] },
+    ];
+    render(<ChangelogTrendChart days={days} />);
+    expect(screen.getByText("Daily Shipped Activity")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Daily shipped commit and merged PR trend" })).toBeInTheDocument();
   });
 });

@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { api, API_BASE_URL, type DashboardSummary, type Ticket } from "@/lib/api";
 import { RepoPicker } from "@/components/RepoPicker";
+import { DeliveryPulseChart } from "@/components/SEICharts";
 import { TicketCard } from "@/components/TicketCard";
 import {
   Badge,
@@ -309,6 +310,12 @@ export default function DashboardPage() {
                       })}
                   </div>
                 </div>
+
+                {summary.daily_activity && summary.daily_activity.length > 0 && (
+                  <div className="mt-4 border-t border-white/10 pt-4">
+                    <DeliveryPulseChart days={summary.daily_activity} />
+                  </div>
+                )}
               </div>
 
               <Card className="flex flex-col justify-between p-5">

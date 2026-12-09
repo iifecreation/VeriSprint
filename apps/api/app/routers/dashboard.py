@@ -3,6 +3,7 @@ PM dashboard + Developer view (Step 7), enriched with real 30-day Git & PR
 delivery signals so the workspace cockpit surfaces Commit Velocity, Open/Merged PRs,
 Orphan Commits, Active Contributors, and Cycle Time directly alongside ticket evidence.
 """
+from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends
@@ -72,6 +73,41 @@ async def dashboard_summary(repo: Repo = Depends(get_repo_for_user), db: AsyncSe
     )
     efficiency = await compute_efficiency_metrics(db, [repo.id], cutoff_30d, now)
 
+    start_14d = datetime.combine((now - timedelta(days=13)).date(), datetime.min.time(), tzinfo=timezone.utc)
+    commit_rows = (
+        await db.execute(
+            select(Commit.committed_at).where(Commit.repo_id == repo.id, Commit.committed_at >= start_14d)
+        )
+    ).scalars().all()
+    pr_rows = (
+        await db.execute(
+            select(PullRequest.merged_at).where(
+                PullRequest.repo_id == repo.id,
+                PullRequest.state == "merged",
+                PullRequest.merged_at.is_not(None),
+                PullRequest.merged_at >= start_14d,
+            )
+        )
+    ).scalars().all()
+
+    commits_by_day: dict[str, int] = defaultdict(int)
+    for ts in commit_rows:
+        commits_by_day[ts.astimezone(timezone.utc).date().isoformat()] += 1
+
+    prs_by_day: dict[str, int] = defaultdict(int)
+    for ts in pr_rows:
+        if ts is not None:
+            prs_by_day[ts.astimezone(timezone.utc).date().isoformat()] += 1
+
+    daily_activity = []
+    for offset in range(13, -1, -1):
+        day_str = (now - timedelta(days=offset)).astimezone(timezone.utc).date().isoformat()
+        daily_activity.append({
+            "date": day_str,
+            "commits": commits_by_day[day_str],
+            "merged_prs": prs_by_day[day_str],
+        })
+
     return {
         "ticket_count": ticket_count or 0,
         "avg_confidence": round(avg_confidence, 1) if avg_confidence is not None else None,
@@ -83,4 +119,5 @@ async def dashboard_summary(repo: Repo = Depends(get_repo_for_user), db: AsyncSe
         "active_contributors_30d": active_contributors_30d or 0,
         "avg_cycle_time_hours": efficiency.cycle_time_hours,
         "last_commit_at": last_commit_at.isoformat() if last_commit_at else None,
+        "daily_activity": daily_activity,
     }

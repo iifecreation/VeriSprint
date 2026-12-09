@@ -84,6 +84,12 @@ export type StandupUpdate = {
   posted_to_slack: boolean;
 };
 
+export type DailyActivityPoint = {
+  date: string;
+  commits: number;
+  merged_prs: number;
+};
+
 export type DashboardSummary = {
   ticket_count: number;
   avg_confidence: number | null;
@@ -95,6 +101,7 @@ export type DashboardSummary = {
   active_contributors_30d: number;
   avg_cycle_time_hours: number | null;
   last_commit_at: string | null;
+  daily_activity: DailyActivityPoint[];
 };
 
 export type EvidenceItem = {
@@ -316,6 +323,13 @@ function metricsScopeQuery(scope: MetricsScope): string {
   return "repoId" in scope ? `repo_id=${scope.repoId}` : `service_id=${scope.serviceId}`;
 }
 
+export type EfficiencyTrendPoint = {
+  week_start: string;
+  merged_pr_count: number;
+  avg_cycle_time_hours: number | null;
+  avg_pr_size_lines: number | null;
+};
+
 export type EfficiencyReport = {
   period_start: string;
   period_end: string;
@@ -333,6 +347,7 @@ export type EfficiencyReport = {
   refactor_rate_pct: BenchmarkedValue;
   change_failure_rate_pct: BenchmarkedValue;
   mttr_hours: BenchmarkedValue;
+  weekly_trend?: EfficiencyTrendPoint[];
   method_note: string;
 };
 

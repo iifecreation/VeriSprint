@@ -16,7 +16,7 @@ import {
 import { RepoPicker } from "@/components/RepoPicker";
 import { useAccessTokenClaims } from "@/lib/auth";
 import { PanelGridSkeleton, SkeletonBox } from "@/components/Skeletons";
-import { AllocationDistributionBar, DateRangeToolbar } from "@/components/SEICharts";
+import { AllocationDistributionBar, ChangelogTrendChart, DateRangeToolbar } from "@/components/SEICharts";
 import {
   Badge,
   Card,
@@ -466,6 +466,7 @@ function ChangelogPanel({ repoId, start, end }: { repoId: string; start: string;
 
   return (
     <div className="space-y-4">
+      <ChangelogTrendChart days={data} />
       {data.map((day) => (
         <div key={day.day} className="rounded-xl border border-[var(--line)] bg-[#fafbfd] p-3">
           <p className="font-mono text-[11px] font-semibold text-[#014251]">

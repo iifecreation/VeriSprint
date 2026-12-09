@@ -22,6 +22,7 @@ import {
   CycleTimePipeline,
   DateRangeToolbar,
   DoraScoreboard,
+  EfficiencyTrendChart,
   InvestmentPortfolioChart,
 } from "@/components/SEICharts";
 import {
@@ -411,6 +412,9 @@ function EfficiencyPanel({ scope, start, end }: { scope: MetricsScope; start: st
       ) : (
         <div className="space-y-4 pt-1">
           <CycleTimePipeline data={data} />
+          {data.weekly_trend && data.weekly_trend.length > 0 && (
+            <EfficiencyTrendChart points={data.weekly_trend} />
+          )}
           <div className="grid gap-2 sm:grid-cols-2">
             <BenchmarkStat label="PR size" stat={data.pr_size_lines} />
             <BenchmarkStat label="Merge frequency" stat={data.merge_frequency_per_dev_per_week} />

@@ -56,3 +56,6 @@ async def test_dashboard_summary_includes_real_git_and_pr_telemetry(db, repo):
     assert summary["merged_prs_30d"] == 1
     assert summary["active_contributors_30d"] == 2
     assert summary["last_commit_at"] is not None
+    assert len(summary["daily_activity"]) == 14
+    assert sum(d["commits"] for d in summary["daily_activity"]) == 2
+    assert sum(d["merged_prs"] for d in summary["daily_activity"]) == 1

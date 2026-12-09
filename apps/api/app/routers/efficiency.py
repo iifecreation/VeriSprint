@@ -23,7 +23,7 @@ from app.billing_access import require_active_access
 from app.db.models import Team, User
 from app.db.session import get_db
 from app.metrics import compute_efficiency_metrics
-from app.schemas import BenchmarkedValue, EfficiencyReport
+from app.schemas import BenchmarkedValue, EfficiencyReport, EfficiencyTrendPoint
 
 router = APIRouter(prefix="/efficiency", tags=["efficiency"], dependencies=[Depends(require_active_access)])
 
@@ -81,4 +81,13 @@ async def get_efficiency_report(
         refactor_rate_pct=_bv("refactor_rate_pct", m.refactor_rate_pct, "%"),
         change_failure_rate_pct=_bv("change_failure_rate_pct", m.change_failure_rate_pct, "%"),
         mttr_hours=_bv("mttr_hours", m.mttr_hours, "hours"),
+        weekly_trend=[
+            EfficiencyTrendPoint(
+                week_start=b.week_start,
+                merged_pr_count=b.merged_pr_count,
+                avg_cycle_time_hours=b.avg_cycle_time_hours,
+                avg_pr_size_lines=b.avg_pr_size_lines,
+            )
+            for b in m.weekly_trend
+        ],
     )
