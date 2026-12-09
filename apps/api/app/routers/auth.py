@@ -104,7 +104,7 @@ async def _link_workspace_if_possible(db: AsyncSession, user: User, github_acces
     try:
         async with httpx.AsyncClient() as client:
             orgs_resp = await client.get(
-                GITHUB_ORGS_URL, headers={"Authorization": f"Bearer {github_access_token}"}, timeout=10
+                GITHUB_ORGS_URL, headers={"Authorization": f"Bearer {github_access_token}"}, timeout=20.0
             )
             orgs_resp.raise_for_status()
             org_logins = [org["login"] for org in orgs_resp.json()]
@@ -159,28 +159,46 @@ async def github_callback(
     if not hmac.compare_digest(unpacked.get("state", ""), state):
         raise HTTPException(status_code=400, detail="OAuth state mismatch — possible CSRF, restart the login flow")
 
-    async with httpx.AsyncClient() as client:
-        token_resp = await client.post(
-            GITHUB_TOKEN_URL,
-            headers={"Accept": "application/json"},
-            data={
-                "client_id": settings.github_client_id,
-                "client_secret": settings.github_client_secret,
-                "code": code,
-                "redirect_uri": f"{settings.api_base_url}/auth/github/callback",
-                "code_verifier": unpacked["code_verifier"],
-            },
-        )
-        token_resp.raise_for_status()
-        github_access_token = token_resp.json().get("access_token")
-        if not github_access_token:
-            raise HTTPException(status_code=400, detail="GitHub OAuth exchange failed")
+    try:
+        async with httpx.AsyncClient() as client:
+            token_resp = await client.post(
+                GITHUB_TOKEN_URL,
+                headers={"Accept": "application/json"},
+                data={
+                    "client_id": settings.github_client_id,
+                    "client_secret": settings.github_client_secret,
+                    "code": code,
+                    "redirect_uri": f"{settings.api_base_url}/auth/github/callback",
+                    "code_verifier": unpacked["code_verifier"],
+                },
+                timeout=20.0,
+            )
+            token_resp.raise_for_status()
+            github_access_token = token_resp.json().get("access_token")
+            if not github_access_token:
+                raise HTTPException(status_code=400, detail="GitHub OAuth exchange failed")
 
-        user_resp = await client.get(
-            GITHUB_USER_URL, headers={"Authorization": f"Bearer {github_access_token}"}
-        )
-        user_resp.raise_for_status()
-        gh_user = user_resp.json()
+            # Retry once on transient read/connect timeout fetching the GitHub profile.
+            user_resp = None
+            for attempt in range(2):
+                try:
+                    user_resp = await client.get(
+                        GITHUB_USER_URL,
+                        headers={"Authorization": f"Bearer {github_access_token}"},
+                        timeout=20.0,
+                    )
+                    break
+                except httpx.TimeoutException:
+                    if attempt == 1:
+                        raise
+            assert user_resp is not None
+            user_resp.raise_for_status()
+            gh_user = user_resp.json()
+    except httpx.HTTPError as exc:
+        logger.warning("GitHub OAuth callback request failed: %s", exc)
+        response = RedirectResponse(f"{settings.web_base_url}/login?error=github_unreachable")
+        response.delete_cookie(GITHUB_OAUTH_STATE_COOKIE)
+        return response
 
     result = await db.execute(select(User).where(User.github_id == gh_user["id"]))
     user = result.scalar_one_or_none()

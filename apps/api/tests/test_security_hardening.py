@@ -11,6 +11,7 @@ import uuid
 from datetime import datetime, timezone
 from urllib.parse import parse_qs, urlparse
 
+import httpx
 import pytest
 from fastapi import HTTPException, Request, Response
 from httpx import ASGITransport, AsyncClient
@@ -245,6 +246,85 @@ async def test_github_oauth_requires_and_validates_state_and_pkce(db, monkeypatc
     await db.execute(text("DELETE FROM audit_log_entries WHERE actor_user_id = :id"), {"id": uuid.UUID(sub)})
     await db.execute(text("DELETE FROM users WHERE id = :id"), {"id": uuid.UUID(sub)})
     await db.commit()
+
+
+async def test_github_oauth_retries_transient_timeout_and_redirects_on_outage(db, monkeypatch):
+    calls = {"user_get": 0}
+
+    class _FakeResp:
+        def __init__(self, payload):
+            self._payload = payload
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return self._payload
+
+    class _RetryingClient:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def post(self, url, **kwargs):
+            assert kwargs.get("timeout", 0) >= 15
+            return _FakeResp({"access_token": "gho_retry_token"})
+
+        async def get(self, url, **kwargs):
+            if url == auth_router.GITHUB_USER_URL:
+                calls["user_get"] += 1
+                if calls["user_get"] == 1:
+                    raise httpx.ReadTimeout("simulated transient timeout")
+                return _FakeResp({"id": unique_int(), "login": f"gh-retry-{unique_int()}", "name": "Retry User"})
+            return _FakeResp([])
+
+    monkeypatch.setattr(auth_router.httpx, "AsyncClient", _RetryingClient)
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        login_res = await client.get("/auth/github/login", follow_redirects=False)
+        query = parse_qs(urlparse(login_res.headers["location"]).query)
+        ok_res = await client.get(
+            f"/auth/github/callback?code=abc&state={query['state'][0]}",
+            follow_redirects=False,
+        )
+        assert ok_res.status_code == 307
+        assert calls["user_get"] == 2
+        assert "access_token=" in urlparse(ok_res.headers["location"]).fragment
+
+    from app.auth.security import decode_token
+
+    sub = decode_token(parse_qs(urlparse(ok_res.headers["location"]).fragment)["access_token"][0], expected_type="access")["sub"]
+    await db.execute(text("DELETE FROM refresh_tokens WHERE subject_id = :id"), {"id": uuid.UUID(sub)})
+    await db.execute(text("DELETE FROM audit_log_entries WHERE actor_user_id = :id"), {"id": uuid.UUID(sub)})
+    await db.execute(text("DELETE FROM users WHERE id = :id"), {"id": uuid.UUID(sub)})
+    await db.commit()
+
+    class _AlwaysTimeoutClient:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def post(self, url, **kwargs):
+            raise httpx.ReadTimeout("github token timeout")
+
+        async def get(self, url, **kwargs):
+            return _FakeResp([])
+
+    monkeypatch.setattr(auth_router.httpx, "AsyncClient", _AlwaysTimeoutClient)
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        login_res2 = await client.get("/auth/github/login", follow_redirects=False)
+        query2 = parse_qs(urlparse(login_res2.headers["location"]).query)
+        err_res = await client.get(
+            f"/auth/github/callback?code=abc&state={query2['state'][0]}",
+            follow_redirects=False,
+        )
+        assert err_res.status_code == 307
+        assert err_res.headers["location"].endswith("/login?error=github_unreachable")
 
 
 # ---------------------------------------------------------------------------

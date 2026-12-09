@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { API_BASE_URL, api } from "@/lib/api";
 import { setAccessToken } from "@/lib/auth";
@@ -17,6 +17,15 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    queueMicrotask(() => {
+      const oauthError = new URLSearchParams(window.location.search).get("error");
+      if (oauthError === "github_unreachable") {
+        setError("GitHub sign-in timed out or couldn't reach GitHub — please try again.");
+      }
+    });
+  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
