@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { api, type AdminErrorEvent, type AdminWebhookEvent } from "@/lib/api";
 import { AdminPageHeader, ServerConnectionAlert } from "@/components/AdminShell";
@@ -30,7 +30,7 @@ export default function ErrorsObservabilityPage() {
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  function load() {
+  const load = useCallback(() => {
     setLoading(true);
     setError(null);
     Promise.all([api.adminListErrors(includeResolved), api.adminListWebhooks().catch(() => [])])
@@ -42,7 +42,7 @@ export default function ErrorsObservabilityPage() {
         setError(err instanceof Error ? err.message : "Failed to load error events from server");
       })
       .finally(() => setLoading(false));
-  }
+  }, [includeResolved]);
 
   async function replayWebhook(id: string) {
     setReplayingId(id);
@@ -59,7 +59,7 @@ export default function ErrorsObservabilityPage() {
 
   useEffect(() => {
     queueMicrotask(() => load());
-  }, [includeResolved]);
+  }, [load]);
 
   async function resolveError(id: string) {
     setActionError(null);

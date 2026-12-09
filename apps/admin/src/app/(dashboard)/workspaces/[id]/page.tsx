@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useEffect, useState } from "react";
+import { use, useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   api,
@@ -47,7 +47,7 @@ export default function WorkspaceDetailPage({ params }: { params: Promise<{ id: 
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  function load() {
+  const load = useCallback(() => {
     setLoading(true);
     setError(null);
     Promise.all([
@@ -70,11 +70,11 @@ export default function WorkspaceDetailPage({ params }: { params: Promise<{ id: 
         setError(err instanceof Error ? err.message : "Failed to load workspace detail from server");
       })
       .finally(() => setLoading(false));
-  }
+  }, [id]);
 
   useEffect(() => {
     queueMicrotask(() => load());
-  }, [id]);
+  }, [load]);
 
   async function handleSaveOverrides() {
     setSaving(true);

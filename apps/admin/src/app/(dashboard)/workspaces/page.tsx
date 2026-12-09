@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { api, type AdminWorkspace } from "@/lib/api";
 import { AdminPageHeader, ServerConnectionAlert } from "@/components/AdminShell";
@@ -28,7 +28,7 @@ export default function WorkspacesDirectoryPage() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [impersonatingId, setImpersonatingId] = useState<string | null>(null);
 
-  function load() {
+  const load = useCallback(() => {
     setLoading(true);
     setError(null);
     api.adminListWorkspaces(search || undefined)
@@ -37,11 +37,11 @@ export default function WorkspacesDirectoryPage() {
         setError(err instanceof Error ? err.message : "Failed to load workspaces from server");
       })
       .finally(() => setLoading(false));
-  }
+  }, [search]);
 
   useEffect(() => {
     queueMicrotask(() => load());
-  }, [search]);
+  }, [load]);
 
   async function toggleStatus(ws: AdminWorkspace) {
     const nextStatus = ws.status === "active" ? "suspended" : "active";

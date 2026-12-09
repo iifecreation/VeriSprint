@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { api, type AdminUser } from "@/lib/api";
 import { AdminPageHeader, ServerConnectionAlert } from "@/components/AdminShell";
@@ -24,7 +24,7 @@ export default function UsersDirectoryPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  function load() {
+  const load = useCallback(() => {
     setLoading(true);
     setError(null);
     api.adminListUsers(search || undefined)
@@ -33,11 +33,11 @@ export default function UsersDirectoryPage() {
         setError(err instanceof Error ? err.message : "Failed to load users from server");
       })
       .finally(() => setLoading(false));
-  }
+  }, [search]);
 
   useEffect(() => {
     queueMicrotask(() => load());
-  }, [search]);
+  }, [load]);
 
   const filteredUsers = users.filter((u) => {
     if (roleFilter !== "all" && u.role !== roleFilter) return false;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api, type AdminSystemMetric } from "@/lib/api";
 import { AdminPageHeader, ServerConnectionAlert } from "@/components/AdminShell";
 import { EmptyState, StatGridSkeleton, TableSkeleton } from "@/components/Skeletons";
@@ -42,7 +42,7 @@ export default function SystemMetricsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  function load() {
+  const load = useCallback(() => {
     setLoading(true);
     setError(null);
     api.adminListMetrics(selectedMetric !== "all" ? selectedMetric : undefined)
@@ -51,11 +51,11 @@ export default function SystemMetricsPage() {
         setError(err instanceof Error ? err.message : "Failed to load telemetry metrics from server");
       })
       .finally(() => setLoading(false));
-  }
+  }, [selectedMetric]);
 
   useEffect(() => {
     queueMicrotask(() => load());
-  }, [selectedMetric]);
+  }, [load]);
 
   const byName = metrics.reduce<Record<string, AdminSystemMetric[]>>((acc, m) => {
     (acc[m.metric_name] ??= []).push(m);
