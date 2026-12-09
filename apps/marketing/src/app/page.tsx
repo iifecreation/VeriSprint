@@ -1,8 +1,9 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Section, Card, SecondaryButton, FAQSection, TrustBadgeRow, KineticArrow } from "@/components/ui";
-import { VisualShowcaseBand } from "@/components/PageBlocks";
+import { Section, SecondaryButton, FAQSection, TrustBadgeRow, KineticArrow } from "@/components/ui";
+import { VisualShowcaseBand, SectionHeader } from "@/components/PageBlocks";
 import { GsapParallaxFrame } from "@/components/GsapMotion";
+import { RoleShowcaseSection } from "@/components/RoleShowcaseSection";
 import { Reveal, RevealGroup, RevealItem, FadeInOnLoad } from "@/components/Reveal";
 import { KineticHeading, AnimatedMetric } from "@/components/KineticText";
 import { StickyShowcaseStack, type ShowcaseFeatureItem } from "@/components/StickyShowcaseStack";
@@ -27,11 +28,6 @@ import {
   Siren,
   Database,
   FileCheck2,
-  Landmark,
-  ClipboardCheck,
-  Building2,
-  UserCog,
-  GraduationCap,
   Check,
   Minus,
 } from "lucide-react";
@@ -68,15 +64,6 @@ const PILLARS = [
   { icon: Code2, title: "Developer-first framing", body: "Saves developers time first, with auto-drafted standups and onboarding docs. Verification for PMs is a byproduct of a tool developers actually want to use, not a surveillance layer imposed on them." },
   { icon: Rocket, title: "Outward-facing, not just internal", body: "The same engine faces clients (agency proof-of-work portal), investors (update generator), and new hires (onboarding docs) — audiences the engineering-intelligence category never touches." },
   { icon: Sparkles, title: "Narrow, fast, self-serve", body: "No sales call, no multi-week rollout, no dedicated implementation team. Connect a repo and see your first Evidence Ledger the same day." },
-];
-
-const PERSONAS = [
-  { icon: Landmark, role: "Founders & Execs", need: "Know if progress is real before the next investor update, without pulling an engineer off real work to translate it for you.", feature: "Investor Update Generator" },
-  { icon: ClipboardCheck, role: "Product Managers", need: "Verify standup claims without learning to read a diff yourself — the evidence is already summarized in plain English.", feature: "Claimed vs Shipped & Risk Radar" },
-  { icon: Building2, role: "Agency Owners", need: "Prove billed hours match real delivered work, with a link a client can check any time — no codebase access required.", feature: "Client Proof-of-Work Portal" },
-  { icon: UserCog, role: "Engineering Managers", need: "Spot stuck work and team health signals before they become a missed deadline, not after.", feature: "Blocker Nudge Bot & DORA Panel" },
-  { icon: Code2, role: "Developers", need: "Stop re-explaining work in every standup; get credit for real progress automatically, and see the exact same evidence a PM sees about you.", feature: "Auto-Drafted Standups" },
-  { icon: GraduationCap, role: "New Hires", need: "Understand an unfamiliar codebase fast, from docs generated off what actually changed recently and why.", feature: "Onboarding Doc Generator" },
 ];
 
 const STEPS = [
@@ -526,32 +513,15 @@ export default function HomePage() {
         </Reveal>
       </Section>
 
-      {/* Personas */}
+      {/* Personas — Interactive Role Stage */}
       <Section variant="default" className="border-b border-[var(--line)]">
-        <Reveal className="mx-auto max-w-3xl text-center mb-14">
-          <h2 className="text-3xl font-semibold tracking-[-0.03em] text-[#111111] sm:text-5xl">Built for your role</h2>
-          <p className="mt-4 text-lg text-[var(--text-muted)]">Verification that serves the whole team, not just the VP of Engineering.</p>
-        </Reveal>
-        <RevealGroup className="grid gap-6 md:grid-cols-3 lg:grid-cols-6 mx-auto max-w-7xl">
-          {PERSONAS.map((p, i) => {
-            const accent = cardAccent(i);
-            return (
-              <RevealItem key={p.role}>
-                <Card className={`border-t-2 flex h-full flex-col p-6 ${accent.border}`}>
-                  <div className={`mb-3 flex h-10 w-10 items-center justify-center rounded-xl ${accent.bg} ${accent.text}`}>
-                    <p.icon className="h-5 w-5" strokeWidth={2} />
-                  </div>
-                  <h3 className="text-base font-bold text-[#111111] mb-2">{p.role}</h3>
-                  <p className="text-xs text-[var(--text-muted)] mb-6 flex-1 leading-relaxed">{p.need}</p>
-                  <div className="pt-3 border-t border-[var(--line)] mt-auto">
-                    <p className="text-[10px] font-semibold text-[var(--text-dim)] uppercase mb-1">Key Feature</p>
-                    <p className="text-xs font-bold text-[#014251]">{p.feature}</p>
-                  </div>
-                </Card>
-              </RevealItem>
-            );
-          })}
-        </RevealGroup>
+        <SectionHeader
+          eyebrow="Role-Specific Views"
+          title="Built for"
+          accentText="your role"
+          subtitle="Verification that serves the whole team, not just the VP of Engineering."
+        />
+        <RoleShowcaseSection />
       </Section>
 
       {/* Why evidence, not testimonials */}

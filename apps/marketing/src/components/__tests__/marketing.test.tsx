@@ -11,6 +11,7 @@ import { LiveVerificationShowcase } from "@/components/LiveVerificationShowcase"
 import { InteractivePlatformExplorer } from "@/components/InteractivePlatformExplorer";
 import { InteractiveEvidenceLedger } from "@/components/InteractiveEvidenceLedger";
 import { InteractivePricingEstimator } from "@/components/InteractivePricingEstimator";
+import { RoleShowcaseSection } from "@/components/RoleShowcaseSection";
 import { EditorialPageHero, VisualShowcaseBand } from "@/components/PageBlocks";
 import { PageHeader, Section } from "@/components/ui";
 
@@ -152,5 +153,19 @@ describe("reusable studio blocks, visual assets & GSAP interactive explorer", ()
     expect(screen.getByText("8 seats · Client Portal: $0")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("tab", { name: "Team" }));
     expect(screen.getByText(/Stated Team Direction/i)).toBeInTheDocument();
+  });
+
+  it("switches roles interactively inside RoleShowcaseSection", () => {
+    render(<RoleShowcaseSection />);
+    expect(screen.getByRole("tabpanel", { name: /Founders & Execs/i })).toBeInTheDocument();
+    expect(screen.getByText(/Investor Update Draft/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: /Product Managers/i }));
+    expect(screen.getByRole("tabpanel", { name: /Product Managers/i })).toBeInTheDocument();
+    expect(screen.getByText(/ENG-123 Moved to Done/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: /Developers/i }));
+    expect(screen.getByRole("tabpanel", { name: /Developers/i })).toBeInTheDocument();
+    expect(screen.getByText(/Pre-Drafted Morning Update/i)).toBeInTheDocument();
   });
 });
