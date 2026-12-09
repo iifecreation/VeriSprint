@@ -173,7 +173,7 @@ export default function PricingCatalogPage() {
                     </div>
                     <div className="flex justify-between">
                       <span>Status:</span>
-                      <span className={current.is_active ? "text-emerald-400" : "text-neutral-500"}>
+                      <span className={current.is_active ? "text-emerald-700 font-semibold" : "text-neutral-500"}>
                         {current.is_active ? "Active" : "Archived"}
                       </span>
                     </div>

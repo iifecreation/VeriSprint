@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { api, type ServerHealth } from "@/lib/api";
 import { APP_URL } from "@/lib/config";
@@ -24,13 +25,13 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <div className="min-h-screen flex flex-col justify-between p-6 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-[#16302f] via-[var(--background)] to-[var(--background)] text-[var(--foreground)]">
+    <div className="min-h-screen flex flex-col justify-between p-6 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-[#eef4f6] via-[var(--background)] to-[var(--background)] text-[var(--foreground)]">
       {/* Top Header */}
       <header className="mx-auto w-full max-w-7xl flex items-center justify-between">
         <Link href="/login" className="flex items-center gap-2.5">
-          <img src="/verisprint-white-logo.svg" alt="VeriSprint Logo" className="h-8 w-8" />
+          <Image src="/verisprint-color-logo.svg" alt="VeriSprint Logo" width={32} height={32} className="h-8 w-8" />
           <span className="font-bold text-lg tracking-tight text-[var(--foreground)]">VeriSprint</span>
-          <span className="rounded-full bg-[var(--accent-neon)]/15 border border-[var(--accent-neon)]/30 px-2 py-0.5 text-[10px] font-mono font-bold uppercase text-[var(--accent-neon)]">
+          <span className="rounded-full bg-[#eef5f6] border border-[#cde0e4] px-2.5 py-0.5 text-[10px] font-mono font-bold uppercase text-[#014251]">
             Control Plane
           </span>
         </Link>
@@ -40,13 +41,13 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
           <div
             className={`flex items-center gap-2 rounded-full border px-3 py-1 text-[11px] font-mono transition-colors ${
               serverHealth?.ok
-                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
-                : "border-rose-500/30 bg-rose-500/10 text-rose-400"
+                ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                : "border-rose-200 bg-rose-50 text-rose-800"
             }`}
           >
             <span
               className={`h-1.5 w-1.5 rounded-full ${
-                serverHealth?.ok ? "bg-emerald-400 animate-pulse" : "bg-rose-400"
+                serverHealth?.ok ? "bg-emerald-500 animate-pulse" : "bg-rose-500"
               }`}
             />
             <span className="hidden sm:inline">FastAPI:</span>

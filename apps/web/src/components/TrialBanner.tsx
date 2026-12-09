@@ -49,7 +49,7 @@ export function TrialBanner() {
   // account needs real attention before it lapses for real.
   if (sub.plan_tier !== "free" && sub.status === "past_due") {
     return (
-      <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-rose-500/15 px-4 py-2 text-center text-sm font-medium text-rose-400">
+      <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-rose-200 bg-rose-50 px-4 py-2 text-center text-sm font-medium text-rose-800">
         <span>Your last payment failed — update your billing details to avoid losing access.</span>
         <Link href="/settings" className="underline underline-offset-2 hover:opacity-80">
           Update payment
@@ -66,8 +66,10 @@ export function TrialBanner() {
 
   return (
     <div
-      className={`flex flex-wrap items-center justify-center gap-x-3 gap-y-1 px-4 py-2 text-center text-sm font-medium ${
-        urgent ? "bg-amber-500/15 text-amber-400" : "bg-[var(--accent-neon)]/10 text-brand"
+      className={`flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b px-4 py-2 text-center text-sm font-medium ${
+        urgent
+          ? "border-amber-200 bg-amber-50 text-amber-900"
+          : "border-[#cde0e4] bg-[#eef5f6] text-[#014251]"
       }`}
     >
       <span>{expired ? "Your free trial has ended." : `Free trial — ${remaining}.`}</span>

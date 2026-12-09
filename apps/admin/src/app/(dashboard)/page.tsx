@@ -101,20 +101,20 @@ export default function AdminOverviewDashboard() {
       {data && (data.open_error_count > 0 || data.open_contact_message_count > 0) && (
         <div className="grid gap-4 sm:grid-cols-2">
           {data.open_error_count > 0 && (
-            <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 flex items-center justify-between gap-4">
+            <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 flex items-center justify-between gap-4">
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-500/20 text-rose-400">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-100 text-rose-700">
                   <ShieldAlert className="h-5 w-5" />
                 </div>
                 <div>
                   <h4 className="text-sm font-bold text-[var(--foreground)]">
                     {data.open_error_count} Open System Error{data.open_error_count > 1 ? "s" : ""}
                   </h4>
-                  <p className="text-xs text-rose-300/80">Worker or ingestion exceptions need operator attention.</p>
+                  <p className="text-xs text-rose-800">Worker or ingestion exceptions need operator attention.</p>
                 </div>
               </div>
               <Link href="/errors">
-                <GhostButton className="text-rose-400 border-rose-500/40 hover:bg-rose-500/20">
+                <GhostButton className="text-rose-800 border-rose-200 bg-white hover:bg-rose-100">
                   Triage Errors →
                 </GhostButton>
               </Link>
@@ -122,20 +122,20 @@ export default function AdminOverviewDashboard() {
           )}
 
           {data.open_contact_message_count > 0 && (
-            <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 flex items-center justify-between gap-4">
+            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 flex items-center justify-between gap-4">
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500/20 text-amber-400">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-800">
                   <Mail className="h-5 w-5" />
                 </div>
                 <div>
                   <h4 className="text-sm font-bold text-[var(--foreground)]">
                     {data.open_contact_message_count} Inbound Inquir{data.open_contact_message_count > 1 ? "ies" : "y"}
                   </h4>
-                  <p className="text-xs text-amber-300/80">Enterprise quote and security inquiries pending response.</p>
+                  <p className="text-xs text-amber-900">Enterprise quote and security inquiries pending response.</p>
                 </div>
               </div>
               <Link href="/messages">
-                <GhostButton className="text-amber-400 border-amber-500/40 hover:bg-amber-500/20">
+                <GhostButton className="text-amber-900 border-amber-200 bg-white hover:bg-amber-100">
                   Open Inbox →
                 </GhostButton>
               </Link>
@@ -237,7 +237,7 @@ export default function AdminOverviewDashboard() {
                     </Badge>
                     <span
                       className={`h-2 w-2 rounded-full ${
-                        ws.status === "active" ? "bg-emerald-400" : "bg-rose-400"
+                        ws.status === "active" ? "bg-emerald-500" : "bg-rose-500"
                       }`}
                       title={ws.status}
                     />
@@ -252,7 +252,7 @@ export default function AdminOverviewDashboard() {
         <Card className="p-6">
           <div className="flex items-center justify-between mb-5">
             <div className="flex items-center gap-2.5">
-              <AlertTriangle className="h-5 w-5 text-rose-400" />
+              <AlertTriangle className="h-5 w-5 text-rose-700" />
               <h3 className="font-bold text-base text-[var(--foreground)]">Recent Unresolved Exceptions</h3>
             </div>
             <Link
@@ -270,7 +270,7 @@ export default function AdminOverviewDashboard() {
             </div>
           ) : recentErrors.length === 0 ? (
             <div className="py-12 text-center">
-              <CheckCircle2 className="mx-auto h-8 w-8 text-emerald-400/60 mb-2" />
+              <CheckCircle2 className="mx-auto h-8 w-8 text-emerald-600 mb-2" />
               <p className="text-xs text-[var(--text-dim)]">No open system exceptions recorded. Platform is healthy.</p>
             </div>
           ) : (
@@ -278,7 +278,7 @@ export default function AdminOverviewDashboard() {
               {recentErrors.map((err) => (
                 <div
                   key={err.id}
-                  className="rounded-xl border border-[var(--line)] bg-[var(--surface)]/40 p-3.5 flex items-start justify-between gap-3 text-xs"
+                  className="rounded-xl border border-[var(--line)] bg-[#fafafc] p-3.5 flex items-start justify-between gap-3 text-xs"
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 mb-1">
@@ -294,7 +294,7 @@ export default function AdminOverviewDashboard() {
                   </div>
                   <button
                     onClick={() => resolveError(err.id)}
-                    className="shrink-0 rounded-lg border border-[var(--line)] px-2.5 py-1 text-[11px] font-mono font-semibold text-[var(--text-muted)] hover:text-emerald-400 hover:border-emerald-500/40 transition-colors"
+                    className="shrink-0 rounded-lg border border-[var(--line)] px-2.5 py-1 text-[11px] font-mono font-semibold text-[var(--text-muted)] hover:text-emerald-800 hover:border-emerald-300 hover:bg-emerald-50 transition-colors"
                   >
                     Resolve
                   </button>
@@ -311,7 +311,7 @@ export default function AdminOverviewDashboard() {
         <Card className="p-6 lg:col-span-2">
           <div className="flex items-center justify-between mb-5">
             <div className="flex items-center gap-2.5">
-              <Mail className="h-5 w-5 text-amber-400" />
+              <Mail className="h-5 w-5 text-amber-700" />
               <h3 className="font-bold text-base text-[var(--foreground)]">Inbound Contact Inquiries</h3>
             </div>
             <Link

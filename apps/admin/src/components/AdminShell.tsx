@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { api, type CurrentAdmin, type AdminOverview, type ServerHealth } from "@/lib/api";
@@ -73,15 +74,15 @@ export function ServerConnectionAlert({
   onRetry?: () => void;
 }) {
   return (
-    <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-5 text-left mb-6">
+    <div className="rounded-2xl border border-rose-200 bg-rose-50 p-5 text-left mb-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-start gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-500/20 text-rose-400">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-100 text-rose-700">
             <WifiOff className="h-5 w-5" />
           </div>
           <div>
             <h4 className="text-sm font-bold text-[var(--foreground)]">Backend Connection Issue</h4>
-            <p className="mt-0.5 text-xs text-rose-300/80">
+            <p className="mt-0.5 text-xs text-rose-800">
               {error || `Unable to reach the FastAPI server at ${API_BASE_URL}. Ensure the service is running.`}
             </p>
           </div>
@@ -89,7 +90,7 @@ export function ServerConnectionAlert({
         {onRetry && (
           <button
             onClick={onRetry}
-            className="inline-flex items-center gap-2 rounded-xl border border-rose-500/40 bg-rose-500/20 px-4 py-2 text-xs font-bold text-rose-300 hover:bg-rose-500/30 transition-all shrink-0"
+            className="inline-flex items-center gap-2 rounded-xl border border-rose-300 bg-white px-4 py-2 text-xs font-bold text-rose-800 hover:bg-rose-100 transition-all shrink-0"
           >
             <RefreshCw className="h-3.5 w-3.5" />
             <span>Retry Query</span>
@@ -164,14 +165,14 @@ export function AdminShell({ children, title, description, actions }: AdminShell
   if (me === "unauthorized") {
     return (
       <div className="mx-auto flex min-h-[70vh] max-w-md flex-col items-center justify-center px-6 text-center">
-        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-500/10 text-rose-400 mb-4 border border-rose-500/20">
+        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-50 text-rose-700 mb-4 border border-rose-200">
           <AlertTriangle className="h-6 w-6" />
         </div>
         <h1 className="text-2xl font-bold text-[var(--foreground)]">Operator Access Denied</h1>
         <p className="mt-2 text-sm text-[var(--text-dim)]">This console requires verified Super Admin credentials.</p>
         <Link
           href="/login"
-          className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[var(--accent-neon)] px-5 py-2.5 text-xs font-bold text-[#04201f]"
+          className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#014251] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#025b6f] transition-colors"
         >
           Sign In with Admin Account →
         </Link>
@@ -207,7 +208,7 @@ export function AdminShell({ children, title, description, actions }: AdminShell
           label: "Errors & Incidents",
           icon: AlertTriangle,
           badge: overview?.open_error_count && overview.open_error_count > 0 ? overview.open_error_count : undefined,
-          badgeColor: "bg-rose-500/20 text-rose-400 border border-rose-500/30",
+          badgeColor: "bg-rose-50 text-rose-700 border border-rose-200",
         },
         { href: "/metrics", label: "System Telemetry", icon: Activity },
         {
@@ -218,7 +219,7 @@ export function AdminShell({ children, title, description, actions }: AdminShell
             overview?.open_contact_message_count && overview.open_contact_message_count > 0
               ? overview.open_contact_message_count
               : undefined,
-          badgeColor: "bg-amber-500/20 text-amber-400 border border-amber-500/30",
+          badgeColor: "bg-amber-50 text-amber-800 border border-amber-200",
         },
       ],
     },
@@ -236,15 +237,15 @@ export function AdminShell({ children, title, description, actions }: AdminShell
   return (
     <div className="flex min-h-screen bg-[var(--background)] text-[var(--foreground)]">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex w-72 flex-col border-r border-[var(--line)] bg-[var(--panel-bg)]/80 backdrop-blur-xl shrink-0 fixed inset-y-0 left-0 z-30">
+      <aside className="hidden lg:flex w-72 flex-col border-r border-[var(--line)] bg-white shrink-0 fixed inset-y-0 left-0 z-30">
         {/* Header */}
         <div className="p-5 border-b border-[var(--line)]">
           <Link href="/" className="flex items-center gap-3">
-            <img src="/verisprint-white-logo.svg" alt="VeriSprint Logo" className="h-8 w-8 shrink-0" />
+            <Image src="/verisprint-color-logo.svg" alt="VeriSprint Logo" width={32} height={32} className="h-8 w-8 shrink-0" />
             <div>
               <div className="flex items-center gap-2">
                 <span className="font-bold text-base tracking-tight text-[var(--foreground)]">VeriSprint</span>
-                <span className="rounded-full bg-[var(--accent-neon)]/15 border border-[var(--accent-neon)]/30 px-2 py-0.2 text-[10px] font-mono font-bold uppercase text-[var(--accent-neon)]">
+                <span className="rounded-full bg-[#eef5f6] border border-[#cde0e4] px-2 py-0.2 text-[10px] font-mono font-bold uppercase text-[#014251]">
                   Operator
                 </span>
               </div>
@@ -270,18 +271,18 @@ export function AdminShell({ children, title, description, actions }: AdminShell
                       href={item.href}
                       className={`flex items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold transition-all ${
                         isActive
-                          ? "bg-[var(--accent-neon)] text-[#04201f] shadow-sm font-bold"
-                          : "text-[var(--text-muted)] hover:bg-[var(--line)]/50 hover:text-[var(--foreground)]"
+                          ? "bg-[#014251] text-white shadow-xs font-semibold"
+                          : "text-[var(--text-muted)] hover:bg-[#f2f4f8] hover:text-[var(--foreground)]"
                       }`}
                     >
                       <div className="flex items-center gap-2.5">
-                        <Icon className={`h-4 w-4 ${isActive ? "text-[#04201f]" : "text-[var(--text-dim)]"}`} />
+                        <Icon className={`h-4 w-4 ${isActive ? "text-white" : "text-[var(--text-dim)]"}`} />
                         <span>{item.label}</span>
                       </div>
                       {item.badge !== undefined && (
                         <span
                           className={`rounded-full px-1.5 py-0.2 text-[10px] font-mono font-bold ${
-                            isActive ? "bg-[#04201f]/20 text-[#04201f]" : item.badgeColor ?? "bg-brand/20 text-brand"
+                            isActive ? "bg-white/20 text-white" : item.badgeColor ?? "bg-[#eef5f6] text-[#014251]"
                           }`}
                         >
                           {item.badge}
@@ -305,19 +306,19 @@ export function AdminShell({ children, title, description, actions }: AdminShell
             <span className="flex items-center gap-1.5">
               <span
                 className={`h-2 w-2 rounded-full ${
-                  serverHealth?.ok ? "bg-emerald-400 animate-pulse" : "bg-rose-400"
+                  serverHealth?.ok ? "bg-emerald-500 animate-pulse" : "bg-rose-500"
                 }`}
               />
-              <span className={serverHealth?.ok ? "text-emerald-400 font-bold" : "text-rose-400 font-bold"}>
+              <span className={serverHealth?.ok ? "text-emerald-700 font-bold" : "text-rose-700 font-bold"}>
                 {serverHealth ? (serverHealth.ok ? "Connected" : "Offline") : "Checking…"}
               </span>
             </span>
           </div>
 
-          <div className="rounded-xl border border-[var(--line)]/60 bg-[var(--surface)]/40 p-3 flex items-center justify-between gap-3">
+          <div className="rounded-xl border border-[var(--line)] bg-white p-3 flex items-center justify-between gap-3">
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                <span className="h-2 w-2 rounded-full bg-emerald-500" />
                 <span className="text-[11px] font-bold text-[var(--foreground)] truncate block">{me.email}</span>
               </div>
               <span className="text-[10px] font-mono text-[var(--text-dim)] block">Super Admin Session</span>
@@ -328,7 +329,7 @@ export function AdminShell({ children, title, description, actions }: AdminShell
                 router.push("/login");
               }}
               title="Log Out of Operator Console"
-              className="p-1.5 rounded-lg text-[var(--text-dim)] hover:text-rose-400 hover:bg-rose-500/10 transition-colors"
+              className="p-1.5 rounded-lg text-[var(--text-dim)] hover:text-rose-700 hover:bg-rose-50 transition-colors"
             >
               <LogOut className="h-4 w-4" />
             </button>
@@ -363,13 +364,13 @@ export function AdminShell({ children, title, description, actions }: AdminShell
             <div
               className={`hidden sm:flex items-center gap-2 rounded-full border px-3 py-1 text-[11px] font-mono transition-colors ${
                 serverHealth?.ok
-                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
-                  : "border-rose-500/30 bg-rose-500/10 text-rose-400"
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                  : "border-rose-200 bg-rose-50 text-rose-800"
               }`}
             >
               <span
                 className={`h-1.5 w-1.5 rounded-full ${
-                  serverHealth?.ok ? "bg-emerald-400 animate-pulse" : "bg-rose-400"
+                  serverHealth?.ok ? "bg-emerald-500 animate-pulse" : "bg-rose-500"
                 }`}
               />
               <span>
@@ -401,16 +402,16 @@ export function AdminShell({ children, title, description, actions }: AdminShell
 
         {/* Server Disconnected Emergency Banner */}
         {serverHealth && !serverHealth.ok && (
-          <div className="bg-rose-500/15 border-b border-rose-500/30 px-6 py-2.5 text-xs text-rose-300 flex items-center justify-between gap-4">
+          <div className="bg-rose-50 border-b border-rose-200 px-6 py-2.5 text-xs text-rose-800 flex items-center justify-between gap-4">
             <div className="flex items-center gap-2">
-              <WifiOff className="h-4 w-4 text-rose-400 shrink-0" />
+              <WifiOff className="h-4 w-4 text-rose-700 shrink-0" />
               <span>
                 Cannot reach FastAPI server at <strong>{API_BASE_URL}</strong>. Check if uvicorn is running.
               </span>
             </div>
             <button
               onClick={checkHealth}
-              className="px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 font-semibold text-[11px] text-rose-200 transition-colors shrink-0"
+              className="px-2.5 py-1 rounded-lg bg-white border border-rose-200 hover:bg-rose-100 font-semibold text-[11px] text-rose-800 transition-colors shrink-0"
             >
               Retry Connection
             </button>
@@ -419,12 +420,12 @@ export function AdminShell({ children, title, description, actions }: AdminShell
 
         {/* Mobile Slide-Out Drawer */}
         {mobileMenuOpen && (
-          <div className="lg:hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex">
-            <div className="w-72 bg-[var(--panel-bg)] h-full p-5 flex flex-col justify-between border-r border-[var(--line)] overflow-y-auto">
+          <div className="lg:hidden fixed inset-0 z-50 bg-[#111111]/40 backdrop-blur-sm flex">
+            <div className="w-72 bg-white h-full p-5 flex flex-col justify-between border-r border-[var(--line)] overflow-y-auto">
               <div>
                 <div className="flex items-center justify-between pb-4 border-b border-[var(--line)]">
                   <div className="flex items-center gap-2">
-                    <img src="/verisprint-white-logo.svg" alt="VeriSprint Logo" className="h-7 w-7" />
+                    <Image src="/verisprint-color-logo.svg" alt="VeriSprint Logo" width={28} height={28} className="h-7 w-7" />
                     <span className="font-bold text-sm">Operator Console</span>
                   </div>
                   <button onClick={() => setMobileMenuOpen(false)} className="p-1 text-[var(--text-dim)]">
@@ -449,8 +450,8 @@ export function AdminShell({ children, title, description, actions }: AdminShell
                               onClick={() => setMobileMenuOpen(false)}
                               className={`flex items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold transition-all ${
                                 isActive
-                                  ? "bg-[var(--accent-neon)] text-[#04201f] font-bold"
-                                  : "text-[var(--text-muted)] hover:bg-[var(--line)]"
+                                  ? "bg-[#014251] text-white font-semibold"
+                                  : "text-[var(--text-muted)] hover:bg-[#f2f4f8]"
                               }`}
                             >
                               <div className="flex items-center gap-2.5">
@@ -474,7 +475,7 @@ export function AdminShell({ children, title, description, actions }: AdminShell
               <div className="pt-4 border-t border-[var(--line)] space-y-3">
                 <div className="flex items-center justify-between px-1 text-[11px] font-mono text-[var(--text-dim)]">
                   <span>Server Status</span>
-                  <span className={serverHealth?.ok ? "text-emerald-400 font-bold" : "text-rose-400 font-bold"}>
+                  <span className={serverHealth?.ok ? "text-emerald-700 font-bold" : "text-rose-700 font-bold"}>
                     {serverHealth?.ok ? "Online" : "Offline"}
                   </span>
                 </div>
@@ -483,7 +484,7 @@ export function AdminShell({ children, title, description, actions }: AdminShell
                     await logout();
                     router.push("/login");
                   }}
-                  className="w-full flex items-center justify-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 py-2 text-xs font-semibold text-rose-400"
+                  className="w-full flex items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 py-2 text-xs font-semibold text-rose-800"
                 >
                   <LogOut className="h-4 w-4" />
                   <span>Log Out</span>

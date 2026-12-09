@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -23,9 +24,9 @@ export function AdminNav() {
     <header className="glass-nav sticky top-0 z-50">
       <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
         <Link href="/" className="flex items-center gap-2.5 text-lg font-bold tracking-tight text-[var(--foreground)]">
-          <img src="/verisprint-white-logo.svg" alt="VeriSprint Logo" className="h-8 w-8" />
+          <Image src="/verisprint-color-logo.svg" alt="VeriSprint Logo" width={32} height={32} className="h-8 w-8" />
           VeriSprint
-          <span className="rounded-full bg-[var(--accent-neon)]/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">Operator</span>
+          <span className="rounded-full border border-[#cde0e4] bg-[#eef5f6] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#014251]">Operator</span>
         </Link>
         <div className="flex items-center gap-4 text-sm">
           <a href={APP_URL} className="hidden text-[var(--text-dim)] transition-colors hover:text-[var(--foreground)] sm:block">

@@ -61,7 +61,7 @@ export default function AcceptInvitePage() {
     <div className="relative overflow-hidden bg-sky-gradient">
       <div className="mx-auto flex min-h-[85vh] max-w-sm flex-col justify-center px-6 py-16">
         <div className="animate-fade-in-up rounded-3xl glass-card p-8">
-          <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--accent-neon)] text-[#04201f]">
+          <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--accent-neon)] text-white shadow-xs">
             <svg viewBox="0 0 20 20" fill="currentColor" className="h-6 w-6">
               <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clipRule="evenodd" />
             </svg>
@@ -70,7 +70,7 @@ export default function AcceptInvitePage() {
           <p className="mt-1 text-sm text-[var(--text-muted)]">You&apos;ve been invited to a VeriSprint workspace. Choose a password to finish setting up your account.</p>
 
           {tokenChecked && !token && (
-            <p className="mt-4 rounded-lg bg-amber-500/15 p-3 text-sm text-amber-400">
+            <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
               This link is missing its invite token. Check that you copied the full link from the invite email.
             </p>
           )}

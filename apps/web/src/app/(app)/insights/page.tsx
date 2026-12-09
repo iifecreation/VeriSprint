@@ -277,7 +277,7 @@ function InvestmentCategoryBar({ label, pct, targetPct }: { label: string; pct: 
       </div>
       <div className="relative mt-1.5 h-1.5 w-full rounded-full bg-[var(--surface-raised)]">
         <div
-          className={`h-1.5 rounded-full ${overTarget ? "bg-amber-400" : "bg-[var(--accent-neon-hover)]"}`}
+          className={`h-1.5 rounded-full ${overTarget ? "bg-amber-500" : "bg-[var(--accent-neon)]"}`}
           style={{ width: `${Math.min(pct, 100)}%` }}
         />
         <div className="absolute top-0 h-1.5 w-px bg-[var(--text-dim)]" style={{ left: `${Math.min(targetPct, 100)}%` }} />
@@ -384,7 +384,7 @@ function GoalRow({ goal, parentName, onDeleted }: { goal: TeamGoal; parentName?:
       </div>
       <div className="mt-1.5 h-1.5 w-full rounded-full bg-[var(--surface-raised)]">
         <div
-          className={`h-1.5 rounded-full ${goal.is_breaching ? "bg-rose-400" : "bg-[var(--accent-neon-hover)]"}`}
+          className={`h-1.5 rounded-full ${goal.is_breaching ? "bg-rose-600" : "bg-[var(--accent-neon)]"}`}
           style={{ width: `${Math.min(goal.progress_pct ?? 0, 100)}%` }}
         />
       </div>

@@ -200,10 +200,10 @@ export default function WorkspacesDirectoryPage() {
                         <span
                           className={`h-2 w-2 rounded-full ${
                             ws.status === "active"
-                              ? "bg-emerald-400"
+                              ? "bg-emerald-500"
                               : ws.status === "suspended"
-                              ? "bg-rose-400"
-                              : "bg-neutral-500"
+                              ? "bg-rose-500"
+                              : "bg-neutral-400"
                           }`}
                         />
                         <span className="font-mono capitalize text-[11px]">{ws.status}</span>
@@ -239,8 +239,8 @@ export default function WorkspacesDirectoryPage() {
                           onClick={() => toggleStatus(ws)}
                           className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors ${
                             ws.status === "active"
-                              ? "text-rose-400 hover:bg-rose-500/10 border border-rose-500/30"
-                              : "text-emerald-400 hover:bg-emerald-500/10 border border-emerald-500/30"
+                              ? "text-rose-800 hover:bg-rose-50 border border-rose-200"
+                              : "text-emerald-800 hover:bg-emerald-50 border border-emerald-200"
                           }`}
                         >
                           {ws.status === "active" ? "Suspend" : "Activate"}

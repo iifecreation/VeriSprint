@@ -29,7 +29,7 @@ export default function AdminForgotPasswordPage() {
   return (
     <div className="glass-card rounded-3xl p-8 sm:p-10 shadow-2xl relative overflow-hidden border border-[var(--line)]">
       <div className="text-center mb-8">
-        <div className="mx-auto mb-4 inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-400">
+        <div className="mx-auto mb-4 inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-50 border border-amber-200 text-amber-800">
           <ShieldAlert className="h-6 w-6" />
         </div>
         <h1 className="text-2xl font-bold tracking-tight text-[var(--foreground)]">
@@ -51,19 +51,19 @@ export default function AdminForgotPasswordPage() {
             If you have direct SSH / bastion access to the backend API host, reset an operator password or provision a new AdminAccount using the administrative CLI tool:
           </p>
 
-          <div className="mt-3 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3 font-mono text-xs flex items-center justify-between gap-3 overflow-x-auto">
-            <code className="text-emerald-400">{cliSnippet}</code>
+          <div className="mt-3 rounded-xl border border-[var(--line)] bg-[#f4f5f9] p-3 font-mono text-xs flex items-center justify-between gap-3 overflow-x-auto">
+            <code className="text-[#014251]">{cliSnippet}</code>
             <button
               onClick={handleCopy}
-              className="p-1.5 rounded-lg text-[var(--text-dim)] hover:text-brand hover:bg-[var(--line)]/50 shrink-0 transition-colors"
+              className="p-1.5 rounded-lg text-[var(--text-dim)] hover:text-brand hover:bg-white shrink-0 transition-colors"
             >
-              {copied ? <Check className="h-4 w-4 text-emerald-400" /> : <Copy className="h-4 w-4" />}
+              {copied ? <Check className="h-4 w-4 text-emerald-700" /> : <Copy className="h-4 w-4" />}
             </button>
           </div>
         </div>
 
         <div className="rounded-2xl border border-[var(--line)] bg-[var(--background)]/70 p-5">
-          <div className="flex items-center gap-2 text-xs font-mono font-bold text-amber-400 uppercase mb-2">
+          <div className="flex items-center gap-2 text-xs font-mono font-bold text-amber-800 uppercase mb-2">
             <Lock className="h-4 w-4" />
             <span>Protocol 02: SecOps Escalation</span>
           </div>
@@ -92,8 +92,8 @@ export default function AdminForgotPasswordPage() {
               </PrimaryButton>
             </form>
           ) : (
-            <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-xs text-emerald-300 flex items-center gap-3">
-              <CheckCircle2 className="h-5 w-5 text-emerald-400 shrink-0" />
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-900 flex items-center gap-3">
+              <CheckCircle2 className="h-5 w-5 text-emerald-700 shrink-0" />
               <span>
                 Emergency ticket logged. The primary on-call SecOps officer has been paged to verify identity and dispatch recovery tokens.
               </span>

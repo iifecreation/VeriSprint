@@ -158,14 +158,14 @@ export default function WorkspaceDetailPage({ params }: { params: Promise<{ id: 
       {error && <ServerConnectionAlert error={error} onRetry={load} />}
 
       {impersonateError && (
-        <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs text-rose-300 flex items-center justify-between gap-3">
+        <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-800 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <AlertTriangle className="h-4 w-4 shrink-0 text-rose-400" />
+            <AlertTriangle className="h-4 w-4 shrink-0 text-rose-700" />
             <span>{impersonateError}</span>
           </div>
           <button
             onClick={() => setImpersonateError(null)}
-            className="text-[11px] font-mono text-rose-400 hover:underline"
+            className="text-[11px] font-mono text-rose-800 hover:underline"
           >
             Dismiss
           </button>
@@ -330,7 +330,7 @@ export default function WorkspaceDetailPage({ params }: { params: Promise<{ id: 
               </div>
               <div className="flex justify-between py-2 border-b border-[var(--line)]">
                 <span className="text-[var(--text-dim)]">Monthly Revenue:</span>
-                <span className="font-mono font-bold text-emerald-400">
+                <span className="font-mono font-bold text-emerald-700">
                   ${(subscription.mrr || 0).toLocaleString()}
                 </span>
               </div>
@@ -383,10 +383,10 @@ export default function WorkspaceDetailPage({ params }: { params: Promise<{ id: 
       </div>
 
       {/* Danger Zone — Erasure */}
-      <Card className="border-rose-500/30 bg-rose-500/5 p-6">
+      <Card className="border-rose-200 bg-rose-50/70 p-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
-            <h3 className="text-sm font-bold text-rose-400">Workspace Erasure (GDPR / Termination)</h3>
+            <h3 className="text-sm font-bold text-rose-800">Workspace Erasure (GDPR / Termination)</h3>
             <p className="text-xs text-[var(--text-dim)]">
               Permanently purges raw diff blobs, repositories, commits, evidence items, tickets, reports, and tenant accounts
               while preserving anonymized audit/billing records.
@@ -395,7 +395,7 @@ export default function WorkspaceDetailPage({ params }: { params: Promise<{ id: 
           <GhostButton
             onClick={handleEraseWorkspace}
             disabled={erasing || !ws}
-            className="shrink-0 border-rose-500/40 text-rose-400 hover:bg-rose-500/15 text-xs py-2 px-4"
+            className="shrink-0 border-rose-200 bg-white text-rose-800 hover:bg-rose-100 text-xs py-2 px-4"
           >
             {erasing ? "Erasing Workspace…" : "Erase Workspace Data"}
           </GhostButton>

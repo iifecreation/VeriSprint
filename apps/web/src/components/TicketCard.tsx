@@ -115,9 +115,9 @@ export function TicketCard({ ticket, onUpdated }: { ticket: Ticket; onUpdated?: 
           {ticket.flags.map((flag) => (
             <li
               key={flag.id}
-              className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/15 p-3 text-sm text-amber-400"
+              className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"
             >
-              <span className="mt-0.5 shrink-0 rounded-full bg-amber-500/25 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide">
+              <span className="mt-0.5 shrink-0 rounded-full border border-amber-200 bg-amber-100 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wide text-amber-900">
                 {FLAG_LABEL[flag.flag_type]}
               </span>
               <span>{flag.question}</span>

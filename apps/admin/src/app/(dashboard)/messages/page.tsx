@@ -125,7 +125,7 @@ export default function ContactMessagesPage() {
           </div>
         ) : filteredMessages.length === 0 ? (
           <Card className="py-16 text-center">
-            <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-400/80 mb-3" />
+            <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-600 mb-3" />
             <h3 className="font-bold text-base text-[var(--foreground)]">No Inquiries Found</h3>
             <p className="mt-1 text-xs text-[var(--text-dim)]">
               {includeResolved
@@ -168,12 +168,12 @@ export default function ContactMessagesPage() {
                 {!msg.resolved_at ? (
                   <button
                     onClick={() => resolveMessage(msg.id)}
-                    className="shrink-0 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-1.5 text-xs font-semibold text-emerald-400 hover:bg-emerald-500/20 transition-all"
+                    className="shrink-0 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 transition-all"
                   >
                     Mark Resolved
                   </button>
                 ) : (
-                  <span className="inline-flex items-center gap-1.5 text-xs font-mono text-emerald-400 shrink-0">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-mono text-emerald-700 shrink-0">
                     <CheckCircle2 className="h-4 w-4" />
                     <span>Resolved</span>
                   </span>

@@ -219,7 +219,7 @@ function BillingSection({ isWorkspaceAdmin }: { isWorkspaceAdmin: boolean }) {
             </div>
           )}
           {plans.length === 0 && <p className="text-xs text-[var(--text-dim)]">No self-serve plans configured yet.</p>}
-          {error && <p className="rounded-lg bg-rose-500/15 p-3 text-xs text-rose-400">{error}</p>}
+          {error && <p className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">{error}</p>}
         </>
       )}
     </Card>
@@ -693,7 +693,7 @@ function IntegrationsSection({ workspaceId, isWorkspaceAdmin }: { workspaceId: s
                   Synced {syncResult.provider}: {syncResult.created} created, {syncResult.updated} updated ({syncResult.total} fetched).
                 </p>
               )}
-              {syncError && <p className="text-xs text-rose-400">{syncError}</p>}
+              {syncError && <p className="text-xs text-rose-700">{syncError}</p>}
             </div>
           )}
         </>
@@ -783,7 +783,7 @@ function SSOConfigSection() {
                 <SecondaryButton onClick={handleRotateToken}>{config.has_scim_token ? "Rotate token" : "Generate token"}</SecondaryButton>
               </div>
               {scimToken && (
-                <p className="mt-2 rounded-lg bg-amber-500/15 p-3 font-mono text-xs text-amber-400">
+                <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-3 font-mono text-xs text-amber-900">
                   {scimToken} — shown once, copy it now.
                 </p>
               )}
@@ -845,7 +845,7 @@ function MCPConfigSection() {
               </SecondaryButton>
             </div>
             {token && (
-              <p className="mt-2 rounded-lg bg-amber-500/15 p-3 font-mono text-xs text-amber-400 break-all">
+              <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-3 font-mono text-xs text-amber-900 break-all">
                 {token} — shown once, copy it now. Pass it as the <code>workspace_token</code> argument on every tool
                 call.
               </p>
@@ -878,9 +878,9 @@ function DangerZoneSection() {
   }
 
   return (
-    <Card className="mt-8 space-y-4 border-rose-500/30 bg-rose-500/5">
+    <Card className="mt-8 space-y-4 border-rose-200 bg-rose-50/70">
       <div>
-        <h2 className="font-semibold text-rose-400">Danger Zone — Erase Workspace Data</h2>
+        <h2 className="font-semibold text-rose-800">Danger Zone — Erase Workspace Data</h2>
         <p className="mt-1 text-xs text-[var(--text-dim)]">
           Permanently deletes repositories, raw diff blobs, commits, evidence items, tickets, reports, SSO/integration secrets,
           and workspace user accounts. Type <code className="font-mono">DELETE</code> to confirm.
@@ -896,12 +896,12 @@ function DangerZoneSection() {
         <SecondaryButton
           disabled={confirmText !== "DELETE" || erasing}
           onClick={handleErase}
-          className="border-rose-500/40 text-rose-400 hover:bg-rose-500/15"
+          className="border-rose-300 text-rose-800 hover:bg-rose-100"
         >
           {erasing ? "Erasing Workspace…" : "Permanently Erase Workspace"}
         </SecondaryButton>
       </div>
-      {error && <p className="text-xs text-rose-400">{error}</p>}
+      {error && <p className="text-xs text-rose-700">{error}</p>}
     </Card>
   );
 }

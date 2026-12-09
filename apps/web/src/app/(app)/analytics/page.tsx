@@ -405,18 +405,18 @@ function ProvenanceBar({ report }: { report: CodeProvenanceReport }) {
     <div>
       <div className="flex h-3 w-full overflow-hidden rounded-full bg-[var(--surface-raised)]">
         {original > 0 && <div className="h-full bg-[var(--accent-neon)]" style={{ width: `${original}%` }} />}
-        {ai > 0 && <div className="h-full bg-violet-400" style={{ width: `${ai}%` }} />}
-        {dup > 0 && <div className="h-full bg-amber-400" style={{ width: `${dup}%` }} />}
+        {ai > 0 && <div className="h-full bg-violet-600" style={{ width: `${ai}%` }} />}
+        {dup > 0 && <div className="h-full bg-amber-500" style={{ width: `${dup}%` }} />}
       </div>
       <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-[var(--text-dim)]">
         <span className="inline-flex items-center gap-1.5">
           <span className="h-2 w-2 rounded-full bg-[var(--accent-neon)]" /> Original engineering ({original}%)
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-violet-400" /> AI-disclosed ({ai}%)
+          <span className="h-2 w-2 rounded-full bg-violet-600" /> AI-disclosed ({ai}%)
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-amber-400" /> Duplicate/boilerplate ({dup}%)
+          <span className="h-2 w-2 rounded-full bg-amber-500" /> Duplicate/boilerplate ({dup}%)
         </span>
       </div>
     </div>

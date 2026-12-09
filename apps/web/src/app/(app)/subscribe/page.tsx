@@ -48,7 +48,7 @@ export default function SubscribePage() {
   return (
     <div className="relative min-h-screen overflow-hidden bg-sky-gradient">
       <div className="mx-auto flex max-w-4xl flex-col items-center px-6 py-16">
-        <span className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-[var(--accent-neon)] text-[#04201f]">
+        <span className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-[var(--accent-neon)] text-white shadow-xs">
           <svg viewBox="0 0 20 20" fill="currentColor" className="h-7 w-7">
             <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clipRule="evenodd" />
           </svg>
@@ -102,7 +102,7 @@ export default function SubscribePage() {
           </Card>
         )}
 
-        {error && <p className="mt-4 rounded-lg bg-rose-500/15 px-4 py-3 text-sm text-rose-400">{error}</p>}
+        {error && <p className="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{error}</p>}
 
         <div className="mt-8 flex items-center gap-3 text-sm">
           {sub && <Badge tone={sub.has_active_access ? "success" : "warning"}>{sub.has_active_access ? "Access active" : "Access paused"}</Badge>}

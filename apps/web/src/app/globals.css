@@ -1,45 +1,37 @@
 @import "tailwindcss";
 
 /*
- * Full dark theme, one 3-color system shared with apps/marketing and
- * apps/admin: #0c1615 (page background), #16302f (card/surface), #4fb8c4
- * (accent — buttons, links, active states). Every other token below is
- * derived from those three, not an independent color choice — hover/text/
- * border shades are tints of the same accent or bg/surface hues, and the
- * only exceptions are the semantic status colors (success/danger/warning)
- * used for badges and error states, which stay their conventional
- * green/rose/amber regardless of theme since they encode meaning, not brand.
- * `--accent-neon`/`-hover` keep their original variable names (every
- * button/badge/focus-ring in this app references them) but now resolve to
- * the shared accent teal.
+ * Light Swiss Studio theme shared across VeriSprint (marketing, product web app,
+ * and operator console): #fafafc studio paper, #ffffff crisp elevated cards,
+ * #111111 high-contrast ink, #014251 deep mineral-teal accent.
  */
 :root {
-  --background: #0c1615;
-  --foreground: #eef4f3;
+  --background: #fafafc;
+  --foreground: #111111;
 
-  --surface: #16302f;
-  --surface-raised: #1c3a38;
-  --text-muted: #8ba39f;
-  --text-dim: #6b8783;
-  --line: #24403d;
-  --line-strong: #2f4d49;
+  --surface: #ffffff;
+  --surface-raised: #f2f4f8;
+  --text-muted: #52576b;
+  --text-dim: #6f7589;
+  --line: #e7e9f0;
+  --line-strong: #d5d9e6;
 
-  --accent-neon: #4fb8c4;
-  --accent-neon-hover: #74c9d3;
-  --card-glass-bg: rgba(22, 48, 47, 0.72);
-  --card-glass-border: rgba(79, 184, 196, 0.16);
+  --accent-neon: #014251;
+  --accent-neon-hover: #025b6f;
+  --card-glass-bg: rgba(255, 255, 255, 0.92);
+  --card-glass-border: #e7e9f0;
 
-  --dark-bg: #0c1615;
-  --dark-card: #16302f;
+  --dark-bg: #111318;
+  --dark-card: #181a20;
 }
 
 @theme inline {
-  --color-brand: #4fb8c4;
+  --color-brand: #014251;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-accent: var(--accent-neon);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
 }
 
 body {
@@ -48,33 +40,34 @@ body {
   font-family: var(--font-sans), Arial, Helvetica, sans-serif;
 }
 
+.studio-card,
 .glass-card {
   background: var(--card-glass-bg);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--card-glass-border);
-  box-shadow: 0 4px 30px rgba(0, 0, 0, 0.25);
+  box-shadow:
+    0 2px 6px rgba(170, 169, 193, 0.08),
+    0 12px 28px -12px rgba(170, 169, 193, 0.16);
 }
 
 .glass-nav {
-  background: rgba(12, 22, 21, 0.88);
+  background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   border-bottom: 1px solid var(--line);
 }
 
 .bg-sky-gradient {
-  background: linear-gradient(135deg, #16302f 0%, #0c1615 100%);
+  background: #f3f5fa;
 }
 
 .bg-dark-section {
   background-color: var(--dark-bg);
-  color: var(--foreground);
+  color: #ffffff;
 }
 
 @keyframes float {
   0% { transform: translateY(0px); }
-  50% { transform: translateY(-10px); }
+  50% { transform: translateY(-8px); }
   100% { transform: translateY(0px); }
 }
 .animate-float {
@@ -82,9 +75,9 @@ body {
 }
 
 @keyframes pulse-glow {
-  0% { box-shadow: 0 0 0 0 rgba(79, 184, 196, 0.4); }
-  70% { box-shadow: 0 0 0 10px rgba(79, 184, 196, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(79, 184, 196, 0); }
+  0% { box-shadow: 0 0 0 0 rgba(1, 66, 81, 0.28); }
+  70% { box-shadow: 0 0 0 10px rgba(1, 66, 81, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(1, 66, 81, 0); }
 }
 .animate-pulse-glow {
   animation: pulse-glow 2s infinite;
@@ -96,4 +89,9 @@ body {
 }
 .animate-fade-in-up {
   animation: fade-in-up 0.4s ease-out both;
+}
+
+:focus-visible {
+  outline: 2px solid #014251;
+  outline-offset: 2px;
 }

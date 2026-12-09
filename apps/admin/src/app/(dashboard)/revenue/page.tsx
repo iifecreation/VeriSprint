@@ -151,16 +151,16 @@ export default function RevenueOperationsPage() {
                   <div key={status} className="space-y-1.5">
                     <div className="flex items-center justify-between text-xs font-mono">
                       <span className="font-semibold capitalize text-[var(--foreground)] flex items-center gap-1.5">
-                        <span className={`h-2 w-2 rounded-full ${isGood ? "bg-emerald-400" : "bg-rose-400"}`} />
+                        <span className={`h-2 w-2 rounded-full ${isGood ? "bg-emerald-600" : "bg-rose-600"}`} />
                         <span>{status}</span>
                       </span>
                       <span className="text-[var(--text-dim)]">
                         {count} workspaces ({pct.toFixed(0)}%)
                       </span>
                     </div>
-                    <div className="h-2 w-full rounded-full bg-[var(--surface)] overflow-hidden">
+                    <div className="h-2 w-full rounded-full bg-[#f2f4f8] overflow-hidden">
                       <div
-                        className={`h-full rounded-full ${isGood ? "bg-emerald-400" : "bg-rose-400"}`}
+                        className={`h-full rounded-full ${isGood ? "bg-emerald-600" : "bg-rose-600"}`}
                         style={{ width: `${Math.max(pct, 2)}%` }}
                       />
                     </div>

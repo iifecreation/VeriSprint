@@ -38,21 +38,21 @@ export function StatCard({
   icon?: ReactNode;
 }) {
   return (
-    <Card className={accent ? "ring-1 ring-[var(--accent-neon)]/40 shadow-lg shadow-[var(--accent-neon)]/5" : ""}>
+    <Card className={accent ? "ring-1 ring-[#014251]/25 bg-gradient-to-br from-white to-[#f4f8f9]" : ""}>
       <div className="flex items-start justify-between">
         <p className="text-xs font-mono font-semibold uppercase tracking-wider text-[var(--text-dim)]">{label}</p>
         {icon && (
-          <div className={`flex h-8 w-8 items-center justify-center rounded-lg ${accent ? "bg-[var(--accent-neon)]/15 text-[var(--accent-neon)]" : "bg-[var(--line)]/50 text-[var(--text-muted)]"}`}>
+          <div className={`flex h-8 w-8 items-center justify-center rounded-lg ${accent ? "bg-[#eef5f6] text-[#014251]" : "bg-[#f2f4f8] text-[var(--text-muted)]"}`}>
             {icon}
           </div>
         )}
       </div>
       <div className="mt-3 flex items-baseline gap-2">
-        <p className={`text-3xl font-bold font-mono tabular-nums tracking-tight ${accent ? "text-[var(--accent-neon)]" : "text-[var(--foreground)]"}`}>
+        <p className={`text-3xl font-bold font-mono tabular-nums tracking-tight ${accent ? "text-[#014251]" : "text-[var(--foreground)]"}`}>
           {value}
         </p>
         {trend && (
-          <span className={`text-xs font-mono font-semibold ${trend.positive ? "text-emerald-400" : "text-rose-400"}`}>
+          <span className={`text-xs font-mono font-semibold ${trend.positive ? "text-emerald-700" : "text-rose-700"}`}>
             {trend.value}
           </span>
         )}
@@ -75,14 +75,14 @@ export function Badge({
 }) {
   const resolvedTone = (variant || tone || "default") as string;
   const toneClass = {
-    default: "bg-[var(--line)]/50 text-[var(--text-muted)] border-[var(--line)]",
-    accent: "bg-[var(--accent-neon)]/10 text-[var(--accent-neon)] border-[var(--accent-neon)]/25",
-    success: "bg-emerald-500/10 text-emerald-400 border-emerald-500/25",
-    danger: "bg-rose-500/10 text-rose-400 border-rose-500/25",
-    warning: "bg-amber-500/10 text-amber-400 border-amber-500/25",
-    purple: "bg-purple-500/10 text-purple-400 border-purple-500/25",
-    blue: "bg-blue-500/10 text-blue-400 border-blue-500/25",
-  }[resolvedTone] ?? "bg-[var(--line)]/50 text-[var(--text-muted)] border-[var(--line)]";
+    default: "bg-[#f2f4f8] text-[#52576b] border-[#e2e5ef]",
+    accent: "bg-[#eef5f6] text-[#014251] border-[#cde0e4]",
+    success: "bg-emerald-50 text-emerald-800 border-emerald-200",
+    danger: "bg-rose-50 text-rose-800 border-rose-200",
+    warning: "bg-amber-50 text-amber-800 border-amber-200",
+    purple: "bg-indigo-50 text-indigo-800 border-indigo-200",
+    blue: "bg-sky-50 text-sky-800 border-sky-200",
+  }[resolvedTone] ?? "bg-[#f2f4f8] text-[#52576b] border-[#e2e5ef]";
 
   const sizeClass = size === "sm" ? "px-2 py-0.5 text-[10px]" : "px-2.5 py-1 text-xs";
 
@@ -111,7 +111,7 @@ export function PrimaryButton({
       type={type}
       onClick={onClick}
       disabled={disabled}
-      className={`inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--accent-neon)] px-5 py-2.5 text-sm font-bold text-[#04201f] transition-all hover:bg-[var(--accent-neon-hover)] hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 disabled:hover:scale-100 shadow-md shadow-[var(--accent-neon)]/10 cursor-pointer disabled:cursor-not-allowed ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-xl bg-[#014251] px-5 py-2.5 text-sm font-semibold text-white transition-all hover:bg-[#025b6f] hover:-translate-y-0.5 active:scale-[0.98] disabled:opacity-50 disabled:hover:translate-y-0 shadow-xs cursor-pointer disabled:cursor-not-allowed ${className}`}
     >
       {children}
     </button>
@@ -157,7 +157,7 @@ export function DangerButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className={`inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-1.5 text-xs font-semibold text-rose-400 transition-all hover:bg-rose-500/20 active:scale-[0.98] disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed ${className}`}
+      className={`inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-1.5 text-xs font-semibold text-rose-800 transition-all hover:bg-rose-100 active:scale-[0.98] disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed ${className}`}
     >
       {children}
     </button>

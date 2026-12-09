@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -62,7 +63,7 @@ const GROUPS: NavGroup[] = [
 function Logo() {
   return (
     <Link href="/dashboard" className="flex shrink-0 items-center gap-2 text-lg font-bold tracking-tight text-[var(--foreground)]">
-      <img src="/verisprint-color-logo.svg" alt="VeriSprint Logo" className="h-7 w-7" />
+      <Image src="/verisprint-color-logo.svg" alt="VeriSprint Logo" width={28} height={28} className="h-7 w-7" />
       VeriSprint
     </Link>
   );
@@ -82,8 +83,8 @@ function NavContent({ visibleGroups, pathname, onNavigate }: { visibleGroups: Na
                   key={link.href}
                   href={link.href}
                   onClick={onNavigate}
-                  className={`block rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
-                    active ? "bg-[var(--accent-neon)]/15 text-[var(--foreground)]" : "text-[var(--text-muted)] hover:bg-[var(--surface-raised)] hover:text-[var(--foreground)]"
+                  className={`block rounded-xl px-3 py-2 text-sm font-medium transition-all ${
+                    active ? "bg-[#014251] text-white font-semibold shadow-xs" : "text-[var(--text-muted)] hover:bg-[var(--surface-raised)] hover:text-[var(--foreground)]"
                   }`}
                 >
                   {link.label}
@@ -152,7 +153,7 @@ export function Sidebar() {
         <Link
           href="/login"
           onClick={onNavigate}
-          className="block rounded-full bg-[var(--accent-neon)] px-4 py-2 text-center text-sm font-bold text-[#04201f] transition-all hover:bg-[var(--accent-neon-hover)]"
+          className="block rounded-full bg-[#014251] px-4 py-2 text-center text-sm font-semibold text-white transition-all hover:bg-[#025b6f]"
         >
           Sign in
         </Link>
@@ -191,7 +192,7 @@ export function Sidebar() {
 
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
-          <div className="absolute inset-0 bg-[var(--background)]/70" onClick={() => setMobileOpen(false)} aria-hidden />
+          <div className="absolute inset-0 bg-[#111111]/35 backdrop-blur-xs" onClick={() => setMobileOpen(false)} aria-hidden />
           <div className="absolute inset-y-0 left-0 flex w-72 flex-col bg-[var(--surface)] shadow-xl">
             <div className="flex shrink-0 items-center justify-between px-4 py-5">
               <Logo />

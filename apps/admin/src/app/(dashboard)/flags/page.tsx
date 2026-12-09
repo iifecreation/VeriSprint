@@ -221,7 +221,7 @@ export default function FeatureFlagsControlPage() {
                     onClick={() => toggleGlobal(flag)}
                     className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all ${
                       flag.enabled_globally
-                        ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-400"
+                        ? "border-emerald-200 bg-emerald-50 text-emerald-800"
                         : "border-[var(--line)] bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--foreground)]"
                     }`}
                   >

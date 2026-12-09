@@ -76,7 +76,7 @@ export default function AdminLoginPage() {
       {/* Security Indicator */}
       <div className="mb-6 rounded-xl border border-[var(--line)] bg-[var(--background)]/60 p-3 flex items-center justify-between text-[11px] font-mono text-[var(--text-dim)]">
         <span className="flex items-center gap-1.5">
-          <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
+          <ShieldCheck className="h-3.5 w-3.5 text-emerald-700" />
           <span>Zero-Trust Endpoint</span>
         </span>
         {process.env.NODE_ENV !== "production" && (
@@ -145,8 +145,8 @@ export default function AdminLoginPage() {
         </div>
 
         {error && (
-          <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3.5 text-xs text-rose-300 flex items-start gap-2.5">
-            <ShieldAlert className="h-4 w-4 shrink-0 text-rose-400 mt-0.5" />
+          <div className="rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-800 flex items-start gap-2.5">
+            <ShieldAlert className="h-4 w-4 shrink-0 text-rose-700 mt-0.5" />
             <span>{error}</span>
           </div>
         )}
@@ -154,7 +154,7 @@ export default function AdminLoginPage() {
         <PrimaryButton type="submit" disabled={loading} className="w-full mt-2 py-3 text-sm">
           {loading ? (
             <>
-              <Spinner className="h-4 w-4 text-[#04201f]" />
+              <Spinner className="h-4 w-4 text-white" />
               <span>Verifying Credentials…</span>
             </>
           ) : (

@@ -78,7 +78,7 @@ export default function OrphanCommitsPage() {
                 />
                 <button
                   onClick={() => handleLink(c.id)}
-                  className="rounded-full bg-[var(--accent-neon)] px-4 py-2 text-xs font-bold text-[#04201f] transition-colors hover:bg-[var(--accent-neon-hover)]"
+                  className="rounded-full bg-[var(--accent-neon)] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--accent-neon-hover)]"
                 >
                   Link
                 </button>

@@ -109,7 +109,7 @@ export default function DashboardPage() {
               action={
                 <a
                   href={`${API_BASE_URL}/github/install`}
-                  className="inline-flex items-center justify-center rounded-full bg-[var(--accent-neon)] px-5 py-2.5 text-sm font-bold text-[#04201f] transition-all hover:bg-[var(--accent-neon-hover)] hover:scale-105 shadow-sm"
+                  className="inline-flex items-center justify-center rounded-full bg-[var(--accent-neon)] px-5 py-2.5 text-sm font-semibold text-white transition-all hover:bg-[var(--accent-neon-hover)] hover:-translate-y-0.5 shadow-sm"
                 >
                   Connect a GitHub repo →
                 </a>
