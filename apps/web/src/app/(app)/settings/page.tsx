@@ -25,6 +25,7 @@ import {
   Card,
   ErrorState,
   Input,
+  PageContainer,
   PageHeader,
   PrimaryButton,
   SecondaryButton,
@@ -79,23 +80,29 @@ export default function SettingsPage() {
   const role = useAccessTokenClaims()?.role;
   const isWorkspaceAdmin = role === "workspace_admin";
 
-  if (!workspaceId) return <div className="mx-auto max-w-4xl px-6 py-16 text-sm text-[var(--text-dim)]">Sign in to a workspace to manage settings.</div>;
+  if (!workspaceId) {
+    return (
+      <PageContainer>
+        <p className="py-8 text-sm text-[var(--text-dim)]">Sign in to a workspace to manage settings.</p>
+      </PageContainer>
+    );
+  }
   if (loadError) {
     return (
-      <div className="mx-auto max-w-4xl px-6 py-16">
+      <PageContainer>
         <ErrorState title="Couldn't load settings" message={loadError} onRetry={loadSettings} />
-      </div>
+      </PageContainer>
     );
   }
   if (!settings) {
     return (
-      <div className="mx-auto max-w-5xl px-6 py-10 space-y-6">
+      <PageContainer className="space-y-6">
         <div className="space-y-2">
           <SkeletonBox className="h-8 w-40" />
           <SkeletonBox className="h-4 w-72" />
         </div>
         <PanelGridSkeleton count={2} />
-      </div>
+      </PageContainer>
     );
   }
 
@@ -115,7 +122,7 @@ export default function SettingsPage() {
   ];
 
   return (
-    <div className="mx-auto max-w-5xl px-6 py-8 lg:py-10">
+    <PageContainer>
       <PageHeader
         eyebrow="Workspace Administration"
         icon={<Settings className="h-5 w-5" aria-hidden />}
@@ -221,7 +228,7 @@ export default function SettingsPage() {
           <DangerZoneSection />
         </div>
       )}
-    </div>
+    </PageContainer>
   );
 }
 
@@ -459,7 +466,7 @@ function TeamSection() {
         {members.map((m) => {
           const isSelf = m.id === currentUserId;
           return (
-            <div key={m.id} className="flex items-center justify-between gap-3 rounded-xl bg-[var(--background)] px-3 py-2 text-sm">
+            <div key={m.id} className="flex items-center justify-between gap-3 rounded-xl border border-[var(--line)] bg-[#fafbfd] px-3.5 py-2.5 text-sm">
               <div className="min-w-0">
                 <p className="truncate font-medium text-[var(--foreground)]">{m.name || m.email || m.github_login || "Unnamed"}</p>
                 <p className="truncate text-xs text-[var(--text-dim)]">{m.email ?? m.github_login}</p>
@@ -563,7 +570,7 @@ function SegmentationSection() {
         <div className="mt-2 space-y-2">
           {teams.length === 0 && <p className="text-sm text-[var(--text-dim)]">No teams yet.</p>}
           {teams.map((t) => (
-            <div key={t.id} className="flex items-center justify-between rounded-xl bg-[var(--background)] px-3 py-2 text-sm">
+            <div key={t.id} className="flex items-center justify-between rounded-xl border border-[var(--line)] bg-[#fafbfd] px-3.5 py-2.5 text-sm">
               <div>
                 <span className="font-medium text-[var(--text-muted)]">{t.name}</span>
                 <span className="ml-2 text-xs text-[var(--text-dim)]">{t.member_github_logins.join(", ") || "no members"}</span>
@@ -592,7 +599,7 @@ function SegmentationSection() {
         <div className="mt-2 space-y-2">
           {services.length === 0 && <p className="text-sm text-[var(--text-dim)]">No services yet.</p>}
           {services.map((s) => (
-            <div key={s.id} className="flex items-center justify-between rounded-xl bg-[var(--background)] px-3 py-2 text-sm">
+            <div key={s.id} className="flex items-center justify-between rounded-xl border border-[var(--line)] bg-[#fafbfd] px-3.5 py-2.5 text-sm">
               <div>
                 <span className="font-medium text-[var(--text-muted)]">{s.name}</span>
                 <span className="ml-2 text-xs text-[var(--text-dim)]">{s.repo_ids.length} repo(s)</span>
@@ -790,7 +797,7 @@ function IntegrationsSection({ workspaceId, isWorkspaceAdmin }: { workspaceId: s
           <div className="space-y-2">
             {integrations.length === 0 && <p className="text-sm text-[var(--text-dim)]">No integrations connected yet.</p>}
             {integrations.map((i) => (
-              <div key={i.id} className="flex items-center justify-between rounded-xl bg-[var(--background)] px-3 py-2 text-sm">
+              <div key={i.id} className="flex items-center justify-between rounded-xl border border-[var(--line)] bg-[#fafbfd] px-3.5 py-2.5 text-sm">
                 <div className="flex items-center gap-2">
                   <span className="font-medium text-[var(--text-muted)]">{i.provider}</span>
                   <Badge tone={i.status === "connected" ? "success" : "default"}>{i.status}</Badge>

@@ -9,10 +9,12 @@ import { FadeIn } from "@/components/Reveal";
 import {
   Badge,
   Card,
+  ConnectRepoPrompt,
   EmptyState,
   ErrorState,
   Input,
   MetricBar,
+  PageContainer,
   PageHeader,
   PrimaryButton,
   SecondaryButton,
@@ -154,7 +156,7 @@ export default function SprintsPage() {
   const maxWeighted = burndown ? Math.max(1, ...burndown.points.map((p) => p.planned_tickets)) : 1;
 
   return (
-    <div className="mx-auto max-w-5xl px-6 py-8 lg:py-10">
+    <PageContainer>
       <PageHeader
         eyebrow="Iteration Health"
         icon={<Timer className="h-5 w-5" aria-hidden />}
@@ -386,6 +388,12 @@ export default function SprintsPage() {
         )}
       </div>
 
+      {!repoId && !sprintsLoading && !sprintsError && (
+        <div className="mt-6">
+          <ConnectRepoPrompt context="sprint velocity and burndown charts" />
+        </div>
+      )}
+
       {!sprintsLoading && !sprintsError && sprints.length === 0 && repoId && (
         <div className="mt-6">
           <EmptyState
@@ -395,6 +403,6 @@ export default function SprintsPage() {
           />
         </div>
       )}
-    </div>
+    </PageContainer>
   );
 }

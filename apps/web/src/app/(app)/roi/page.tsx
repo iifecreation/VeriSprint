@@ -6,7 +6,7 @@ import { api, type ROISummary } from "@/lib/api";
 import { RepoPicker } from "@/components/RepoPicker";
 import { StatGridSkeleton } from "@/components/Skeletons";
 import { StaggerGroup, StaggerItem } from "@/components/Reveal";
-import { Card, ErrorState, Input, PageHeader, StatCard } from "@/components/ui";
+import { Card, ConnectRepoPrompt, ErrorState, Input, PageContainer, PageHeader, StatCard } from "@/components/ui";
 
 function todayISO() {
   return new Date().toISOString().slice(0, 10);
@@ -45,7 +45,7 @@ export default function RoiPage() {
   }, [repoId, loadRoi]);
 
   return (
-    <div className="mx-auto max-w-4xl px-6 py-8 lg:py-10">
+    <PageContainer>
       <PageHeader
         eyebrow="Efficiency Impact"
         icon={<TrendingUp className="h-5 w-5" aria-hidden />}
@@ -70,6 +70,12 @@ export default function RoiPage() {
           <Input type="date" className="mt-1.5" value={end} onChange={(e) => setEnd(e.target.value)} />
         </div>
       </Card>
+
+      {!repoId && !loading && !error && (
+        <div className="mt-6">
+          <ConnectRepoPrompt context="async standup ROI metrics" />
+        </div>
+      )}
 
       {loading && (
         <div className="mt-6">
@@ -120,6 +126,6 @@ export default function RoiPage() {
           </StaggerItem>
         </StaggerGroup>
       )}
-    </div>
+    </PageContainer>
   );
 }

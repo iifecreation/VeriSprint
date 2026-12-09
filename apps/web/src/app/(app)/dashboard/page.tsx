@@ -21,6 +21,7 @@ import {
   EmptyState,
   ErrorState,
   Input,
+  PageContainer,
   PageHeader,
   PrimaryButton,
   SecondaryButton,
@@ -150,7 +151,7 @@ export default function DashboardPage() {
   }, [tickets, filter, search]);
 
   return (
-    <div className="mx-auto max-w-6xl px-6 py-8 lg:py-10">
+    <PageContainer>
       <PageHeader
         eyebrow="Delivery Cockpit"
         icon={<LayoutDashboard className="h-5 w-5" aria-hidden />}
@@ -324,11 +325,11 @@ export default function DashboardPage() {
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search key, title, assignee…"
-                  className="w-56 pl-8 py-1.5 text-xs"
+                  className="w-56 pl-8 text-xs"
                 />
               </div>
-              {!formOpen && (
-                <PrimaryButton onClick={() => setFormOpen(true)} className="px-4 py-2 text-xs">
+            {!formOpen && (
+                <PrimaryButton onClick={() => setFormOpen(true)} className="text-xs">
                   <Plus className="h-3.5 w-3.5" aria-hidden />
                   New ticket
                 </PrimaryButton>
@@ -430,6 +431,6 @@ export default function DashboardPage() {
           </StaggerGroup>
         )}
       </div>
-    </div>
+    </PageContainer>
   );
 }

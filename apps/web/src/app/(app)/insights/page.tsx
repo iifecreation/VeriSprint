@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Activity, AlertTriangle, Calendar, Gauge, HeartPulse, PieChart, Plus, ShieldAlert, Target, X } from "lucide-react";
+import { Activity, AlertTriangle, Calendar, Gauge, HeartPulse, Lock, PieChart, Plus, ShieldAlert, Target, X } from "lucide-react";
 import {
   api,
   type BenchmarkedValue,
@@ -21,10 +21,11 @@ import { PanelGridSkeleton, SkeletonBox } from "@/components/Skeletons";
 import {
   Badge,
   Card,
+  ConnectRepoPrompt,
   ErrorState,
-  FeatureDisabledState,
   Input,
   MetricBar,
+  PageContainer,
   PageHeader,
   PrimaryButton,
   SecondaryButton,
@@ -85,8 +86,76 @@ export default function InsightsPage() {
 
   const metricsScope: MetricsScope | null = serviceId ? { serviceId } : repoId ? { repoId } : null;
 
+  const moduleDefs = flags
+    ? [
+        {
+          key: "dora_panel",
+          title: "DORA Metrics",
+          description: "Merged PR throughput, deployment frequency, and lead time.",
+          icon: <Gauge className="h-4 w-4" aria-hidden />,
+          enabled: !!flags.dora_panel,
+          content: repoId ? <DoraPanel repoId={repoId} start={start} end={end} /> : <ConnectRepoPrompt context="DORA metrics" />,
+        },
+        {
+          key: "git_efficiency_metrics",
+          title: "Git Efficiency Metrics",
+          description: "PR size, cycle time breakdown, pickup/review latency, and rework rate.",
+          icon: <Activity className="h-4 w-4" aria-hidden />,
+          enabled: !!flags.git_efficiency_metrics,
+          content: metricsScope ? (
+            <EfficiencyPanel scope={metricsScope} start={start} end={end} />
+          ) : (
+            <ConnectRepoPrompt context="git efficiency benchmarks" />
+          ),
+        },
+        {
+          key: "investment_profile",
+          title: "Investment Profile",
+          description: "Allocation across new value, enhancements, DX, and maintenance.",
+          icon: <PieChart className="h-4 w-4" aria-hidden />,
+          enabled: !!flags.investment_profile,
+          content: metricsScope ? (
+            <InvestmentProfilePanel scope={metricsScope} start={start} end={end} />
+          ) : (
+            <ConnectRepoPrompt context="investment allocation breakdowns" />
+          ),
+        },
+        {
+          key: "code_health_signals",
+          title: "Code Health",
+          description: "Test coverage additions vs gaps, dead code, and TODO trends.",
+          icon: <HeartPulse className="h-4 w-4" aria-hidden />,
+          enabled: !!flags.code_health_signals,
+          content: repoId ? (
+            <CodeHealthPanel repoId={repoId} start={start} end={end} />
+          ) : (
+            <ConnectRepoPrompt context="code health signals" />
+          ),
+        },
+        {
+          key: "risk_radar",
+          title: "Risk Radar",
+          description: "Low-confidence tickets, stale work in progress, and open drift flags.",
+          icon: <ShieldAlert className="h-4 w-4" aria-hidden />,
+          enabled: !!flags.risk_radar,
+          content: repoId ? <RiskPanel repoId={repoId} /> : <ConnectRepoPrompt context="repository risk radar" />,
+        },
+        {
+          key: "team_goals",
+          title: "Team Goals",
+          description: "Cascading engineering objectives tied directly to verified telemetry.",
+          icon: <Target className="h-4 w-4" aria-hidden />,
+          enabled: !!flags.team_goals,
+          content: workspaceId ? <GoalsPanel workspaceId={workspaceId} /> : null,
+        },
+      ]
+    : [];
+
+  const activeModules = moduleDefs.filter((m) => m.enabled);
+  const lockedModules = moduleDefs.filter((m) => !m.enabled);
+
   return (
-    <div className="mx-auto max-w-6xl px-6 py-8 lg:py-10">
+    <PageContainer>
       <PageHeader
         eyebrow="Engineering Telemetry"
         icon={<Activity className="h-5 w-5" aria-hidden />}
@@ -147,40 +216,65 @@ export default function InsightsPage() {
           <PanelGridSkeleton count={4} />
         </div>
       ) : (
-        <div className="mt-8 grid gap-6 md:grid-cols-2">
-          <Panel title="DORA Metrics" icon={<Gauge className="h-4 w-4" aria-hidden />} enabled={flags.dora_panel}>
-            {repoId && flags.dora_panel && <DoraPanel repoId={repoId} start={start} end={end} />}
-          </Panel>
-          <Panel title="Git Efficiency Metrics" icon={<Activity className="h-4 w-4" aria-hidden />} enabled={flags.git_efficiency_metrics}>
-            {metricsScope && flags.git_efficiency_metrics && <EfficiencyPanel scope={metricsScope} start={start} end={end} />}
-          </Panel>
-          <Panel title="Investment Profile" icon={<PieChart className="h-4 w-4" aria-hidden />} enabled={flags.investment_profile}>
-            {metricsScope && flags.investment_profile && <InvestmentProfilePanel scope={metricsScope} start={start} end={end} />}
-          </Panel>
-          <Panel title="Code Health" icon={<HeartPulse className="h-4 w-4" aria-hidden />} enabled={flags.code_health_signals}>
-            {repoId && flags.code_health_signals && <CodeHealthPanel repoId={repoId} start={start} end={end} />}
-          </Panel>
-          <Panel title="Risk Radar" icon={<ShieldAlert className="h-4 w-4" aria-hidden />} enabled={flags.risk_radar}>
-            {repoId && flags.risk_radar && <RiskPanel repoId={repoId} />}
-          </Panel>
-          <Panel title="Team Goals" icon={<Target className="h-4 w-4" aria-hidden />} enabled={flags.team_goals}>
-            {workspaceId && flags.team_goals && <GoalsPanel workspaceId={workspaceId} />}
-          </Panel>
+        <div className="mt-8 space-y-8">
+          {activeModules.length > 0 && (
+            <div className="grid gap-6 md:grid-cols-2">
+              {activeModules.map((mod) => (
+                <Panel key={mod.key} title={mod.title} icon={mod.icon}>
+                  {mod.content}
+                </Panel>
+              ))}
+            </div>
+          )}
+
+          {lockedModules.length > 0 && (
+            <Card>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] pb-4">
+                <div>
+                  <h2 className="font-semibold text-[var(--foreground)]">Available Telemetry Modules</h2>
+                  <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+                    Optional Insights modules can be toggled per workspace from Operator Console → Feature Flags.
+                  </p>
+                </div>
+                <Badge>{lockedModules.length} disabled</Badge>
+              </div>
+              <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {lockedModules.map((mod) => (
+                  <div
+                    key={mod.key}
+                    className="flex flex-col justify-between rounded-xl border border-dashed border-[var(--line-strong)] bg-[#fafbfd] p-4"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--line)] bg-white text-[var(--text-dim)]">
+                          {mod.icon}
+                        </span>
+                        <span className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-dim)]">
+                          <Lock className="h-3 w-3" aria-hidden />
+                          Flag off
+                        </span>
+                      </div>
+                      <p className="mt-3 text-sm font-semibold text-[var(--foreground)]">{mod.title}</p>
+                      <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">{mod.description}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          )}
         </div>
       )}
-    </div>
+    </PageContainer>
   );
 }
 
 function Panel({
   title,
   icon,
-  enabled,
   children,
 }: {
   title: string;
   icon: React.ReactNode;
-  enabled: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -192,9 +286,9 @@ function Panel({
           </span>
           <h2 className="font-semibold text-[var(--foreground)]">{title}</h2>
         </div>
-        {enabled && <Badge tone="success">Active</Badge>}
+        <Badge tone="success">Active</Badge>
       </div>
-      {enabled ? children : <FeatureDisabledState feature={title} />}
+      {children}
     </Card>
   );
 }

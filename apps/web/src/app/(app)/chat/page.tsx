@@ -6,7 +6,7 @@ import { api, type EvidenceItem } from "@/lib/api";
 import { RepoPicker } from "@/components/RepoPicker";
 import { SkeletonBox } from "@/components/Skeletons";
 import { FadeIn } from "@/components/Reveal";
-import { Badge, Card, ErrorState, Input, PageHeader, PrimaryButton } from "@/components/ui";
+import { Badge, Card, ErrorState, Input, PageContainer, PageHeader, PrimaryButton } from "@/components/ui";
 
 type Exchange = { question: string; answer: string; citations: EvidenceItem[] };
 
@@ -42,7 +42,7 @@ export default function ChatPage() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl px-6 py-8 lg:py-10">
+    <PageContainer>
       <PageHeader
         eyebrow="Codebase Q&A"
         icon={<MessageSquareText className="h-5 w-5" aria-hidden />}
@@ -163,6 +163,6 @@ export default function ChatPage() {
           </div>
         </div>
       </Card>
-    </div>
+    </PageContainer>
   );
 }

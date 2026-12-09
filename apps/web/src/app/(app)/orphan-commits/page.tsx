@@ -6,7 +6,7 @@ import { api, type OrphanCommit } from "@/lib/api";
 import { RepoPicker } from "@/components/RepoPicker";
 import { TicketListSkeleton } from "@/components/Skeletons";
 import { StaggerGroup, StaggerItem } from "@/components/Reveal";
-import { Badge, Card, EmptyState, ErrorState, Input, PageHeader, PrimaryButton, SecondaryButton } from "@/components/ui";
+import { Badge, Card, ConnectRepoPrompt, EmptyState, ErrorState, Input, PageContainer, PageHeader, PrimaryButton, SecondaryButton } from "@/components/ui";
 
 /** Orphan Commit Detector (spec Section 5.6) — real work with no linked ticket. */
 export default function OrphanCommitsPage() {
@@ -64,7 +64,7 @@ export default function OrphanCommitsPage() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl px-6 py-8 lg:py-10">
+    <PageContainer>
       <PageHeader
         eyebrow="Unlinked Delivery"
         icon={<GitCommitVertical className="h-5 w-5" aria-hidden />}
@@ -73,7 +73,7 @@ export default function OrphanCommitsPage() {
         actions={
           <div className="flex flex-wrap items-center gap-2.5">
             <RepoPicker selectedRepoId={repoId} onChange={setRepoId} />
-            <SecondaryButton disabled={!repoId || busy} onClick={handleDetect} className="px-4 py-2 text-xs">
+            <SecondaryButton disabled={!repoId || busy} onClick={handleDetect} className="text-xs">
               <ScanSearch className="h-3.5 w-3.5" aria-hidden />
               {busy ? "Scanning…" : "Scan for orphans"}
             </SecondaryButton>
@@ -83,9 +83,10 @@ export default function OrphanCommitsPage() {
 
       <div className="mt-8 space-y-3">
         {actionError && <ErrorState title="Action failed" message={actionError} />}
+        {!repoId && !loading && !error && <ConnectRepoPrompt context="unlinked orphan commits" />}
         {loading && <TicketListSkeleton count={3} />}
         {!loading && error && <ErrorState title="Couldn't load orphan commits" message={error} onRetry={refresh} />}
-        {!loading && !error && commits.length === 0 && (
+        {!loading && !error && commits.length === 0 && repoId && (
           <EmptyState
             icon={<GitCommitVertical className="h-5 w-5" aria-hidden />}
             title="No orphan commits found"
@@ -111,7 +112,7 @@ export default function OrphanCommitsPage() {
                     </div>
                     <div className="flex items-center gap-2">
                       <Input
-                        className="w-32 py-1.5 text-xs"
+                        className="w-32 text-xs"
                         placeholder="ENG-123"
                         value={linkInputs[c.id] ?? ""}
                         onChange={(e) => setLinkInputs((prev) => ({ ...prev, [c.id]: e.target.value }))}
@@ -119,7 +120,7 @@ export default function OrphanCommitsPage() {
                       <PrimaryButton
                         onClick={() => handleLink(c.id)}
                         disabled={!linkInputs[c.id]?.trim()}
-                        className="px-3.5 py-1.5 text-xs"
+                        className="text-xs"
                       >
                         <Link2 className="h-3.5 w-3.5" aria-hidden />
                         Link
@@ -132,6 +133,6 @@ export default function OrphanCommitsPage() {
           </StaggerGroup>
         )}
       </div>
-    </div>
+    </PageContainer>
   );
 }

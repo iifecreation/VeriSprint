@@ -6,7 +6,7 @@ import { api, type LogicalWorkUnit } from "@/lib/api";
 import { useAccessTokenClaims } from "@/lib/auth";
 import { PanelGridSkeleton } from "@/components/Skeletons";
 import { StaggerGroup, StaggerItem } from "@/components/Reveal";
-import { Badge, Card, EmptyState, ErrorState, PageHeader } from "@/components/ui";
+import { Badge, Card, EmptyState, ErrorState, PageContainer, PageHeader } from "@/components/ui";
 
 /**
  * Multi-Repo / Monorepo Intelligence (spec Section 5.10): commits sharing
@@ -35,7 +35,7 @@ export default function MultiRepoPage() {
   }, [workspaceId, loadUnits]);
 
   return (
-    <div className="mx-auto max-w-5xl px-6 py-8 lg:py-10">
+    <PageContainer>
       <PageHeader
         eyebrow="Cross-Repo Graph"
         icon={<GitFork className="h-5 w-5" aria-hidden />}
@@ -102,6 +102,6 @@ export default function MultiRepoPage() {
           ))}
         </StaggerGroup>
       )}
-    </div>
+    </PageContainer>
   );
 }

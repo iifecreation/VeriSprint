@@ -6,7 +6,7 @@ import { api, type AccuracyPoint } from "@/lib/api";
 import { RepoPicker } from "@/components/RepoPicker";
 import { TableSkeleton } from "@/components/Skeletons";
 import { FadeIn } from "@/components/Reveal";
-import { Badge, DataTableWrapper, EmptyState, ErrorState, MetricBar, PageHeader } from "@/components/ui";
+import { Badge, ConnectRepoPrompt, DataTableWrapper, EmptyState, ErrorState, MetricBar, PageContainer, PageHeader } from "@/components/ui";
 
 /** Historical Accuracy Score (spec Phase 2) — calibration, not punishment. */
 export default function AccuracyPage() {
@@ -34,7 +34,7 @@ export default function AccuracyPage() {
   }, [repoId, loadAccuracy]);
 
   return (
-    <div className="mx-auto max-w-5xl px-6 py-8 lg:py-10">
+    <PageContainer>
       <PageHeader
         eyebrow="Calibration Signal"
         icon={<Target className="h-5 w-5" aria-hidden />}
@@ -42,6 +42,12 @@ export default function AccuracyPage() {
         subtitle="How often claimed progress matched shipped code per person per month — used for planning calibration, never individual ranking."
         actions={<RepoPicker selectedRepoId={repoId} onChange={setRepoId} />}
       />
+
+      {!repoId && !loading && !error && (
+        <div className="mt-8">
+          <ConnectRepoPrompt context="historical estimation accuracy metrics" />
+        </div>
+      )}
 
       {loading && (
         <div className="mt-8">
@@ -113,6 +119,6 @@ export default function AccuracyPage() {
           </DataTableWrapper>
         </FadeIn>
       )}
-    </div>
+    </PageContainer>
   );
 }

@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { AnimatePresence, motion } from "framer-motion";
+import { motion } from "framer-motion";
 import { NAV_GROUPS, Sidebar } from "./Sidebar";
 import { TrialBanner } from "./TrialBanner";
 import { NetworkBanner } from "./NetworkBanner";
@@ -53,16 +53,14 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
           </div>
         )}
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key={pathname}
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.22, ease: [0.21, 0.47, 0.32, 0.98] }}
-          >
-            {children}
-          </motion.div>
-        </AnimatePresence>
+        <motion.div
+          key={pathname}
+          initial={{ opacity: 0, y: 4 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.16, ease: [0.21, 0.47, 0.32, 0.98] }}
+        >
+          {children}
+        </motion.div>
       </main>
       <CookieConsent />
     </>

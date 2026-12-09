@@ -1,6 +1,17 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { AlertCircle, ChevronDown, Lock, PackageOpen, RefreshCw } from "lucide-react";
+import { AlertCircle, ChevronDown, GitBranch, Lock, PackageOpen, RefreshCw } from "lucide-react";
+import { API_BASE_URL } from "@/lib/config";
+
+export function PageContainer({
+  children,
+  className = "",
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  return <div className={`mx-auto max-w-6xl px-6 py-8 lg:py-10 ${className}`}>{children}</div>;
+}
 
 export function PageHeader({
   title,
@@ -184,7 +195,7 @@ export function PrimaryButton({
   className?: string;
   disabled?: boolean;
 }) {
-  const cls = `inline-flex items-center justify-center gap-2 rounded-full bg-[#014251] px-5 py-2.5 text-sm font-semibold text-white transition-all hover:bg-[#025b6f] hover:-translate-y-0.5 disabled:opacity-50 disabled:hover:translate-y-0 shadow-xs cursor-pointer disabled:cursor-not-allowed ${className}`;
+  const cls = `inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#014251] px-4 text-sm font-semibold text-white transition-all hover:bg-[#025b6f] hover:-translate-y-0.5 active:scale-[0.99] disabled:opacity-50 disabled:hover:translate-y-0 shadow-xs cursor-pointer disabled:cursor-not-allowed ${className}`;
   if (href) {
     return (
       <Link href={href} className={cls}>
@@ -214,9 +225,8 @@ export function SecondaryButton({
   className?: string;
   disabled?: boolean;
 }) {
-  const cls = `inline-flex items-center justify-center gap-2 rounded-full border border-[var(--line-strong)] bg-[var(--surface)] px-5 py-2.5 text-sm font-semibold text-[var(--foreground)] transition-colors hover:bg-[var(--surface-raised)] disabled:opacity-50 disabled:hover:bg-[var(--surface)] cursor-pointer disabled:cursor-not-allowed ${className}`;
+  const cls = `inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-4 text-sm font-semibold text-[var(--foreground)] shadow-2xs transition-colors hover:bg-[var(--surface-raised)] disabled:opacity-50 disabled:hover:bg-[var(--surface)] cursor-pointer disabled:cursor-not-allowed ${className}`;
   if (href) {
-    // Anchor elements have no `disabled` attribute — fall back to inert styling + no-op.
     return disabled ? (
       <span className={`${cls} cursor-not-allowed opacity-50`}>{children}</span>
     ) : (
@@ -237,7 +247,7 @@ export function GhostButton({ children, onClick, className = "" }: { children: R
     <button
       type="button"
       onClick={onClick}
-      className={`inline-flex items-center justify-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text-muted)] transition-colors hover:border-[var(--line-strong)] hover:bg-[var(--surface-raised)] hover:text-[var(--foreground)] cursor-pointer ${className}`}
+      className={`inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text-muted)] transition-colors hover:border-[var(--line-strong)] hover:bg-[var(--surface-raised)] hover:text-[var(--foreground)] cursor-pointer ${className}`}
     >
       {children}
     </button>
@@ -248,7 +258,7 @@ export function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
   return (
     <input
       {...props}
-      className={`rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2 text-sm text-[var(--foreground)] shadow-2xs placeholder:text-[var(--text-dim)] focus:border-[var(--accent-neon-hover)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-neon)]/25 ${props.className ?? ""}`}
+      className={`h-10 rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 text-sm text-[var(--foreground)] shadow-2xs placeholder:text-[var(--text-dim)] focus:border-[var(--accent-neon-hover)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-neon)]/25 ${props.className ?? ""}`}
     />
   );
 }
@@ -262,7 +272,7 @@ export function Select({
     <div className="relative inline-flex items-center">
       <select
         {...props}
-        className={`appearance-none rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] py-2 pl-3.5 pr-9 text-sm font-medium text-[var(--foreground)] shadow-2xs transition-colors hover:border-[#b9c0d4] focus:border-[var(--accent-neon-hover)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-neon)]/25 disabled:opacity-60 cursor-pointer ${className}`}
+        className={`h-10 appearance-none rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] pl-3.5 pr-9 text-sm font-medium text-[var(--foreground)] shadow-2xs transition-colors hover:border-[#b9c0d4] focus:border-[var(--accent-neon-hover)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-neon)]/25 disabled:opacity-60 cursor-pointer ${className}`}
       >
         {children}
       </select>
@@ -306,6 +316,25 @@ export function FeatureDisabledState({
       </div>
       <Badge>Flag off</Badge>
     </div>
+  );
+}
+
+export function ConnectRepoPrompt({ context }: { context: string }) {
+  return (
+    <EmptyState
+      icon={<GitBranch className="h-5 w-5" aria-hidden />}
+      title="Select or connect a repository"
+      body={`Connect a GitHub repository in this workspace to view ${context}.`}
+      action={
+        <a
+          href={`${API_BASE_URL}/github/install`}
+          className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#014251] px-4 text-sm font-semibold text-white shadow-xs transition-all hover:-translate-y-0.5 hover:bg-[#025b6f]"
+        >
+          <GitBranch className="h-4 w-4" aria-hidden />
+          Install GitHub App →
+        </a>
+      }
+    />
   );
 }
 
@@ -361,7 +390,7 @@ export function ErrorState({
         <button
           type="button"
           onClick={onRetry}
-          className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full border border-rose-300 bg-white px-4 py-2 text-xs font-semibold text-rose-900 transition-colors hover:bg-rose-100 cursor-pointer"
+          className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-rose-300 bg-white px-3.5 text-xs font-semibold text-rose-900 transition-colors hover:bg-rose-100 cursor-pointer"
         >
           <RefreshCw className="h-3.5 w-3.5" aria-hidden />
           <span>Retry</span>

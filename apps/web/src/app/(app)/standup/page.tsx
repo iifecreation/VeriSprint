@@ -6,7 +6,7 @@ import { api, type StandupUpdate } from "@/lib/api";
 import { RepoPicker } from "@/components/RepoPicker";
 import { TicketListSkeleton } from "@/components/Skeletons";
 import { StaggerGroup, StaggerItem } from "@/components/Reveal";
-import { Badge, Card, EmptyState, ErrorState, GhostButton, Input, PageHeader, PrimaryButton, SecondaryButton } from "@/components/ui";
+import { Badge, Card, EmptyState, ErrorState, GhostButton, Input, PageContainer, PageHeader, PrimaryButton, SecondaryButton } from "@/components/ui";
 
 function today(): string {
   return new Date().toISOString().slice(0, 10);
@@ -69,7 +69,7 @@ export default function StandupPage() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl px-6 py-8 lg:py-10">
+    <PageContainer>
       <PageHeader
         eyebrow="Async Rituals"
         icon={<CalendarCheck2 className="h-5 w-5" aria-hidden />}
@@ -159,6 +159,6 @@ export default function StandupPage() {
           </StaggerGroup>
         )}
       </div>
-    </div>
+    </PageContainer>
   );
 }

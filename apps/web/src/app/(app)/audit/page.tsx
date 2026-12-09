@@ -6,7 +6,7 @@ import { api, type AuditLogEntry } from "@/lib/api";
 import { RepoPicker } from "@/components/RepoPicker";
 import { TicketListSkeleton } from "@/components/Skeletons";
 import { StaggerGroup, StaggerItem } from "@/components/Reveal";
-import { Badge, Card, EmptyState, ErrorState, PageHeader, SecondaryButton } from "@/components/ui";
+import { Badge, Card, ConnectRepoPrompt, EmptyState, ErrorState, PageContainer, PageHeader, SecondaryButton } from "@/components/ui";
 
 /** Compliance & Audit Trail mode (spec Section 5.12) — every state change, timestamped and exportable. */
 export default function AuditPage() {
@@ -34,7 +34,7 @@ export default function AuditPage() {
   }, [repoId, loadAudit]);
 
   return (
-    <div className="mx-auto max-w-5xl px-6 py-8 lg:py-10">
+    <PageContainer>
       <PageHeader
         eyebrow="Compliance Trail"
         icon={<ShieldCheck className="h-5 w-5" aria-hidden />}
@@ -54,6 +54,7 @@ export default function AuditPage() {
       />
 
       <div className="mt-8 space-y-2.5">
+        {!repoId && !loading && !error && <ConnectRepoPrompt context="the repository compliance audit trail" />}
         {loading && <TicketListSkeleton count={4} />}
         {!loading && error && (
           <ErrorState title="Couldn't load audit log" message={error} onRetry={loadAudit} />
@@ -88,6 +89,6 @@ export default function AuditPage() {
           </StaggerGroup>
         )}
       </div>
-    </div>
+    </PageContainer>
   );
 }

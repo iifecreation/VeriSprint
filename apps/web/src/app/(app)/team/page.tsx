@@ -14,6 +14,7 @@ import {
   FeatureDisabledState,
   Input,
   MetricBar,
+  PageContainer,
   PageHeader,
   PrimaryButton,
   SecondaryButton,
@@ -47,7 +48,7 @@ export default function TeamPage() {
   }, [loadFlags]);
 
   return (
-    <div className="mx-auto max-w-5xl px-6 py-8 lg:py-10">
+    <PageContainer>
       <PageHeader
         eyebrow="Team Health & Norms"
         icon={<Users className="h-5 w-5" aria-hidden />}
@@ -83,7 +84,7 @@ export default function TeamPage() {
       {enabled && !workspaceId && (
         <p className="mt-8 text-sm text-[var(--text-dim)]">Sign in to a workspace to view this page.</p>
       )}
-    </div>
+    </PageContainer>
   );
 }
 

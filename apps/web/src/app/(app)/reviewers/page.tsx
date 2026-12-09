@@ -6,7 +6,7 @@ import { api, type PRAutoRouteResult, type PullRequest } from "@/lib/api";
 import { RepoPicker } from "@/components/RepoPicker";
 import { PanelGridSkeleton, SkeletonBox } from "@/components/Skeletons";
 import { FadeIn, StaggerGroup, StaggerItem } from "@/components/Reveal";
-import { Badge, Card, EmptyState, ErrorState, FeatureDisabledState, PageHeader, PrimaryButton, Select } from "@/components/ui";
+import { Badge, Card, ConnectRepoPrompt, EmptyState, ErrorState, FeatureDisabledState, PageContainer, PageHeader, PrimaryButton, Select } from "@/components/ui";
 
 /**
  * PR AutoRoute (Phase 3 competitor-parity): suggests reviewers for a PR based
@@ -66,7 +66,7 @@ export default function ReviewersPage() {
   const selectedPr = prs.find((p) => p.id === selectedPrId) ?? null;
 
   return (
-    <div className="mx-auto max-w-5xl px-6 py-8 lg:py-10">
+    <PageContainer>
       <PageHeader
         eyebrow="Review Intelligence"
         icon={<GitPullRequest className="h-5 w-5" aria-hidden />}
@@ -224,6 +224,12 @@ export default function ReviewersPage() {
             </FadeIn>
           )}
 
+          {!repoId && !prsLoading && !prsError && (
+            <div className="mt-6">
+              <ConnectRepoPrompt context="file-level PR reviewer routing" />
+            </div>
+          )}
+
           {!prsLoading && !prsError && !result && prs.length === 0 && repoId && (
             <div className="mt-6">
               <EmptyState
@@ -235,6 +241,6 @@ export default function ReviewersPage() {
           )}
         </>
       )}
-    </div>
+    </PageContainer>
   );
 }

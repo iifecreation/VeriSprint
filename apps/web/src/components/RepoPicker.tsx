@@ -29,10 +29,6 @@ export function RepoPicker({
           setRepos(data);
           if (!selectedRepoId && data.length > 0) onChange(data[0].id);
         })
-        // A thrown Error here is a real fetch/network failure (an auth
-        // failure — no/expired token — is handled by the isSignedIn check
-        // above and by apiFetch's own refresh-or-redirect-to-login logic in
-        // lib/api.ts), so this message is accurate rather than a guess.
         .catch(() => setError("Couldn't reach the API — is it running on NEXT_PUBLIC_API_BASE_URL?"))
         .finally(() => setLoading(false));
     });
@@ -46,7 +42,7 @@ export function RepoPicker({
   if (loading && repos.length === 0) {
     return (
       <div
-        className="skeleton-block h-10 w-56 rounded-full border border-[var(--line)]"
+        className="skeleton-block h-10 w-56 rounded-xl border border-[var(--line)]"
         aria-busy="true"
         aria-label="Loading connected repositories"
       />
@@ -57,7 +53,7 @@ export function RepoPicker({
     return (
       <div
         role="alert"
-        className="inline-flex items-center gap-2 rounded-full border border-rose-200 bg-rose-50 px-3.5 py-1.5 text-xs text-rose-700"
+        className="inline-flex h-10 items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 text-xs text-rose-700"
       >
         <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden />
         <span className="max-w-xs truncate" title={error}>
@@ -66,7 +62,7 @@ export function RepoPicker({
         <button
           type="button"
           onClick={() => setReloadKey((k) => k + 1)}
-          className="inline-flex items-center gap-1 rounded-full bg-rose-600 px-2.5 py-0.5 font-medium text-white transition hover:bg-rose-700 cursor-pointer"
+          className="inline-flex items-center gap-1 rounded-lg bg-rose-600 px-2.5 py-1 font-medium text-white transition hover:bg-rose-700 cursor-pointer"
         >
           <RefreshCw className="h-3 w-3" aria-hidden />
           Retry
@@ -79,10 +75,10 @@ export function RepoPicker({
     return (
       <a
         href={`${API_BASE_URL}/github/install`}
-        className="inline-flex items-center gap-2 rounded-full border border-[#cde0e4] bg-[#eef5f6] px-4 py-2 text-xs font-semibold text-[#014251] transition-colors hover:bg-[#e2eff2]"
+        className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#cde0e4] bg-[#eef5f6] px-4 text-xs font-semibold text-[#014251] transition-colors hover:bg-[#e2eff2]"
       >
         <GitBranch className="h-3.5 w-3.5" aria-hidden />
-        No repos connected yet — Install GitHub App →
+        Install GitHub App →
       </a>
     );
   }
@@ -92,7 +88,7 @@ export function RepoPicker({
       <GitBranch className="pointer-events-none absolute left-3.5 h-4 w-4 text-[#014251]" aria-hidden />
       <select
         aria-label="Select repository"
-        className="appearance-none rounded-full border border-[var(--line-strong)] bg-[var(--surface)] py-2 pl-9 pr-9 text-sm font-medium text-[var(--foreground)] shadow-2xs transition-colors hover:border-[#b9c0d4] focus:border-[var(--accent-neon-hover)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-neon)]/25 cursor-pointer"
+        className="h-10 appearance-none rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] pl-9 pr-9 text-sm font-medium text-[var(--foreground)] shadow-2xs transition-colors hover:border-[#b9c0d4] focus:border-[var(--accent-neon-hover)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-neon)]/25 cursor-pointer"
         value={selectedRepoId ?? ""}
         onChange={(e) => onChange(e.target.value)}
       >

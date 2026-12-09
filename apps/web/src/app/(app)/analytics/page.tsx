@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { BarChart3, Bot, Calendar, DollarSign, GitBranch, GitCommitVertical, History, Layers, PieChart, Plus } from "lucide-react";
+import { BarChart3, Bot, Calendar, DollarSign, GitBranch, GitCommitVertical, History, Layers, Lock, PieChart, Plus } from "lucide-react";
 import {
   api,
   type AIToolCostReport,
@@ -19,10 +19,11 @@ import { PanelGridSkeleton, SkeletonBox } from "@/components/Skeletons";
 import {
   Badge,
   Card,
+  ConnectRepoPrompt,
   ErrorState,
-  FeatureDisabledState,
   Input,
   MetricBar,
+  PageContainer,
   PageHeader,
   PrimaryButton,
   SecondaryButton,
@@ -75,8 +76,93 @@ export default function AnalyticsPage() {
   const periodStart = `${start}T00:00:00Z`;
   const periodEnd = `${end}T23:59:59Z`;
 
+  const moduleDefs = flags
+    ? [
+        {
+          key: "value_stream_view",
+          title: "Value Stream View",
+          description: "Average cycle duration across tracked ticket workflow stages.",
+          icon: <Layers className="h-4 w-4" aria-hidden />,
+          enabled: !!flags.value_stream_view,
+          content: repoId ? (
+            <ValueStreamPanel repoId={repoId} start={periodStart} end={periodEnd} />
+          ) : (
+            <ConnectRepoPrompt context="value stream timing" />
+          ),
+        },
+        {
+          key: "cost_capitalization",
+          title: "Cost Capitalization",
+          description: "Split engineering effort between new product build and maintenance.",
+          icon: <DollarSign className="h-4 w-4" aria-hidden />,
+          enabled: !!flags.cost_capitalization,
+          content: repoId ? (
+            <CapitalizationPanel repoId={repoId} start={periodStart} end={periodEnd} />
+          ) : (
+            <ConnectRepoPrompt context="cost capitalization" />
+          ),
+        },
+        {
+          key: "investment_allocation",
+          title: "Investment Allocation",
+          description: "Commit distribution across repositories and team contributors.",
+          icon: <PieChart className="h-4 w-4" aria-hidden />,
+          enabled: !!flags.investment_allocation,
+          content: workspaceId ? <AllocationPanel workspaceId={workspaceId} start={periodStart} end={periodEnd} /> : null,
+        },
+        {
+          key: "visual_changelog",
+          title: "Visual Changelog",
+          description: "Chronological feed of merged PRs and shipped commit summaries.",
+          icon: <History className="h-4 w-4" aria-hidden />,
+          enabled: !!flags.visual_changelog,
+          content: repoId ? (
+            <ChangelogPanel repoId={repoId} start={periodStart} end={periodEnd} />
+          ) : (
+            <ConnectRepoPrompt context="the visual changelog" />
+          ),
+        },
+        {
+          key: "ai_contribution_tracker",
+          title: "AI Contribution Tracker",
+          description: "Contributor-level ratio of AI-disclosed vs manual commits.",
+          icon: <Bot className="h-4 w-4" aria-hidden />,
+          enabled: !!flags.ai_contribution_tracker,
+          content: repoId ? (
+            <ContributionsPanel repoId={repoId} start={periodStart} end={periodEnd} />
+          ) : (
+            <ConnectRepoPrompt context="AI contribution ratios" />
+          ),
+        },
+        {
+          key: "ai_tool_cost_tracking",
+          title: "AI Tool Cost Tracking",
+          description: "Track monthly seat spend vs AI-assisted commit adoption.",
+          icon: <DollarSign className="h-4 w-4" aria-hidden />,
+          enabled: !!flags.ai_tool_cost_tracking,
+          content: <AIToolCostPanel repoId={repoId} />,
+        },
+        {
+          key: "code_provenance",
+          title: "Code Provenance",
+          description: "Commit-by-commit breakdown of original, AI-disclosed, and boilerplate lines.",
+          icon: <GitCommitVertical className="h-4 w-4" aria-hidden />,
+          enabled: !!flags.code_provenance,
+          spanFull: true,
+          content: repoId ? (
+            <CodeProvenancePanel repoId={repoId} start={periodStart} end={periodEnd} />
+          ) : (
+            <ConnectRepoPrompt context="code provenance telemetry" />
+          ),
+        },
+      ]
+    : [];
+
+  const activeModules = moduleDefs.filter((m) => m.enabled);
+  const lockedModules = moduleDefs.filter((m) => !m.enabled);
+
   return (
-    <div className="mx-auto max-w-6xl px-6 py-8 lg:py-10">
+    <PageContainer>
       <PageHeader
         eyebrow="Deep Reporting"
         icon={<BarChart3 className="h-5 w-5" aria-hidden />}
@@ -116,33 +202,57 @@ export default function AnalyticsPage() {
           <PanelGridSkeleton count={4} />
         </div>
       ) : (
-        <div className="mt-8 grid gap-6 md:grid-cols-2">
-          <Panel title="Value Stream View" icon={<Layers className="h-4 w-4" aria-hidden />} enabled={flags.value_stream_view}>
-            {repoId && flags.value_stream_view && <ValueStreamPanel repoId={repoId} start={periodStart} end={periodEnd} />}
-          </Panel>
-          <Panel title="Cost Capitalization" icon={<DollarSign className="h-4 w-4" aria-hidden />} enabled={flags.cost_capitalization}>
-            {repoId && flags.cost_capitalization && <CapitalizationPanel repoId={repoId} start={periodStart} end={periodEnd} />}
-          </Panel>
-          <Panel title="Investment Allocation" icon={<PieChart className="h-4 w-4" aria-hidden />} enabled={flags.investment_allocation}>
-            {workspaceId && flags.investment_allocation && <AllocationPanel workspaceId={workspaceId} start={periodStart} end={periodEnd} />}
-          </Panel>
-          <Panel title="Visual Changelog" icon={<History className="h-4 w-4" aria-hidden />} enabled={flags.visual_changelog}>
-            {repoId && flags.visual_changelog && <ChangelogPanel repoId={repoId} start={periodStart} end={periodEnd} />}
-          </Panel>
-          <Panel title="AI Contribution Tracker" icon={<Bot className="h-4 w-4" aria-hidden />} enabled={flags.ai_contribution_tracker}>
-            {repoId && flags.ai_contribution_tracker && <ContributionsPanel repoId={repoId} start={periodStart} end={periodEnd} />}
-          </Panel>
-          <Panel title="AI Tool Cost Tracking" icon={<DollarSign className="h-4 w-4" aria-hidden />} enabled={flags.ai_tool_cost_tracking}>
-            {flags.ai_tool_cost_tracking && <AIToolCostPanel repoId={repoId} />}
-          </Panel>
-          <div className="md:col-span-2">
-            <Panel title="Code Provenance" icon={<GitCommitVertical className="h-4 w-4" aria-hidden />} enabled={flags.code_provenance}>
-              {repoId && flags.code_provenance && <CodeProvenancePanel repoId={repoId} start={periodStart} end={periodEnd} />}
-            </Panel>
-          </div>
+        <div className="mt-8 space-y-8">
+          {activeModules.length > 0 && (
+            <div className="grid gap-6 md:grid-cols-2">
+              {activeModules.map((mod) => (
+                <div key={mod.key} className={mod.spanFull ? "md:col-span-2" : ""}>
+                  <Panel title={mod.title} icon={mod.icon}>
+                    {mod.content}
+                  </Panel>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {lockedModules.length > 0 && (
+            <Card>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] pb-4">
+                <div>
+                  <h2 className="font-semibold text-[var(--foreground)]">Available Analytics Modules</h2>
+                  <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+                    Enable deeper reporting modules per workspace from Operator Console → Feature Flags.
+                  </p>
+                </div>
+                <Badge>{lockedModules.length} disabled</Badge>
+              </div>
+              <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {lockedModules.map((mod) => (
+                  <div
+                    key={mod.key}
+                    className="flex flex-col justify-between rounded-xl border border-dashed border-[var(--line-strong)] bg-[#fafbfd] p-4"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--line)] bg-white text-[var(--text-dim)]">
+                          {mod.icon}
+                        </span>
+                        <span className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-dim)]">
+                          <Lock className="h-3 w-3" aria-hidden />
+                          Flag off
+                        </span>
+                      </div>
+                      <p className="mt-3 text-sm font-semibold text-[var(--foreground)]">{mod.title}</p>
+                      <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">{mod.description}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          )}
         </div>
       )}
-    </div>
+    </PageContainer>
   );
 }
 
@@ -159,12 +269,10 @@ function AnalyticsPanelSkeleton() {
 function Panel({
   title,
   icon,
-  enabled,
   children,
 }: {
   title: string;
   icon: React.ReactNode;
-  enabled: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -176,9 +284,9 @@ function Panel({
           </span>
           <h2 className="font-semibold text-[var(--foreground)]">{title}</h2>
         </div>
-        {enabled && <Badge tone="success">Active</Badge>}
+        <Badge tone="success">Active</Badge>
       </div>
-      {enabled ? children : <FeatureDisabledState feature={title} />}
+      {children}
     </Card>
   );
 }

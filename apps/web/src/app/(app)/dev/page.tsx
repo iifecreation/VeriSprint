@@ -7,7 +7,7 @@ import { RepoPicker } from "@/components/RepoPicker";
 import { TicketCard } from "@/components/TicketCard";
 import { TicketListSkeleton } from "@/components/Skeletons";
 import { StaggerGroup, StaggerItem } from "@/components/Reveal";
-import { EmptyState, ErrorState, Input, PageHeader, StatCard } from "@/components/ui";
+import { ConnectRepoPrompt, EmptyState, ErrorState, Input, PageContainer, PageHeader, StatCard } from "@/components/ui";
 
 type DevFilter = "all" | "flagged" | "active" | "done";
 
@@ -75,7 +75,7 @@ export default function DeveloperViewPage() {
   }, [myTickets]);
 
   return (
-    <div className="mx-auto max-w-6xl px-6 py-8 lg:py-10">
+    <PageContainer>
       <PageHeader
         eyebrow="Engineer Workbench"
         icon={<Terminal className="h-5 w-5" aria-hidden />}
@@ -90,7 +90,7 @@ export default function DeveloperViewPage() {
                 placeholder="GitHub username"
                 value={githubLogin}
                 onChange={(e) => setGithubLogin(e.target.value)}
-                className="w-48 pl-8 py-2 text-sm"
+                className="w-48 pl-8 text-sm"
               />
             </div>
             <RepoPicker selectedRepoId={repoId} onChange={setRepoId} />
@@ -147,6 +147,7 @@ export default function DeveloperViewPage() {
       )}
 
       <div className="mt-6 space-y-4">
+        {!repoId && !loading && !error && <ConnectRepoPrompt context="your personal ticket queue" />}
         {loading && <TicketListSkeleton count={3} />}
         {!loading && error && (
           <ErrorState title="Couldn't load tickets" message={error} onRetry={loadTickets} />
@@ -183,6 +184,6 @@ export default function DeveloperViewPage() {
           </StaggerGroup>
         )}
       </div>
-    </div>
+    </PageContainer>
   );
 }

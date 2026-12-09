@@ -6,7 +6,7 @@ import { api, type ReportDocument, type ReportSectionOption, type ReportTemplate
 import { RepoPicker } from "@/components/RepoPicker";
 import { TicketListSkeleton } from "@/components/Skeletons";
 import { StaggerGroup, StaggerItem } from "@/components/Reveal";
-import { Badge, Card, EmptyState, ErrorState, Input, PageHeader, PrimaryButton, SecondaryButton } from "@/components/ui";
+import { Badge, Card, EmptyState, ErrorState, Input, PageContainer, PageHeader, PrimaryButton, SecondaryButton } from "@/components/ui";
 
 const STATUS_TONE: Record<ReportDocument["status"], "warning" | "success" | "danger"> = {
   generating: "warning",
@@ -92,7 +92,7 @@ export default function ReportsPage() {
   const isoEnd = `${periodEnd}T23:59:59Z`;
 
   return (
-    <div className="mx-auto max-w-5xl px-6 py-8 lg:py-10">
+    <PageContainer>
       <PageHeader
         eyebrow="Executive & Client Output"
         icon={<FileText className="h-5 w-5" aria-hidden />}
@@ -242,6 +242,6 @@ export default function ReportsPage() {
           </StaggerGroup>
         )}
       </div>
-    </div>
+    </PageContainer>
   );
 }
