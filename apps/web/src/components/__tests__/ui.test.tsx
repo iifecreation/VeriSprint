@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { Badge, Card, ConnectRepoPrompt, DataTableWrapper, FeatureDisabledState, MetricBar, PageContainer, PageHeader, StatCard } from "../ui";
+import { Badge, Card, ConfidenceRing, ConnectRepoPrompt, DataTableWrapper, FeatureDisabledState, MetricBar, PageContainer, PageHeader, StatCard } from "../ui";
 
 describe("Badge", () => {
   it("renders its children", () => {
@@ -59,6 +59,7 @@ describe("Dashboard data & feature primitives", () => {
     const { container } = render(
       <PageContainer>
         <MetricBar value={75} max={100} />
+        <ConfidenceRing score={88} label="Confidence" />
         <FeatureDisabledState feature="DORA Metrics" />
         <ConnectRepoPrompt context="delivery analytics" />
         <DataTableWrapper label="Accuracy table">
@@ -75,6 +76,7 @@ describe("Dashboard data & feature primitives", () => {
 
     expect(container.querySelector(".max-w-6xl")).toBeInTheDocument();
     expect(container.querySelector('[style*="75%"]')).toBeInTheDocument();
+    expect(screen.getByText("88")).toBeInTheDocument();
     expect(screen.getByText("DORA Metrics is not enabled for this workspace")).toBeInTheDocument();
     expect(screen.getByText("Select or connect a repository")).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Accuracy table" })).toHaveAttribute("tabindex", "0");

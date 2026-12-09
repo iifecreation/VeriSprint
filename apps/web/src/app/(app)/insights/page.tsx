@@ -21,6 +21,7 @@ import { PanelGridSkeleton, SkeletonBox } from "@/components/Skeletons";
 import {
   Badge,
   Card,
+  ConfidenceRing,
   ConnectRepoPrompt,
   ErrorState,
   Input,
@@ -521,19 +522,13 @@ function CodeHealthPanel({ repoId, start, end }: { repoId: string; start: string
   if (error) return <div className="mt-2"><ErrorState message={error} onRetry={() => setReloadKey((k) => k + 1)} /></div>;
   if (!data) return <PanelBodySkeleton />;
   return (
-    <div className="space-y-2">
-      <div className="rounded-xl border border-[var(--line)] bg-[#fafbfd] p-3">
-        <div className="flex justify-between text-xs">
-          <span className="font-semibold text-[var(--foreground)]">Health score</span>
-          <span className="font-mono font-bold text-[#014251]">
-            {data.health_score !== null ? `${data.health_score}%` : "Not enough evidence yet"}
-          </span>
+    <div className="space-y-2.5">
+      <div className="flex items-center justify-between gap-4 rounded-xl border border-[var(--line)] bg-[#fafbfd] p-3.5">
+        <div>
+          <p className="font-semibold text-sm text-[var(--foreground)]">Overall health</p>
+          <p className="mt-0.5 text-xs text-[var(--text-muted)]">Based on test additions vs gaps &amp; TODO debt</p>
         </div>
-        {data.health_score !== null && (
-          <div className="mt-2">
-            <MetricBar value={data.health_score} tone={data.health_score >= 75 ? "success" : "warning"} />
-          </div>
-        )}
+        <ConfidenceRing score={data.health_score} size={74} label="Health" />
       </div>
       <Stat label="Tests added" value={data.test_added_count} />
       <Stat label="Tests missing" value={data.test_missing_count} />
@@ -559,18 +554,16 @@ function RiskPanel({ repoId }: { repoId: string }) {
   if (error) return <div className="mt-2"><ErrorState message={error} onRetry={() => setReloadKey((k) => k + 1)} /></div>;
   if (!data) return <PanelBodySkeleton />;
   return (
-    <div className="space-y-2">
-      <div className="rounded-xl border border-[var(--line)] bg-[#fafbfd] p-3">
-        <div className="flex justify-between text-xs">
-          <span className="flex items-center gap-1.5 font-semibold text-[var(--foreground)]">
-            <AlertTriangle className="h-3.5 w-3.5 text-amber-500" aria-hidden />
-            Risk index
-          </span>
-          <span className="font-mono font-bold text-[var(--foreground)]">{data.risk_score}%</span>
+    <div className="space-y-2.5">
+      <div className="flex items-center justify-between gap-4 rounded-xl border border-[var(--line)] bg-[#fafbfd] p-3.5">
+        <div>
+          <p className="flex items-center gap-1.5 text-sm font-semibold text-[var(--foreground)]">
+            <AlertTriangle className="h-4 w-4 text-amber-500" aria-hidden />
+            Repository Risk Index
+          </p>
+          <p className="mt-0.5 text-xs text-[var(--text-muted)]">Composite of low-confidence &amp; stale tickets</p>
         </div>
-        <div className="mt-2">
-          <MetricBar value={data.risk_score} tone={data.risk_score >= 50 ? "danger" : "warning"} />
-        </div>
+        <ConfidenceRing score={data.risk_score} size={74} label="Risk" />
       </div>
       <Stat label="Low-confidence tickets" value={data.low_confidence_ticket_count} />
       <Stat label="Stale in-progress tickets" value={data.stale_in_progress_ticket_count} />

@@ -253,17 +253,27 @@ export default function SprintsPage() {
             </div>
 
             <div className="mt-6 rounded-2xl border border-[var(--line)] bg-[#fafbfd] p-4">
-              <div className="flex items-end gap-2" style={{ height: 170 }}>
+              <div className="relative flex items-end gap-2 pl-8" style={{ height: 185 }}>
+                <div className="pointer-events-none absolute inset-y-4 left-0 flex flex-col justify-between font-mono text-[10px] text-[var(--text-dim)]">
+                  <span>{maxWeighted}</span>
+                  <span>{Math.round(maxWeighted / 2)}</span>
+                  <span>0</span>
+                </div>
+                <div className="pointer-events-none absolute inset-x-8 top-4 border-t border-dashed border-[var(--line)]" />
+                <div className="pointer-events-none absolute inset-x-8 top-1/2 border-t border-dashed border-[var(--line)]" />
                 {burndown.points.map((p) => {
                   const completePx = maxWeighted ? (p.confidence_weighted_complete / maxWeighted) * 140 : 0;
                   const remainPx = maxWeighted ? Math.max(0, (p.planned_tickets - p.confidence_weighted_complete) / maxWeighted) * 140 : 0;
                   return (
                     <div
                       key={p.day}
-                      className="flex flex-1 flex-col items-center justify-end gap-1 group"
+                      className="group relative z-10 flex flex-1 flex-col items-center justify-end gap-1"
                       title={`${new Date(p.day).toLocaleDateString()}: ${p.confidence_weighted_complete}/${p.planned_tickets}`}
                     >
-                      <div className="w-full max-w-[32px] overflow-hidden rounded-t-md bg-[#e7e9f0] transition-all">
+                      <span className="pointer-events-none mb-0.5 hidden rounded-md bg-[#111318] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white group-hover:block">
+                        {p.confidence_weighted_complete.toFixed(1)}/{p.planned_tickets}
+                      </span>
+                      <div className="w-full max-w-[34px] overflow-hidden rounded-t-md bg-[#e7e9f0] transition-all">
                         <div className="w-full bg-[#e7e9f0]" style={{ height: `${remainPx}px` }} />
                         <div className="w-full bg-[#014251] transition-all duration-300 group-hover:bg-[#025b6f]" style={{ height: `${completePx}px` }} />
                       </div>

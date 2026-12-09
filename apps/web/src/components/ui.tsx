@@ -169,6 +169,70 @@ export function MetricBar({
   );
 }
 
+export function ConfidenceRing({
+  score,
+  size = 88,
+  label = "Score",
+  dark = false,
+}: {
+  score: number | null;
+  size?: number;
+  label?: string;
+  dark?: boolean;
+}) {
+  const strokeWidth = 8;
+  const radius = (size - strokeWidth) / 2;
+  const circumference = 2 * Math.PI * radius;
+  const clamped = score === null ? 0 : Math.max(0, Math.min(100, score));
+  const dashOffset = circumference - (clamped / 100) * circumference;
+
+  const strokeColor =
+    score === null
+      ? dark
+        ? "#3f4454"
+        : "#cbd5e1"
+      : score >= 75
+        ? "#10b981"
+        : score >= 50
+          ? "#f59e0b"
+          : "#f43f5e";
+
+  return (
+    <div className="relative inline-flex shrink-0 items-center justify-center" style={{ width: size, height: size }}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90" aria-hidden>
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          fill="none"
+          stroke={dark ? "rgba(255,255,255,0.12)" : "#e7e9f0"}
+          strokeWidth={strokeWidth}
+        />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          fill="none"
+          stroke={strokeColor}
+          strokeWidth={strokeWidth}
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={dashOffset}
+          className="transition-all duration-700 ease-out"
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+        <span className={`font-mono text-lg font-bold tabular-nums leading-none ${dark ? "text-white" : "text-[var(--foreground)]"}`}>
+          {score !== null ? score : "—"}
+        </span>
+        <span className={`mt-0.5 font-mono text-[9px] uppercase tracking-wider ${dark ? "text-slate-400" : "text-[var(--text-dim)]"}`}>
+          {label}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 export function Badge({ children, tone = "default" }: { children: ReactNode; tone?: "default" | "success" | "danger" | "warning" | "brand" }) {
   const toneClass = {
     default: "border border-[#e2e5ef] bg-[#f2f4f8] text-[#52576b]",

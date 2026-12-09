@@ -1,16 +1,22 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import {
   AlertTriangle,
+  ArrowUpRight,
+  CalendarCheck2,
   CheckCircle2,
   GitBranch,
+  GitCommitVertical,
   Layers,
   LayoutDashboard,
+  MessageSquareText,
   Plus,
   Search,
   ShieldCheck,
   Sparkles,
+  Timer,
 } from "lucide-react";
 import { api, API_BASE_URL, type DashboardSummary, type Ticket } from "@/lib/api";
 import { RepoPicker } from "@/components/RepoPicker";
@@ -18,6 +24,7 @@ import { TicketCard } from "@/components/TicketCard";
 import {
   Badge,
   Card,
+  ConfidenceRing,
   EmptyState,
   ErrorState,
   Input,
@@ -43,7 +50,34 @@ const STATUS_SEGMENTS: Array<{
   { key: "done", label: "Done", barClass: "bg-emerald-500", dotClass: "bg-emerald-500" },
   { key: "in_review", label: "In review", barClass: "bg-amber-500", dotClass: "bg-amber-500" },
   { key: "in_progress", label: "In progress", barClass: "bg-sky-500", dotClass: "bg-sky-500" },
-  { key: "todo", label: "To do", barClass: "bg-slate-300", dotClass: "bg-slate-400" },
+  { key: "todo", label: "To do", barClass: "bg-slate-400", dotClass: "bg-slate-400" },
+];
+
+const QUICK_LAUNCH = [
+  {
+    href: "/chat",
+    title: "Ask Codebase",
+    desc: "Query commits & PRs",
+    icon: MessageSquareText,
+  },
+  {
+    href: "/orphan-commits",
+    title: "Orphan Commits",
+    desc: "Find unlinked work",
+    icon: GitCommitVertical,
+  },
+  {
+    href: "/standup",
+    title: "Draft Standup",
+    desc: "Commit-backed summary",
+    icon: CalendarCheck2,
+  },
+  {
+    href: "/sprints",
+    title: "Sprint Burndown",
+    desc: "Confidence-weighted",
+    icon: Timer,
+  },
 ];
 
 /**
@@ -130,11 +164,15 @@ export default function DashboardPage() {
   const counts = useMemo(() => {
     const byStatus: Record<string, number> = { todo: 0, in_progress: 0, in_review: 0, done: 0 };
     let flagged = 0;
+    let verified = 0;
+    let unscored = 0;
     for (const t of tickets) {
       byStatus[t.status] = (byStatus[t.status] ?? 0) + 1;
       if (t.flags.length > 0) flagged += 1;
+      if (t.confidence === null) unscored += 1;
+      else if (t.confidence.score >= 75) verified += 1;
     }
-    return { byStatus, flagged };
+    return { byStatus, flagged, verified, unscored };
   }, [tickets]);
 
   const filteredTickets = useMemo(() => {
@@ -173,47 +211,157 @@ export default function DashboardPage() {
       )}
 
       {summary && !error && (
-        <StaggerGroup className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <StaggerItem>
-            <StatCard
-              label="Tickets tracked"
-              value={summary.ticket_count}
-              icon={<Layers className="h-4 w-4" aria-hidden />}
-              hint={`${counts.byStatus.done ?? 0} verified done in current repo`}
-            />
-          </StaggerItem>
-          <StaggerItem>
-            <StatCard
-              label="Avg. confidence"
-              value={summary.avg_confidence !== null ? `${summary.avg_confidence}/100` : "—"}
-              icon={<ShieldCheck className="h-4 w-4" aria-hidden />}
-              progress={summary.avg_confidence}
-              hint={
-                summary.avg_confidence !== null
-                  ? summary.avg_confidence >= 75
-                    ? "Strong commit-to-ticket alignment"
-                    : "Review tickets with open drift flags"
-                  : "Scores appear once commits are reconciled"
-              }
-            />
-          </StaggerItem>
-          <StaggerItem>
-            <StatCard
-              label="Open flags"
-              value={summary.open_flags}
-              accent={summary.open_flags > 0}
-              icon={<AlertTriangle className="h-4 w-4" aria-hidden />}
-              badge={
-                summary.open_flags > 0 ? (
-                  <Badge tone="warning">Needs attention</Badge>
-                ) : (
-                  <Badge tone="success">Clear</Badge>
-                )
-              }
-              hint="Mismatches between claimed status and shipped code"
-            />
-          </StaggerItem>
-        </StaggerGroup>
+        <div className="mt-8 space-y-6">
+          <FadeIn>
+            <div className="grid gap-5 lg:grid-cols-[1.35fr_1fr]">
+              <div className="relative overflow-hidden rounded-2xl border border-[#232734] bg-[#111318] p-6 text-white shadow-lg">
+                <div className="flex flex-wrap items-center justify-between gap-5">
+                  <div className="flex items-center gap-5">
+                    <ConfidenceRing score={summary.avg_confidence} size={96} label="Confidence" dark />
+                    <div>
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-emerald-300">
+                        Verification Telemetry
+                      </span>
+                      <h2 className="mt-2 text-lg font-semibold tracking-tight text-white">
+                        {summary.avg_confidence !== null
+                          ? summary.avg_confidence >= 75
+                            ? "Strong ship-to-claim alignment"
+                            : "Review flagged delivery items"
+                          : "Awaiting commit reconciliation"}
+                      </h2>
+                      <p className="mt-1 max-w-sm text-xs leading-relaxed text-slate-400">
+                        {summary.ticket_count === 0
+                          ? "Track your first ticket or sync Jira/Linear to begin scoring commit evidence."
+                          : `${counts.verified} verified (≥75), ${summary.open_flags} open drift flag(s), ${counts.unscored} unscored.`}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-2">
+                    <div className="rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5">
+                      <p className="font-mono text-[10px] uppercase tracking-wider text-slate-400">Verified</p>
+                      <p className="mt-1 font-mono text-xl font-bold tabular-nums text-emerald-400">{counts.verified}</p>
+                    </div>
+                    <div className="rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5">
+                      <p className="font-mono text-[10px] uppercase tracking-wider text-slate-400">Unscored</p>
+                      <p className="mt-1 font-mono text-xl font-bold tabular-nums text-slate-200">{counts.unscored}</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-5 border-t border-white/10 pt-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+                    <span className="font-mono uppercase tracking-wider">Ticket lifecycle distribution</span>
+                    <div className="flex flex-wrap items-center gap-3">
+                      {STATUS_SEGMENTS.map((seg) => (
+                        <span key={seg.key} className="inline-flex items-center gap-1.5">
+                          <span className={`h-2 w-2 rounded-full ${seg.dotClass}`} aria-hidden />
+                          <span>{seg.label}:</span>
+                          <span className="font-mono font-semibold text-white">{counts.byStatus[seg.key] ?? 0}</span>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="mt-2.5 flex h-2 w-full overflow-hidden rounded-full bg-white/10">
+                    {tickets.length > 0 &&
+                      STATUS_SEGMENTS.map((seg) => {
+                        const pct = ((counts.byStatus[seg.key] ?? 0) / tickets.length) * 100;
+                        if (pct <= 0) return null;
+                        return (
+                          <div
+                            key={seg.key}
+                            className={`${seg.barClass} h-full transition-all duration-500`}
+                            style={{ width: `${pct}%` }}
+                          />
+                        );
+                      })}
+                  </div>
+                </div>
+              </div>
+
+              <Card className="flex flex-col justify-between p-5">
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--text-dim)]">
+                      Workspace Workflows
+                    </p>
+                    <Link
+                      href="/settings#integrations"
+                      className="text-xs font-semibold text-[#014251] hover:underline"
+                    >
+                      Sync Jira / Linear →
+                    </Link>
+                  </div>
+                  <div className="mt-3 grid grid-cols-2 gap-2.5">
+                    {QUICK_LAUNCH.map((item) => {
+                      const Icon = item.icon;
+                      return (
+                        <Link
+                          key={item.href}
+                          href={item.href}
+                          className="group flex flex-col justify-between rounded-xl border border-[var(--line)] bg-[#fafbfd] p-3 transition-all hover:border-[#cde0e4] hover:bg-[#eef5f6]/50"
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--line)] bg-white text-[#014251]">
+                              <Icon className="h-3.5 w-3.5" aria-hidden />
+                            </span>
+                            <ArrowUpRight className="h-3.5 w-3.5 text-[var(--text-dim)] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#014251]" aria-hidden />
+                          </div>
+                          <div className="mt-2.5">
+                            <p className="text-xs font-semibold text-[var(--foreground)]">{item.title}</p>
+                            <p className="text-[11px] text-[var(--text-dim)]">{item.desc}</p>
+                          </div>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
+              </Card>
+            </div>
+          </FadeIn>
+
+          <StaggerGroup className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <StaggerItem>
+              <StatCard
+                label="Tickets tracked"
+                value={summary.ticket_count}
+                icon={<Layers className="h-4 w-4" aria-hidden />}
+                hint={`${counts.byStatus.done ?? 0} verified done in current repo`}
+              />
+            </StaggerItem>
+            <StaggerItem>
+              <StatCard
+                label="Avg. confidence"
+                value={summary.avg_confidence !== null ? `${summary.avg_confidence}/100` : "—"}
+                icon={<ShieldCheck className="h-4 w-4" aria-hidden />}
+                progress={summary.avg_confidence}
+                hint={
+                  summary.avg_confidence !== null
+                    ? summary.avg_confidence >= 75
+                      ? "Strong commit-to-ticket alignment"
+                      : "Review tickets with open drift flags"
+                    : "Scores appear once commits are reconciled"
+                }
+              />
+            </StaggerItem>
+            <StaggerItem>
+              <StatCard
+                label="Open flags"
+                value={summary.open_flags}
+                accent={summary.open_flags > 0}
+                icon={<AlertTriangle className="h-4 w-4" aria-hidden />}
+                badge={
+                  summary.open_flags > 0 ? (
+                    <Badge tone="warning">Needs attention</Badge>
+                  ) : (
+                    <Badge tone="success">Clear</Badge>
+                  )
+                }
+                hint="Mismatches between claimed status and shipped code"
+              />
+            </StaggerItem>
+          </StaggerGroup>
+        </div>
       )}
 
       {reposLoaded && hasNoRepos && !repoId && (
@@ -230,7 +378,7 @@ export default function DashboardPage() {
               <div className="mt-5">
                 <a
                   href={`${API_BASE_URL}/github/install`}
-                  className="inline-flex items-center justify-center gap-2 rounded-full bg-[#014251] px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition-all hover:-translate-y-0.5 hover:bg-[#025b6f]"
+                  className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#014251] px-4 text-sm font-semibold text-white shadow-xs transition-all hover:-translate-y-0.5 hover:bg-[#025b6f]"
                 >
                   <GitBranch className="h-4 w-4" aria-hidden />
                   Connect a GitHub repo →
@@ -238,7 +386,7 @@ export default function DashboardPage() {
               </div>
             </div>
             <ol className="space-y-2.5 rounded-2xl border border-[var(--line)] bg-[#fafbfd] p-4 text-xs">
-              <li className="flex items-center gap-2.5 text-[var(--foreground)] font-medium">
+              <li className="flex items-center gap-2.5 font-medium text-[var(--foreground)]">
                 <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#014251] font-mono text-[11px] font-bold text-white">1</span>
                 Install GitHub App on target repos
               </li>
@@ -257,41 +405,8 @@ export default function DashboardPage() {
 
       {repoId && (
         <div className="mt-6 space-y-5">
-          {tickets.length > 0 && (
-            <Card className="p-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--text-dim)]">
-                  Pipeline verification mix
-                </p>
-                <div className="flex flex-wrap items-center gap-4 text-xs text-[var(--text-muted)]">
-                  {STATUS_SEGMENTS.map((seg) => (
-                    <span key={seg.key} className="inline-flex items-center gap-1.5">
-                      <span className={`h-2 w-2 rounded-full ${seg.dotClass}`} aria-hidden />
-                      <span>{seg.label}:</span>
-                      <span className="font-mono font-semibold text-[var(--foreground)]">{counts.byStatus[seg.key] ?? 0}</span>
-                    </span>
-                  ))}
-                </div>
-              </div>
-              <div className="mt-3 flex h-2.5 w-full overflow-hidden rounded-full bg-[var(--surface-raised)]">
-                {STATUS_SEGMENTS.map((seg) => {
-                  const pct = tickets.length > 0 ? ((counts.byStatus[seg.key] ?? 0) / tickets.length) * 100 : 0;
-                  if (pct <= 0) return null;
-                  return (
-                    <div
-                      key={seg.key}
-                      className={`${seg.barClass} h-full transition-all duration-500`}
-                      style={{ width: `${pct}%` }}
-                      title={`${seg.label}: ${counts.byStatus[seg.key] ?? 0}`}
-                    />
-                  );
-                })}
-              </div>
-            </Card>
-          )}
-
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-1.5 rounded-full border border-[var(--line)] bg-white p-1 shadow-2xs">
+            <div className="flex flex-wrap items-center gap-1 rounded-xl border border-[var(--line)] bg-white p-1 shadow-2xs">
               {(
                 [
                   { id: "all", label: `All (${tickets.length})` },
@@ -306,7 +421,7 @@ export default function DashboardPage() {
                   key={tab.id}
                   type="button"
                   onClick={() => setFilter(tab.id)}
-                  className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                     filter === tab.id
                       ? "bg-[#014251] text-white"
                       : "text-[var(--text-muted)] hover:bg-[var(--surface-raised)] hover:text-[var(--foreground)]"
@@ -328,7 +443,7 @@ export default function DashboardPage() {
                   className="w-56 pl-8 text-xs"
                 />
               </div>
-            {!formOpen && (
+              {!formOpen && (
                 <PrimaryButton onClick={() => setFormOpen(true)} className="text-xs">
                   <Plus className="h-3.5 w-3.5" aria-hidden />
                   New ticket
@@ -340,11 +455,9 @@ export default function DashboardPage() {
           {formOpen && (
             <FadeIn>
               <Card className="border-[#cde0e4] bg-gradient-to-br from-white to-[#f6fafb]">
-                <div className="mb-4 flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Sparkles className="h-4 w-4 text-[#014251]" aria-hidden />
-                    <h2 className="text-sm font-semibold text-[var(--foreground)]">Track a new ticket</h2>
-                  </div>
+                <div className="mb-4 flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 text-[#014251]" aria-hidden />
+                  <h2 className="text-sm font-semibold text-[var(--foreground)]">Track a new ticket</h2>
                 </div>
                 <div className="flex flex-wrap items-end gap-4">
                   <div>
@@ -395,7 +508,7 @@ export default function DashboardPage() {
               body="Create a ticket above, connect Jira/Linear in Settings, or push commits referencing a ticket key so the Evidence Ledger begins scoring."
               action={
                 !formOpen && (
-                  <PrimaryButton onClick={() => setFormOpen(true)} className="px-4 py-2 text-xs">
+                  <PrimaryButton onClick={() => setFormOpen(true)} className="text-xs">
                     <Plus className="h-3.5 w-3.5" aria-hidden />
                     Create first ticket
                   </PrimaryButton>
@@ -414,7 +527,7 @@ export default function DashboardPage() {
                   setFilter("all");
                   setSearch("");
                 }}
-                className="px-4 py-2 text-xs"
+                className="text-xs"
               >
                 Reset filters
               </SecondaryButton>

@@ -11,6 +11,7 @@ import {
   Card,
   EmptyState,
   ErrorState,
+  MetricBar,
   PageContainer,
   PageHeader,
   PrimaryButton,
@@ -223,6 +224,19 @@ export default function BillingPage() {
                 {sub.has_active_access ? "Active Entitlement" : "Requires Plan"}
               </Badge>
             </div>
+            {sub.plan_tier === "free" && sub.trial_ends_at && (
+              <div className="mt-4 rounded-xl border border-[#cde0e4] bg-[#eef5f6]/55 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="font-semibold text-[#014251]">Free Trial Window</span>
+                  <span className="font-mono font-semibold text-[#014251]">
+                    Ends {new Date(sub.trial_ends_at).toLocaleString()}
+                  </span>
+                </div>
+                <div className="mt-2">
+                  <MetricBar value={sub.has_active_access ? 75 : 100} tone={sub.has_active_access ? "brand" : "danger"} />
+                </div>
+              </div>
+            )}
             <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
               <div className="rounded-xl border border-[var(--line)] bg-[#fafbfd] p-3.5">
                 <dt className="font-mono text-[11px] uppercase tracking-wider text-[var(--text-dim)]">Subscription ID</dt>
