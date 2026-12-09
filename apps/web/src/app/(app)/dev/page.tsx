@@ -1,13 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertTriangle, CheckCircle2, Layers, ShieldCheck, Terminal, User } from "lucide-react";
-import { api, type Ticket } from "@/lib/api";
+import Link from "next/link";
+import { AlertTriangle, ArrowUpRight, CheckCircle2, GitPullRequest, Layers, ShieldCheck, Terminal, User } from "lucide-react";
+import { api, type PullRequest, type Ticket } from "@/lib/api";
 import { RepoPicker } from "@/components/RepoPicker";
 import { TicketCard } from "@/components/TicketCard";
 import { TicketListSkeleton } from "@/components/Skeletons";
 import { StaggerGroup, StaggerItem } from "@/components/Reveal";
-import { ConnectRepoPrompt, EmptyState, ErrorState, Input, PageContainer, PageHeader, StatCard } from "@/components/ui";
+import { Badge, Card, ConnectRepoPrompt, EmptyState, ErrorState, Input, PageContainer, PageHeader, StatCard } from "@/components/ui";
 
 type DevFilter = "all" | "flagged" | "active" | "done";
 
@@ -18,6 +19,7 @@ type DevFilter = "all" | "flagged" | "active" | "done";
 export default function DeveloperViewPage() {
   const [repoId, setRepoId] = useState<string | null>(null);
   const [tickets, setTickets] = useState<Ticket[]>([]);
+  const [prs, setPrs] = useState<PullRequest[]>([]);
   const [githubLogin, setGithubLogin] = useState("");
   const [filter, setFilter] = useState<DevFilter>("all");
   const [loading, setLoading] = useState(false);
@@ -38,9 +40,11 @@ export default function DeveloperViewPage() {
     if (!repoId) return;
     setLoading(true);
     setError(null);
-    api
-      .listTickets(repoId)
-      .then(setTickets)
+    Promise.all([api.listTickets(repoId), api.listPullRequests(repoId).catch(() => [] as PullRequest[])])
+      .then(([ticketList, prList]) => {
+        setTickets(ticketList);
+        setPrs(prList);
+      })
       .catch(() => setError("Couldn't load your tickets from the API. Check your connection and try again."))
       .finally(() => setLoading(false));
   }, [repoId]);
@@ -58,6 +62,14 @@ export default function DeveloperViewPage() {
         ? tickets.filter((t) => t.assignee_github_login?.toLowerCase() === githubLogin.toLowerCase())
         : tickets,
     [tickets, githubLogin],
+  );
+
+  const myPrs = useMemo(
+    () =>
+      githubLogin
+        ? prs.filter((p) => p.author_github_login.toLowerCase() === githubLogin.toLowerCase())
+        : prs,
+    [prs, githubLogin],
   );
 
   const visibleTickets = useMemo(() => {
@@ -105,6 +117,7 @@ export default function DeveloperViewPage() {
               label={githubLogin ? `Assigned to @${githubLogin}` : "Repo tickets"}
               value={stats.total}
               icon={<Layers className="h-4 w-4" aria-hidden />}
+              hint={`${myPrs.filter((p) => p.state === "open").length} open PR(s) in queue`}
             />
             <StatCard
               label="Avg. evidence score"
@@ -119,6 +132,37 @@ export default function DeveloperViewPage() {
               icon={<AlertTriangle className="h-4 w-4" aria-hidden />}
             />
           </div>
+
+          {myPrs.length > 0 && (
+            <Card>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] pb-3">
+                <div className="flex items-center gap-2">
+                  <GitPullRequest className="h-4 w-4 text-[#014251]" aria-hidden />
+                  <h2 className="text-sm font-semibold text-[var(--foreground)]">Recent Pull Requests</h2>
+                </div>
+                <Link href="/reviewers" className="inline-flex items-center gap-1 text-xs font-semibold text-[#014251] hover:underline">
+                  PR AutoRoute
+                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
+                </Link>
+              </div>
+              <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                {myPrs.slice(0, 4).map((pr) => (
+                  <div key={pr.id} className="flex items-center justify-between gap-3 rounded-xl border border-[var(--line)] bg-[#fafbfd] px-3 py-2 text-xs">
+                    <div className="min-w-0 flex-1 truncate">
+                      <span className="font-mono font-semibold text-[#014251]">#{pr.number}</span>{" "}
+                      <span className="font-medium text-[var(--foreground)]">{pr.title}</span>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      {pr.linked_ticket_key && <Badge>{pr.linked_ticket_key}</Badge>}
+                      <Badge tone={pr.state === "merged" ? "success" : pr.state === "open" ? "brand" : "default"}>
+                        {pr.state}
+                      </Badge>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          )}
 
           <div className="inline-flex flex-wrap items-center gap-1.5 rounded-full border border-[var(--line)] bg-white p-1 shadow-2xs">
             {(

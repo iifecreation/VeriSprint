@@ -7,14 +7,13 @@ import {
   ArrowUpRight,
   CalendarCheck2,
   CheckCircle2,
+  Clock,
   GitBranch,
   GitCommitVertical,
-  Layers,
   LayoutDashboard,
   MessageSquareText,
   Plus,
   Search,
-  ShieldCheck,
   Sparkles,
   Timer,
 } from "lucide-react";
@@ -219,9 +218,16 @@ export default function DashboardPage() {
                   <div className="flex items-center gap-5">
                     <ConfidenceRing score={summary.avg_confidence} size={96} label="Confidence" dark />
                     <div>
-                      <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-emerald-300">
-                        Verification Telemetry
-                      </span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-emerald-300">
+                          Verification Telemetry
+                        </span>
+                        {summary.last_commit_at && (
+                          <span className="font-mono text-[10px] text-slate-400">
+                            Last sync {new Date(summary.last_commit_at).toLocaleDateString()}
+                          </span>
+                        )}
+                      </div>
                       <h2 className="mt-2 text-lg font-semibold tracking-tight text-white">
                         {summary.avg_confidence !== null
                           ? summary.avg_confidence >= 75
@@ -232,34 +238,46 @@ export default function DashboardPage() {
                       <p className="mt-1 max-w-sm text-xs leading-relaxed text-slate-400">
                         {summary.ticket_count === 0
                           ? "Track your first ticket or sync Jira/Linear to begin scoring commit evidence."
-                          : `${counts.verified} verified (≥75), ${summary.open_flags} open drift flag(s), ${counts.unscored} unscored.`}
+                          : `${summary.ticket_count} tracked · ${counts.verified} verified (≥75) · ${counts.unscored} unscored.`}
                       </p>
                     </div>
                   </div>
 
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-2">
-                    <div className="rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5">
+                    <Link
+                      href="/analytics"
+                      className="group rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 transition-colors hover:border-white/25 hover:bg-white/10"
+                    >
                       <p className="font-mono text-[10px] uppercase tracking-wider text-slate-400">Commits (30d)</p>
                       <p className="mt-1 font-mono text-xl font-bold tabular-nums text-emerald-400">{summary.commits_30d}</p>
-                    </div>
-                    <div className="rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5">
+                    </Link>
+                    <Link
+                      href="/reviewers"
+                      className="group rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 transition-colors hover:border-white/25 hover:bg-white/10"
+                    >
                       <p className="font-mono text-[10px] uppercase tracking-wider text-slate-400">Open / Merged PRs</p>
                       <p className="mt-1 font-mono text-xl font-bold tabular-nums text-slate-200">
                         {summary.open_prs} / {summary.merged_prs_30d}
                       </p>
-                    </div>
-                    <div className="rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5">
+                    </Link>
+                    <Link
+                      href="/insights"
+                      className="group rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 transition-colors hover:border-white/25 hover:bg-white/10"
+                    >
                       <p className="font-mono text-[10px] uppercase tracking-wider text-slate-400">Cycle Time</p>
                       <p className="mt-1 font-mono text-base font-bold tabular-nums text-white">
                         {summary.avg_cycle_time_hours !== null ? `${summary.avg_cycle_time_hours}h` : "—"}
                       </p>
-                    </div>
-                    <div className="rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5">
+                    </Link>
+                    <Link
+                      href="/orphan-commits"
+                      className="group rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 transition-colors hover:border-white/25 hover:bg-white/10"
+                    >
                       <p className="font-mono text-[10px] uppercase tracking-wider text-slate-400">Orphans · Devs</p>
                       <p className="mt-1 font-mono text-base font-bold tabular-nums text-amber-300">
                         {summary.orphan_commits} · {summary.active_contributors_30d}
                       </p>
-                    </div>
+                    </Link>
                   </div>
                 </div>
 
@@ -337,30 +355,41 @@ export default function DashboardPage() {
           <StaggerGroup className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <StaggerItem>
               <StatCard
-                label="Tickets tracked"
-                value={summary.ticket_count}
-                icon={<Layers className="h-4 w-4" aria-hidden />}
-                hint={`${counts.byStatus.done ?? 0} verified done in current repo`}
-              />
-            </StaggerItem>
-            <StaggerItem>
-              <StatCard
-                label="Avg. confidence"
-                value={summary.avg_confidence !== null ? `${summary.avg_confidence}/100` : "—"}
-                icon={<ShieldCheck className="h-4 w-4" aria-hidden />}
-                progress={summary.avg_confidence}
-                hint={
-                  summary.avg_confidence !== null
-                    ? summary.avg_confidence >= 75
-                      ? "Strong commit-to-ticket alignment"
-                      : "Review tickets with open drift flags"
-                    : "Scores appear once commits are reconciled"
+                label="PR cycle velocity (30d)"
+                value={summary.avg_cycle_time_hours !== null ? `${summary.avg_cycle_time_hours} hrs` : "—"}
+                icon={<Clock className="h-4 w-4" aria-hidden />}
+                badge={
+                  summary.avg_cycle_time_hours !== null ? (
+                    <Badge tone={summary.avg_cycle_time_hours <= 4.5 ? "brand" : summary.avg_cycle_time_hours <= 24 ? "success" : "warning"}>
+                      {summary.avg_cycle_time_hours <= 4.5 ? "Elite" : summary.avg_cycle_time_hours <= 24 ? "Good" : "Watch"}
+                    </Badge>
+                  ) : undefined
                 }
+                hint={`${summary.merged_prs_30d} merged PR(s) · ${summary.open_prs} open`}
               />
             </StaggerItem>
             <StaggerItem>
               <StatCard
-                label="Open flags"
+                label="Orphan commit rate"
+                value={
+                  summary.commits_30d > 0
+                    ? `${Math.round((summary.orphan_commits / summary.commits_30d) * 100)}%`
+                    : `${summary.orphan_commits}`
+                }
+                icon={<GitCommitVertical className="h-4 w-4" aria-hidden />}
+                badge={
+                  summary.orphan_commits > 0 ? (
+                    <Badge tone="warning">{summary.orphan_commits} unlinked</Badge>
+                  ) : (
+                    <Badge tone="success">100% linked</Badge>
+                  )
+                }
+                hint={`${summary.commits_30d} commit(s) by ${summary.active_contributors_30d} active dev(s)`}
+              />
+            </StaggerItem>
+            <StaggerItem>
+              <StatCard
+                label="Open drift flags"
                 value={summary.open_flags}
                 accent={summary.open_flags > 0}
                 icon={<AlertTriangle className="h-4 w-4" aria-hidden />}
@@ -371,7 +400,7 @@ export default function DashboardPage() {
                     <Badge tone="success">Clear</Badge>
                   )
                 }
-                hint="Mismatches between claimed status and shipped code"
+                hint={`${counts.byStatus.done ?? 0} verified done across ${summary.ticket_count} ticket(s)`}
               />
             </StaggerItem>
           </StaggerGroup>
