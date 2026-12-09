@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { setAccessToken } from "@/lib/auth";
@@ -58,14 +59,11 @@ export default function AcceptInvitePage() {
   }
 
   return (
-    <div className="relative overflow-hidden bg-sky-gradient">
-      <div className="mx-auto flex min-h-[85vh] max-w-sm flex-col justify-center px-6 py-16">
-        <div className="animate-fade-in-up rounded-3xl glass-card p-8">
-          <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--accent-neon)] text-white shadow-xs">
-            <svg viewBox="0 0 20 20" fill="currentColor" className="h-6 w-6">
-              <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clipRule="evenodd" />
-            </svg>
-          </span>
+    <div className="mx-auto flex min-h-[75vh] max-w-sm flex-col justify-center px-6 py-10">
+      <div className="animate-fade-in-up rounded-3xl glass-card p-8">
+        <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--line)] bg-white shadow-xs">
+          <Image src="/verisprint-color-logo.svg" alt="VeriSprint logo" width={26} height={26} className="h-6 w-6" />
+        </span>
           <h1 className="mt-4 text-2xl font-bold text-[var(--foreground)]">Set your password</h1>
           <p className="mt-1 text-sm text-[var(--text-muted)]">You&apos;ve been invited to a VeriSprint workspace. Choose a password to finish setting up your account.</p>
 
@@ -109,7 +107,6 @@ export default function AcceptInvitePage() {
               {loading ? "Setting up your account…" : "Set password & sign in"}
             </PrimaryButton>
           </form>
-        </div>
       </div>
     </div>
   );

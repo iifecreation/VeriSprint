@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { api, type PricingPlan, type Subscription } from "@/lib/api";
 import { logout } from "@/lib/auth";
@@ -73,10 +74,8 @@ export default function SubscribePage() {
   return (
     <div className="relative min-h-screen overflow-hidden bg-sky-gradient">
       <div className="mx-auto flex max-w-4xl flex-col items-center px-6 py-16">
-        <span className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-[var(--accent-neon)] text-white shadow-xs">
-          <svg viewBox="0 0 20 20" fill="currentColor" className="h-7 w-7">
-            <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clipRule="evenodd" />
-          </svg>
+        <span className="inline-flex h-12 w-12 items-center justify-center rounded-xl border border-[var(--line)] bg-white shadow-xs">
+          <Image src="/verisprint-color-logo.svg" alt="VeriSprint logo" width={28} height={28} className="h-7 w-7" />
         </span>
 
         <h1 className="mt-5 text-center text-3xl font-bold text-[var(--foreground)]">
