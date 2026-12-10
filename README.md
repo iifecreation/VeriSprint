@@ -1,19 +1,25 @@
 # VeriSprint
 
-A proof-of-work engine for software teams: turns real GitHub activity into a
-verified, plain-language account of what was actually built, reconciled
-against what was claimed in tickets and standups — "say vs show," with every
-judgment traceable to specific evidence.
+**Software Delivery Assurance** — *"Don't just trust that it's built — verify it."*
+
+VeriSprint independently verifies software delivered by developers, contractors,
+and AI coding agents against stated requirements, repository evidence, static
+code/diff checks, and opt-in sandboxed staging probes — producing evidence-backed
+readiness verdicts, structured remediation gaps, and shareable client assurance
+reports.
+
+Every verdict explicitly carries its **verification method** (`static_evidence`,
+`static_scan`, `runtime_probe`) and its limits — static analysis is never
+presented as proof of live runtime behavior.
 
 See [docs/BUILD_BRIEF.md](docs/BUILD_BRIEF.md) for the original Phase 1 (MVP)
 brief, and [docs/PHASE_2_3_FEATURES.md](docs/PHASE_2_3_FEATURES.md) for the
-Phase 2/3/Enterprise feature set. This README covers the v3 production build:
-multi-tenant workspaces, full RBAC, billing, observability, a Super-Admin
-Dashboard, a public marketing site, and the competitor-parity feature set
-(DORA, Risk Radar, Value Stream View, PR AutoRoute, and more) — including
-what's genuinely verified end-to-end vs. what needs real external credentials
-(a live IdP, a real Stripe account, a real Slack workspace, etc.) to prove
-out beyond code review.
+Phase 2/3/Enterprise feature set. This README covers the current **Software
+Delivery Assurance** build: requirement-to-implementation verification, static
+& opt-in runtime application auditing, a 30-case CI evaluation harness,
+agent-facing MCP/CLI/GitHub Action verification loops, continuous push
+re-verification with regression alerts, white-label Client Assurance Reports,
+multi-tenant RBAC, billing, observability, and the Super-Admin Console.
 
 ## Stack
 
@@ -31,17 +37,16 @@ out beyond code review.
 
 ```
 apps/
-  web/              Next.js frontend (app) — dashboard (30d Git/PR telemetry + 14d pulse),
-                     dev view (personal PR & ticket queue), chat, standups,
-                     sprints/burndown (+ delivery forecast & risk matrix),
-                     insights (DORA, 4-phase cycle time & weekly trend, investment
-                     profile, code health, risk radar, cascading goals), analytics
-                     (value stream, cost capitalization, investment allocation,
-                     visual changelog, AI contribution/cost tracker, code provenance),
-                     reviewers (PR AutoRoute), multi-repo, team (pulse surveys,
-                     working agreements), reports, orphan commits, accuracy, ROI,
-                     billing, audit log, settings (+ integrations, SSO/SCIM config),
-                     public client portal, Command Palette (⌘K), login/OAuth callback.
+  web/              Next.js frontend (app) — Verification Hub (/dashboard),
+                     Requirements & Audits (/assurance — spec extraction,
+                     Jira/Linear ticket import, static & opt-in runtime audits,
+                     continuous regression alerts, shareable Client Assurance
+                     Reports), dev view, repo chat, sprints/burndown, insights,
+                     reviewers, multi-repo, reports, orphan commits, accuracy,
+                     billing, audit log, settings (+ integrations, SSO/SCIM,
+                     MCP token), white-label public Client Portal (/portal/[token]
+                     with print-to-PDF), collapsible Optional Modules (Allocation,
+                     Standups, Team/DevEx, ROI), Command Palette (⌘K), auth.
                      Uses the Light Swiss Studio design system with Nunito UI
                      typography (#fafafc studio paper, #014251 mineral-teal accent).
   admin/            Next.js operator console — a separate app/deploy from
@@ -203,6 +208,27 @@ on the same JWT issuance (`app/auth/security.py`) — access tokens are
 15-minute, refresh tokens are 30-day and rotate on every use, and logging
 out (or a role/password change) bumps `token_version`, instantly revoking
 every outstanding token for that user, not just future ones.
+
+## Software Delivery Assurance Suite
+
+| Capability | Backend / CLI / CI | Frontend / Transport |
+|---|---|---|
+| **Requirement-to-Implementation Verification** (PRD/spec extraction, editable requirements, Jira/Linear ticket import) | `app/assurance.py`, `routers/assurance.py` (`/assurance/projects/*`, `/import-tickets`) | `/assurance` (`Requirements & Audits`) |
+| **Static Application Auditor** (secrets, `NotImplementedError`/stubs, mock/dummy data, TODOs, missing tests, unreviewed PRs) | `app/static_auditor.py`, `POST /assurance/projects/{id}/audit` | `/assurance` (`static_scan` findings & severity filters) |
+| **Opt-in Sandboxed Runtime Staging Auditor** (SSRF-blocked, `GET`-only smoke checks, security headers, unauthenticated JSON auth-boundary probes) | `app/runtime_auditor.py`, `POST /assurance/projects/{id}/runtime-audit` | `/assurance` (explicit non-production opt-in panel) |
+| **Continuous Push Re-Verification & Regression Diffs** (*"was ready yesterday, isn't today"* + Slack & SSRF-safe webhook alerts) | `app/regression_diff.py`, `workers/assurance.py`, `workers/ingestion.py`, `GET /assurance/projects/{id}/regressions` | `/assurance` (regression alert banner), Slack & webhooks |
+| **Per-Audit Cost Accounting & Plan Caps** (compute ms, diffs scanned, runtime probes, LLM tokens, monthly quotas) | `app/cost_accounting.py`, `AssuranceAuditRun`, `GET /assurance/projects/{id}/runs` | `/assurance` (telemetry strip) |
+| **Shareable White-Label Client Assurance Reports** (revocable expiring links, executive Markdown summary, print-to-PDF) | `POST /assurance/projects/{id}/report`, `routers/client_portal.py` | `/assurance` (`Publish Client Report`), `/portal/[token]` |
+| **Agent-Facing Verification Loop** (coding agents submit claims, fetch verdicts, and pull structured gaps; human approval required for high-risk results) | `app/mcp_server.py` (`submit_claim`, `get_verification`, `list_gaps`), `POST /assurance/agent/check`, `app/cli_verify.py` | Streamable HTTP MCP (`/mcp`), CLI, `.github/workflows/verisprint-assurance-check.yml` |
+| **Verification Evaluation Harness & CI Gate** (30-case labelled benchmark: false-accept rate, not-done recall/precision, calibration) | `app/eval_harness.py`, `evals/dataset.json` | `.github/workflows/api-tests.yml` |
+
+Run the evaluation harness or PR diff verifier locally:
+
+```bash
+cd apps/api && source .venv/bin/activate
+python -m app.eval_harness --max-false-accept-rate 0.05 --min-not-done-recall 0.90 --min-exact-accuracy 0.85
+git diff origin/main...HEAD | python -m app.cli_verify --diff-file -
+```
 
 ## Feature map
 
@@ -500,13 +526,14 @@ curl, set it into the app's own `localStorage` keys from the browser console
 `verisprint_admin_access_token`/`verisprint_admin_refresh_token` for
 `apps/admin`) and reload.
 
-**`apps/api/tests/` has an automated Postgres-backed suite** (138 tests, all passing)
-covering core workflows, tenant isolation, security hardening, and every Phase 2/3+
-SEI module (`compute_efficiency_metrics` + `weekly_trend`, `dashboard_summary` 30d
-telemetry + `daily_activity`, `compute_investment_profile`, `compute_delivery_accuracy`
-+ `classify_delivery_risk_quadrant`, `compute_progress_pct`/`is_goal_breaching`,
-`classify_pull_request`, `get_repo_ids_for_scope`, Report Builder sections, and admin
-revenue/subscriptions). Run it with:
+**`apps/api/tests/` has an automated Postgres-backed suite** (174 tests, all passing)
+covering Software Delivery Assurance (requirement extraction & verification,
+Jira/Linear ticket import, static diff auditor, opt-in sandboxed runtime staging
+auditor & SSRF guardrails, 30-case evaluation harness, per-audit cost caps,
+continuous push re-verification & Slack/webhook regression alerts, shareable
+Client Assurance Reports, MCP `submit_claim`/`get_verification`/`list_gaps`,
+and CLI verifier), plus core workflows, tenant isolation, security hardening,
+and every Phase 2/3+ SEI module. Run it with:
 
 ```bash
 cd apps/api && source .venv/bin/activate && pytest
@@ -526,16 +553,20 @@ functions they call instead.
 
 All three Next.js apps also have Vitest + React Testing Library test suites alongside
 `tsc --noEmit`, ESLint, and `next build`:
-- `apps/web` (`cd apps/web && npm test`): 11 test files (52 tests) covering `lib/auth.ts`,
-  shared UI primitives, `RepoPicker` persistence, `SEICharts` visualizations,
+- `apps/web` (`cd apps/web && npm test`): 12 test files (58 tests) covering `AssurancePage`
+  (coverage breakdown, static audit, opt-in runtime probe, regression banner,
+  client report publish, Jira/Linear ticket import), `lib/auth.ts`, shared UI
+  primitives, `RepoPicker` persistence, `SEICharts` visualizations,
   `CommandPalette`, `TrialBanner`, `Billing`, `Subscribe`, `AuthLayout`, and cookie consent.
 - `apps/admin` (`cd apps/admin && npm test`): 3 test files (9 tests) covering admin auth,
   UI states/skeletons, and Operator Feature Flag / SEI Pack rollout controls.
 - `apps/marketing` (`cd apps/marketing && npm test`): 2 test files (15 tests) covering
   interactive marketing components and cookie consent.
 
-**CI**: `.github/workflows/` (`api-tests.yml`, `web-tests.yml`, `admin-tests.yml`,
-`marketing-tests.yml`) runs path-scoped checks on pushes and PRs against `main`.
-`api-tests.yml` runs real Postgres + Redis service containers (matching
-`docker-compose.yml`), runs migrations, and executes `pytest`; the frontend workflows run
-TypeScript (`tsc --noEmit`), lint, Vitest, and production `next build` verification.
+**CI**: `.github/workflows/` (`api-tests.yml`, `verisprint-assurance-check.yml`,
+`web-tests.yml`, `admin-tests.yml`, `marketing-tests.yml`) runs path-scoped checks
+on pushes and PRs against `main`. `api-tests.yml` runs real Postgres + Redis
+service containers (matching `docker-compose.yml`), runs migrations, executes
+`pytest`, and enforces the 30-case verification evaluation harness gate; the
+frontend workflows run TypeScript (`tsc --noEmit`), lint, Vitest, and production
+`next build` verification.
