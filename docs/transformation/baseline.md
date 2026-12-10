@@ -91,6 +91,7 @@ Severity: **critical** = false verification result, data leak, or auth bypass; *
 | C1 | medium | Competitor comparisons reintroduced on marketing site (F21). Fails R16. | §2 | 2 |
 | C2 | medium | `pr_autoroute` exposes a `pr_policy_auto_approve` flag. Spec forbids automatic approval. | `feature_flags` usage | 2 |
 | C3 | low | Per-person productivity ranking (`contributions`) reachable in product. Spec: retire from default product. | inventory | 2 |
+| S6 | medium | SSO `client_secret` stored in plaintext. It is sent to the identity provider, so it needs encryption at rest, not hashing. | `models.py` WorkspaceSSOConfig | 1 |
 | O1 | high | No staging environment, no backup/restore evidence, no load test, no observability verification. | none exist in repo | 1/7 |
 
 ## 5. Reproduction for E1

@@ -4,7 +4,7 @@ Statuses: **not started**, **implemented** (code exists, not yet proven), **veri
 artifact pass), **blocked** (needs credentials/access/decision), **retired**. Implemented is never
 reported as verified. Updated at the end of every slice.
 
-Last updated: Phase 0 + first Phase 1 slice, branch `claude/verisprint-2`.
+Last updated: Phase 1 slice 1 (commits `857f09a`, `1112182`, `9b0d20e`), branch `claude/verisprint-2`. API suite: 188 passed; eval gate: 32 cases, 0 false accepts.
 
 ## Product workflows (01_PRODUCT_REQUIREMENTS §4)
 
@@ -25,7 +25,7 @@ Last updated: Phase 0 + first Phase 1 slice, branch `claude/verisprint-2`.
 | ID | Scenario | Status | Test / evidence | Notes |
 |---|---|---|---|---|
 | R01 | AI output truncated | implemented | code review F01 | needs automated test |
-| R02 | Finished-work scoring by criteria + evidence | **failing** | E1 probe | Phase 1 guard, Phase 3 rebuild |
+| R02 | Finished-work scoring by criteria + evidence | implemented (guard) | `test_verdict_guard.py` (3 tests), eval CASE-31/32 | Claim-only can no longer verify. Criteria-level verdicts still Phase 3 |
 | R03 | Ticket create/sync/done → idempotent job | implemented | ticket-sync test | idempotency key not asserted |
 | R04 | Repo chat citations | implemented | code review F03 | needs automated test |
 | R05 | All-repo install discovery + quota | implemented | previous live run | needs automated test with mocked GitHub |
@@ -50,7 +50,7 @@ Last updated: Phase 0 + first Phase 1 slice, branch `claude/verisprint-2`.
 | ID | Test | Status | Phase |
 |---|---|---|---|
 | A01 | Ambiguous PRD retained + confirmation | not started | 3 |
-| A02 | "Stripe done" without implementation → not approved | **failing** (E1) | 1 guard / 3 |
+| A02 | "Stripe done" without implementation → not approved | **verified** for the static verifier: `test_claim_only_commit_is_never_verified` returns `partial` 60 (was `verified` 78). LLM pipeline path still Phase 3 | 1 / 3 |
 | A03 | Code exists, payment sandbox fails → blocks | not started | 3 |
 | A04 | 14-line placeholder backend → partial/missing | implemented (static scan) | 3 |
 | A05 | Real fix with tests → verified only if criteria pass | implemented (unsafe, see E1) | 3 |
@@ -76,9 +76,10 @@ Last updated: Phase 0 + first Phase 1 slice, branch `claude/verisprint-2`.
 
 | ID | Finding | Status | Test |
 |---|---|---|---|
-| S1 | SCIM/MCP tokens plaintext | not started | — |
-| S2 | Agent check bypasses paywall, no rate limit, unbounded load | not started | — |
-| S3 | API docs public in production | not started | — |
+| S1 | SCIM/MCP tokens plaintext | **verified** | `test_token_hashing.py` (2); migration `a9d4e7c2b1f3` rehearsed: plaintext token at old revision matches app digest after upgrade |
+| S2 | Agent check bypasses paywall, no rate limit, unbounded load | **verified** | `test_agent_access_and_docs.py`: 402 on expired trial (agent, MCP, dashboard), 429 rate limit, payload size limits. Rate limiter fails open if Redis is down (known limitation) |
+| S3 | API docs public in production | **verified** | `test_api_docs_are_not_served_in_production` (404 on /docs, /redoc, /openapi.json with ENV=production) |
 | S4 | Milestone decision not reviewer-restricted | not started | — |
 | S5 | Role model incomplete | not started | — |
-| E1 | Verifier false approval | not started | — |
+| E1 | Verifier false approval | implemented (guard) | `test_verdict_guard.py`; full rule-based engine in Phase 3 (ADR-0002) |
+| S6 | SSO `client_secret` stored plaintext (must be encrypted, not hashed: it is sent to the IdP) | not started | — |
