@@ -311,6 +311,15 @@ def render_assurance_report_markdown(
     findings: Sequence[object],
     finding_counts: object,
     latest_regression: object | None = None,
+    audit_dimensions: Sequence[object] = (),
+    verification_history: Sequence[object] = (),
+    contractor_name: str | None = None,
+    milestone_name: str | None = None,
+    contract_value_usd: float | None = None,
+    milestone_amount_usd: float | None = None,
+    approval_status: str | None = None,
+    approval_notes: str | None = None,
+    approved_by_email: str | None = None,
 ) -> str:
     """Render a white-label, client-ready Software Delivery Assurance report in Markdown."""
     verdict_label = _READINESS_LABELS.get(readiness_status, readiness_status)
@@ -345,6 +354,33 @@ def render_assurance_report_markdown(
             "- **Scope Disclosure:** Runtime staging probes have not been executed for this report; "
             "verdicts reflect static repository evidence only."
         )
+
+    if contractor_name or milestone_name or milestone_amount_usd is not None:
+        lines.extend(["", "## Contractor & Milestone Delivery Sign-Off", ""])
+        if contractor_name:
+            lines.append(f"- **Contractor / Agency:** {contractor_name}")
+        if milestone_name:
+            lines.append(f"- **Milestone:** {milestone_name}")
+        if milestone_amount_usd is not None:
+            contract_str = f" of ${contract_value_usd:,.2f} total contract" if contract_value_usd is not None else ""
+            lines.append(f"- **Milestone Value:** ${milestone_amount_usd:,.2f}{contract_str}")
+        if approval_status:
+            reviewer_str = f" (reviewed by {approved_by_email})" if approved_by_email else ""
+            lines.append(f"- **Human Sign-Off Status:** `{approval_status}`{reviewer_str}")
+        if approval_notes:
+            lines.append(f"- **Reviewer Notes:** {approval_notes}")
+        lines.append(
+            "- *Governance Note:* This report provides independent implementation evidence to support human "
+            "milestone approval; it does not auto-authorize payment or assert contractor intent."
+        )
+
+    if audit_dimensions:
+        lines.extend(["", "## 12-Dimension Application Audit Scorecard", ""])
+        for dim in audit_dimensions:
+            st = str(getattr(dim, "status", "not_checked")).upper()
+            lines.append(
+                f"- **[{st}]** {getattr(dim, 'label', '')} — {getattr(dim, 'summary', '')} (`{getattr(dim, 'method', 'none')}`)"
+            )
 
     if latest_regression is not None and getattr(latest_regression, "has_previous_snapshot", False):
         lines.extend(
@@ -396,5 +432,17 @@ def render_assurance_report_markdown(
             lines.append(f"- **[{sev}]** {title}{loc} — `{cat}` via `{method}`")
             if rec:
                 lines.append(f"  - *Recommended fix:* {rec}")
+
+    if verification_history:
+        lines.extend(["", "## Verification History", ""])
+        for snap in verification_history[:5]:
+            ts = getattr(snap, "created_at", "")
+            ts_str = ts.strftime("%Y-%m-%d %H:%M UTC") if hasattr(ts, "strftime") else str(ts)
+            lines.append(
+                f"- `{ts_str}` (`{getattr(snap, 'trigger', 'audit')}`) — "
+                f"readiness `{getattr(snap, 'readiness_status', '')}`, "
+                f"coverage **{getattr(snap, 'coverage_pct', 0.0)}%**, "
+                f"critical/high findings: {getattr(snap, 'critical_findings', 0)}/{getattr(snap, 'high_findings', 0)}"
+            )
 
     return "\n".join(lines).strip()

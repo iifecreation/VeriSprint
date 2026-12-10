@@ -9,6 +9,7 @@ const mockAuditProject = vi.fn();
 const mockRuntimeAudit = vi.fn();
 const mockPublishReport = vi.fn();
 const mockImportTickets = vi.fn();
+const mockMilestoneDecision = vi.fn();
 
 vi.mock("@/components/RepoPicker", () => ({
   RepoPicker: ({ onChange }: { onChange: (id: string) => void }) => {
@@ -29,6 +30,7 @@ vi.mock("@/lib/api", () => ({
     runRuntimeAudit: (...args: unknown[]) => mockRuntimeAudit(...args),
     publishAssuranceReport: (...args: unknown[]) => mockPublishReport(...args),
     importProjectTickets: (...args: unknown[]) => mockImportTickets(...args),
+    recordMilestoneDecision: (...args: unknown[]) => mockMilestoneDecision(...args),
   },
 }));
 
@@ -154,6 +156,7 @@ describe("AssurancePage", () => {
     mockRuntimeAudit.mockReset();
     mockPublishReport.mockReset();
     mockImportTickets.mockReset();
+    mockMilestoneDecision.mockReset();
   });
 
   it("renders coverage breakdown, filters by status, and expands detected gaps", async () => {
@@ -306,5 +309,50 @@ describe("AssurancePage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Import Jira / Linear Tickets" }));
     await waitFor(() => expect(mockImportTickets).toHaveBeenCalledWith("proj-1"));
     expect(screen.getByText(/Imported 2 Jira\/Linear ticket\(s\) as requirements/)).toBeInTheDocument();
+  });
+
+  it("renders 12-dimension scorecard and records human contractor milestone sign-off", async () => {
+    const projectWithMilestone = {
+      ...SAMPLE_PROJECT,
+      contractor_name: "Acme Dev Studio",
+      milestone_amount_usd: 1500,
+      contract_value_usd: 5000,
+      approval_status: "pending_review",
+      audit_dimensions: [
+        {
+          key: "security_vulnerabilities",
+          label: "Security Vulnerabilities & Secrets",
+          status: "fail",
+          findings_count: 1,
+          method: "static_scan",
+          summary: "1 issue(s) flagged.",
+        },
+      ],
+    };
+    mockListProjects.mockResolvedValue([projectWithMilestone]);
+    mockGetProject.mockResolvedValue(projectWithMilestone);
+    mockMilestoneDecision.mockResolvedValue({
+      ...projectWithMilestone,
+      approval_status: "changes_requested",
+      approved_by_email: "founder@example.com",
+    });
+
+    render(<AssurancePage />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Select Repo" }));
+    await waitFor(() => expect(screen.getByText("12-Dimension Application Audit Scorecard")).toBeInTheDocument());
+    expect(screen.getByText("Security Vulnerabilities & Secrets")).toBeInTheDocument();
+    expect(screen.getByText("Acme Dev Studio")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Milestone review notes"), {
+      target: { value: "Hold $1,500 until Stripe refunds pass tests." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Request Changes" }));
+    await waitFor(() =>
+      expect(mockMilestoneDecision).toHaveBeenCalledWith("proj-1", {
+        decision: "changes_requested",
+        notes: "Hold $1,500 until Stripe refunds pass tests.",
+      }),
+    );
   });
 });

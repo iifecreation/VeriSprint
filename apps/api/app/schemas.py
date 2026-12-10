@@ -1194,7 +1194,39 @@ class AssuranceProjectCreate(BaseModel):
     description: str | None = None
     spec_markdown: str | None = None
     staging_url: str | None = None
+    contractor_name: str | None = None
+    milestone_name: str | None = None
+    contract_value_usd: float | None = Field(default=None, ge=0)
+    milestone_amount_usd: float | None = Field(default=None, ge=0)
     auto_extract: bool = True
+
+
+class MilestoneDecisionRequest(BaseModel):
+    decision: Literal["approved", "changes_requested", "disputed"]
+    notes: str = Field(default="", max_length=2000)
+
+
+class AuditDimensionOut(BaseModel):
+    key: str
+    label: str
+    status: Literal["pass", "warning", "fail", "not_checked"]
+    findings_count: int
+    method: str
+    summary: str
+
+
+class VerificationHistoryPointOut(BaseModel):
+    id: uuid.UUID
+    trigger: str
+    readiness_status: str
+    coverage_pct: float
+    verified_count: int
+    partial_count: int
+    missing_count: int
+    critical_findings: int
+    high_findings: int
+    medium_findings: int
+    created_at: datetime
 
 
 class ExtractSpecRequest(BaseModel):
@@ -1242,6 +1274,14 @@ class AssuranceProjectOut(BaseModel):
     name: str
     description: str | None
     staging_url: str | None
+    contractor_name: str | None = None
+    milestone_name: str | None = None
+    contract_value_usd: float | None = None
+    milestone_amount_usd: float | None = None
+    approval_status: Literal["pending_review", "approved", "changes_requested", "disputed"] = "pending_review"
+    approval_notes: str | None = None
+    approved_by_email: str | None = None
+    approved_at: datetime | None = None
     last_audited_at: datetime | None = None
     last_runtime_audited_at: datetime | None = None
     readiness_status: Literal["not_ready", "needs_review", "ready_static_only", "ready_verified", "not_audited"] = "not_audited"
@@ -1353,6 +1393,8 @@ class AssuranceProjectDetailOut(AssuranceProjectOut):
     findings: list[AssuranceFindingOut] = Field(default_factory=list)
     cost_summary: AssuranceCostSummary = Field(default_factory=AssuranceCostSummary)
     latest_regression: AssuranceRegressionDiffOut | None = None
+    audit_dimensions: list[AuditDimensionOut] = Field(default_factory=list)
+    verification_history: list[VerificationHistoryPointOut] = Field(default_factory=list)
 
 
 class ImportTicketsResponse(BaseModel):

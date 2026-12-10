@@ -71,18 +71,22 @@ from app.schemas import (
     AssuranceRegressionDiffOut,
     AssuranceReportOut,
     AssuranceReportRequest,
+    AuditDimensionOut,
     ExtractSpecRequest,
     ImportTicketsRequest,
     ImportTicketsResponse,
+    MilestoneDecisionRequest,
     RequirementCreate,
     RequirementDeltaOut,
     RequirementOut,
     RequirementUpdate,
     RequirementVerificationOut,
     RuntimeAuditRequest,
+    VerificationHistoryPointOut,
 )
 from app.static_auditor import (
     ReadinessStatus,
+    build_audit_dimensions_scorecard,
     compute_readiness_status,
     run_static_repository_audit,
     scan_unified_diff,
@@ -313,6 +317,23 @@ async def _build_project_detail(db: AsyncSession, project: AssuranceProject) -> 
     findings, finding_counts, readiness = await _build_project_findings(db, project)
     cost_summary = await _build_project_cost_summary(db, project)
     latest_regression = await _build_latest_regression(db, project.id)
+    dimensions = build_audit_dimensions_scorecard(
+        findings,
+        has_static_audit=project.last_audited_at is not None,
+        has_runtime_audit=project.last_runtime_audited_at is not None,
+    )
+    history_rows = list(
+        (
+            await db.execute(
+                select(AssuranceSnapshot)
+                .where(AssuranceSnapshot.project_id == project.id)
+                .order_by(AssuranceSnapshot.created_at.desc(), AssuranceSnapshot.id.desc())
+                .limit(10)
+            )
+        )
+        .scalars()
+        .all()
+    )
     return AssuranceProjectDetailOut(
         id=project.id,
         workspace_id=project.workspace_id,
@@ -321,6 +342,14 @@ async def _build_project_detail(db: AsyncSession, project: AssuranceProject) -> 
         description=project.description,
         spec_markdown=project.spec_markdown,
         staging_url=project.staging_url,
+        contractor_name=project.contractor_name,
+        milestone_name=project.milestone_name,
+        contract_value_usd=project.contract_value_usd,
+        milestone_amount_usd=project.milestone_amount_usd,
+        approval_status=project.approval_status,  # type: ignore[arg-type]
+        approval_notes=project.approval_notes,
+        approved_by_email=project.approved_by_email,
+        approved_at=project.approved_at,
         last_audited_at=project.last_audited_at,
         last_runtime_audited_at=project.last_runtime_audited_at,
         readiness_status=readiness,
@@ -332,6 +361,33 @@ async def _build_project_detail(db: AsyncSession, project: AssuranceProject) -> 
         findings=findings,
         cost_summary=cost_summary,
         latest_regression=latest_regression,
+        audit_dimensions=[
+            AuditDimensionOut(
+                key=d.key,
+                label=d.label,
+                status=d.status,
+                findings_count=d.findings_count,
+                method=d.method,
+                summary=d.summary,
+            )
+            for d in dimensions
+        ],
+        verification_history=[
+            VerificationHistoryPointOut(
+                id=s.id,
+                trigger=s.trigger,
+                readiness_status=s.readiness_status,
+                coverage_pct=s.coverage_pct,
+                verified_count=s.verified_count,
+                partial_count=s.partial_count,
+                missing_count=s.missing_count,
+                critical_findings=s.critical_findings,
+                high_findings=s.high_findings,
+                medium_findings=s.medium_findings,
+                created_at=s.created_at,
+            )
+            for s in history_rows
+        ],
     )
 
 
@@ -374,6 +430,14 @@ async def list_assurance_projects(
                 name=proj.name,
                 description=proj.description,
                 staging_url=proj.staging_url,
+                contractor_name=proj.contractor_name,
+                milestone_name=proj.milestone_name,
+                contract_value_usd=proj.contract_value_usd,
+                milestone_amount_usd=proj.milestone_amount_usd,
+                approval_status=proj.approval_status,  # type: ignore[arg-type]
+                approval_notes=proj.approval_notes,
+                approved_by_email=proj.approved_by_email,
+                approved_at=proj.approved_at,
                 last_audited_at=proj.last_audited_at,
                 last_runtime_audited_at=proj.last_runtime_audited_at,
                 readiness_status=readiness,
@@ -404,6 +468,10 @@ async def create_assurance_project(
         description=payload.description.strip() if payload.description else None,
         spec_markdown=payload.spec_markdown,
         staging_url=payload.staging_url.strip() if payload.staging_url else None,
+        contractor_name=payload.contractor_name.strip() if payload.contractor_name else None,
+        milestone_name=payload.milestone_name.strip() if payload.milestone_name else None,
+        contract_value_usd=payload.contract_value_usd,
+        milestone_amount_usd=payload.milestone_amount_usd,
         created_by_user_id=user.id,
     )
     db.add(project)
@@ -1000,6 +1068,15 @@ async def publish_assurance_client_report(
         findings=detail.findings,
         finding_counts=detail.finding_counts,
         latest_regression=detail.latest_regression,
+        audit_dimensions=detail.audit_dimensions,
+        verification_history=detail.verification_history,
+        contractor_name=project.contractor_name,
+        milestone_name=project.milestone_name,
+        contract_value_usd=project.contract_value_usd,
+        milestone_amount_usd=project.milestone_amount_usd,
+        approval_status=project.approval_status,
+        approval_notes=project.approval_notes,
+        approved_by_email=project.approved_by_email,
     )
 
     now = datetime.now(UTC)
@@ -1140,6 +1217,46 @@ async def import_project_tickets(
         skipped_count=skipped_count,
         project=detail,
     )
+
+
+@router.post("/projects/{project_id}/milestone-decision", response_model=AssuranceProjectDetailOut)
+async def record_milestone_decision(
+    project_id: UUID,
+    payload: MilestoneDecisionRequest,
+    user: User = Depends(get_internal_user),
+    db: AsyncSession = Depends(get_db),
+) -> AssuranceProjectDetailOut:
+    """
+    Record an explicit human decision on a contractor/agency milestone delivery.
+    VeriSprint never auto-authorizes payment or concludes contractor dishonesty;
+    this endpoint captures the reviewer's sign-off alongside immutable audit history.
+    """
+    project = await _load_project_for_user(db, project_id, user)
+    reviewer = user.email or user.github_login or str(user.id)
+    project.approval_status = payload.decision
+    project.approval_notes = payload.notes.strip() or None
+    project.approved_by_email = reviewer
+    project.approved_at = datetime.now(UTC)
+
+    await record_audit(
+        db,
+        actor=reviewer,
+        action="assurance.milestone_decision_recorded",
+        entity_type="assurance_project",
+        entity_id=str(project.id),
+        workspace_id=project.workspace_id,
+        repo_id=project.repo_id,
+        after={
+            "decision": payload.decision,
+            "contractor_name": project.contractor_name,
+            "milestone_name": project.milestone_name,
+            "milestone_amount_usd": project.milestone_amount_usd,
+            "notes": project.approval_notes,
+        },
+    )
+    await db.commit()
+    await db.refresh(project)
+    return await _build_project_detail(db, project)
 
 
 @agent_router.post("/check", response_model=AgentCheckOut)

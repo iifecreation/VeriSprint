@@ -911,6 +911,10 @@ export const api = {
     description?: string | null;
     spec_markdown?: string | null;
     staging_url?: string | null;
+    contractor_name?: string | null;
+    milestone_name?: string | null;
+    contract_value_usd?: number | null;
+    milestone_amount_usd?: number | null;
     auto_extract?: boolean;
   }) => apiFetch<AssuranceProjectDetail>("/assurance/projects", { method: "POST", body: JSON.stringify(payload) }),
   getAssuranceProject: (projectId: string) =>
@@ -952,6 +956,14 @@ export const api = {
     payload: { statuses?: string[]; ticket_keys?: string[]; skip_existing?: boolean } = {},
   ) =>
     apiFetch<ImportTicketsResponse>(`/assurance/projects/${projectId}/import-tickets`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  recordMilestoneDecision: (
+    projectId: string,
+    payload: { decision: "approved" | "changes_requested" | "disputed"; notes?: string },
+  ) =>
+    apiFetch<AssuranceProjectDetail>(`/assurance/projects/${projectId}/milestone-decision`, {
       method: "POST",
       body: JSON.stringify(payload),
     }),
@@ -1025,6 +1037,29 @@ export type AssuranceFinding = {
   detected_at: string;
 };
 
+export type AuditDimension = {
+  key: string;
+  label: string;
+  status: "pass" | "warning" | "fail" | "not_checked";
+  findings_count: number;
+  method: string;
+  summary: string;
+};
+
+export type VerificationHistoryPoint = {
+  id: string;
+  trigger: string;
+  readiness_status: string;
+  coverage_pct: number;
+  verified_count: number;
+  partial_count: number;
+  missing_count: number;
+  critical_findings: number;
+  high_findings: number;
+  medium_findings: number;
+  created_at: string;
+};
+
 export type AssuranceProject = {
   id: string;
   workspace_id: string;
@@ -1032,6 +1067,14 @@ export type AssuranceProject = {
   name: string;
   description: string | null;
   staging_url: string | null;
+  contractor_name?: string | null;
+  milestone_name?: string | null;
+  contract_value_usd?: number | null;
+  milestone_amount_usd?: number | null;
+  approval_status?: "pending_review" | "approved" | "changes_requested" | "disputed";
+  approval_notes?: string | null;
+  approved_by_email?: string | null;
+  approved_at?: string | null;
   last_audited_at: string | null;
   last_runtime_audited_at: string | null;
   readiness_status: AssuranceReadinessStatus;
@@ -1091,6 +1134,8 @@ export type AssuranceProjectDetail = AssuranceProject & {
   findings: AssuranceFinding[];
   cost_summary?: AssuranceCostSummary;
   latest_regression?: AssuranceRegressionDiff | null;
+  audit_dimensions?: AuditDimension[];
+  verification_history?: VerificationHistoryPoint[];
 };
 
 export { API_BASE_URL };

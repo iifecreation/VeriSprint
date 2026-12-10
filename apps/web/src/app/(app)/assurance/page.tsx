@@ -92,6 +92,33 @@ const CATEGORY_LABEL: Record<string, string> = {
   runtime_error: "Runtime Error",
   runtime_broken_route: "Broken Route",
   runtime_security_header: "Security Header",
+  runtime_dead_form: "Dead Form",
+  dead_ui_action: "Dead UI Action",
+  database_persistence: "DB / Persistence",
+  security_vulnerability: "Security Vulnerability",
+  env_config: "Environment Config",
+  deployment_readiness: "Deployment Readiness",
+  payment_integration: "Payment Integration",
+};
+
+const DIMENSION_BADGE: Record<
+  string,
+  { label: string; tone: "success" | "warning" | "danger" | "default" }
+> = {
+  pass: { label: "Pass", tone: "success" },
+  warning: { label: "Warning", tone: "warning" },
+  fail: { label: "Fail", tone: "danger" },
+  not_checked: { label: "Not Checked", tone: "default" },
+};
+
+const APPROVAL_BADGE: Record<
+  string,
+  { label: string; tone: "success" | "warning" | "danger" | "default" }
+> = {
+  pending_review: { label: "Pending Human Review", tone: "default" },
+  approved: { label: "Milestone Approved", tone: "success" },
+  changes_requested: { label: "Changes Requested", tone: "warning" },
+  disputed: { label: "Flagged for Review", tone: "danger" },
 };
 
 const SAMPLE_SPEC = `## Core Requirements
@@ -114,8 +141,16 @@ export default function AssurancePage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [projName, setProjName] = useState("");
   const [stagingUrl, setStagingUrl] = useState("");
+  const [contractorName, setContractorName] = useState("");
+  const [milestoneName, setMilestoneName] = useState("");
+  const [milestoneAmount, setMilestoneAmount] = useState("");
+  const [contractValue, setContractValue] = useState("");
   const [specMarkdown, setSpecMarkdown] = useState("");
   const [creating, setCreating] = useState(false);
+
+  // Milestone human sign-off state
+  const [decisionNotes, setDecisionNotes] = useState("");
+  const [savingDecision, setSavingDecision] = useState(false);
 
   // Verify, static audit, runtime probe, shareable report & filter state
   const [verifying, setVerifying] = useState(false);
@@ -175,6 +210,7 @@ export default function AssurancePage() {
       setPublishedReport(null);
       setCopiedLink(false);
       setImportNotice(null);
+      setDecisionNotes(d.approval_notes ?? "");
     } catch {
       setActionError("Couldn't load audit project details.");
     } finally {
@@ -204,11 +240,19 @@ export default function AssurancePage() {
         repo_id: repoId,
         name: projName.trim(),
         staging_url: stagingUrl.trim() || null,
+        contractor_name: contractorName.trim() || null,
+        milestone_name: milestoneName.trim() || null,
+        milestone_amount_usd: milestoneAmount.trim() ? Number(milestoneAmount) : null,
+        contract_value_usd: contractValue.trim() ? Number(contractValue) : null,
         spec_markdown: specMarkdown.trim() || null,
         auto_extract: true,
       });
       setProjName("");
       setStagingUrl("");
+      setContractorName("");
+      setMilestoneName("");
+      setMilestoneAmount("");
+      setContractValue("");
       setSpecMarkdown("");
       setCreateOpen(false);
       setProjects((prev) => [created, ...prev]);
@@ -323,6 +367,24 @@ export default function AssurancePage() {
       setActionError("Couldn't import Jira/Linear tickets for this repository.");
     } finally {
       setImportingTickets(false);
+    }
+  }
+
+  async function handleMilestoneDecision(decision: "approved" | "changes_requested" | "disputed") {
+    if (!detail) return;
+    setSavingDecision(true);
+    setActionError(null);
+    try {
+      const updated = await api.recordMilestoneDecision(detail.id, {
+        decision,
+        notes: decisionNotes.trim(),
+      });
+      setDetail(updated);
+      setProjects((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+    } catch {
+      setActionError("Couldn't record milestone sign-off decision.");
+    } finally {
+      setSavingDecision(false);
     }
   }
 
@@ -461,6 +523,41 @@ export default function AssurancePage() {
                   value={stagingUrl}
                   onChange={(e) => setStagingUrl(e.target.value)}
                 />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[var(--text-dim)]">
+                  Contractor / Agency (optional)
+                </label>
+                <Input
+                  className="mt-1.5 w-full"
+                  placeholder="e.g. Acme Dev Studio"
+                  value={contractorName}
+                  onChange={(e) => setContractorName(e.target.value)}
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-xs font-semibold text-[var(--text-dim)]">Milestone ($)</label>
+                  <Input
+                    type="number"
+                    min="0"
+                    className="mt-1.5 w-full"
+                    placeholder="1500"
+                    value={milestoneAmount}
+                    onChange={(e) => setMilestoneAmount(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[var(--text-dim)]">Contract ($)</label>
+                  <Input
+                    type="number"
+                    min="0"
+                    className="mt-1.5 w-full"
+                    placeholder="5000"
+                    value={contractValue}
+                    onChange={(e) => setContractValue(e.target.value)}
+                  />
+                </div>
               </div>
             </div>
             <div>
@@ -1148,6 +1245,119 @@ export default function AssurancePage() {
                     )}
                   </>
                 )}
+
+                {detail.audit_dimensions && detail.audit_dimensions.length > 0 && (
+                  <div className="space-y-2.5 border-t border-[var(--line)] pt-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-xs font-semibold text-[var(--foreground)]">
+                        12-Dimension Application Audit Scorecard
+                      </h3>
+                      <span className="font-mono text-[10px] text-[var(--text-dim)]">
+                        Frontend · API · UI Actions · Auth · DB · Mocks · Logic · Payments · Routes · Security · Env · Prod
+                      </span>
+                    </div>
+                    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                      {detail.audit_dimensions.map((dim) => {
+                        const dbadge = DIMENSION_BADGE[dim.status] ?? DIMENSION_BADGE.not_checked;
+                        return (
+                          <div
+                            key={dim.key}
+                            className="rounded-xl border border-[var(--line)] bg-[#fafbfd] p-3 text-xs"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-semibold text-[var(--foreground)]">{dim.label}</span>
+                              <Badge tone={dbadge.tone}>{dbadge.label}</Badge>
+                            </div>
+                            <p className="mt-1 text-[11px] leading-relaxed text-[var(--text-muted)]">{dim.summary}</p>
+                            <span className="mt-1.5 inline-block font-mono text-[10px] text-[var(--text-dim)]">
+                              method: {dim.method}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </Card>
+
+              <Card className="space-y-4">
+                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--line)] pb-3">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="text-sm font-semibold text-[var(--foreground)]">
+                        Contractor &amp; Agency Milestone Sign-Off
+                      </h2>
+                      <Badge
+                        tone={
+                          (APPROVAL_BADGE[detail.approval_status ?? "pending_review"] ?? APPROVAL_BADGE.pending_review)
+                            .tone
+                        }
+                      >
+                        {
+                          (APPROVAL_BADGE[detail.approval_status ?? "pending_review"] ?? APPROVAL_BADGE.pending_review)
+                            .label
+                        }
+                      </Badge>
+                    </div>
+                    <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">
+                      Independent evidence for human milestone review. VeriSprint never auto-authorizes payment or
+                      concludes contractor dishonesty based on an automated score.
+                    </p>
+                  </div>
+                  {(detail.contractor_name || detail.milestone_amount_usd != null) && (
+                    <div className="text-right font-mono text-xs text-[var(--foreground)]">
+                      {detail.contractor_name && <p className="font-semibold">{detail.contractor_name}</p>}
+                      {detail.milestone_amount_usd != null && (
+                        <p className="text-[var(--text-muted)]">
+                          Milestone: ${detail.milestone_amount_usd.toLocaleString()}
+                          {detail.contract_value_usd != null
+                            ? ` / $${detail.contract_value_usd.toLocaleString()} contract`
+                            : ""}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {detail.approved_by_email && (
+                  <p className="font-mono text-[11px] text-[var(--text-dim)]">
+                    Last recorded decision by {detail.approved_by_email}
+                    {detail.approved_at ? ` on ${new Date(detail.approved_at).toLocaleString()}` : ""}
+                  </p>
+                )}
+
+                <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
+                  <Input
+                    aria-label="Milestone review notes"
+                    placeholder="Add human review notes (e.g. 'Stripe webhook refund still missing — hold milestone release')…"
+                    value={decisionNotes}
+                    onChange={(e) => setDecisionNotes(e.target.value)}
+                    className="bg-white text-xs"
+                  />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <PrimaryButton
+                      onClick={() => handleMilestoneDecision("approved")}
+                      disabled={savingDecision}
+                      className="px-3.5 py-2 text-xs"
+                    >
+                      Approve Milestone
+                    </PrimaryButton>
+                    <SecondaryButton
+                      onClick={() => handleMilestoneDecision("changes_requested")}
+                      disabled={savingDecision}
+                      className="px-3.5 py-2 text-xs"
+                    >
+                      Request Changes
+                    </SecondaryButton>
+                    <SecondaryButton
+                      onClick={() => handleMilestoneDecision("disputed")}
+                      disabled={savingDecision}
+                      className="px-3.5 py-2 text-xs"
+                    >
+                      Flag for Review
+                    </SecondaryButton>
+                  </div>
+                </div>
               </Card>
             </>
           )}

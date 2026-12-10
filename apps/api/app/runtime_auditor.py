@@ -18,6 +18,7 @@ import socket
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
+from html.parser import HTMLParser
 from urllib.parse import urljoin, urlparse
 
 import httpx
@@ -51,11 +52,43 @@ class StagingUrlError(ValueError):
     """Raised when a target URL violates staging/SSRF safety guardrails."""
 
 
+class _HtmlSurfaceParser(HTMLParser):
+    """Lightweight stdlib HTML inspector extracting links, forms, and buttons on staging pages."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.links: list[str] = []
+        self.dead_links: list[str] = []
+        self.forms_total = 0
+        self.forms_without_action = 0
+        self.buttons_total = 0
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        attr_map = {k.lower(): (v or "").strip() for k, v in attrs}
+        t = tag.lower()
+        if t == "a":
+            href = attr_map.get("href", "")
+            if href in {"", "#", "javascript:void(0)"}:
+                self.dead_links.append(href or "(empty)")
+            elif href.startswith("/") and not href.startswith("//") and href not in self.links:
+                self.links.append(href)
+        elif t == "form":
+            self.forms_total += 1
+            action = attr_map.get("action", "")
+            if action in {"#", "javascript:void(0)"}:
+                self.forms_without_action += 1
+        elif t == "button":
+            self.buttons_total += 1
+
+
 @dataclass
 class RuntimeAuditResult:
     base_url: str
     probes_executed: int
     findings: list[StaticAuditFinding]
+    links_discovered: int = 0
+    forms_discovered: int = 0
+    buttons_discovered: int = 0
 
 
 def _is_disallowed_ip(ip_str: str) -> bool:
@@ -159,6 +192,10 @@ async def run_runtime_staging_audit(
     base_url = validate_staging_url(staging_url, resolve_host=resolve_host)
     findings: list[StaticAuditFinding] = []
     probes_executed = 0
+    links_discovered = 0
+    forms_discovered = 0
+    buttons_discovered = 0
+    discovered_internal_links: list[str] = []
 
     own_client = client is None
     http_client = client or httpx.AsyncClient(
@@ -272,6 +309,40 @@ async def run_runtime_staging_audit(
                     )
                 )
 
+            if "text/html" in headers.get("content-type", "").lower():
+                surface = _HtmlSurfaceParser()
+                surface.feed(body_preview)
+                links_discovered = len(surface.links)
+                forms_discovered = surface.forms_total
+                buttons_discovered = surface.buttons_total
+                discovered_internal_links = surface.links[:6]
+                if surface.dead_links:
+                    findings.append(
+                        StaticAuditFinding(
+                            severity="medium",
+                            category="dead_ui_action",
+                            title=f"{len(surface.dead_links)} dead anchor link(s) on staging root",
+                            description="Rendered HTML on GET / contains links pointing to '#', empty href, or javascript:void(0).",
+                            file_path="/",
+                            evidence_ref=f"{len(surface.dead_links)} dead link(s)",
+                            recommendation="Replace placeholder '#' links with real routes or interactive button controls.",
+                            method="runtime_probe",
+                        )
+                    )
+                if surface.forms_without_action > 0:
+                    findings.append(
+                        StaticAuditFinding(
+                            severity="medium",
+                            category="runtime_dead_form",
+                            title=f"{surface.forms_without_action} form(s) have placeholder action on staging root",
+                            description="Rendered HTML form on GET / uses action='#' or javascript:void(0).",
+                            file_path="/",
+                            evidence_ref=f"{surface.forms_without_action} form(s)",
+                            recommendation="Wire form submissions to real API handlers with validation and error feedback.",
+                            method="runtime_probe",
+                        )
+                    )
+
         # 2. Health endpoint smoke check
         for health_path in _HEALTH_PATHS:
             h_url = urljoin(f"{base_url}/", health_path.lstrip("/"))
@@ -331,12 +402,14 @@ async def run_runtime_staging_audit(
                     )
                 )
 
-        # 4. Optional user-supplied route probes
+        # 4. Discovered internal navigation links + optional user-supplied route probes
         normalized_custom: list[str] = []
-        for raw_p in (probe_paths or [])[:_MAX_CUSTOM_PROBES]:
+        for raw_p in [*discovered_internal_links, *(probe_paths or [])]:
             norm = _normalize_probe_path(raw_p)
-            if norm and norm not in normalized_custom:
+            if norm and norm != "/" and norm not in normalized_custom:
                 normalized_custom.append(norm)
+            if len(normalized_custom) >= _MAX_CUSTOM_PROBES:
+                break
 
         for custom_path in normalized_custom:
             c_url = urljoin(f"{base_url}/", custom_path.lstrip("/"))
@@ -388,4 +461,11 @@ async def run_runtime_staging_audit(
 
     severity_rank = {"critical": 0, "high": 1, "medium": 2, "low": 3}
     findings.sort(key=lambda f: (severity_rank.get(f.severity, 9), f.category, f.file_path or ""))
-    return RuntimeAuditResult(base_url=base_url, probes_executed=probes_executed, findings=findings)
+    return RuntimeAuditResult(
+        base_url=base_url,
+        probes_executed=probes_executed,
+        findings=findings,
+        links_discovered=links_discovered,
+        forms_discovered=forms_discovered,
+        buttons_discovered=buttons_discovered,
+    )

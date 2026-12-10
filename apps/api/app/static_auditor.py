@@ -44,6 +44,59 @@ _PLACEHOLDER_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("Placeholder / mock data in production code", re.compile(r"\b(?:hardcoded|dummy_data|fake_data|mock_response|lorem ipsum)\b", re.IGNORECASE)),
 ]
 
+_EXTENDED_DIFF_PATTERNS: list[tuple[str, str, str, re.Pattern[str], str]] = [
+    # (category, severity, title, pattern, recommendation)
+    (
+        "dead_ui_action",
+        "medium",
+        "No-op UI button or form handler",
+        re.compile(r"(?:onClick|onSubmit)\s*=\s*\{\s*\([^)]*\)\s*=>\s*\{\s*\}\s*\}|href\s*=\s*['\"](?:#|javascript:void\(0\))['\"]"),
+        "Wire the UI button, form, or link to a real state transition, API mutation, or valid route.",
+    ),
+    (
+        "database_persistence",
+        "high",
+        "In-memory fake database store in production code",
+        re.compile(r"\b(?:FAKE_DB|MOCK_DB|IN_MEMORY_DB|IN_MEMORY_STORE)\s*[:=]\s*[\{\[]"),
+        "Persist state in Postgres via SQLAlchemy models and Alembic migrations instead of process memory.",
+    ),
+    (
+        "security_vulnerability",
+        "high",
+        "Unsafe dynamic code execution or raw HTML injection",
+        re.compile(r"\bdangerouslySetInnerHTML\b|\beval\s*\(|allow_origins\s*=\s*\[\s*['\"]\*['\"]\s*\]"),
+        "Remove eval()/unsafe HTML injection and restrict CORS origins to explicit trusted domains.",
+    ),
+    (
+        "security_vulnerability",
+        "critical",
+        "Potential SQL string interpolation",
+        re.compile(r"(?:execute|text)\s*\(\s*f['\"](?:SELECT|INSERT|UPDATE|DELETE)\b", re.IGNORECASE),
+        "Use parameterized SQLAlchemy queries or bound `:param` placeholders instead of f-strings.",
+    ),
+    (
+        "env_config",
+        "medium",
+        "Hardcoded localhost or weak fallback secret in config",
+        re.compile(r"(?:JWT_SECRET|SECRET_KEY)\s*=\s*['\"](?:secret|changeme|dev|test|default)['\"]", re.IGNORECASE),
+        "Load secrets from environment variables and fail startup when production secrets are missing or weak.",
+    ),
+    (
+        "deployment_readiness",
+        "high",
+        "Debug mode or TLS verification bypass enabled",
+        re.compile(r"\bDEBUG\s*=\s*True\b|verify\s*=\s*False\b"),
+        "Disable debug mode and enforce TLS certificate verification in deployed environments.",
+    ),
+    (
+        "payment_integration",
+        "high",
+        "Stripe test key or unverified webhook secret placeholder",
+        re.compile(r"\b(?:sk_test_|whsec_test_)[A-Za-z0-9]{12,}\b"),
+        "Move payment keys to environment variables and verify Stripe/Paystack webhook signatures.",
+    ),
+]
+
 
 @dataclass
 class StaticAuditFinding:
@@ -112,6 +165,23 @@ def scan_unified_diff(diff_text: str, commit_sha: str) -> list[StaticAuditFindin
                             file_path=current_file,
                             evidence_ref=commit_sha[:7],
                             recommendation="Replace placeholder/stub code with real implementation and add an integration test before release.",
+                        )
+                    )
+
+        for category, severity, title, pattern, recommendation in _EXTENDED_DIFF_PATTERNS:
+            if pattern.search(added):
+                key = (category, title, current_file)
+                if key not in seen:
+                    seen.add(key)
+                    findings.append(
+                        StaticAuditFinding(
+                            severity=severity,
+                            category=category,
+                            title=title,
+                            description=f"Added line in commit {commit_sha[:7]} matched a {category.replace('_', ' ')} check.",
+                            file_path=current_file,
+                            evidence_ref=commit_sha[:7],
+                            recommendation=recommendation,
                         )
                     )
 
@@ -245,3 +315,81 @@ def compute_readiness_status(
     if has_been_audited and has_runtime_audit:
         return "ready_verified"
     return "ready_static_only"
+
+
+@dataclass
+class AuditDimensionScore:
+    key: str
+    label: str
+    status: Literal["pass", "warning", "fail", "not_checked"]
+    findings_count: int
+    method: str
+    summary: str
+
+
+_AUDIT_DIMENSIONS: list[tuple[str, str, set[str], bool]] = [
+    # (key, label, finding_categories, requires_runtime_for_full_check)
+    ("frontend_pages", "Frontend Pages & Dashboards", {"runtime_error", "runtime_broken_route"}, True),
+    ("backend_api", "Backend API Endpoints", {"runtime_error", "unauthenticated_route"}, False),
+    ("buttons_forms", "Buttons, Forms & User Actions", {"dead_ui_action", "runtime_dead_form"}, False),
+    ("auth_authorization", "Authentication & Authorization", {"runtime_auth_boundary", "unauthenticated_route"}, False),
+    ("database_persistence", "Database & Persistence", {"database_persistence"}, False),
+    ("placeholders_mocks", "Hardcoded, Mock & Placeholder Data", {"placeholder_mock"}, False),
+    ("business_logic", "Business Logic & Completeness", {"dead_code_todo", "missing_tests"}, False),
+    ("payment_integrations", "Payment Integrations", {"payment_integration"}, False),
+    ("navigation_routes", "Navigation & Routes", {"runtime_broken_route", "dead_ui_action"}, True),
+    ("security_vulnerabilities", "Security Vulnerabilities & Secrets", {"security_secret", "security_vulnerability", "runtime_security_header"}, False),
+    ("env_configuration", "Environment Configurations", {"env_config"}, False),
+    ("production_readiness", "Production Deployment Readiness", {"deployment_readiness", "unreviewed_pr", "runtime_error"}, False),
+]
+
+
+def build_audit_dimensions_scorecard(
+    findings: Sequence[object],
+    *,
+    has_static_audit: bool,
+    has_runtime_audit: bool,
+) -> list[AuditDimensionScore]:
+    """Build the 12-dimension Application Audit scorecard with honest static/runtime method labels."""
+    dimensions: list[AuditDimensionScore] = []
+    for key, label, categories, runtime_primary in _AUDIT_DIMENSIONS:
+        matched = [f for f in findings if getattr(f, "category", None) in categories]
+        has_crit_or_high = any(getattr(f, "severity", None) in {"critical", "high"} for f in matched)
+        has_med_or_low = any(getattr(f, "severity", None) in {"medium", "low"} for f in matched)
+
+        if matched:
+            status: Literal["pass", "warning", "fail", "not_checked"] = "fail" if has_crit_or_high else "warning"
+            method = (
+                "static+runtime"
+                if (has_static_audit and has_runtime_audit)
+                else ("runtime_probe" if has_runtime_audit and not has_static_audit else "static_scan")
+            )
+            summary = f"{len(matched)} issue(s) flagged."
+        elif runtime_primary and not has_runtime_audit:
+            status = "not_checked"
+            method = "pending_runtime"
+            summary = "Run opt-in staging runtime probe to inspect live pages and links."
+        elif not has_static_audit and not has_runtime_audit:
+            status = "not_checked"
+            method = "none"
+            summary = "Run Static Audit or Runtime Probe to evaluate."
+        else:
+            status = "pass"
+            method = "static+runtime" if (has_static_audit and has_runtime_audit) else "static_scan"
+            summary = (
+                "No issues detected across static and runtime checks."
+                if (has_static_audit and has_runtime_audit)
+                else "No static issues detected (runtime not tested)."
+            )
+
+        dimensions.append(
+            AuditDimensionScore(
+                key=key,
+                label=label,
+                status=status if not (matched and not has_crit_or_high and not has_med_or_low) else "warning",
+                findings_count=len(matched),
+                method=method,
+                summary=summary,
+            )
+        )
+    return dimensions
