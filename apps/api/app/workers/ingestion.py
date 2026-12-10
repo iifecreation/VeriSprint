@@ -12,6 +12,7 @@ from sqlalchemy import select
 
 from app.config import get_settings
 from app.db.models import (
+    AssuranceProject,
     Commit,
     Deployment,
     PullRequest,
@@ -122,6 +123,12 @@ async def ingest_push(ctx, payload: dict) -> None:
             return  # beyond the trial's repo allowance
 
         outbox_events = await _ingest_commits(db, repo, installation_id, payload.get("commits", []))
+        if outbox_events:
+            has_assurance = (
+                await db.execute(select(AssuranceProject.id).where(AssuranceProject.repo_id == repo.id).limit(1))
+            ).first() is not None
+            if has_assurance:
+                outbox_events.append(queue_job(db, "reverify_repo_assurance_projects", str(repo.id)))
         await db.commit()
         await flush_outbox_events(db, outbox_events)
 

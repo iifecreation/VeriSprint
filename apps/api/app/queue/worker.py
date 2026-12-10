@@ -18,6 +18,7 @@ from app.observability import capture_worker_errors
 from app.queue.outbox import sweep_pending_outbox
 from app.workers.analysis import analyze_commit, analyze_pull_request_snapshot
 from app.workers.anomaly import detect_activity_anomalies
+from app.workers.assurance import reverify_repo_assurance_projects
 from app.workers.blockers import detect_blockers
 from app.workers.code_provenance import classify_code_provenance
 from app.workers.confidence import compute_confidence
@@ -86,6 +87,7 @@ class WorkerSettings:
         capture_worker_errors("scheduler")(run_retention_cleanup),
         capture_worker_errors("ingestion")(sync_jira_tickets),
         capture_worker_errors("ingestion")(sync_linear_tickets),
+        capture_worker_errors("assurance")(reverify_repo_assurance_projects),
     ]
     # Runs once a day (07:00 UTC) and fans out orphan-detection, anomaly
     # nudges, and the previous day's digest to every active repo. See

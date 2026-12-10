@@ -1,0 +1,292 @@
+"""
+Continuous Assurance Push Re-Verification Worker:
+Automatically re-verifies every AssuranceProject on a repository whenever a
+GitHub push webhook ingests new commits. Re-runs requirement verification and
+static diff scanning, records a `push_webhook` AssuranceSnapshot, computes the
+regression diff against the previous snapshot, and logs compute cost — while
+respecting each workspace's monthly plan audit budget.
+"""
+from __future__ import annotations
+
+import time
+from datetime import UTC, datetime
+from uuid import UUID
+
+from sqlalchemy import delete, or_, select
+
+from app.assurance import verify_requirement_against_evidence
+from app.audit import record_audit
+from app.cost_accounting import (
+    estimate_audit_cost_usd,
+    get_monthly_workspace_usage,
+    get_plan_audit_limits,
+)
+from app.db.models import (
+    AssuranceAuditRun,
+    AssuranceFinding,
+    AssuranceProject,
+    AssuranceSnapshot,
+    Commit,
+    EvidenceItem,
+    ProjectRequirement,
+    PullRequest,
+    PullRequestReview,
+    PullRequestSnapshot,
+    Repo,
+    RequirementVerification,
+    Ticket,
+    Workspace,
+)
+from app.db.session import AsyncSessionLocal
+from app.regression_diff import compute_regression_diff, finding_fingerprint
+from app.static_auditor import compute_readiness_status, run_static_repository_audit
+
+
+async def reverify_repo_assurance_projects(ctx: object, repo_id: str) -> dict[str, int]:
+    """arq job: re-verify all AssuranceProjects for `repo_id` after a push webhook."""
+    started_all = time.monotonic()
+    async with AsyncSessionLocal() as db:
+        repo = await db.get(Repo, UUID(repo_id))
+        if repo is None or not repo.is_active:
+            return {"projects_checked": 0, "regressions_detected": 0, "skipped_budget": 0}
+
+        projects = list(
+            (
+                await db.execute(
+                    select(AssuranceProject)
+                    .where(AssuranceProject.repo_id == repo.id)
+                    .order_by(AssuranceProject.created_at.asc())
+                )
+            )
+            .scalars()
+            .all()
+        )
+        if not projects:
+            return {"projects_checked": 0, "regressions_detected": 0, "skipped_budget": 0}
+
+        workspace = await db.get(Workspace, repo.workspace_id)
+        limits = get_plan_audit_limits(workspace.plan_tier if workspace else None)
+        if workspace is not None:
+            runs_used, cost_used = await get_monthly_workspace_usage(db, workspace.id)
+            if runs_used >= limits.max_monthly_audit_runs or cost_used >= limits.monthly_cost_cap_usd:
+                return {"projects_checked": 0, "regressions_detected": 0, "skipped_budget": 1}
+
+        commits = list(
+            (
+                await db.execute(
+                    select(Commit)
+                    .where(Commit.repo_id == repo.id)
+                    .order_by(Commit.committed_at.desc())
+                    .limit(limits.max_commits_per_audit)
+                )
+            )
+            .scalars()
+            .all()
+        )
+        tickets = list((await db.execute(select(Ticket).where(Ticket.repo_id == repo.id))).scalars().all())
+        evidence_items = list(
+            (
+                await db.execute(
+                    select(EvidenceItem)
+                    .outerjoin(Commit, EvidenceItem.commit_id == Commit.id)
+                    .outerjoin(PullRequestSnapshot, EvidenceItem.pull_request_snapshot_id == PullRequestSnapshot.id)
+                    .where(or_(Commit.repo_id == repo.id, PullRequestSnapshot.repo_id == repo.id))
+                )
+            )
+            .scalars()
+            .all()
+        )
+        merged_prs = list(
+            (
+                await db.execute(
+                    select(PullRequest)
+                    .where(
+                        PullRequest.repo_id == repo.id,
+                        or_(PullRequest.state == "merged", PullRequest.merged_at.is_not(None)),
+                    )
+                    .order_by(PullRequest.merged_at.desc().nullslast())
+                )
+            )
+            .scalars()
+            .all()
+        )
+        reviewed_pr_ids: set[UUID] = set()
+        if merged_prs:
+            reviewed_pr_ids = set(
+                (
+                    await db.execute(
+                        select(PullRequestReview.pull_request_id).where(
+                            PullRequestReview.pull_request_id.in_([pr.id for pr in merged_prs])
+                        )
+                    )
+                )
+                .scalars()
+                .all()
+            )
+
+        static_findings = run_static_repository_audit(
+            commits[: limits.max_diffs_per_audit],
+            evidence_items,
+            merged_prs,
+            reviewed_pr_ids,
+        )
+        diffs_scanned = sum(1 for c in commits[: limits.max_diffs_per_audit] if c.raw_diff_object_key)
+
+        projects_checked = 0
+        regressions_detected = 0
+
+        for project in projects:
+            proj_started = time.monotonic()
+            prev_snap = (
+                await db.execute(
+                    select(AssuranceSnapshot)
+                    .where(AssuranceSnapshot.project_id == project.id)
+                    .order_by(AssuranceSnapshot.created_at.desc(), AssuranceSnapshot.id.desc())
+                    .limit(1)
+                )
+            ).scalar_one_or_none()
+
+            # 1. Re-verify all requirements
+            reqs = list(
+                (
+                    await db.execute(
+                        select(ProjectRequirement)
+                        .where(ProjectRequirement.project_id == project.id)
+                        .order_by(ProjectRequirement.created_at.asc(), ProjectRequirement.key.asc())
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            req_statuses: dict[str, str] = {}
+            verified_count = 0
+            partial_count = 0
+            missing_count = 0
+            for req in reqs:
+                outcome = verify_requirement_against_evidence(req, commits, evidence_items, tickets)
+                db.add(
+                    RequirementVerification(
+                        requirement_id=req.id,
+                        status=outcome.status,
+                        confidence_band=outcome.confidence_band,
+                        score=outcome.score,
+                        method=outcome.method,
+                        rationale=outcome.rationale,
+                        evidence_item_ids=outcome.evidence_item_ids,
+                        matched_files=outcome.matched_files,
+                        gaps=outcome.gaps,
+                    )
+                )
+                req_statuses[req.key] = outcome.status
+                if outcome.status == "verified":
+                    verified_count += 1
+                elif outcome.status == "partial":
+                    partial_count += 1
+                elif outcome.status == "missing":
+                    missing_count += 1
+
+            coverage_pct = (
+                round(100.0 * (verified_count + 0.5 * partial_count) / len(reqs), 1) if reqs else 0.0
+            )
+
+            # 2. Refresh static_scan findings (preserving any runtime_probe findings)
+            await db.execute(
+                delete(AssuranceFinding).where(
+                    AssuranceFinding.project_id == project.id,
+                    AssuranceFinding.method == "static_scan",
+                )
+            )
+            await db.flush()
+
+            for f in static_findings:
+                db.add(
+                    AssuranceFinding(
+                        project_id=project.id,
+                        repo_id=project.repo_id,
+                        severity=f.severity,
+                        category=f.category,
+                        title=f.title,
+                        description=f.description,
+                        file_path=f.file_path,
+                        evidence_ref=f.evidence_ref,
+                        method=f.method,
+                        recommendation=f.recommendation,
+                    )
+                )
+
+            project.last_audited_at = datetime.now(UTC)
+            await db.flush()
+
+            all_findings = list(
+                (await db.execute(select(AssuranceFinding).where(AssuranceFinding.project_id == project.id)))
+                .scalars()
+                .all()
+            )
+            readiness = compute_readiness_status(
+                all_findings,
+                has_been_audited=True,
+                has_runtime_audit=project.last_runtime_audited_at is not None,
+            )
+
+            new_snap = AssuranceSnapshot(
+                project_id=project.id,
+                repo_id=project.repo_id,
+                trigger="push_webhook",
+                readiness_status=readiness,
+                coverage_pct=coverage_pct,
+                verified_count=verified_count,
+                partial_count=partial_count,
+                missing_count=missing_count,
+                critical_findings=sum(1 for f in all_findings if f.severity == "critical"),
+                high_findings=sum(1 for f in all_findings if f.severity == "high"),
+                medium_findings=sum(1 for f in all_findings if f.severity == "medium"),
+                requirement_statuses_json=req_statuses,
+                finding_keys_json=[
+                    finding_fingerprint(f.severity, f.category, f.file_path, f.title) for f in all_findings
+                ],
+            )
+            db.add(new_snap)
+
+            diff = compute_regression_diff(prev_snap, new_snap)
+            if diff.has_regression:
+                regressions_detected += 1
+
+            duration_ms = max(1, int((time.monotonic() - proj_started) * 1000))
+            db.add(
+                AssuranceAuditRun(
+                    project_id=project.id,
+                    workspace_id=project.workspace_id,
+                    repo_id=project.repo_id,
+                    run_type="push_reverify",
+                    duration_ms=duration_ms,
+                    commits_scanned=len(commits),
+                    diffs_scanned=diffs_scanned,
+                    estimated_cost_usd=estimate_audit_cost_usd(duration_ms=duration_ms),
+                )
+            )
+            await record_audit(
+                db,
+                actor="system:push_webhook",
+                action=(
+                    "assurance.push_regression_detected" if diff.has_regression else "assurance.push_reverified"
+                ),
+                entity_type="assurance_project",
+                entity_id=str(project.id),
+                workspace_id=project.workspace_id,
+                repo_id=project.repo_id,
+                after={
+                    "readiness_status": readiness,
+                    "coverage_pct": coverage_pct,
+                    "has_regression": diff.has_regression,
+                    "summary": diff.summary,
+                    "total_elapsed_ms": int((time.monotonic() - started_all) * 1000),
+                },
+            )
+            projects_checked += 1
+
+        await db.commit()
+        return {
+            "projects_checked": projects_checked,
+            "regressions_detected": regressions_detected,
+            "skipped_budget": 0,
+        }
