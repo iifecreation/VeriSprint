@@ -7,6 +7,7 @@ Phase 2 & 3a Software Delivery Assurance router:
   - Run deterministic Static Application Audits over stored commit diffs, EvidenceItems,
     and merged PR review history, persisting concrete findings with file paths and fixes.
 """
+import time
 from datetime import UTC, datetime
 from uuid import UUID
 
@@ -18,7 +19,9 @@ from app.assurance import extract_requirements_from_spec, verify_requirement_aga
 from app.audit import record_audit
 from app.auth.dependencies import ensure_workspace_access, get_internal_user, get_repo_for_user
 from app.billing_access import require_active_access
+from app.cost_accounting import estimate_audit_cost_usd
 from app.db.models import (
+    AssuranceAuditRun,
     AssuranceFinding,
     AssuranceProject,
     Commit,
@@ -35,6 +38,8 @@ from app.db.models import (
 from app.db.session import get_db
 from app.runtime_auditor import StagingUrlError, run_runtime_staging_audit
 from app.schemas import (
+    AssuranceAuditRunOut,
+    AssuranceCostSummary,
     AssuranceCoverageSummary,
     AssuranceFindingCounts,
     AssuranceFindingOut,
@@ -165,9 +170,33 @@ async def _build_project_findings(
     return [AssuranceFindingOut.model_validate(r) for r in rows], counts, readiness
 
 
+async def _build_project_cost_summary(db: AsyncSession, project_id: UUID) -> AssuranceCostSummary:
+    runs = list(
+        (
+            await db.execute(
+                select(AssuranceAuditRun)
+                .where(AssuranceAuditRun.project_id == project_id)
+                .order_by(AssuranceAuditRun.created_at.desc())
+            )
+        )
+        .scalars()
+        .all()
+    )
+    if not runs:
+        return AssuranceCostSummary()
+    return AssuranceCostSummary(
+        total_runs=len(runs),
+        total_duration_ms=sum(r.duration_ms for r in runs),
+        total_llm_tokens=sum(r.llm_input_tokens + r.llm_output_tokens for r in runs),
+        total_estimated_cost_usd=round(sum(r.estimated_cost_usd for r in runs), 6),
+        last_run_cost_usd=round(runs[0].estimated_cost_usd, 6),
+    )
+
+
 async def _build_project_detail(db: AsyncSession, project: AssuranceProject) -> AssuranceProjectDetailOut:
     requirements, coverage = await _build_project_requirements(db, project.id)
     findings, finding_counts, readiness = await _build_project_findings(db, project)
+    cost_summary = await _build_project_cost_summary(db, project.id)
     return AssuranceProjectDetailOut(
         id=project.id,
         workspace_id=project.workspace_id,
@@ -185,6 +214,7 @@ async def _build_project_detail(db: AsyncSession, project: AssuranceProject) -> 
         coverage=coverage,
         requirements=requirements,
         findings=findings,
+        cost_summary=cost_summary,
     )
 
 
@@ -445,6 +475,7 @@ async def verify_assurance_project(
     db: AsyncSession = Depends(get_db),
 ) -> AssuranceProjectDetailOut:
     """Run static-evidence verification across every requirement in the project."""
+    started = time.monotonic()
     project = await _load_project_for_user(db, project_id, user)
     req_rows = list(
         (
@@ -495,6 +526,23 @@ async def verify_assurance_project(
         )
 
     await db.flush()
+    duration_ms = max(1, int((time.monotonic() - started) * 1000))
+    db.add(
+        AssuranceAuditRun(
+            project_id=project.id,
+            workspace_id=project.workspace_id,
+            repo_id=project.repo_id,
+            run_type="requirement_verify",
+            duration_ms=duration_ms,
+            commits_scanned=len(commits),
+            diffs_scanned=0,
+            bytes_scanned=0,
+            probes_executed=0,
+            llm_input_tokens=0,
+            llm_output_tokens=0,
+            estimated_cost_usd=estimate_audit_cost_usd(duration_ms=duration_ms),
+        )
+    )
     _, coverage = await _build_project_requirements(db, project.id)
     await record_audit(
         db,
@@ -525,6 +573,7 @@ async def audit_assurance_project(
     db: AsyncSession = Depends(get_db),
 ) -> AssuranceProjectDetailOut:
     """Run deterministic Static Application Audit over commits, diffs, evidence, and PR reviews."""
+    started = time.monotonic()
     project = await _load_project_for_user(db, project_id, user)
 
     commits = list(
@@ -610,6 +659,24 @@ async def audit_assurance_project(
         )
 
     project.last_audited_at = datetime.now(UTC)
+    duration_ms = max(1, int((time.monotonic() - started) * 1000))
+    diffs_scanned = sum(1 for c in commits[:50] if c.raw_diff_object_key)
+    db.add(
+        AssuranceAuditRun(
+            project_id=project.id,
+            workspace_id=project.workspace_id,
+            repo_id=project.repo_id,
+            run_type="static_audit",
+            duration_ms=duration_ms,
+            commits_scanned=len(commits),
+            diffs_scanned=diffs_scanned,
+            bytes_scanned=0,
+            probes_executed=0,
+            llm_input_tokens=0,
+            llm_output_tokens=0,
+            estimated_cost_usd=estimate_audit_cost_usd(duration_ms=duration_ms),
+        )
+    )
     await db.flush()
 
     _, finding_counts, readiness = await _build_project_findings(db, project)
@@ -644,6 +711,7 @@ async def runtime_audit_assurance_project(
     db: AsyncSession = Depends(get_db),
 ) -> AssuranceProjectDetailOut:
     """Run opt-in, sandboxed read-only HTTP runtime probes against a confirmed staging URL."""
+    started = time.monotonic()
     project = await _load_project_for_user(db, project_id, user)
     if not payload.confirm_non_production:
         raise HTTPException(
@@ -689,6 +757,26 @@ async def runtime_audit_assurance_project(
 
     project.staging_url = result.base_url
     project.last_runtime_audited_at = datetime.now(UTC)
+    duration_ms = max(1, int((time.monotonic() - started) * 1000))
+    db.add(
+        AssuranceAuditRun(
+            project_id=project.id,
+            workspace_id=project.workspace_id,
+            repo_id=project.repo_id,
+            run_type="runtime_probe",
+            duration_ms=duration_ms,
+            commits_scanned=0,
+            diffs_scanned=0,
+            bytes_scanned=0,
+            probes_executed=result.probes_executed,
+            llm_input_tokens=0,
+            llm_output_tokens=0,
+            estimated_cost_usd=estimate_audit_cost_usd(
+                duration_ms=duration_ms,
+                probes_executed=result.probes_executed,
+            ),
+        )
+    )
     await db.flush()
 
     _, finding_counts, readiness = await _build_project_findings(db, project)
@@ -713,3 +801,26 @@ async def runtime_audit_assurance_project(
     await db.refresh(project)
 
     return await _build_project_detail(db, project)
+
+
+@router.get("/projects/{project_id}/runs", response_model=list[AssuranceAuditRunOut])
+async def list_assurance_audit_runs(
+    project_id: UUID,
+    user: User = Depends(get_internal_user),
+    db: AsyncSession = Depends(get_db),
+) -> list[AssuranceAuditRunOut]:
+    """List recent verification/audit runs with measured compute duration and estimated USD cost."""
+    project = await _load_project_for_user(db, project_id, user)
+    rows = list(
+        (
+            await db.execute(
+                select(AssuranceAuditRun)
+                .where(AssuranceAuditRun.project_id == project.id)
+                .order_by(AssuranceAuditRun.created_at.desc())
+                .limit(50)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    return [AssuranceAuditRunOut.model_validate(r) for r in rows]

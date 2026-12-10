@@ -1251,7 +1251,33 @@ class AssuranceProjectOut(BaseModel):
     coverage: AssuranceCoverageSummary
 
 
+class AssuranceCostSummary(BaseModel):
+    total_runs: int = 0
+    total_duration_ms: int = 0
+    total_llm_tokens: int = 0
+    total_estimated_cost_usd: float = 0.0
+    last_run_cost_usd: float | None = None
+
+
+class AssuranceAuditRunOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    project_id: uuid.UUID
+    run_type: str
+    duration_ms: int
+    commits_scanned: int
+    diffs_scanned: int
+    bytes_scanned: int
+    probes_executed: int
+    llm_input_tokens: int
+    llm_output_tokens: int
+    estimated_cost_usd: float
+    created_at: datetime
+
+
 class AssuranceProjectDetailOut(AssuranceProjectOut):
     spec_markdown: str | None
     requirements: list[RequirementOut] = Field(default_factory=list)
     findings: list[AssuranceFindingOut] = Field(default_factory=list)
+    cost_summary: AssuranceCostSummary = Field(default_factory=AssuranceCostSummary)

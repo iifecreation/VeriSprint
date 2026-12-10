@@ -1210,6 +1210,31 @@ class AssuranceFinding(Base):
     detected_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
+class AssuranceAuditRun(Base):
+    """
+    Phase 4 per-audit cost and compute telemetry record for an AssuranceProject.
+    Measures duration, scanned volume, runtime probes, and LLM token usage so
+    pricing tiers and audit cost caps are grounded in real unit economics.
+    """
+
+    __tablename__ = "assurance_audit_runs"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("assurance_projects.id", ondelete="CASCADE"), index=True)
+    workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    repo_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("repos.id"))
+    run_type: Mapped[str] = mapped_column(String(32))  # requirement_verify | static_audit | runtime_probe
+    duration_ms: Mapped[int] = mapped_column(default=0)
+    commits_scanned: Mapped[int] = mapped_column(default=0)
+    diffs_scanned: Mapped[int] = mapped_column(default=0)
+    bytes_scanned: Mapped[int] = mapped_column(default=0)
+    probes_executed: Mapped[int] = mapped_column(default=0)
+    llm_input_tokens: Mapped[int] = mapped_column(default=0)
+    llm_output_tokens: Mapped[int] = mapped_column(default=0)
+    estimated_cost_usd: Mapped[float] = mapped_column(default=0.0)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
 @event.listens_for(EvidenceItem, "before_update")
 def _prevent_evidence_item_mutation(mapper, connection, target) -> None:
     raise ValueError("EvidenceItem records are append-only and cannot be mutated")

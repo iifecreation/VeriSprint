@@ -78,3 +78,6 @@ jobs:
 
       - name: Run tests
         run: pytest -v
+
+      - name: Verification evaluation harness gate
+        run: python -m app.eval_harness --max-false-accept-rate 0.05 --min-not-done-recall 0.90 --min-exact-accuracy 0.85

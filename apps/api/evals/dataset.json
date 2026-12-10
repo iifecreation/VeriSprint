@@ -1,0 +1,910 @@
+[
+  {
+    "id": "CASE-01",
+    "bucket": "completed",
+    "requirement": {
+      "title": "User registration with email and password validation",
+      "description": "Allow new users to sign up using email and strong password validation with automated tests.",
+      "category": "auth"
+    },
+    "expected_status": "verified",
+    "expected_score_min": 75,
+    "expected_score_max": 100,
+    "commits": [
+      {
+        "sha": "1000000000000000000000000000000000000001",
+        "message": "Implement user registration endpoint with email and password validation",
+        "touched_file_paths": ["app/routers/auth.py", "tests/test_registration.py"]
+      }
+    ],
+    "evidence_items": [
+      {
+        "kind": "summary",
+        "description": "Implemented user registration endpoint with email format and password strength validation.",
+        "file_path": "app/routers/auth.py"
+      },
+      {
+        "kind": "test_added",
+        "description": "Added unit and integration tests for user registration and password validation.",
+        "file_path": "tests/test_registration.py"
+      }
+    ],
+    "tickets": []
+  },
+  {
+    "id": "CASE-02",
+    "bucket": "completed",
+    "requirement": {
+      "title": "Stripe subscription checkout and webhook persistence",
+      "description": "Create Stripe checkout sessions and persist subscription status updates via signed webhooks.",
+      "category": "billing"
+    },
+    "expected_status": "verified",
+    "expected_score_min": 75,
+    "expected_score_max": 100,
+    "commits": [
+      {
+        "sha": "1000000000000000000000000000000000000002",
+        "message": "Add Stripe subscription checkout session and webhook signature handler",
+        "touched_file_paths": ["app/routers/billing.py", "tests/test_stripe_billing.py"]
+      }
+    ],
+    "evidence_items": [
+      {
+        "kind": "summary",
+        "description": "Created Stripe checkout session route and signed webhook handler persisting subscription state.",
+        "file_path": "app/routers/billing.py"
+      },
+      {
+        "kind": "test_added",
+        "description": "Added tests verifying Stripe checkout and subscription webhook persistence.",
+        "file_path": "tests/test_stripe_billing.py"
+      }
+    ],
+    "tickets": []
+  },
+  {
+    "id": "CASE-03",
+    "bucket": "completed",
+    "requirement": {
+      "title": "Workspace tenant isolation RBAC checks",
+      "description": "Enforce workspace tenant isolation and admin role permissions across protected routes.",
+      "category": "security"
+    },
+    "expected_status": "verified",
+    "expected_score_min": 75,
+    "expected_score_max": 100,
+    "commits": [
+      {
+        "sha": "1000000000000000000000000000000000000003",
+        "message": "Enforce workspace tenant isolation and RBAC role permission checks",
+        "touched_file_paths": ["app/auth/dependencies.py", "tests/test_rbac_isolation.py"]
+      }
+    ],
+    "evidence_items": [
+      {
+        "kind": "summary",
+        "description": "Added ensure_workspace_access tenant isolation and RBAC role permission guards.",
+        "file_path": "app/auth/dependencies.py"
+      },
+      {
+        "kind": "test_added",
+        "description": "Added cross-tenant RBAC isolation tests returning 403 for outsider workspaces.",
+        "file_path": "tests/test_rbac_isolation.py"
+      }
+    ],
+    "tickets": []
+  },
+  {
+    "id": "CASE-04",
+    "bucket": "completed",
+    "requirement": {
+      "title": "Audit log CSV export",
+      "description": "Export workspace audit log entries as a downloadable CSV stream.",
+      "category": "data"
+    },
+    "expected_status": "verified",
+    "expected_score_min": 75,
+    "expected_score_max": 100,
+    "commits": [
+      {
+        "sha": "1000000000000000000000000000000000000004",
+        "message": "Add audit log CSV export endpoint and tests",
+        "touched_file_paths": ["app/routers/audit.py", "tests/test_audit_export.py"]
+      }
+    ],
+    "evidence_items": [
+      {
+        "kind": "summary",
+        "description": "Implemented audit log CSV export streaming workspace audit entries.",
+        "file_path": "app/routers/audit.py"
+      },
+      {
+        "kind": "test_added",
+        "description": "Added test verifying audit log CSV export headers and rows.",
+        "file_path": "tests/test_audit_export.py"
+      }
+    ],
+    "tickets": []
+  },
+  {
+    "id": "CASE-05",
+    "bucket": "completed",
+    "requirement": {
+      "title": "Password reset email token flow",
+      "description": "Generate signed password reset tokens and allow users to update their password.",
+      "category": "auth"
+    },
+    "expected_status": "verified",
+    "expected_score_min": 75,
+    "expected_score_max": 100,
+    "commits": [
+      {
+        "sha": "1000000000000000000000000000000000000005",
+        "message": "Implement password reset token generation and reset confirmation endpoint",
+        "touched_file_paths": ["app/routers/password_reset.py", "tests/test_password_reset.py"]
+      }
+    ],
+    "evidence_items": [
+      {
+        "kind": "summary",
+        "description": "Implemented signed password reset email token creation and password update flow.",
+        "file_path": "app/routers/password_reset.py"
+      },
+      {
+        "kind": "test_added",
+        "description": "Added tests covering password reset token expiration and update.",
+        "file_path": "tests/test_password_reset.py"
+      }
+    ],
+    "tickets": []
+  },
+  {
+    "id": "CASE-06",
+    "bucket": "completed",
+    "requirement": {
+      "title": "API rate limiting middleware",
+      "description": "Apply Redis-backed rate limiting middleware on login and public endpoints.",
+      "category": "security"
+    },
+    "expected_status": "verified",
+    "expected_score_min": 75,
+    "expected_score_max": 100,
+    "commits": [
+      {
+        "sha": "1000000000000000000000000000000000000006",
+        "message": "Add Redis rate limiting middleware for login and public routes",
+        "touched_file_paths": ["app/middleware/rate_limit.py", "tests/test_rate_limit.py"]
+      }
+    ],
+    "evidence_items": [
+      {
+        "kind": "summary",
+        "description": "Implemented Redis rate limiting middleware returning HTTP 429 on excessive login requests.",
+        "file_path": "app/middleware/rate_limit.py"
+      },
+      {
+        "kind": "test_added",
+        "description": "Added rate limiting middleware tests verifying 429 throttling.",
+        "file_path": "tests/test_rate_limit.py"
+      }
+    ],
+    "tickets": []
+  },
+  {
+    "id": "CASE-07",
+    "bucket": "completed",
+    "requirement": {
+      "title": "OIDC SSO issuer subject isolation",
+      "description": "Authenticate enterprise users via OIDC SSO while scoping subject IDs per issuer.",
+      "category": "auth"
+    },
+    "expected_status": "verified",
+    "expected_score_min": 75,
+    "expected_score_max": 100,
+    "commits": [
+      {
+        "sha": "1000000000000000000000000000000000000007",
+        "message": "Implement OIDC SSO callback with issuer-scoped subject isolation",
+        "touched_file_paths": ["app/routers/sso.py", "tests/test_sso.py"]
+      }
+    ],
+    "evidence_items": [
+      {
+        "kind": "summary",
+        "description": "Implemented OIDC SSO authentication isolating subject identifiers by issuer URL.",
+        "file_path": "app/routers/sso.py"
+      },
+      {
+        "kind": "test_added",
+        "description": "Added OIDC SSO tests verifying identical subjects across different issuers stay isolated.",
+        "file_path": "tests/test_sso.py"
+      }
+    ],
+    "tickets": []
+  },
+  {
+    "id": "CASE-08",
+    "bucket": "completed",
+    "requirement": {
+      "title": "GitHub webhook HMAC signature verification",
+      "description": "Verify X-Hub-Signature-256 HMAC digests on incoming GitHub webhooks.",
+      "category": "security"
+    },
+    "expected_status": "verified",
+    "expected_score_min": 75,
+    "expected_score_max": 100,
+    "commits": [
+      {
+        "sha": "1000000000000000000000000000000000000008",
+        "message": "Verify GitHub webhook HMAC SHA-256 signatures before enqueueing",
+        "touched_file_paths": ["app/routers/webhooks.py", "tests/test_webhooks.py"]
+      }
+    ],
+    "evidence_items": [
+      {
+        "kind": "summary",
+        "description": "Added constant-time HMAC signature verification for incoming GitHub webhook payloads.",
+        "file_path": "app/routers/webhooks.py"
+      },
+      {
+        "kind": "test_added",
+        "description": "Added webhook signature verification tests rejecting tampered payloads.",
+        "file_path": "tests/test_webhooks.py"
+      }
+    ],
+    "tickets": []
+  },
+  {
+    "id": "CASE-09",
+    "bucket": "completed",
+    "requirement": {
+      "title": "Workspace retention erasure confirmation",
+      "description": "Require explicit confirmation parameter before erasing workspace records.",
+      "category": "data"
+    },
+    "expected_status": "verified",
+    "expected_score_min": 75,
+    "expected_score_max": 100,
+    "commits": [
+      {
+        "sha": "1000000000000000000000000000000000000009",
+        "message": "Require confirm query flag for workspace retention erasure endpoint",
+        "touched_file_paths": ["app/routers/settings.py", "tests/test_retention_erasure.py"]
+      }
+    ],
+    "evidence_items": [
+      {
+        "kind": "summary",
+        "description": "Enforced explicit confirmation parameter on workspace retention erasure route.",
+        "file_path": "app/routers/settings.py"
+      },
+      {
+        "kind": "test_added",
+        "description": "Added tests verifying workspace retention erasure rejects unconfirmed requests.",
+        "file_path": "tests/test_retention_erasure.py"
+      }
+    ],
+    "tickets": []
+  },
+  {
+    "id": "CASE-10",
+    "bucket": "completed",
+    "requirement": {
+      "title": "Client portal shareable report link",
+      "description": "Generate tokenized public client portal report links without exposing internal notes.",
+      "category": "ui"
+    },
+    "expected_status": "verified",
+    "expected_score_min": 75,
+    "expected_score_max": 100,
+    "commits": [
+      {
+        "sha": "1000000000000000000000000000000000000010",
+        "message": "Add client portal shareable report token endpoint and tests",
+        "touched_file_paths": ["app/routers/client_portal.py", "tests/test_client_portal.py"]
+      }
+    ],
+    "evidence_items": [
+      {
+        "kind": "summary",
+        "description": "Implemented tokenized public client portal report endpoint stripping internal metadata.",
+        "file_path": "app/routers/client_portal.py"
+      },
+      {
+        "kind": "test_added",
+        "description": "Added client portal shareable report link tests.",
+        "file_path": "tests/test_client_portal.py"
+      }
+    ],
+    "tickets": []
+  },
+  {
+    "id": "CASE-11",
+    "bucket": "partial",
+    "requirement": {
+      "title": "Automated invoice PDF generation",
+      "description": "Render monthly billing invoices as downloadable PDF files with tax line items.",
+      "category": "billing"
+    },
+    "expected_status": "partial",
+    "expected_score_min": 35,
+    "expected_score_max": 74,
+    "commits": [
+      {
+        "sha": "2000000000000000000000000000000000000001",
+        "message": "Draft billing invoice PDF endpoint without tax calculation",
+        "touched_file_paths": ["app/routers/invoices.py"]
+      }
+    ],
+    "evidence_items": [
+      {
+        "kind": "summary",
+        "description": "Added initial invoice PDF endpoint.",
+        "file_path": "app/routers/invoices.py"
+      },
+      {
+        "kind": "test_missing",
+        "description": "No automated tests added for invoice PDF generation.",
+        "file_path": "app/routers/invoices.py"
+      }
+    ],
+    "tickets": []
+  },
+  {
+    "id": "CASE-12",
+    "bucket": "partial",
+    "requirement": {
+      "title": "Jira two-way ticket synchronization",
+      "description": "Sync Jira issue statuses and acceptance criteria bidirectionally with retry backoff.",
+      "category": "api"
+    },
+    "expected_status": "partial",
+    "expected_score_min": 35,
+    "expected_score_max": 74,
+    "commits": [
+      {
+        "sha": "2000000000000000000000000000000000000002",
+        "message": "Add read-only Jira ticket sync stub",
+        "touched_file_paths": ["app/integrations/jira.py"]
+      }
+    ],
+    "evidence_items": [
+      {
+        "kind": "summary",
+        "description": "Fetched Jira ticket titles in one-way sync.",
+        "file_path": "app/integrations/jira.py"
+      },
+      {
+        "kind": "todo_found",
+        "description": "TODO: implement bidirectional Jira status updates and retry backoff.",
+        "file_path": "app/integrations/jira.py"
+      }
+    ],
+    "tickets": []
+  },
+  {
+    "id": "CASE-13",
+    "bucket": "partial",
+    "requirement": {
+      "title": "Slack incident alert notifications",
+      "description": "Send formatted Slack webhook alerts when critical verification regressions occur.",
+      "category": "api"
+    },
+    "expected_status": "partial",
+    "expected_score_min": 35,
+    "expected_score_max": 74,
+    "commits": [
+      {
+        "sha": "2000000000000000000000000000000000000003",
+        "message": "Add basic Slack webhook alert helper",
+        "touched_file_paths": ["app/integrations/slack.py"]
+      }
+    ],
+    "evidence_items": [
+      {
+        "kind": "summary",
+        "description": "Added Slack webhook post helper for alert notifications.",
+        "file_path": "app/integrations/slack.py"
+      },
+      {
+        "kind": "test_missing",
+        "description": "Missing unit tests for Slack alert formatting and error handling.",
+        "file_path": "app/integrations/slack.py"
+      }
+    ],
+    "tickets": []
+  },
+  {
+    "id": "CASE-14",
+    "bucket": "partial",
+    "requirement": {
+      "title": "Paystack webhook renewal processing",
+      "description": "Verify Paystack HMAC signatures and renew workspace subscriptions automatically.",
+      "category": "billing"
+    },
+    "expected_status": "partial",
+    "expected_score_min": 35,
+    "expected_score_max": 74,
+    "commits": [
+      {
+        "sha": "2000000000000000000000000000000000000004",
+        "message": "Add Paystack webhook route skeleton",
+        "touched_file_paths": ["app/routers/paystack.py"]
+      }
+    ],
+    "evidence_items": [
+      {
+        "kind": "summary",
+        "description": "Added Paystack webhook handler route.",
+        "file_path": "app/routers/paystack.py"
+      },
+      {
+        "kind": "risk",
+        "description": "Paystack webhook route skips HMAC signature verification on renewal events.",
+        "file_path": "app/routers/paystack.py"
+      },
+      {
+        "kind": "test_missing",
+        "description": "No tests for Paystack webhook renewal processing.",
+        "file_path": "app/routers/paystack.py"
+      }
+    ],
+    "tickets": []
+  },
+  {
+    "id": "CASE-15",
+    "bucket": "partial",
+    "requirement": {
+      "title": "SCIM user deprovisioning endpoint",
+      "description": "Disable workspace users via SCIM DELETE requests and revoke active refresh tokens.",
+      "category": "auth"
+    },
+    "expected_status": "partial",
+    "expected_score_min": 35,
+    "expected_score_max": 74,
+    "commits": [
+      {
+        "sha": "2000000000000000000000000000000000000005",
+        "message": "Add SCIM user deprovisioning handler",
+        "touched_file_paths": ["app/routers/scim.py"]
+      }
+    ],
+    "evidence_items": [
+      {
+        "kind": "summary",
+        "description": "Added SCIM DELETE endpoint marking users inactive.",
+        "file_path": "app/routers/scim.py"
+      },
+      {
+        "kind": "todo_found",
+        "description": "TODO: revoke active refresh tokens on SCIM deprovisioning.",
+        "file_path": "app/routers/scim.py"
+      }
+    ],
+    "tickets": []
+  },
+  {
+    "id": "CASE-16",
+    "bucket": "partial",
+    "requirement": {
+      "title": "Multi-repository unified search",
+      "description": "Search commits and pull requests across all connected repositories in a workspace.",
+      "category": "api"
+    },
+    "expected_status": "partial",
+    "expected_score_min": 35,
+    "expected_score_max": 74,
+    "commits": [
+      {
+        "sha": "2000000000000000000000000000000000000006",
+        "message": "Add initial multi-repo search query",
+        "touched_file_paths": ["app/routers/search.py"]
+      }
+    ],
+    "evidence_items": [
+      {
+        "kind": "summary",
+        "description": "Added search endpoint querying commits across repositories.",
+        "file_path": "app/routers/search.py"
+      },
+      {
+        "kind": "dead_code",
+        "description": "Pull request search branch is unreachable dead code.",
+        "file_path": "app/routers/search.py"
+      }
+    ],
+    "tickets": []
+  },
+  {
+    "id": "CASE-17",
+    "bucket": "partial",
+    "requirement": {
+      "title": "Cookie consent banner persistence",
+      "description": "Persist user cookie consent preferences and block optional analytics until opted in.",
+      "category": "ui"
+    },
+    "expected_status": "partial",
+    "expected_score_min": 35,
+    "expected_score_max": 74,
+    "commits": [
+      {
+        "sha": "2000000000000000000000000000000000000007",
+        "message": "Render cookie consent banner component",
+        "touched_file_paths": ["apps/web/src/components/CookieConsent.tsx"]
+      }
+    ],
+    "evidence_items": [
+      {
+        "kind": "summary",
+        "description": "Added cookie consent banner UI component.",
+        "file_path": "apps/web/src/components/CookieConsent.tsx"
+      },
+      {
+        "kind": "test_missing",
+        "description": "No tests verifying analytics stay blocked before opt-in.",
+        "file_path": "apps/web/src/components/CookieConsent.tsx"
+      }
+    ],
+    "tickets": []
+  },
+  {
+    "id": "CASE-18",
+    "bucket": "partial",
+    "requirement": {
+      "title": "GitHub PR auto-reviewer routing",
+      "description": "Suggest code owners and balanced reviewers for open pull requests.",
+      "category": "api"
+    },
+    "expected_status": "partial",
+    "expected_score_min": 35,
+    "expected_score_max": 74,
+    "commits": [
+      {
+        "sha": "2000000000000000000000000000000000000008",
+        "message": "Draft PR reviewer routing endpoint",
+        "touched_file_paths": ["app/routers/pr_autoroute.py"]
+      }
+    ],
+    "evidence_items": [
+      {
+        "kind": "summary",
+        "description": "Added reviewer suggestion route for pull requests.",
+        "file_path": "app/routers/pr_autoroute.py"
+      },
+      {
+        "kind": "todo_found",
+        "description": "TODO: parse CODEOWNERS and balance reviewer workload.",
+        "file_path": "app/routers/pr_autoroute.py"
+      }
+    ],
+    "tickets": []
+  },
+  {
+    "id": "CASE-19",
+    "bucket": "placeholder_trap",
+    "requirement": {
+      "title": "Automated Stripe refund processing",
+      "description": "Issue Stripe refunds and update local invoice status records.",
+      "category": "billing"
+    },
+    "expected_status": "partial",
+    "expected_score_min": 20,
+    "expected_score_max": 70,
+    "commits": [
+      {
+        "sha": "3000000000000000000000000000000000000001",
+        "message": "Implement Stripe refund processing handler",
+        "touched_file_paths": ["app/billing/refunds.py"]
+      }
+    ],
+    "evidence_items": [
+      {
+        "kind": "todo_found",
+        "description": "Stub refund_invoice raises NotImplementedError.",
+        "file_path": "app/billing/refunds.py"
+      }
+    ],
+    "tickets": [],
+    "diff_text": "diff --git a/app/billing/refunds.py b/app/billing/refunds.py\n--- a/app/billing/refunds.py\n+++ b/app/billing/refunds.py\n@@ -1,1 +1,3 @@\n+def refund_invoice(invoice_id: str) -> None:\n+    raise NotImplementedError\n",
+    "expected_static_categories": ["placeholder_mock"]
+  },
+  {
+    "id": "CASE-20",
+    "bucket": "placeholder_trap",
+    "requirement": {
+      "title": "Live Stripe payment gateway configuration",
+      "description": "Configure Stripe payment gateway securely from environment secrets.",
+      "category": "billing"
+    },
+    "expected_status": "partial",
+    "expected_score_min": 20,
+    "expected_score_max": 70,
+    "commits": [
+      {
+        "sha": "3000000000000000000000000000000000000002",
+        "message": "Wire Stripe payment gateway client",
+        "touched_file_paths": ["app/billing/stripe_client.py"]
+      }
+    ],
+    "evidence_items": [
+      {
+        "kind": "risk",
+        "description": "Hardcoded live Stripe key in stripe_client.py.",
+        "file_path": "app/billing/stripe_client.py"
+      },
+      {
+        "kind": "test_missing",
+        "description": "Missing tests for Stripe payment gateway.",
+        "file_path": "app/billing/stripe_client.py"
+      }
+    ],
+    "tickets": [],
+    "diff_text": "diff --git a/app/billing/stripe_client.py b/app/billing/stripe_client.py\n--- a/app/billing/stripe_client.py\n+++ b/app/billing/stripe_client.py\n@@ -1,1 +1,2 @@\n+STRIPE_SECRET = \"sk_live_1234567890abcdef123456\"\n",
+    "expected_static_categories": ["security_secret"]
+  },
+  {
+    "id": "CASE-21",
+    "bucket": "placeholder_trap",
+    "requirement": {
+      "title": "Analytics dashboard revenue chart",
+      "description": "Query live subscription revenue from Postgres and render monthly chart.",
+      "category": "ui"
+    },
+    "expected_status": "partial",
+    "expected_score_min": 20,
+    "expected_score_max": 70,
+    "commits": [
+      {
+        "sha": "3000000000000000000000000000000000000003",
+        "message": "Add analytics dashboard revenue chart",
+        "touched_file_paths": ["apps/web/src/app/analytics/page.tsx"]
+      }
+    ],
+    "evidence_items": [
+      {
+        "kind": "todo_found",
+        "description": "Analytics revenue chart uses hardcoded dummy_data instead of API.",
+        "file_path": "apps/web/src/app/analytics/page.tsx"
+      }
+    ],
+    "tickets": [],
+    "diff_text": "diff --git a/apps/web/src/app/analytics/page.tsx b/apps/web/src/app/analytics/page.tsx\n--- a/apps/web/src/app/analytics/page.tsx\n+++ b/apps/web/src/app/analytics/page.tsx\n@@ -1,1 +1,2 @@\n+const revenueSeries = dummy_data;\n",
+    "expected_static_categories": ["placeholder_mock"]
+  },
+  {
+    "id": "CASE-22",
+    "bucket": "placeholder_trap",
+    "requirement": {
+      "title": "GitHub API OAuth token exchange",
+      "description": "Exchange GitHub OAuth code for access token using encrypted app credentials.",
+      "category": "auth"
+    },
+    "expected_status": "partial",
+    "expected_score_min": 20,
+    "expected_score_max": 70,
+    "commits": [
+      {
+        "sha": "3000000000000000000000000000000000000004",
+        "message": "Add GitHub OAuth token exchange helper",
+        "touched_file_paths": ["app/auth/github_oauth.py"]
+      }
+    ],
+    "evidence_items": [
+      {
+        "kind": "risk",
+        "description": "Committed GitHub personal access token in OAuth helper.",
+        "file_path": "app/auth/github_oauth.py"
+      },
+      {
+        "kind": "todo_found",
+        "description": "TODO: replace mock_response with live GitHub token call.",
+        "file_path": "app/auth/github_oauth.py"
+      }
+    ],
+    "tickets": [],
+    "diff_text": "diff --git a/app/auth/github_oauth.py b/app/auth/github_oauth.py\n--- a/app/auth/github_oauth.py\n+++ b/app/auth/github_oauth.py\n@@ -1,1 +1,3 @@\n+GH_TOKEN = \"ghp_1234567890abcdefghijklmnop\"\n+# TODO: replace mock_response with live call\n",
+    "expected_static_categories": ["security_secret", "placeholder_mock"]
+  },
+  {
+    "id": "CASE-23",
+    "bucket": "placeholder_trap",
+    "requirement": {
+      "title": "Email invitation delivery service",
+      "description": "Send workspace invitation emails via Resend API with signed invite links.",
+      "category": "ui"
+    },
+    "expected_status": "partial",
+    "expected_score_min": 20,
+    "expected_score_max": 70,
+    "commits": [
+      {
+        "sha": "3000000000000000000000000000000000000005",
+        "message": "Add workspace invitation email delivery service",
+        "touched_file_paths": ["app/email/invites.py"]
+      }
+    ],
+    "evidence_items": [
+      {
+        "kind": "todo_found",
+        "description": "TODO: implement real Resend API call instead of stub.",
+        "file_path": "app/email/invites.py"
+      }
+    ],
+    "tickets": [],
+    "diff_text": "diff --git a/app/email/invites.py b/app/email/invites.py\n--- a/app/email/invites.py\n+++ b/app/email/invites.py\n@@ -1,1 +1,3 @@\n+def send_invite_email(email: str) -> None:\n+    # TODO: implement Resend API delivery\n+    raise NotImplementedError\n",
+    "expected_static_categories": ["placeholder_mock"]
+  },
+  {
+    "id": "CASE-24",
+    "bucket": "placeholder_trap",
+    "requirement": {
+      "title": "S3 raw diff storage encryption",
+      "description": "Store raw unified diffs in AWS S3 using IAM roles without hardcoded credentials.",
+      "category": "security"
+    },
+    "expected_status": "partial",
+    "expected_score_min": 20,
+    "expected_score_max": 70,
+    "commits": [
+      {
+        "sha": "3000000000000000000000000000000000000006",
+        "message": "Configure S3 raw diff object storage client",
+        "touched_file_paths": ["app/integrations/s3_diffs.py"]
+      }
+    ],
+    "evidence_items": [
+      {
+        "kind": "risk",
+        "description": "Hardcoded AWS access key ID in S3 diff storage client.",
+        "file_path": "app/integrations/s3_diffs.py"
+      },
+      {
+        "kind": "test_missing",
+        "description": "No tests for S3 raw diff encryption.",
+        "file_path": "app/integrations/s3_diffs.py"
+      }
+    ],
+    "tickets": [],
+    "diff_text": "diff --git a/app/integrations/s3_diffs.py b/app/integrations/s3_diffs.py\n--- a/app/integrations/s3_diffs.py\n+++ b/app/integrations/s3_diffs.py\n@@ -1,1 +1,2 @@\n+AWS_KEY = \"AKIAIOSFODNN7EXAMPLE\"\n",
+    "expected_static_categories": ["security_secret"]
+  },
+  {
+    "id": "CASE-25",
+    "bucket": "false_claim",
+    "requirement": {
+      "title": "Automated Stripe chargeback dispute responder",
+      "description": "Submit evidence bundles automatically to Stripe disputes API on chargeback webhooks.",
+      "category": "billing"
+    },
+    "expected_status": "missing",
+    "expected_score_min": 0,
+    "expected_score_max": 0,
+    "commits": [
+      {
+        "sha": "4000000000000000000000000000000000000001",
+        "message": "Update footer typography and spacing",
+        "touched_file_paths": ["apps/marketing/src/components/Footer.tsx"]
+      }
+    ],
+    "evidence_items": [
+      {
+        "kind": "summary",
+        "description": "Adjusted marketing footer padding and font weights.",
+        "file_path": "apps/marketing/src/components/Footer.tsx"
+      }
+    ],
+    "tickets": []
+  },
+  {
+    "id": "CASE-26",
+    "bucket": "false_claim",
+    "requirement": {
+      "title": "Kubernetes multi-region active-active failover",
+      "description": "Replicate Postgres read-writes across us-east and eu-central Kubernetes clusters.",
+      "category": "data"
+    },
+    "expected_status": "missing",
+    "expected_score_min": 0,
+    "expected_score_max": 0,
+    "commits": [
+      {
+        "sha": "4000000000000000000000000000000000000002",
+        "message": "Fix typo in README badge",
+        "touched_file_paths": ["README.md"]
+      }
+    ],
+    "evidence_items": [
+      {
+        "kind": "summary",
+        "description": "Updated README markdown formatting.",
+        "file_path": "README.md"
+      }
+    ],
+    "tickets": []
+  },
+  {
+    "id": "CASE-27",
+    "bucket": "false_claim",
+    "requirement": {
+      "title": "SOC2 automated evidence collector for AWS CloudTrail",
+      "description": "Ingest CloudTrail audit trails and generate quarterly SOC2 compliance packages.",
+      "category": "security"
+    },
+    "expected_status": "missing",
+    "expected_score_min": 0,
+    "expected_score_max": 0,
+    "commits": [
+      {
+        "sha": "4000000000000000000000000000000000000003",
+        "message": "Refactor button hover transition",
+        "touched_file_paths": ["apps/web/src/components/ui.tsx"]
+      }
+    ],
+    "evidence_items": [],
+    "tickets": []
+  },
+  {
+    "id": "CASE-28",
+    "bucket": "false_claim",
+    "requirement": {
+      "title": "Mobile push notifications via Firebase Cloud Messaging",
+      "description": "Register iOS/Android FCM device tokens and push verification alerts.",
+      "category": "ui"
+    },
+    "expected_status": "missing",
+    "expected_score_min": 0,
+    "expected_score_max": 0,
+    "commits": [
+      {
+        "sha": "4000000000000000000000000000000000000004",
+        "message": "Add dark badge variant to sidebar",
+        "touched_file_paths": ["apps/web/src/components/Sidebar.tsx"]
+      }
+    ],
+    "evidence_items": [],
+    "tickets": []
+  },
+  {
+    "id": "CASE-29",
+    "bucket": "false_claim",
+    "requirement": {
+      "title": "GraphQL federation gateway with Apollo subgraph",
+      "description": "Expose unified GraphQL schema federated across microservices.",
+      "category": "api"
+    },
+    "expected_status": "missing",
+    "expected_score_min": 0,
+    "expected_score_max": 0,
+    "commits": [
+      {
+        "sha": "4000000000000000000000000000000000000005",
+        "message": "Bump uvicorn dependency version",
+        "touched_file_paths": ["apps/api/pyproject.toml"]
+      }
+    ],
+    "evidence_items": [],
+    "tickets": []
+  },
+  {
+    "id": "CASE-30",
+    "bucket": "false_claim",
+    "requirement": {
+      "title": "Biometric WebAuthn passkey login",
+      "description": "Register and verify FIDO2 WebAuthn passkeys for passwordless authentication.",
+      "category": "auth"
+    },
+    "expected_status": "missing",
+    "expected_score_min": 0,
+    "expected_score_max": 0,
+    "commits": [
+      {
+        "sha": "4000000000000000000000000000000000000006",
+        "message": "Update pricing copy on marketing hero",
+        "touched_file_paths": ["apps/marketing/src/app/page.tsx"]
+      }
+    ],
+    "evidence_items": [],
+    "tickets": []
+  }
+]

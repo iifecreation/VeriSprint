@@ -1028,10 +1028,19 @@ export type AssuranceProject = {
   coverage: AssuranceCoverageSummary;
 };
 
+export type AssuranceCostSummary = {
+  total_runs: number;
+  total_duration_ms: number;
+  total_llm_tokens: number;
+  total_estimated_cost_usd: number;
+  last_run_cost_usd: number | null;
+};
+
 export type AssuranceProjectDetail = AssuranceProject & {
   spec_markdown: string | null;
   requirements: ProjectRequirement[];
   findings: AssuranceFinding[];
+  cost_summary?: AssuranceCostSummary;
 };
 
 export { API_BASE_URL };

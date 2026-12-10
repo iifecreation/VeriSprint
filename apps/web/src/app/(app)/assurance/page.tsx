@@ -561,6 +561,15 @@ export default function AssurancePage() {
                       )}
                     </div>
                   )}
+
+                  {detail.cost_summary && detail.cost_summary.total_runs > 0 && (
+                    <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-white/10 pt-3 font-mono text-[11px] text-slate-400">
+                      <span>Audit runs: {detail.cost_summary.total_runs}</span>
+                      <span>Compute: {detail.cost_summary.total_duration_ms}ms</span>
+                      <span>LLM tokens: {detail.cost_summary.total_llm_tokens.toLocaleString()}</span>
+                      <span>Est. cost: ${detail.cost_summary.total_estimated_cost_usd.toFixed(4)}</span>
+                    </div>
+                  )}
                 </div>
               </FadeIn>
 
