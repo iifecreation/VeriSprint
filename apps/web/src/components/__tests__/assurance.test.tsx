@@ -8,6 +8,7 @@ const mockVerifyProject = vi.fn();
 const mockAuditProject = vi.fn();
 const mockRuntimeAudit = vi.fn();
 const mockPublishReport = vi.fn();
+const mockImportTickets = vi.fn();
 
 vi.mock("@/components/RepoPicker", () => ({
   RepoPicker: ({ onChange }: { onChange: (id: string) => void }) => {
@@ -27,6 +28,7 @@ vi.mock("@/lib/api", () => ({
     auditAssuranceProject: (...args: unknown[]) => mockAuditProject(...args),
     runRuntimeAudit: (...args: unknown[]) => mockRuntimeAudit(...args),
     publishAssuranceReport: (...args: unknown[]) => mockPublishReport(...args),
+    importProjectTickets: (...args: unknown[]) => mockImportTickets(...args),
   },
 }));
 
@@ -151,6 +153,7 @@ describe("AssurancePage", () => {
     mockAuditProject.mockReset();
     mockRuntimeAudit.mockReset();
     mockPublishReport.mockReset();
+    mockImportTickets.mockReset();
   });
 
   it("renders coverage breakdown, filters by status, and expands detected gaps", async () => {
@@ -284,5 +287,24 @@ describe("AssurancePage", () => {
     await waitFor(() => expect(mockPublishReport).toHaveBeenCalledWith("proj-1", 30));
     expect(screen.getByText("Shareable Client Assurance Report Published")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Open / Print PDF" })).toHaveAttribute("href", "/portal/tok-abc123");
+  });
+
+  it("imports synced Jira/Linear tickets as project requirements", async () => {
+    mockListProjects.mockResolvedValue([SAMPLE_PROJECT]);
+    mockGetProject.mockResolvedValue(SAMPLE_PROJECT);
+    mockImportTickets.mockResolvedValue({
+      imported_count: 2,
+      skipped_count: 0,
+      project: SAMPLE_PROJECT,
+    });
+
+    render(<AssurancePage />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Select Repo" }));
+    await waitFor(() => expect(screen.getByText("Launch Readiness Audit")).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole("button", { name: "Import Jira / Linear Tickets" }));
+    await waitFor(() => expect(mockImportTickets).toHaveBeenCalledWith("proj-1"));
+    expect(screen.getByText(/Imported 2 Jira\/Linear ticket\(s\) as requirements/)).toBeInTheDocument();
   });
 });

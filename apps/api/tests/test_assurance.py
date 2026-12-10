@@ -6,15 +6,16 @@ import pytest
 from fastapi import HTTPException
 
 from app.assurance import extract_requirements_from_spec
-from app.db.models import Commit, EvidenceItem, EvidenceKind, User, UserRole
+from app.db.models import Commit, EvidenceItem, EvidenceKind, Ticket, User, UserRole
 from app.routers.assurance import (
     create_assurance_project,
     get_assurance_project,
+    import_project_tickets,
     publish_assurance_client_report,
     verify_assurance_project,
 )
 from app.routers.client_portal import get_public_portal_report
-from app.schemas import AssuranceProjectCreate, AssuranceReportRequest
+from app.schemas import AssuranceProjectCreate, AssuranceReportRequest, ImportTicketsRequest
 
 
 def test_extract_requirements_from_spec_parses_headings_and_checklists():
@@ -186,6 +187,79 @@ async def test_publish_assurance_client_report_serves_public_portal_and_isolates
         await publish_assurance_client_report(
             project_id=created.id,
             payload=AssuranceReportRequest(expires_in_days=14),
+            user=outsider,
+            db=db,
+        )
+    assert exc.value.status_code == 403
+
+
+async def test_import_project_tickets_imports_jira_linear_dedupes_and_isolates(
+    db, workspace, other_workspace, repo
+):
+    suffix = uuid4().hex[:8]
+    owner = User(workspace_id=workspace.id, email=f"imp-owner-{suffix}@example.com", role=UserRole.WORKSPACE_ADMIN)
+    outsider = User(
+        workspace_id=other_workspace.id, email=f"imp-outsider-{suffix}@example.com", role=UserRole.WORKSPACE_ADMIN
+    )
+    db.add_all(
+        [
+            owner,
+            outsider,
+            Ticket(
+                repo_id=repo.id,
+                key="ENG-101",
+                title="Enforce OIDC SSO login",
+                description="Allow enterprise workspaces to sign in via OIDC.",
+                acceptance_criteria="Isolate subject IDs by issuer URL.",
+                status="in_review",
+                source="jira",
+            ),
+            Ticket(
+                repo_id=repo.id,
+                key="LIN-42",
+                title="Stripe invoice refund webhook",
+                description="Update local invoice state when refund webhook arrives.",
+                acceptance_criteria="Verify Stripe webhook signature.",
+                status="done",
+                source="linear",
+            ),
+        ]
+    )
+    await db.commit()
+
+    created = await create_assurance_project(
+        payload=AssuranceProjectCreate(repo_id=repo.id, name="Sprint 12 Assurance"),
+        user=owner,
+        db=db,
+    )
+
+    first = await import_project_tickets(
+        project_id=created.id,
+        payload=ImportTicketsRequest(),
+        user=owner,
+        db=db,
+    )
+    assert first.imported_count == 2
+    assert first.skipped_count == 0
+    assert len(first.project.requirements) == 2
+    refs = {r.source_ref: r for r in first.project.requirements}
+    assert refs["TICKET:ENG-101"].category == "auth"
+    assert refs["TICKET:LIN-42"].category == "billing"
+
+    # Re-importing skips already-imported tickets cleanly
+    second = await import_project_tickets(
+        project_id=created.id,
+        payload=ImportTicketsRequest(),
+        user=owner,
+        db=db,
+    )
+    assert second.imported_count == 0
+    assert second.skipped_count == 2
+
+    with pytest.raises(HTTPException) as exc:
+        await import_project_tickets(
+            project_id=created.id,
+            payload=ImportTicketsRequest(),
             user=outsider,
             db=db,
         )

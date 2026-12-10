@@ -947,6 +947,14 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ expires_in_days: expiresInDays }),
     }),
+  importProjectTickets: (
+    projectId: string,
+    payload: { statuses?: string[]; ticket_keys?: string[]; skip_existing?: boolean } = {},
+  ) =>
+    apiFetch<ImportTicketsResponse>(`/assurance/projects/${projectId}/import-tickets`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
 };
 
 export type AssuranceCoverageSummary = {
@@ -1069,6 +1077,12 @@ export type AssuranceReport = {
   coverage_pct: number;
   expires_at: string | null;
   created_at: string;
+};
+
+export type ImportTicketsResponse = {
+  imported_count: number;
+  skipped_count: number;
+  project: AssuranceProjectDetail;
 };
 
 export type AssuranceProjectDetail = AssuranceProject & {

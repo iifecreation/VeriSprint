@@ -54,7 +54,7 @@ class VerificationResult:
     gaps: list[str] = field(default_factory=list)
 
 
-def _infer_category(text: str) -> str:
+def infer_requirement_category(text: str) -> str:
     lower = text.lower()
     for category, keywords in _CATEGORY_KEYWORDS:
         if any(kw in lower for kw in keywords):
@@ -62,13 +62,17 @@ def _infer_category(text: str) -> str:
     return "general"
 
 
-def _infer_priority(text: str) -> str:
+def infer_requirement_priority(text: str) -> str:
     lower = text.lower()
     if any(w in lower for w in ("optional", "nice to have", "could", "stretch", "future")):
         return "could"
     if any(w in lower for w in ("should", "recommended")):
         return "should"
     return "must"
+
+
+_infer_category = infer_requirement_category
+_infer_priority = infer_requirement_priority
 
 
 def _tokenize(text: str) -> set[str]:

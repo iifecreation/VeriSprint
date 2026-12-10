@@ -1341,9 +1341,21 @@ class AssuranceReportOut(BaseModel):
     created_at: datetime
 
 
+class ImportTicketsRequest(BaseModel):
+    statuses: list[str] | None = None
+    ticket_keys: list[str] | None = None
+    skip_existing: bool = True
+
+
 class AssuranceProjectDetailOut(AssuranceProjectOut):
     spec_markdown: str | None
     requirements: list[RequirementOut] = Field(default_factory=list)
     findings: list[AssuranceFindingOut] = Field(default_factory=list)
     cost_summary: AssuranceCostSummary = Field(default_factory=AssuranceCostSummary)
     latest_regression: AssuranceRegressionDiffOut | None = None
+
+
+class ImportTicketsResponse(BaseModel):
+    imported_count: int
+    skipped_count: int
+    project: AssuranceProjectDetailOut

@@ -7,6 +7,7 @@ import {
   ChevronDown,
   ChevronUp,
   Copy,
+  Download,
   ExternalLink,
   FileCheck2,
   FileCode2,
@@ -123,6 +124,8 @@ export default function AssurancePage() {
   const [publishingReport, setPublishingReport] = useState(false);
   const [publishedReport, setPublishedReport] = useState<AssuranceReport | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [importingTickets, setImportingTickets] = useState(false);
+  const [importNotice, setImportNotice] = useState<string | null>(null);
   const [runtimeUrl, setRuntimeUrl] = useState("");
   const [runtimePaths, setRuntimePaths] = useState("");
   const [confirmNonProd, setConfirmNonProd] = useState(false);
@@ -171,6 +174,7 @@ export default function AssurancePage() {
       setConfirmNonProd(false);
       setPublishedReport(null);
       setCopiedLink(false);
+      setImportNotice(null);
     } catch {
       setActionError("Couldn't load audit project details.");
     } finally {
@@ -293,6 +297,33 @@ export default function AssurancePage() {
         : publishedReport.portal_path;
     navigator.clipboard?.writeText(url).catch(() => {});
     setCopiedLink(true);
+  }
+
+  async function handleImportTickets() {
+    if (!detail) return;
+    setImportingTickets(true);
+    setActionError(null);
+    setImportNotice(null);
+    try {
+      const res = await api.importProjectTickets(detail.id);
+      setDetail(res.project);
+      setProjects((prev) => prev.map((p) => (p.id === res.project.id ? res.project : p)));
+      if (res.imported_count > 0) {
+        setImportNotice(
+          `Imported ${res.imported_count} Jira/Linear ticket(s) as requirements${
+            res.skipped_count > 0 ? ` (${res.skipped_count} already imported skipped)` : ""
+          }.`,
+        );
+      } else if (res.skipped_count > 0) {
+        setImportNotice(`All ${res.skipped_count} synced Jira/Linear ticket(s) are already in this audit.`);
+      } else {
+        setImportNotice("No synced Jira or Linear tickets found for this repository yet.");
+      }
+    } catch {
+      setActionError("Couldn't import Jira/Linear tickets for this repository.");
+    } finally {
+      setImportingTickets(false);
+    }
   }
 
   async function handleAddRequirement() {
@@ -701,7 +732,21 @@ export default function AssurancePage() {
                       </button>
                     ))}
                   </div>
+                  <SecondaryButton
+                    onClick={handleImportTickets}
+                    disabled={importingTickets}
+                    className="px-3.5 py-1.5 text-xs"
+                  >
+                    <Download className="h-3.5 w-3.5" aria-hidden />
+                    {importingTickets ? "Importing…" : "Import Jira / Linear Tickets"}
+                  </SecondaryButton>
                 </div>
+
+                {importNotice && (
+                  <div className="rounded-xl border border-[#b9d9e0] bg-[#f2f9fb] px-3.5 py-2.5 text-xs font-medium text-[#014251]">
+                    {importNotice}
+                  </div>
+                )}
 
                 <div className="grid gap-2.5 rounded-xl border border-[var(--line)] bg-[#fafbfd] p-3.5 sm:grid-cols-[1.2fr_1.4fr_auto_auto]">
                   <Input
@@ -789,6 +834,11 @@ export default function AssurancePage() {
                                       </span>
                                       <Badge tone={badge.tone}>{badge.label}</Badge>
                                       <Badge>{req.category}</Badge>
+                                      {req.source_ref?.startsWith("TICKET:") && (
+                                        <span className="rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-indigo-700">
+                                          {req.source_ref.slice(7)}
+                                        </span>
+                                      )}
                                       {ver && (
                                         <span className="font-mono text-xs font-semibold text-[var(--text-muted)]">
                                           {ver.score}/100 · {ver.confidence_band} confidence
