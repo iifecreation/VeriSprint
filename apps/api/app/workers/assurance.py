@@ -8,10 +8,12 @@ respecting each workspace's monthly plan audit budget.
 """
 from __future__ import annotations
 
+import logging
 import time
 from datetime import UTC, datetime
 from uuid import UUID
 
+import httpx
 from sqlalchemy import delete, or_, select
 
 from app.assurance import verify_requirement_against_evidence
@@ -28,6 +30,7 @@ from app.db.models import (
     AssuranceSnapshot,
     Commit,
     EvidenceItem,
+    Integration,
     ProjectRequirement,
     PullRequest,
     PullRequestReview,
@@ -38,8 +41,85 @@ from app.db.models import (
     Workspace,
 )
 from app.db.session import AsyncSessionLocal
-from app.regression_diff import compute_regression_diff, finding_fingerprint
+from app.integrations.slack_client import post_digest
+from app.regression_diff import RegressionDiffReport, compute_regression_diff, finding_fingerprint
+from app.runtime_auditor import StagingUrlError, validate_staging_url
 from app.static_auditor import compute_readiness_status, run_static_repository_audit
+
+logger = logging.getLogger(__name__)
+
+
+async def _dispatch_regression_alerts(
+    db,
+    repo: Repo,
+    project: AssuranceProject,
+    diff: RegressionDiffReport,
+    coverage_pct: float,
+) -> list[str]:
+    """Send Slack channel and/or SSRF-validated webhook alerts when a push introduces regressions."""
+    sent_via: list[str] = []
+    text = (
+        f"🚨 *VeriSprint Assurance Regression* — `{repo.full_name}` ({project.name})\n"
+        f"{diff.summary}\n"
+        f"Readiness: `{diff.previous_readiness}` → `{diff.current_readiness}` · "
+        f"Coverage: `{coverage_pct}%` ({diff.coverage_delta_pct:+.1f}%)"
+    )
+
+    if repo.slack_channel_id:
+        try:
+            await post_digest(repo.slack_channel_id, text)
+            sent_via.append(f"slack:{repo.slack_channel_id}")
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("Skipping Slack regression alert for %s: %s", repo.full_name, exc)
+
+    integrations = list(
+        (
+            await db.execute(
+                select(Integration).where(
+                    Integration.workspace_id == project.workspace_id,
+                    Integration.status == "connected",
+                    Integration.provider.in_(["webhook", "slack"]),
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    payload = {
+        "event": "assurance.regression_detected",
+        "text": text,
+        "repo_full_name": repo.full_name,
+        "project_id": str(project.id),
+        "project_name": project.name,
+        "previous_readiness": diff.previous_readiness,
+        "current_readiness": diff.current_readiness,
+        "coverage_pct": coverage_pct,
+        "coverage_delta_pct": diff.coverage_delta_pct,
+        "regressed_requirements": [
+            {"key": r.key, "previous_status": r.previous_status, "current_status": r.current_status}
+            for r in diff.regressed_requirements
+        ],
+        "new_findings": diff.new_findings,
+        "summary": diff.summary,
+    }
+    for integ in integrations:
+        raw_url = str((integ.config_json or {}).get("webhook_url") or "").strip()
+        if not raw_url:
+            continue
+        try:
+            safe_url = validate_staging_url(raw_url)
+        except StagingUrlError as exc:
+            logger.warning("Blocked unsafe webhook URL on integration %s: %s", integ.id, exc)
+            continue
+        try:
+            async with httpx.AsyncClient(timeout=httpx.Timeout(6.0)) as client:
+                resp = await client.post(safe_url, json=payload)
+                if resp.status_code < 400:
+                    sent_via.append(f"webhook:{integ.provider}")
+        except httpx.HTTPError as exc:
+            logger.debug("Webhook regression delivery failed for %s: %s", integ.id, exc)
+
+    return sent_via
 
 
 async def reverify_repo_assurance_projects(ctx: object, repo_id: str) -> dict[str, int]:
@@ -134,6 +214,7 @@ async def reverify_repo_assurance_projects(ctx: object, repo_id: str) -> dict[st
 
         projects_checked = 0
         regressions_detected = 0
+        alerts_sent = 0
 
         for project in projects:
             proj_started = time.monotonic()
@@ -248,8 +329,11 @@ async def reverify_repo_assurance_projects(ctx: object, repo_id: str) -> dict[st
             db.add(new_snap)
 
             diff = compute_regression_diff(prev_snap, new_snap)
+            sent_via: list[str] = []
             if diff.has_regression:
                 regressions_detected += 1
+                sent_via = await _dispatch_regression_alerts(db, repo, project, diff, coverage_pct)
+                alerts_sent += len(sent_via)
 
             duration_ms = max(1, int((time.monotonic() - proj_started) * 1000))
             db.add(
@@ -279,6 +363,7 @@ async def reverify_repo_assurance_projects(ctx: object, repo_id: str) -> dict[st
                     "coverage_pct": coverage_pct,
                     "has_regression": diff.has_regression,
                     "summary": diff.summary,
+                    "sent_via": sent_via,
                     "total_elapsed_ms": int((time.monotonic() - started_all) * 1000),
                 },
             )
@@ -288,5 +373,6 @@ async def reverify_repo_assurance_projects(ctx: object, repo_id: str) -> dict[st
         return {
             "projects_checked": projects_checked,
             "regressions_detected": regressions_detected,
+            "alerts_sent": alerts_sent,
             "skipped_budget": 0,
         }

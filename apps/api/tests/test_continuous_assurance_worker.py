@@ -13,6 +13,7 @@ from app.db.models import (
     Commit,
     EvidenceItem,
     EvidenceKind,
+    Integration,
     User,
     UserRole,
     WorkspacePlanTier,
@@ -218,3 +219,98 @@ async def test_ingest_push_queues_continuous_assurance_reverification(db, worksp
 
     job_names = [name for name, _ in queued_jobs]
     assert "reverify_repo_assurance_projects" in job_names
+
+
+async def test_push_regression_dispatches_slack_and_ssrf_safe_webhook_alerts(db, workspace, repo):
+    suffix = uuid4().hex[:8]
+    owner = User(workspace_id=workspace.id, email=f"alert-owner-{suffix}@example.com", role=UserRole.WORKSPACE_ADMIN)
+    repo.slack_channel_id = "C09ASSURANCE"
+    db.add_all(
+        [
+            owner,
+            Integration(
+                workspace_id=workspace.id,
+                provider="webhook",
+                status="connected",
+                config_json={"webhook_url": "https://hooks.example.com/assurance"},
+            ),
+            Integration(
+                workspace_id=workspace.id,
+                provider="slack",
+                status="connected",
+                config_json={"webhook_url": "http://169.254.169.254/latest/meta-data/"},
+            ),
+        ]
+    )
+    await db.commit()
+
+    created = await create_assurance_project(
+        payload=AssuranceProjectCreate(repo_id=repo.id, name="Alerted Project", spec_markdown="- Login"),
+        user=owner,
+        db=db,
+    )
+    await audit_assurance_project(project_id=created.id, user=owner, db=db)
+
+    diff_key = f"test_push_alert/{uuid4().hex}.diff"
+    put_raw_diff(
+        diff_key,
+        """diff --git a/app/auth.py b/app/auth.py
+--- a/app/auth.py
++++ b/app/auth.py
+@@ -1,1 +1,2 @@
++SECRET = "sk_live_1234567890abcdef123456"
+""",
+    )
+    slack_calls: list[tuple[str, str]] = []
+    webhook_calls: list[tuple[str, dict]] = []
+
+    async def fake_post_digest(channel: str, text: str) -> None:
+        slack_calls.append((channel, text))
+
+    class FakeResp:
+        status_code = 200
+
+    async def fake_httpx_post(self, url: str, json: dict):
+        webhook_calls.append((url, json))
+        return FakeResp()
+
+    try:
+        db.add(
+            Commit(
+                repo_id=repo.id,
+                sha="f" * 40,
+                author_github_login="dev",
+                message="Leak secret in auth",
+                committed_at=datetime.now(UTC),
+                raw_diff_object_key=diff_key,
+                touched_file_paths=["app/auth.py"],
+            )
+        )
+        await db.commit()
+
+        with (
+            patch("app.workers.assurance.post_digest", side_effect=fake_post_digest),
+            patch(
+                "app.workers.assurance.validate_staging_url",
+                side_effect=lambda u: (
+                    (_ for _ in ()).throw(__import__("app.runtime_auditor", fromlist=["StagingUrlError"]).StagingUrlError("blocked"))
+                    if "169.254.169.254" in u
+                    else u
+                ),
+            ),
+            patch("httpx.AsyncClient.post", new=fake_httpx_post),
+        ):
+            res = await reverify_repo_assurance_projects(None, str(repo.id))
+
+        assert res["regressions_detected"] == 1
+        assert res["alerts_sent"] == 2
+        assert len(slack_calls) == 1
+        assert slack_calls[0][0] == "C09ASSURANCE"
+        assert "VeriSprint Assurance Regression" in slack_calls[0][1]
+
+        # Only the safe webhook fired; the metadata SSRF URL was blocked
+        assert len(webhook_calls) == 1
+        assert webhook_calls[0][0] == "https://hooks.example.com/assurance"
+        assert webhook_calls[0][1]["event"] == "assurance.regression_detected"
+    finally:
+        delete_raw_diff(diff_key)
