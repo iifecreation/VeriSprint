@@ -3,10 +3,10 @@
 Produced by `apps/api/scripts/generate_inventory.py` from the live route table, worker registry,
 ORM metadata and Settings model. Dispositions come from `MODULE_DISPOSITION` in that script.
 
-- API routes: **172** across 50 modules
+- API routes: **175** across 50 modules
 - Worker jobs: **28**, cron jobs: **3**
 - Database tables: **45**
-- Settings / environment variables: **61**
+- Settings / environment variables: **62**
 
 ## API routes by module
 
@@ -14,7 +14,7 @@ ORM metadata and Settings model. Dispositions come from `MODULE_DISPOSITION` in 
 |---|---|---|---|
 | `accuracy` | refactor | Delivery accuracy -> verification overview. | 1 |
 | `admin` | refactor | Operator console API. Add usage/cost, jobs, incidents, audited support access. | 22 |
-| `admin_auth` | keep | Separate operator auth. Needs MFA + one-time bootstrap audit (R07). | 5 |
+| `admin_auth` | keep | Separate operator auth. Needs MFA + one-time bootstrap audit (R07). | 8 |
 | `ai_cost` | hide | AI tool spend tracking; not core. | 5 |
 | `allocation` | hide | Investment mix; preserve exports. | 2 |
 | `assurance` | refactor | Core of 2.0. Verifier is keyword overlap: false approvals (A02 fails). | 16 |
@@ -93,6 +93,9 @@ ORM metadata and Settings model. Dispositions come from `MODULE_DISPOSITION` in 
 | POST | `/admin/auth/login` | admin_auth | public by design |
 | POST | `/admin/auth/logout` | admin_auth | _no_admin |
 | GET | `/admin/auth/me` | admin_auth | get_current_admin |
+| POST | `/admin/auth/mfa/confirm` | admin_auth | get_current_admin |
+| POST | `/admin/auth/mfa/disable` | admin_auth | get_current_admin |
+| POST | `/admin/auth/mfa/setup` | admin_auth | get_current_admin |
 | POST | `/admin/auth/refresh` | admin_auth | public by design |
 | POST | `/admin/auth/session` | admin_auth | public by design |
 | GET | `/ai-tool-costs` | ai_cost | get_current_user, get_internal_user |
@@ -278,46 +281,46 @@ ORM metadata and Settings model. Dispositions come from `MODULE_DISPOSITION` in 
 
 | Table | Columns | Has workspace_id |
 |---|---|---|
-| `admin_accounts` | 8 | no |
+| `admin_accounts` | 13 | no |
 | `ai_tool_subscriptions` | 12 | yes |
 | `assurance_audit_runs` | 14 | yes |
-| `assurance_findings` | 12 | no |
+| `assurance_findings` | 13 | yes |
 | `assurance_projects` | 20 | yes |
-| `assurance_snapshots` | 15 | no |
+| `assurance_snapshots` | 16 | yes |
 | `audit_log_entries` | 11 | yes |
-| `chat_queries` | 7 | no |
+| `chat_queries` | 8 | yes |
 | `client_portal_links` | 7 | yes |
-| `code_line_fingerprints` | 5 | no |
-| `commits` | 18 | no |
-| `confidence_scores` | 6 | no |
+| `code_line_fingerprints` | 6 | yes |
+| `commits` | 19 | yes |
+| `confidence_scores` | 7 | yes |
 | `contact_messages` | 8 | no |
-| `deployments` | 9 | no |
+| `deployments` | 10 | yes |
 | `error_events` | 8 | yes |
-| `evidence_items` | 11 | no |
+| `evidence_items` | 12 | yes |
 | `feature_flags` | 8 | no |
 | `integrations` | 8 | yes |
 | `outbox_events` | 8 | no |
 | `pricing_plans` | 11 | no |
-| `project_requirements` | 10 | no |
-| `pull_request_reviews` | 7 | no |
-| `pull_request_snapshots` | 11 | no |
-| `pull_requests` | 20 | no |
-| `pulse_survey_responses` | 6 | no |
+| `project_requirements` | 11 | yes |
+| `pull_request_reviews` | 8 | yes |
+| `pull_request_snapshots` | 12 | yes |
+| `pull_requests` | 21 | yes |
+| `pulse_survey_responses` | 7 | yes |
 | `pulse_surveys` | 6 | yes |
-| `reconciliation_flags` | 10 | no |
+| `reconciliation_flags` | 11 | yes |
 | `refresh_tokens` | 10 | no |
-| `report_documents` | 11 | no |
+| `report_documents` | 12 | yes |
 | `repos` | 9 | yes |
-| `requirement_verifications` | 11 | no |
+| `requirement_verifications` | 12 | yes |
 | `services` | 4 | yes |
-| `sprints` | 7 | no |
-| `standup_updates` | 8 | no |
+| `sprints` | 8 | yes |
+| `standup_updates` | 9 | yes |
 | `subscriptions` | 14 | yes |
 | `system_metrics` | 5 | yes |
 | `team_goals` | 12 | yes |
 | `teams` | 5 | yes |
-| `ticket_status_changes` | 5 | no |
-| `tickets` | 10 | no |
+| `ticket_status_changes` | 6 | yes |
+| `tickets` | 11 | yes |
 | `users` | 15 | yes |
 | `webhook_events` | 10 | no |
 | `working_agreements` | 8 | yes |
@@ -359,6 +362,7 @@ ORM metadata and Settings model. Dispositions come from `MODULE_DISPOSITION` in 
 - `BACKFILL_DAYS`
 - `BACKFILL_MAX_COMMITS`
 - `TRIAL_MAX_REPOS`
+- `OPERATOR_MFA_REQUIRED`
 - `JIRA_API_TOKEN`
 - `JIRA_BASE_URL`
 - `LINEAR_API_KEY`

@@ -20,6 +20,7 @@ from datetime import date, datetime
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
+    FetchedValue,
     JSON,
     BigInteger,
     Date,
@@ -41,6 +42,15 @@ from app.db.base import Base
 
 def _uuid_pk() -> Mapped[uuid.UUID]:
     return mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+
+
+def _tenant_workspace_id() -> Mapped[uuid.UUID | None]:
+    """Denormalised tenant key set by the database (see migration d7e1f4b9a3c6):
+    the ORM never writes it, and reads back the trigger's value after insert."""
+    return mapped_column(
+        UUID(as_uuid=True), ForeignKey("workspaces.id"), index=True, nullable=True,
+        server_default=FetchedValue(), server_onupdate=FetchedValue(),
+    )
 
 
 class UserRole(str, enum.Enum):
@@ -242,6 +252,9 @@ class PullRequest(Base):
     __table_args__ = (UniqueConstraint("repo_id", "number"),)
 
     id: Mapped[uuid.UUID] = _uuid_pk()
+    # Filled by a DB trigger from the parent row (migration d7e1f4b9a3c6, M3);
+    # a write naming a different workspace than the parent's is rejected.
+    workspace_id: Mapped[uuid.UUID | None] = _tenant_workspace_id()
     repo_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("repos.id"), index=True)
     number: Mapped[int]
     title: Mapped[str] = mapped_column(Text)
@@ -297,6 +310,9 @@ class Commit(Base):
     __table_args__ = (UniqueConstraint("repo_id", "sha"),)
 
     id: Mapped[uuid.UUID] = _uuid_pk()
+    # Filled by a DB trigger from the parent row (migration d7e1f4b9a3c6, M3);
+    # a write naming a different workspace than the parent's is rejected.
+    workspace_id: Mapped[uuid.UUID | None] = _tenant_workspace_id()
     repo_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("repos.id"), index=True)
     pull_request_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("pull_requests.id"))
     sha: Mapped[str] = mapped_column(String(40), index=True)
@@ -347,6 +363,9 @@ class PullRequestSnapshot(Base):
     __table_args__ = (UniqueConstraint("pull_request_id", "head_sha", name="uq_pr_snapshots_pr_head_sha"),)
 
     id: Mapped[uuid.UUID] = _uuid_pk()
+    # Filled by a DB trigger from the parent row (migration d7e1f4b9a3c6, M3);
+    # a write naming a different workspace than the parent's is rejected.
+    workspace_id: Mapped[uuid.UUID | None] = _tenant_workspace_id()
     repo_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("repos.id"), index=True)
     pull_request_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("pull_requests.id"), index=True)
     head_sha: Mapped[str] = mapped_column(String(40), index=True)
@@ -381,6 +400,9 @@ class CodeLineFingerprint(Base):
     __table_args__ = (UniqueConstraint("repo_id", "line_hash"),)
 
     id: Mapped[uuid.UUID] = _uuid_pk()
+    # Filled by a DB trigger from the parent row (migration d7e1f4b9a3c6, M3);
+    # a write naming a different workspace than the parent's is rejected.
+    workspace_id: Mapped[uuid.UUID | None] = _tenant_workspace_id()
     repo_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("repos.id"), index=True)
     line_hash: Mapped[str] = mapped_column(String(64), index=True)
     first_seen_commit_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("commits.id"))
@@ -400,6 +422,9 @@ class PullRequestReview(Base):
     __table_args__ = (UniqueConstraint("pull_request_id", "github_review_id"),)
 
     id: Mapped[uuid.UUID] = _uuid_pk()
+    # Filled by a DB trigger from the parent row (migration d7e1f4b9a3c6, M3);
+    # a write naming a different workspace than the parent's is rejected.
+    workspace_id: Mapped[uuid.UUID | None] = _tenant_workspace_id()
     pull_request_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("pull_requests.id"), index=True)
     github_review_id: Mapped[int]
     reviewer_github_login: Mapped[str] = mapped_column(String(255))
@@ -425,6 +450,9 @@ class Deployment(Base):
     __table_args__ = (UniqueConstraint("repo_id", "github_deployment_id"),)
 
     id: Mapped[uuid.UUID] = _uuid_pk()
+    # Filled by a DB trigger from the parent row (migration d7e1f4b9a3c6, M3);
+    # a write naming a different workspace than the parent's is rejected.
+    workspace_id: Mapped[uuid.UUID | None] = _tenant_workspace_id()
     repo_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("repos.id"), index=True)
     github_deployment_id: Mapped[int]
     environment: Mapped[str] = mapped_column(String(128), default="production")
@@ -460,6 +488,9 @@ class EvidenceItem(Base):
     __tablename__ = "evidence_items"
 
     id: Mapped[uuid.UUID] = _uuid_pk()
+    # Filled by a DB trigger from the parent row (migration d7e1f4b9a3c6, M3);
+    # a write naming a different workspace than the parent's is rejected.
+    workspace_id: Mapped[uuid.UUID | None] = _tenant_workspace_id()
     commit_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("commits.id"), nullable=True, index=True)
     pull_request_snapshot_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("pull_request_snapshots.id"), nullable=True, index=True
@@ -486,6 +517,9 @@ class Ticket(Base):
     __table_args__ = (UniqueConstraint("repo_id", "key"),)
 
     id: Mapped[uuid.UUID] = _uuid_pk()
+    # Filled by a DB trigger from the parent row (migration d7e1f4b9a3c6, M3);
+    # a write naming a different workspace than the parent's is rejected.
+    workspace_id: Mapped[uuid.UUID | None] = _tenant_workspace_id()
     repo_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("repos.id"), index=True)
     key: Mapped[str] = mapped_column(String(64), index=True)  # e.g. "ENG-123"
     title: Mapped[str] = mapped_column(Text)
@@ -511,6 +545,9 @@ class ConfidenceScore(Base):
     __tablename__ = "confidence_scores"
 
     id: Mapped[uuid.UUID] = _uuid_pk()
+    # Filled by a DB trigger from the parent row (migration d7e1f4b9a3c6, M3);
+    # a write naming a different workspace than the parent's is rejected.
+    workspace_id: Mapped[uuid.UUID | None] = _tenant_workspace_id()
     ticket_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tickets.id"), index=True)
     score: Mapped[int]  # 0-100
     rationale: Mapped[str] = mapped_column(Text)
@@ -544,6 +581,9 @@ class ReconciliationFlag(Base):
     __tablename__ = "reconciliation_flags"
 
     id: Mapped[uuid.UUID] = _uuid_pk()
+    # Filled by a DB trigger from the parent row (migration d7e1f4b9a3c6, M3);
+    # a write naming a different workspace than the parent's is rejected.
+    workspace_id: Mapped[uuid.UUID | None] = _tenant_workspace_id()
     ticket_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("tickets.id"), nullable=True, index=True)
     repo_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("repos.id"), nullable=True, index=True)
     person_github_login: Mapped[str | None] = mapped_column(String(255), index=True)
@@ -567,6 +607,9 @@ class StandupUpdate(Base):
     )
 
     id: Mapped[uuid.UUID] = _uuid_pk()
+    # Filled by a DB trigger from the parent row (migration d7e1f4b9a3c6, M3);
+    # a write naming a different workspace than the parent's is rejected.
+    workspace_id: Mapped[uuid.UUID | None] = _tenant_workspace_id()
     repo_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("repos.id"), index=True)
     author_github_login: Mapped[str] = mapped_column(String(255), index=True)
     date: Mapped[datetime]  # date this update covers
@@ -582,6 +625,9 @@ class ChatQuery(Base):
     __tablename__ = "chat_queries"
 
     id: Mapped[uuid.UUID] = _uuid_pk()
+    # Filled by a DB trigger from the parent row (migration d7e1f4b9a3c6, M3);
+    # a write naming a different workspace than the parent's is rejected.
+    workspace_id: Mapped[uuid.UUID | None] = _tenant_workspace_id()
     repo_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("repos.id"), index=True)
     asked_by: Mapped[str | None] = mapped_column(String(255))
     question: Mapped[str] = mapped_column(Text)
@@ -597,6 +643,9 @@ class Sprint(Base):
     __table_args__ = (UniqueConstraint("repo_id", "name"),)
 
     id: Mapped[uuid.UUID] = _uuid_pk()
+    # Filled by a DB trigger from the parent row (migration d7e1f4b9a3c6, M3);
+    # a write naming a different workspace than the parent's is rejected.
+    workspace_id: Mapped[uuid.UUID | None] = _tenant_workspace_id()
     repo_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("repos.id"), index=True)
     name: Mapped[str] = mapped_column(String(255))
     start_date: Mapped[datetime]
@@ -628,6 +677,9 @@ class ReportDocument(Base):
     __tablename__ = "report_documents"
 
     id: Mapped[uuid.UUID] = _uuid_pk()
+    # Filled by a DB trigger from the parent row (migration d7e1f4b9a3c6, M3);
+    # a write naming a different workspace than the parent's is rejected.
+    workspace_id: Mapped[uuid.UUID | None] = _tenant_workspace_id()
     repo_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("repos.id"), index=True)
     report_type: Mapped[ReportType] = mapped_column(Enum(ReportType), index=True)
     period_start: Mapped[datetime | None]
@@ -865,6 +917,9 @@ class TicketStatusChange(Base):
     __tablename__ = "ticket_status_changes"
 
     id: Mapped[uuid.UUID] = _uuid_pk()
+    # Filled by a DB trigger from the parent row (migration d7e1f4b9a3c6, M3);
+    # a write naming a different workspace than the parent's is rejected.
+    workspace_id: Mapped[uuid.UUID | None] = _tenant_workspace_id()
     ticket_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tickets.id"), index=True)
     from_status: Mapped[str] = mapped_column(String(64))
     to_status: Mapped[str] = mapped_column(String(64))
@@ -896,6 +951,9 @@ class PulseSurveyResponse(Base):
     __table_args__ = (UniqueConstraint("survey_id", "user_id"),)
 
     id: Mapped[uuid.UUID] = _uuid_pk()
+    # Filled by a DB trigger from the parent row (migration d7e1f4b9a3c6, M3);
+    # a write naming a different workspace than the parent's is rejected.
+    workspace_id: Mapped[uuid.UUID | None] = _tenant_workspace_id()
     survey_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("pulse_surveys.id"), index=True)
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
     score: Mapped[int]  # 1-5
@@ -1178,6 +1236,9 @@ class ProjectRequirement(Base):
     )
 
     id: Mapped[uuid.UUID] = _uuid_pk()
+    # Filled by a DB trigger from the parent row (migration d7e1f4b9a3c6, M3);
+    # a write naming a different workspace than the parent's is rejected.
+    workspace_id: Mapped[uuid.UUID | None] = _tenant_workspace_id()
     project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("assurance_projects.id", ondelete="CASCADE"), index=True)
     key: Mapped[str] = mapped_column(String(64))  # e.g. "REQ-1"
     title: Mapped[str] = mapped_column(String(255))
@@ -1199,6 +1260,9 @@ class RequirementVerification(Base):
     __tablename__ = "requirement_verifications"
 
     id: Mapped[uuid.UUID] = _uuid_pk()
+    # Filled by a DB trigger from the parent row (migration d7e1f4b9a3c6, M3);
+    # a write naming a different workspace than the parent's is rejected.
+    workspace_id: Mapped[uuid.UUID | None] = _tenant_workspace_id()
     requirement_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("project_requirements.id", ondelete="CASCADE"), index=True
     )
@@ -1224,6 +1288,9 @@ class AssuranceFinding(Base):
     __tablename__ = "assurance_findings"
 
     id: Mapped[uuid.UUID] = _uuid_pk()
+    # Filled by a DB trigger from the parent row (migration d7e1f4b9a3c6, M3);
+    # a write naming a different workspace than the parent's is rejected.
+    workspace_id: Mapped[uuid.UUID | None] = _tenant_workspace_id()
     project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("assurance_projects.id", ondelete="CASCADE"), index=True)
     repo_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("repos.id"), index=True)
     severity: Mapped[str] = mapped_column(String(16), index=True)  # critical | high | medium | low
@@ -1272,6 +1339,9 @@ class AssuranceSnapshot(Base):
     __tablename__ = "assurance_snapshots"
 
     id: Mapped[uuid.UUID] = _uuid_pk()
+    # Filled by a DB trigger from the parent row (migration d7e1f4b9a3c6, M3);
+    # a write naming a different workspace than the parent's is rejected.
+    workspace_id: Mapped[uuid.UUID | None] = _tenant_workspace_id()
     project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("assurance_projects.id", ondelete="CASCADE"), index=True)
     repo_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("repos.id"), index=True)
     trigger: Mapped[str] = mapped_column(String(32))  # requirement_verify | static_audit | runtime_probe | push_webhook
