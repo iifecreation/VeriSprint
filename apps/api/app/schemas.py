@@ -1276,6 +1276,31 @@ class AssuranceAuditRunOut(BaseModel):
     created_at: datetime
 
 
+class AgentCheckRequest(BaseModel):
+    repo_full_name: str = Field(min_length=3, max_length=255)
+    claims: list[str] = Field(default_factory=list, max_length=25)
+    diff_text: str | None = None
+    commit_sha: str = "HEAD000"
+
+
+class AgentClaimCheckResult(BaseModel):
+    claim: str
+    status: Literal["verified", "partial", "missing", "unverifiable"]
+    confidence_band: Literal["high", "medium", "low"]
+    score: int
+    method: str
+    matched_files: list[str]
+    gaps: list[str]
+
+
+class AgentCheckOut(BaseModel):
+    passed: bool
+    requires_human_approval: bool
+    summary: str
+    claim_results: list[AgentClaimCheckResult] = Field(default_factory=list)
+    diff_findings: list[dict[str, str | None]] = Field(default_factory=list)
+
+
 class AssuranceProjectDetailOut(AssuranceProjectOut):
     spec_markdown: str | None
     requirements: list[RequirementOut] = Field(default_factory=list)

@@ -18,22 +18,44 @@ Every tool below is read-only and calls into the same functions/queries the
 authenticated REST API uses — this is a second transport onto real data, not
 a separate mock surface.
 """
-from mcp.server.mcpserver import MCPServer
-from sqlalchemy import select
+import time
+from uuid import UUID
 
+from mcp.server.mcpserver import MCPServer
+from sqlalchemy import or_, select
+
+from app.assurance import verify_requirement_against_evidence
+from app.cost_accounting import estimate_audit_cost_usd
 from app.db.evidence_queries import select_evidence_for_ticket
-from app.db.models import ConfidenceScore, Repo, Ticket, Workspace, WorkspaceStatus
+from app.db.models import (
+    AssuranceAuditRun,
+    AssuranceFinding,
+    AssuranceProject,
+    Commit,
+    ConfidenceScore,
+    EvidenceItem,
+    ProjectRequirement,
+    PullRequestSnapshot,
+    Repo,
+    RequirementVerification,
+    Ticket,
+    Workspace,
+    WorkspaceStatus,
+)
 from app.db.session import AsyncSessionLocal
 from app.integrations.llm_client import answer_repo_chat_question
+from app.static_auditor import compute_readiness_status
+
+_HIGH_RISK_CATEGORIES = frozenset({"auth", "billing", "security"})
 
 mcp = MCPServer(
     name="verisprint",
     title="VeriSprint",
     instructions=(
-        "Query a VeriSprint workspace's Evidence Ledger — tickets, Confidence Scores, and evidence behind them — "
-        "and ask the same Repo Chat questions the dashboard answers. Every tool call needs a workspace_token "
-        "(Settings → MCP in the VeriSprint dashboard); calls with an invalid token return an error, never "
-        "another workspace's data."
+        "VeriSprint Software Delivery Assurance MCP server. Submit implementation claims for independent "
+        "verification (`submit_claim`), inspect verification verdicts (`get_verification`), list structured "
+        "remediation gaps (`list_gaps`), and query tickets/evidence/repo chat. Every tool call needs a "
+        "workspace_token (Settings → MCP); high-risk or incomplete verdicts always require human approval."
     ),
 )
 
@@ -180,6 +202,352 @@ async def ask_repo_chat(workspace_token: str, repo_full_name: str, question: str
         "answer": answer.answer,
         "citations": [{"file_path": c.file_path, "description": c.description} for c in answer.citations],
     }
+
+
+@mcp.tool()
+async def submit_claim(
+    workspace_token: str,
+    repo_full_name: str,
+    claim_title: str,
+    claim_description: str = "",
+    project_name: str = "Agent Claims",
+    category: str = "general",
+) -> dict:
+    """Submit an implementation claim for independent static-evidence verification.
+
+    Creates (or reuses) an AssuranceProject for the repo, adds the claim as a tracked
+    requirement, verifies it against real commits, EvidenceItems, and Tickets, and returns
+    structured gaps plus whether human approval is required.
+    """
+    started = time.monotonic()
+    workspace = await _workspace_for_token(workspace_token)
+    clean_title = (claim_title or "").strip()
+    if len(clean_title) < 2:
+        raise ValueError("claim_title must be at least 2 characters.")
+
+    async with AsyncSessionLocal() as db:
+        repo = (
+            await db.execute(
+                select(Repo).where(Repo.workspace_id == workspace.id, Repo.full_name == repo_full_name)
+            )
+        ).scalar_one_or_none()
+        if repo is None:
+            raise ValueError(f"No repo named {repo_full_name!r} connected to this workspace.")
+
+        clean_proj = (project_name or "Agent Claims").strip()[:255]
+        project = (
+            await db.execute(
+                select(AssuranceProject)
+                .where(AssuranceProject.repo_id == repo.id, AssuranceProject.name == clean_proj)
+                .order_by(AssuranceProject.created_at.desc())
+                .limit(1)
+            )
+        ).scalar_one_or_none()
+        if project is None:
+            project = AssuranceProject(
+                workspace_id=workspace.id,
+                repo_id=repo.id,
+                name=clean_proj,
+                description="Tracked claims submitted via MCP coding agents.",
+            )
+            db.add(project)
+            await db.flush()
+
+        existing_keys = (
+            await db.execute(select(ProjectRequirement.key).where(ProjectRequirement.project_id == project.id))
+        ).scalars().all()
+        next_num = max(
+            (int(k[4:]) for k in existing_keys if k.startswith("REQ-") and k[4:].isdigit()),
+            default=0,
+        ) + 1
+
+        req = ProjectRequirement(
+            project_id=project.id,
+            key=f"REQ-{next_num}",
+            title=clean_title[:255],
+            description=(claim_description or clean_title).strip(),
+            category=(category or "general").strip().lower()[:64],
+            priority="must",
+            source_ref="MCP_AGENT",
+        )
+        db.add(req)
+        await db.flush()
+
+        commits = list((await db.execute(select(Commit).where(Commit.repo_id == repo.id))).scalars().all())
+        tickets = list((await db.execute(select(Ticket).where(Ticket.repo_id == repo.id))).scalars().all())
+        evidence_items = list(
+            (
+                await db.execute(
+                    select(EvidenceItem)
+                    .outerjoin(Commit, EvidenceItem.commit_id == Commit.id)
+                    .outerjoin(PullRequestSnapshot, EvidenceItem.pull_request_snapshot_id == PullRequestSnapshot.id)
+                    .where(or_(Commit.repo_id == repo.id, PullRequestSnapshot.repo_id == repo.id))
+                )
+            )
+            .scalars()
+            .all()
+        )
+
+        outcome = verify_requirement_against_evidence(req, commits, evidence_items, tickets)
+        verification = RequirementVerification(
+            requirement_id=req.id,
+            status=outcome.status,
+            confidence_band=outcome.confidence_band,
+            score=outcome.score,
+            method=outcome.method,
+            rationale=outcome.rationale,
+            evidence_item_ids=outcome.evidence_item_ids,
+            matched_files=outcome.matched_files,
+            gaps=outcome.gaps,
+        )
+        db.add(verification)
+
+        duration_ms = max(1, int((time.monotonic() - started) * 1000))
+        db.add(
+            AssuranceAuditRun(
+                project_id=project.id,
+                workspace_id=workspace.id,
+                repo_id=repo.id,
+                run_type="requirement_verify",
+                duration_ms=duration_ms,
+                commits_scanned=len(commits),
+                estimated_cost_usd=estimate_audit_cost_usd(duration_ms=duration_ms),
+            )
+        )
+        await db.commit()
+
+        requires_human_approval = (
+            outcome.status != "verified"
+            or req.category in _HIGH_RISK_CATEGORIES
+            or outcome.score < 80
+        )
+        next_action = (
+            "Fix the listed gaps (add missing implementation/tests or resolve TODOs) and re-verify."
+            if outcome.status != "verified"
+            else (
+                "Static evidence passed; request human approval before merging/deploying this high-risk change."
+                if requires_human_approval
+                else "Static evidence passed; run staging runtime probes before final release."
+            )
+        )
+
+        return {
+            "project_id": str(project.id),
+            "requirement_id": str(req.id),
+            "key": req.key,
+            "status": outcome.status,
+            "confidence_band": outcome.confidence_band,
+            "score": outcome.score,
+            "method": outcome.method,
+            "rationale": outcome.rationale,
+            "matched_files": outcome.matched_files,
+            "gaps": outcome.gaps,
+            "requires_human_approval": requires_human_approval,
+            "next_action": next_action,
+        }
+
+
+@mcp.tool()
+async def get_verification(
+    workspace_token: str,
+    repo_full_name: str,
+    requirement_id: str | None = None,
+    project_id: str | None = None,
+) -> dict:
+    """Fetch the latest verification verdict for a specific requirement or an AssuranceProject."""
+    workspace = await _workspace_for_token(workspace_token)
+    async with AsyncSessionLocal() as db:
+        repo = (
+            await db.execute(
+                select(Repo).where(Repo.workspace_id == workspace.id, Repo.full_name == repo_full_name)
+            )
+        ).scalar_one_or_none()
+        if repo is None:
+            raise ValueError(f"No repo named {repo_full_name!r} connected to this workspace.")
+
+        if requirement_id:
+            req = await db.get(ProjectRequirement, UUID(requirement_id))
+            if req is None:
+                raise ValueError(f"Requirement {requirement_id!r} not found.")
+            proj = await db.get(AssuranceProject, req.project_id)
+            if proj is None or proj.repo_id != repo.id or proj.workspace_id != workspace.id:
+                raise ValueError("Requirement does not belong to this workspace/repository.")
+            latest = (
+                await db.execute(
+                    select(RequirementVerification)
+                    .where(RequirementVerification.requirement_id == req.id)
+                    .order_by(RequirementVerification.verified_at.desc())
+                    .limit(1)
+                )
+            ).scalar_one_or_none()
+            status = latest.status if latest else "pending"
+            score = latest.score if latest else 0
+            return {
+                "project_id": str(proj.id),
+                "requirement_id": str(req.id),
+                "key": req.key,
+                "title": req.title,
+                "category": req.category,
+                "status": status,
+                "confidence_band": latest.confidence_band if latest else "low",
+                "score": score,
+                "method": latest.method if latest else "none",
+                "rationale": latest.rationale if latest else "Not verified yet.",
+                "matched_files": latest.matched_files if latest else [],
+                "gaps": latest.gaps if latest else ["Verification has not been run yet."],
+                "requires_human_approval": status != "verified" or req.category in _HIGH_RISK_CATEGORIES or score < 80,
+            }
+
+        if project_id:
+            project = await db.get(AssuranceProject, UUID(project_id))
+            if project is None or project.repo_id != repo.id or project.workspace_id != workspace.id:
+                raise ValueError("Assurance project not found for this repository.")
+        else:
+            project = (
+                await db.execute(
+                    select(AssuranceProject)
+                    .where(AssuranceProject.repo_id == repo.id, AssuranceProject.workspace_id == workspace.id)
+                    .order_by(AssuranceProject.updated_at.desc())
+                    .limit(1)
+                )
+            ).scalar_one_or_none()
+            if project is None:
+                raise ValueError(f"No assurance projects found for {repo_full_name!r}.")
+
+        reqs = list(
+            (await db.execute(select(ProjectRequirement).where(ProjectRequirement.project_id == project.id)))
+            .scalars()
+            .all()
+        )
+        findings = list(
+            (await db.execute(select(AssuranceFinding).where(AssuranceFinding.project_id == project.id)))
+            .scalars()
+            .all()
+        )
+        readiness = compute_readiness_status(
+            findings,
+            has_been_audited=project.last_audited_at is not None,
+            has_runtime_audit=project.last_runtime_audited_at is not None,
+        )
+        return {
+            "project_id": str(project.id),
+            "name": project.name,
+            "readiness_status": readiness,
+            "requirements_count": len(reqs),
+            "findings_count": len(findings),
+            "critical_findings": sum(1 for f in findings if f.severity == "critical"),
+            "high_findings": sum(1 for f in findings if f.severity == "high"),
+            "requires_human_approval": readiness in {"not_ready", "needs_review", "not_audited"},
+        }
+
+
+@mcp.tool()
+async def list_gaps(
+    workspace_token: str,
+    repo_full_name: str,
+    project_id: str | None = None,
+    include_static_findings: bool = True,
+) -> dict:
+    """List actionable requirement gaps and static/runtime audit findings for an AI coding agent to fix."""
+    workspace = await _workspace_for_token(workspace_token)
+    async with AsyncSessionLocal() as db:
+        repo = (
+            await db.execute(
+                select(Repo).where(Repo.workspace_id == workspace.id, Repo.full_name == repo_full_name)
+            )
+        ).scalar_one_or_none()
+        if repo is None:
+            raise ValueError(f"No repo named {repo_full_name!r} connected to this workspace.")
+
+        if project_id:
+            project = await db.get(AssuranceProject, UUID(project_id))
+            if project is None or project.repo_id != repo.id or project.workspace_id != workspace.id:
+                raise ValueError("Assurance project not found for this repository.")
+        else:
+            project = (
+                await db.execute(
+                    select(AssuranceProject)
+                    .where(AssuranceProject.repo_id == repo.id, AssuranceProject.workspace_id == workspace.id)
+                    .order_by(AssuranceProject.updated_at.desc())
+                    .limit(1)
+                )
+            ).scalar_one_or_none()
+            if project is None:
+                return {"project_id": None, "gaps": [], "total_gaps": 0, "requires_human_approval": False}
+
+        reqs = list(
+            (
+                await db.execute(
+                    select(ProjectRequirement)
+                    .where(ProjectRequirement.project_id == project.id)
+                    .order_by(ProjectRequirement.key.asc())
+                )
+            )
+            .scalars()
+            .all()
+        )
+        req_ids = [r.id for r in reqs]
+        latest_by_req: dict[UUID, RequirementVerification] = {}
+        if req_ids:
+            vers = (
+                await db.execute(
+                    select(RequirementVerification)
+                    .where(RequirementVerification.requirement_id.in_(req_ids))
+                    .order_by(RequirementVerification.verified_at.desc())
+                )
+            ).scalars().all()
+            for v in vers:
+                if v.requirement_id not in latest_by_req:
+                    latest_by_req[v.requirement_id] = v
+
+        gap_items: list[dict] = []
+        for r in reqs:
+            ver = latest_by_req.get(r.id)
+            if ver is None or ver.status != "verified" or ver.gaps:
+                gap_items.append(
+                    {
+                        "type": "requirement_gap",
+                        "requirement_id": str(r.id),
+                        "key": r.key,
+                        "title": r.title,
+                        "status": ver.status if ver else "pending",
+                        "score": ver.score if ver else 0,
+                        "matched_files": ver.matched_files if ver else [],
+                        "gaps": ver.gaps if ver else ["Requirement has not been verified yet."],
+                    }
+                )
+
+        if include_static_findings:
+            findings = (
+                await db.execute(
+                    select(AssuranceFinding).where(AssuranceFinding.project_id == project.id)
+                )
+            ).scalars().all()
+            for f in findings:
+                gap_items.append(
+                    {
+                        "type": "audit_finding",
+                        "finding_id": str(f.id),
+                        "severity": f.severity,
+                        "category": f.category,
+                        "title": f.title,
+                        "file_path": f.file_path,
+                        "method": f.method,
+                        "recommendation": f.recommendation,
+                    }
+                )
+
+        has_high_risk = any(
+            item.get("severity") in {"critical", "high"} or item.get("status") in {"missing", "partial"}
+            for item in gap_items
+        )
+        return {
+            "project_id": str(project.id),
+            "project_name": project.name,
+            "total_gaps": len(gap_items),
+            "requires_human_approval": has_high_risk,
+            "gaps": gap_items,
+        }
 
 
 mcp_app = mcp.streamable_http_app(streamable_http_path="/mcp", stateless_http=True)

@@ -11,7 +11,7 @@ import time
 from datetime import UTC, datetime
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException
 from sqlalchemy import delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -34,10 +34,15 @@ from app.db.models import (
     RequirementVerification,
     Ticket,
     User,
+    Workspace,
+    WorkspaceStatus,
 )
 from app.db.session import get_db
 from app.runtime_auditor import StagingUrlError, run_runtime_staging_audit
 from app.schemas import (
+    AgentCheckOut,
+    AgentCheckRequest,
+    AgentClaimCheckResult,
     AssuranceAuditRunOut,
     AssuranceCostSummary,
     AssuranceCoverageSummary,
@@ -53,9 +58,15 @@ from app.schemas import (
     RequirementVerificationOut,
     RuntimeAuditRequest,
 )
-from app.static_auditor import ReadinessStatus, compute_readiness_status, run_static_repository_audit
+from app.static_auditor import (
+    ReadinessStatus,
+    compute_readiness_status,
+    run_static_repository_audit,
+    scan_unified_diff,
+)
 
 router = APIRouter(prefix="/assurance", tags=["assurance"], dependencies=[Depends(require_active_access)])
+agent_router = APIRouter(prefix="/assurance/agent", tags=["assurance-agent"])
 
 
 async def _load_project_for_user(db: AsyncSession, project_id: UUID, user: User) -> AssuranceProject:
@@ -824,3 +835,105 @@ async def list_assurance_audit_runs(
         .all()
     )
     return [AssuranceAuditRunOut.model_validate(r) for r in rows]
+
+
+@agent_router.post("/check", response_model=AgentCheckOut)
+async def agent_assurance_check(
+    payload: AgentCheckRequest,
+    x_verisprint_token: str | None = Header(default=None, alias="X-VeriSprint-Token"),
+    db: AsyncSession = Depends(get_db),
+) -> AgentCheckOut:
+    """
+    Token-authenticated PR / CI / AI-agent verification check.
+    Verifies claims against indexed repository evidence and scans any submitted
+    unified PR diff for secrets, stubs, or placeholder code.
+    """
+    clean_token = (x_verisprint_token or "").strip()
+    if not clean_token:
+        raise HTTPException(status_code=401, detail="Missing X-VeriSprint-Token header.")
+
+    workspace = (
+        await db.execute(select(Workspace).where(Workspace.mcp_token == clean_token))
+    ).scalar_one_or_none()
+    if workspace is None or workspace.status != WorkspaceStatus.ACTIVE:
+        raise HTTPException(status_code=401, detail="Invalid, revoked, or inactive workspace token.")
+
+    repo = (
+        await db.execute(
+            select(Repo).where(Repo.workspace_id == workspace.id, Repo.full_name == payload.repo_full_name)
+        )
+    ).scalar_one_or_none()
+    if repo is None:
+        raise HTTPException(status_code=404, detail=f"Repository {payload.repo_full_name!r} not found in workspace.")
+
+    claim_results: list[AgentClaimCheckResult] = []
+    if payload.claims:
+        commits = list((await db.execute(select(Commit).where(Commit.repo_id == repo.id))).scalars().all())
+        tickets = list((await db.execute(select(Ticket).where(Ticket.repo_id == repo.id))).scalars().all())
+        evidence_items = list(
+            (
+                await db.execute(
+                    select(EvidenceItem)
+                    .outerjoin(Commit, EvidenceItem.commit_id == Commit.id)
+                    .outerjoin(PullRequestSnapshot, EvidenceItem.pull_request_snapshot_id == PullRequestSnapshot.id)
+                    .where(or_(Commit.repo_id == repo.id, PullRequestSnapshot.repo_id == repo.id))
+                )
+            )
+            .scalars()
+            .all()
+        )
+        for raw_claim in payload.claims:
+            text = raw_claim.strip()
+            if not text:
+                continue
+            temp_req = ProjectRequirement(
+                project_id=repo.id,
+                key="AGENT",
+                title=text[:255],
+                description=text,
+                category="general",
+                priority="must",
+            )
+            outcome = verify_requirement_against_evidence(temp_req, commits, evidence_items, tickets)
+            claim_results.append(
+                AgentClaimCheckResult(
+                    claim=text,
+                    status=outcome.status,  # type: ignore[arg-type]
+                    confidence_band=outcome.confidence_band,  # type: ignore[arg-type]
+                    score=outcome.score,
+                    method=outcome.method,
+                    matched_files=outcome.matched_files,
+                    gaps=outcome.gaps,
+                )
+            )
+
+    diff_findings_raw = scan_unified_diff(payload.diff_text, payload.commit_sha) if payload.diff_text else []
+    diff_findings: list[dict[str, str | None]] = [
+        {
+            "severity": f.severity,
+            "category": f.category,
+            "title": f.title,
+            "description": f.description,
+            "file_path": f.file_path,
+            "method": f.method,
+            "recommendation": f.recommendation,
+        }
+        for f in diff_findings_raw
+    ]
+
+    unverified_claims = [c for c in claim_results if c.status != "verified"]
+    blocking_diff = [f for f in diff_findings_raw if f.severity in {"critical", "high"}]
+    passed = not unverified_claims and not blocking_diff
+    requires_human_approval = not passed or any(c.score < 80 for c in claim_results)
+    summary = (
+        "All submitted claims and static PR diff checks passed (runtime execution not tested)."
+        if passed
+        else f"Blocked: {len(unverified_claims)} unverified claim(s) and {len(blocking_diff)} critical/high diff finding(s)."
+    )
+    return AgentCheckOut(
+        passed=passed,
+        requires_human_approval=requires_human_approval,
+        summary=summary,
+        claim_results=claim_results,
+        diff_findings=diff_findings,
+    )
