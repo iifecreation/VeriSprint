@@ -31,7 +31,7 @@ const WORKING_AGREEMENTS = [
     actual: "89% of PRs meet target",
     status: "Good",
     statusColor: "text-emerald-800 bg-emerald-50 border-emerald-200",
-    desc: "Small PRs get reviewed 3.2x faster with 50% fewer production rollbacks.",
+    desc: "Smaller PRs are easier to review thoroughly and safer to roll back.",
   },
   {
     name: "Review Turnaround SLA",
@@ -168,6 +168,9 @@ export default function TeamHealthPage() {
           accentText="Agreements"
           subtitle="Team-authored engineering standards that monitor themselves. When an agreement drifts, the team sees it together in the sprint retro, not via a manager reprimand."
         />
+        <p className="mx-auto -mt-6 mb-8 max-w-5xl text-center text-xs font-mono uppercase tracking-wider text-[var(--text-dim)]">
+          Example agreements with sample figures — your dashboard shows your team&apos;s real numbers.
+        </p>
 
         <GsapCascadeGrid className="mx-auto max-w-5xl grid gap-6 sm:grid-cols-2">
           {WORKING_AGREEMENTS.map((wa) => (
