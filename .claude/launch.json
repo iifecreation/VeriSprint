@@ -24,6 +24,17 @@
       "runtimeExecutable": "bash",
       "runtimeArgs": ["-c", "cd apps/marketing && npm run dev -- --port 53100"],
       "port": 53100
+    },
+    {
+      "name": "audit-api",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": ["-c", "cd apps/api && unset ANTHROPIC_BASE_URL && export DATABASE_URL=postgresql+asyncpg://verisprint:verisprint@localhost:55532/verisprint VECTOR_DB_URL=postgresql+asyncpg://verisprint:verisprint@localhost:55532/verisprint REDIS_URL=redis://localhost:56479/0 && .venv/bin/uvicorn app.main:app --reload --port 58000"],
+      "port": 58000
+    },
+    {
+      "name": "audit-worker",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": ["-c", "cd apps/api && unset ANTHROPIC_BASE_URL && export DATABASE_URL=postgresql+asyncpg://verisprint:verisprint@localhost:55532/verisprint VECTOR_DB_URL=postgresql+asyncpg://verisprint:verisprint@localhost:55532/verisprint REDIS_URL=redis://localhost:56479/0 && .venv/bin/arq app.queue.worker.WorkerSettings"]
     }
   ]
 }
