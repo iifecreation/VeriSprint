@@ -8,6 +8,7 @@ import {
   ChevronUp,
   FileCheck2,
   FileCode2,
+  Globe,
   Pencil,
   Play,
   Plus,
@@ -42,6 +43,7 @@ import {
 
 type StatusFilter = "all" | "verified" | "partial" | "missing" | "pending";
 type SeverityFilter = "all" | "critical" | "high" | "medium" | "low";
+type MethodFilter = "all" | "static_scan" | "runtime_probe";
 
 const STATUS_BADGE: Record<
   string,
@@ -61,6 +63,7 @@ const READINESS_BADGE: Record<
   not_ready: { label: "Not Ready", tone: "danger" },
   needs_review: { label: "Needs Review", tone: "warning" },
   ready_static_only: { label: "Static Checks Clear", tone: "success" },
+  ready_verified: { label: "Static + Runtime Clear", tone: "success" },
   not_audited: { label: "Not Audited", tone: "default" },
 };
 
@@ -80,6 +83,10 @@ const CATEGORY_LABEL: Record<string, string> = {
   missing_tests: "Missing Tests",
   dead_code_todo: "Dead Code / TODO",
   unreviewed_pr: "Unreviewed PR",
+  runtime_auth_boundary: "Auth Boundary Leak",
+  runtime_error: "Runtime Error",
+  runtime_broken_route: "Broken Route",
+  runtime_security_header: "Security Header",
 };
 
 const SAMPLE_SPEC = `## Core Requirements
@@ -105,11 +112,16 @@ export default function AssurancePage() {
   const [specMarkdown, setSpecMarkdown] = useState("");
   const [creating, setCreating] = useState(false);
 
-  // Verify, static audit & filter state
+  // Verify, static audit, runtime probe & filter state
   const [verifying, setVerifying] = useState(false);
   const [auditing, setAuditing] = useState(false);
+  const [runtimeAuditing, setRuntimeAuditing] = useState(false);
+  const [runtimeUrl, setRuntimeUrl] = useState("");
+  const [runtimePaths, setRuntimePaths] = useState("");
+  const [confirmNonProd, setConfirmNonProd] = useState(false);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [severityFilter, setSeverityFilter] = useState<SeverityFilter>("all");
+  const [methodFilter, setMethodFilter] = useState<MethodFilter>("all");
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
 
   // Add requirement inline form
@@ -148,6 +160,8 @@ export default function AssurancePage() {
     try {
       const d = await api.getAssuranceProject(projectId);
       setDetail(d);
+      setRuntimeUrl(d.staging_url ?? "");
+      setConfirmNonProd(false);
     } catch {
       setActionError("Couldn't load audit project details.");
     } finally {
@@ -224,6 +238,29 @@ export default function AssurancePage() {
     }
   }
 
+  async function handleRunRuntimeAudit() {
+    if (!detail || !confirmNonProd || !runtimeUrl.trim()) return;
+    setRuntimeAuditing(true);
+    setActionError(null);
+    try {
+      const parsedPaths = runtimePaths
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const updated = await api.runRuntimeAudit(detail.id, {
+        staging_url: runtimeUrl.trim(),
+        probe_paths: parsedPaths,
+        confirm_non_production: true,
+      });
+      setDetail(updated);
+      setProjects((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Runtime staging probe failed.");
+    } finally {
+      setRuntimeAuditing(false);
+    }
+  }
+
   async function handleAddRequirement() {
     if (!detail || !newReqTitle.trim()) return;
     setAddingReq(true);
@@ -278,9 +315,12 @@ export default function AssurancePage() {
 
   const filteredFindings = useMemo(() => {
     if (!detail) return [];
-    if (severityFilter === "all") return detail.findings;
-    return detail.findings.filter((f) => f.severity === severityFilter);
-  }, [detail, severityFilter]);
+    return detail.findings.filter((f) => {
+      if (severityFilter !== "all" && f.severity !== severityFilter) return false;
+      if (methodFilter !== "all" && f.method !== methodFilter) return false;
+      return true;
+    });
+  }, [detail, severityFilter, methodFilter]);
 
   function toggleExpand(id: string) {
     setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -761,10 +801,15 @@ export default function AssurancePage() {
                       <span className="rounded-md border border-[var(--line)] bg-[#fafbfd] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--text-dim)]">
                         static_scan
                       </span>
+                      {detail.last_runtime_audited_at && (
+                        <span className="rounded-md border border-sky-200 bg-sky-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-sky-700">
+                          runtime_probe
+                        </span>
+                      )}
                     </div>
                     <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">
-                      Deterministic scan over stored diffs, code evidence, and PR reviews for secrets, stubs, TODOs,
-                      missing tests, and unreviewed merges. Does not prove live runtime behavior.
+                      Deterministic static scan over stored diffs, code evidence, and PR reviews — plus opt-in,
+                      sandboxed read-only HTTP runtime probes against a confirmed staging URL.
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -783,6 +828,53 @@ export default function AssurancePage() {
                   </div>
                 </div>
 
+                <div className="space-y-3 rounded-xl border border-[var(--line)] bg-[#fafbfd] p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Globe className="h-4 w-4 text-[#014251]" aria-hidden />
+                      <h3 className="text-xs font-semibold text-[var(--foreground)]">
+                        Opt-in Runtime Staging Probe (Sandboxed)
+                      </h3>
+                    </div>
+                    <span className="font-mono text-[10px] text-[var(--text-dim)]">
+                      GET-only · SSRF-blocked · Never runs against prod by default
+                    </span>
+                  </div>
+                  <div className="grid gap-2.5 sm:grid-cols-[1.3fr_1fr_auto]">
+                    <Input
+                      aria-label="Staging URL for runtime probe"
+                      placeholder="https://staging.your-app.com"
+                      value={runtimeUrl}
+                      onChange={(e) => setRuntimeUrl(e.target.value)}
+                      className="bg-white text-xs"
+                    />
+                    <Input
+                      aria-label="Optional routes to probe"
+                      placeholder="Extra routes (e.g. /login, /pricing)"
+                      value={runtimePaths}
+                      onChange={(e) => setRuntimePaths(e.target.value)}
+                      className="bg-white text-xs"
+                    />
+                    <SecondaryButton
+                      onClick={handleRunRuntimeAudit}
+                      disabled={runtimeAuditing || !confirmNonProd || !runtimeUrl.trim()}
+                      className="px-4 py-2 text-xs"
+                    >
+                      <Globe className="h-3.5 w-3.5" aria-hidden />
+                      {runtimeAuditing ? "Probing Staging…" : "Run Runtime Probe"}
+                    </SecondaryButton>
+                  </div>
+                  <label className="flex cursor-pointer items-center gap-2 text-xs text-[var(--text-muted)]">
+                    <input
+                      type="checkbox"
+                      checked={confirmNonProd}
+                      onChange={(e) => setConfirmNonProd(e.target.checked)}
+                      className="h-3.5 w-3.5 rounded border-[var(--line-strong)] accent-[#014251]"
+                    />
+                    I confirm this is a non-production staging URL safe for read-only HTTP probes.
+                  </label>
+                </div>
+
                 {detail.readiness_status === "not_audited" ? (
                   <EmptyState
                     icon={<ShieldAlert className="h-5 w-5" aria-hidden />}
@@ -797,29 +889,53 @@ export default function AssurancePage() {
                   />
                 ) : (
                   <>
-                    <div className="inline-flex flex-wrap items-center gap-1 rounded-full border border-[var(--line)] bg-[#fafbfd] p-1">
-                      {(
-                        [
-                          { id: "all", label: `All (${detail.finding_counts.total})` },
-                          { id: "critical", label: `Critical (${detail.finding_counts.critical})` },
-                          { id: "high", label: `High (${detail.finding_counts.high})` },
-                          { id: "medium", label: `Medium (${detail.finding_counts.medium})` },
-                          { id: "low", label: `Low (${detail.finding_counts.low})` },
-                        ] as { id: SeverityFilter; label: string }[]
-                      ).map((tab) => (
-                        <button
-                          key={tab.id}
-                          type="button"
-                          onClick={() => setSeverityFilter(tab.id)}
-                          className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors cursor-pointer ${
-                            severityFilter === tab.id
-                              ? "bg-[#014251] text-white"
-                              : "text-[var(--text-muted)] hover:bg-white hover:text-[var(--foreground)]"
-                          }`}
-                        >
-                          {tab.label}
-                        </button>
-                      ))}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="inline-flex flex-wrap items-center gap-1 rounded-full border border-[var(--line)] bg-[#fafbfd] p-1">
+                        {(
+                          [
+                            { id: "all", label: `All (${detail.finding_counts.total})` },
+                            { id: "critical", label: `Critical (${detail.finding_counts.critical})` },
+                            { id: "high", label: `High (${detail.finding_counts.high})` },
+                            { id: "medium", label: `Medium (${detail.finding_counts.medium})` },
+                            { id: "low", label: `Low (${detail.finding_counts.low})` },
+                          ] as { id: SeverityFilter; label: string }[]
+                        ).map((tab) => (
+                          <button
+                            key={tab.id}
+                            type="button"
+                            onClick={() => setSeverityFilter(tab.id)}
+                            className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors cursor-pointer ${
+                              severityFilter === tab.id
+                                ? "bg-[#014251] text-white"
+                                : "text-[var(--text-muted)] hover:bg-white hover:text-[var(--foreground)]"
+                            }`}
+                          >
+                            {tab.label}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="inline-flex flex-wrap items-center gap-1 rounded-full border border-[var(--line)] bg-[#fafbfd] p-1">
+                        {(
+                          [
+                            { id: "all", label: "All Methods" },
+                            { id: "static_scan", label: "Static Scan" },
+                            { id: "runtime_probe", label: "Runtime Probe" },
+                          ] as { id: MethodFilter; label: string }[]
+                        ).map((tab) => (
+                          <button
+                            key={tab.id}
+                            type="button"
+                            onClick={() => setMethodFilter(tab.id)}
+                            className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors cursor-pointer ${
+                              methodFilter === tab.id
+                                ? "bg-[#014251] text-white"
+                                : "text-[var(--text-muted)] hover:bg-white hover:text-[var(--foreground)]"
+                            }`}
+                          >
+                            {tab.label}
+                          </button>
+                        ))}
+                      </div>
                     </div>
 
                     {filteredFindings.length === 0 ? (

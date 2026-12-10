@@ -33,6 +33,7 @@ from app.db.models import (
     User,
 )
 from app.db.session import get_db
+from app.runtime_auditor import StagingUrlError, run_runtime_staging_audit
 from app.schemas import (
     AssuranceCoverageSummary,
     AssuranceFindingCounts,
@@ -45,6 +46,7 @@ from app.schemas import (
     RequirementOut,
     RequirementUpdate,
     RequirementVerificationOut,
+    RuntimeAuditRequest,
 )
 from app.static_auditor import ReadinessStatus, compute_readiness_status, run_static_repository_audit
 
@@ -155,7 +157,11 @@ async def _build_project_findings(
         medium=sum(1 for r in rows if r.severity == "medium"),
         low=sum(1 for r in rows if r.severity == "low"),
     )
-    readiness = compute_readiness_status(rows, has_been_audited=project.last_audited_at is not None)
+    readiness = compute_readiness_status(
+        rows,
+        has_been_audited=project.last_audited_at is not None,
+        has_runtime_audit=project.last_runtime_audited_at is not None,
+    )
     return [AssuranceFindingOut.model_validate(r) for r in rows], counts, readiness
 
 
@@ -171,6 +177,7 @@ async def _build_project_detail(db: AsyncSession, project: AssuranceProject) -> 
         spec_markdown=project.spec_markdown,
         staging_url=project.staging_url,
         last_audited_at=project.last_audited_at,
+        last_runtime_audited_at=project.last_runtime_audited_at,
         readiness_status=readiness,
         finding_counts=finding_counts,
         created_at=project.created_at,
@@ -221,6 +228,7 @@ async def list_assurance_projects(
                 description=proj.description,
                 staging_url=proj.staging_url,
                 last_audited_at=proj.last_audited_at,
+                last_runtime_audited_at=proj.last_runtime_audited_at,
                 readiness_status=readiness,
                 finding_counts=finding_counts,
                 created_at=proj.created_at,
@@ -577,7 +585,12 @@ async def audit_assurance_project(
 
     detected = run_static_repository_audit(commits, evidence_items, merged_prs, reviewed_pr_ids)
 
-    await db.execute(delete(AssuranceFinding).where(AssuranceFinding.project_id == project.id))
+    await db.execute(
+        delete(AssuranceFinding).where(
+            AssuranceFinding.project_id == project.id,
+            AssuranceFinding.method == "static_scan",
+        )
+    )
     await db.flush()
 
     for finding in detected:
@@ -615,6 +628,85 @@ async def audit_assurance_project(
             "high": finding_counts.high,
             "medium": finding_counts.medium,
             "low": finding_counts.low,
+        },
+    )
+    await db.commit()
+    await db.refresh(project)
+
+    return await _build_project_detail(db, project)
+
+
+@router.post("/projects/{project_id}/runtime-audit", response_model=AssuranceProjectDetailOut)
+async def runtime_audit_assurance_project(
+    project_id: UUID,
+    payload: RuntimeAuditRequest,
+    user: User = Depends(get_internal_user),
+    db: AsyncSession = Depends(get_db),
+) -> AssuranceProjectDetailOut:
+    """Run opt-in, sandboxed read-only HTTP runtime probes against a confirmed staging URL."""
+    project = await _load_project_for_user(db, project_id, user)
+    if not payload.confirm_non_production:
+        raise HTTPException(
+            status_code=400,
+            detail="Runtime staging audits are opt-in and require confirm_non_production=true.",
+        )
+
+    raw_target = (payload.staging_url or project.staging_url or "").strip()
+    if not raw_target:
+        raise HTTPException(
+            status_code=400,
+            detail="A staging URL is required to run runtime probes.",
+        )
+
+    try:
+        result = await run_runtime_staging_audit(raw_target, probe_paths=payload.probe_paths)
+    except StagingUrlError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    await db.execute(
+        delete(AssuranceFinding).where(
+            AssuranceFinding.project_id == project.id,
+            AssuranceFinding.method == "runtime_probe",
+        )
+    )
+    await db.flush()
+
+    for finding in result.findings:
+        db.add(
+            AssuranceFinding(
+                project_id=project.id,
+                repo_id=project.repo_id,
+                severity=finding.severity,
+                category=finding.category,
+                title=finding.title,
+                description=finding.description,
+                file_path=finding.file_path,
+                evidence_ref=finding.evidence_ref,
+                method=finding.method,
+                recommendation=finding.recommendation,
+            )
+        )
+
+    project.staging_url = result.base_url
+    project.last_runtime_audited_at = datetime.now(UTC)
+    await db.flush()
+
+    _, finding_counts, readiness = await _build_project_findings(db, project)
+    await record_audit(
+        db,
+        actor=user.email or user.github_login or str(user.id),
+        action="assurance.runtime_audit_completed",
+        entity_type="assurance_project",
+        entity_id=str(project.id),
+        workspace_id=project.workspace_id,
+        repo_id=project.repo_id,
+        after={
+            "staging_url": result.base_url,
+            "probes_executed": result.probes_executed,
+            "readiness_status": readiness,
+            "total_findings": finding_counts.total,
+            "critical": finding_counts.critical,
+            "high": finding_counts.high,
         },
     )
     await db.commit()

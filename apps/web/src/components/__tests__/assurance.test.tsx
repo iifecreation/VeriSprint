@@ -6,6 +6,7 @@ const mockListProjects = vi.fn();
 const mockGetProject = vi.fn();
 const mockVerifyProject = vi.fn();
 const mockAuditProject = vi.fn();
+const mockRuntimeAudit = vi.fn();
 
 vi.mock("@/components/RepoPicker", () => ({
   RepoPicker: ({ onChange }: { onChange: (id: string) => void }) => {
@@ -23,6 +24,7 @@ vi.mock("@/lib/api", () => ({
     getAssuranceProject: (...args: unknown[]) => mockGetProject(...args),
     verifyAssuranceProject: (...args: unknown[]) => mockVerifyProject(...args),
     auditAssuranceProject: (...args: unknown[]) => mockAuditProject(...args),
+    runRuntimeAudit: (...args: unknown[]) => mockRuntimeAudit(...args),
   },
 }));
 
@@ -35,6 +37,7 @@ const SAMPLE_PROJECT = {
   spec_markdown: "- User registration\n- Stripe refunds",
   staging_url: "https://staging.example.com",
   last_audited_at: "2026-12-10T10:10:00Z",
+  last_runtime_audited_at: null,
   readiness_status: "not_ready",
   finding_counts: {
     total: 2,
@@ -144,6 +147,7 @@ describe("AssurancePage", () => {
     mockGetProject.mockReset();
     mockVerifyProject.mockReset();
     mockAuditProject.mockReset();
+    mockRuntimeAudit.mockReset();
   });
 
   it("renders coverage breakdown, filters by status, and expands detected gaps", async () => {
@@ -189,5 +193,39 @@ describe("AssurancePage", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Run Static Audit" }));
     await waitFor(() => expect(mockAuditProject).toHaveBeenCalledWith("proj-1"));
+  });
+
+  it("requires explicit non-production confirmation before running runtime staging probes", async () => {
+    mockListProjects.mockResolvedValue([SAMPLE_PROJECT]);
+    mockGetProject.mockResolvedValue(SAMPLE_PROJECT);
+    mockRuntimeAudit.mockResolvedValue({
+      ...SAMPLE_PROJECT,
+      last_runtime_audited_at: "2026-12-10T10:15:00Z",
+    });
+
+    render(<AssurancePage />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Select Repo" }));
+    await waitFor(() => expect(screen.getByText("Opt-in Runtime Staging Probe (Sandboxed)")).toBeInTheDocument());
+
+    const probeBtn = screen.getByRole("button", { name: "Run Runtime Probe" });
+    expect(probeBtn).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText("Optional routes to probe"), {
+      target: { value: "/login, /pricing" },
+    });
+    fireEvent.click(
+      screen.getByLabelText("I confirm this is a non-production staging URL safe for read-only HTTP probes."),
+    );
+    expect(probeBtn).not.toBeDisabled();
+
+    fireEvent.click(probeBtn);
+    await waitFor(() =>
+      expect(mockRuntimeAudit).toHaveBeenCalledWith("proj-1", {
+        staging_url: "https://staging.example.com",
+        probe_paths: ["/login", "/pricing"],
+        confirm_non_production: true,
+      }),
+    );
   });
 });

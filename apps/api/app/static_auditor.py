@@ -223,16 +223,17 @@ def run_static_repository_audit(
     return findings
 
 
-ReadinessStatus = Literal["not_ready", "needs_review", "ready_static_only", "not_audited"]
+ReadinessStatus = Literal["not_ready", "needs_review", "ready_static_only", "ready_verified", "not_audited"]
 
 
 def compute_readiness_status(
     findings: Sequence[object],
     *,
     has_been_audited: bool,
+    has_runtime_audit: bool = False,
 ) -> ReadinessStatus:
-    """Derive an honest static readiness verdict without over-claiming runtime safety."""
-    if not has_been_audited:
+    """Derive an honest readiness verdict without over-claiming runtime safety."""
+    if not has_been_audited and not has_runtime_audit:
         return "not_audited"
     critical = sum(1 for f in findings if getattr(f, "severity", None) == "critical")
     high = sum(1 for f in findings if getattr(f, "severity", None) == "high")
@@ -241,4 +242,6 @@ def compute_readiness_status(
         return "not_ready"
     if high > 0 or medium > 0:
         return "needs_review"
+    if has_been_audited and has_runtime_audit:
+        return "ready_verified"
     return "ready_static_only"

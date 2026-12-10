@@ -1133,6 +1133,7 @@ class AssuranceProject(Base):
     spec_markdown: Mapped[str | None] = mapped_column(Text, nullable=True)
     staging_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
     last_audited_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    last_runtime_audited_at: Mapped[datetime | None] = mapped_column(nullable=True)
     created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())

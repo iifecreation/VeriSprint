@@ -934,6 +934,14 @@ export const api = {
     apiFetch<AssuranceProjectDetail>(`/assurance/projects/${projectId}/verify`, { method: "POST" }),
   auditAssuranceProject: (projectId: string) =>
     apiFetch<AssuranceProjectDetail>(`/assurance/projects/${projectId}/audit`, { method: "POST" }),
+  runRuntimeAudit: (
+    projectId: string,
+    payload: { staging_url?: string | null; probe_paths?: string[]; confirm_non_production: boolean },
+  ) =>
+    apiFetch<AssuranceProjectDetail>(`/assurance/projects/${projectId}/runtime-audit`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
 };
 
 export type AssuranceCoverageSummary = {
@@ -974,7 +982,12 @@ export type ProjectRequirement = {
   latest_verification: RequirementVerification | null;
 };
 
-export type AssuranceReadinessStatus = "not_ready" | "needs_review" | "ready_static_only" | "not_audited";
+export type AssuranceReadinessStatus =
+  | "not_ready"
+  | "needs_review"
+  | "ready_static_only"
+  | "ready_verified"
+  | "not_audited";
 
 export type AssuranceFindingCounts = {
   total: number;
@@ -1007,6 +1020,7 @@ export type AssuranceProject = {
   description: string | null;
   staging_url: string | null;
   last_audited_at: string | null;
+  last_runtime_audited_at: string | null;
   readiness_status: AssuranceReadinessStatus;
   finding_counts: AssuranceFindingCounts;
   created_at: string;

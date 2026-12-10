@@ -1227,6 +1227,12 @@ class AssuranceFindingOut(BaseModel):
     detected_at: datetime
 
 
+class RuntimeAuditRequest(BaseModel):
+    staging_url: str | None = None
+    probe_paths: list[str] = Field(default_factory=list, max_length=10)
+    confirm_non_production: bool = False
+
+
 class AssuranceProjectOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -1237,7 +1243,8 @@ class AssuranceProjectOut(BaseModel):
     description: str | None
     staging_url: str | None
     last_audited_at: datetime | None = None
-    readiness_status: Literal["not_ready", "needs_review", "ready_static_only", "not_audited"] = "not_audited"
+    last_runtime_audited_at: datetime | None = None
+    readiness_status: Literal["not_ready", "needs_review", "ready_static_only", "ready_verified", "not_audited"] = "not_audited"
     finding_counts: AssuranceFindingCounts = Field(default_factory=AssuranceFindingCounts)
     created_at: datetime
     updated_at: datetime
