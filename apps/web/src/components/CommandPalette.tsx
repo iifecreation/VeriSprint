@@ -6,6 +6,26 @@ import { ArrowRight, Command, CreditCard, Search, X } from "lucide-react";
 import { NAV_GROUPS } from "./Sidebar";
 import { decodeAccessTokenClaims } from "@/lib/auth";
 
+const ROUTE_KEYWORDS: Record<string, string> = {
+  "/dashboard": "overview telemetry commits prs flags confidence",
+  "/dev": "queue my work engineer pull requests",
+  "/sprints": "burndown velocity forecast planning capacity deliverables",
+  "/insights": "dora cycle time lead time rework risk radar goals flow",
+  "/analytics": "capex opex allocation value stream changelog ai provenance",
+  "/multi-repo": "monorepo cross repo graph",
+  "/reviewers": "pr autoroute reviewer suggestions github",
+  "/chat": "ask codebase rag ai citations",
+  "/standup": "async daily slack draft",
+  "/orphan-commits": "unlinked commits ticket attribution",
+  "/accuracy": "calibration estimation historical",
+  "/team": "pulse survey working agreements devex",
+  "/roi": "time saved dollars async standup",
+  "/reports": "investor update client portal export",
+  "/billing": "subscription plan stripe paystack invoice trial",
+  "/audit": "compliance log csv trail",
+  "/settings": "jira linear slack sso scim mcp token hourly rate",
+};
+
 export function CommandPalette() {
   const router = useRouter();
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -57,7 +77,11 @@ export function CommandPalette() {
     const q = query.trim().toLowerCase();
     if (!q) return all;
     return all.filter(
-      (item) => item.label.toLowerCase().includes(q) || item.group.toLowerCase().includes(q) || item.href.toLowerCase().includes(q),
+      (item) =>
+        item.label.toLowerCase().includes(q) ||
+        item.group.toLowerCase().includes(q) ||
+        item.href.toLowerCase().includes(q) ||
+        (ROUTE_KEYWORDS[item.href] ?? "").includes(q),
     );
   }, [query, role]);
 
