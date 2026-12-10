@@ -1126,3 +1126,96 @@ class TicketSyncResult(BaseModel):
     created: int
     updated: int
     total: int
+
+
+# --- Phase 2 Software Delivery Assurance (Requirement-to-Implementation) ------
+
+class AssuranceCoverageSummary(BaseModel):
+    total: int
+    verified: int
+    partial: int
+    missing: int
+    unverifiable: int
+    pending: int
+    coverage_pct: float
+
+
+class RequirementVerificationOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    requirement_id: uuid.UUID
+    status: Literal["verified", "partial", "missing", "unverifiable", "pending"]
+    confidence_band: Literal["high", "medium", "low"]
+    score: int
+    method: str
+    rationale: str
+    evidence_item_ids: list[str]
+    matched_files: list[str]
+    gaps: list[str]
+    verified_at: datetime
+
+
+class RequirementOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    project_id: uuid.UUID
+    key: str
+    title: str
+    description: str
+    category: str
+    priority: str
+    source_ref: str | None
+    created_at: datetime
+    updated_at: datetime
+    latest_verification: RequirementVerificationOut | None = None
+
+
+class RequirementCreate(BaseModel):
+    title: str = Field(min_length=2, max_length=255)
+    description: str = ""
+    category: str = "general"
+    priority: Literal["must", "should", "could"] = "must"
+    source_ref: str | None = None
+
+
+class RequirementUpdate(BaseModel):
+    title: str | None = Field(default=None, min_length=2, max_length=255)
+    description: str | None = None
+    category: str | None = None
+    priority: Literal["must", "should", "could"] | None = None
+    source_ref: str | None = None
+
+
+class AssuranceProjectCreate(BaseModel):
+    repo_id: uuid.UUID
+    name: str = Field(min_length=2, max_length=255)
+    description: str | None = None
+    spec_markdown: str | None = None
+    staging_url: str | None = None
+    auto_extract: bool = True
+
+
+class ExtractSpecRequest(BaseModel):
+    spec_markdown: str = Field(min_length=4)
+    replace_existing: bool = False
+
+
+class AssuranceProjectOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    workspace_id: uuid.UUID
+    repo_id: uuid.UUID
+    name: str
+    description: str | None
+    staging_url: str | None
+    created_at: datetime
+    updated_at: datetime
+    coverage: AssuranceCoverageSummary
+
+
+class AssuranceProjectDetailOut(AssuranceProjectOut):
+    spec_markdown: str | None
+    requirements: list[RequirementOut] = Field(default_factory=list)

@@ -1,0 +1,699 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  FileCheck2,
+  FileCode2,
+  Pencil,
+  Play,
+  Plus,
+  ShieldCheck,
+  Trash2,
+  XCircle,
+} from "lucide-react";
+import {
+  api,
+  type AssuranceProject,
+  type AssuranceProjectDetail,
+  type ProjectRequirement,
+} from "@/lib/api";
+import { RepoPicker } from "@/components/RepoPicker";
+import { FadeIn, StaggerGroup, StaggerItem } from "@/components/Reveal";
+import { PanelGridSkeleton, StatGridSkeleton } from "@/components/Skeletons";
+import {
+  Badge,
+  Card,
+  ConfidenceRing,
+  ConnectRepoPrompt,
+  EmptyState,
+  ErrorState,
+  Input,
+  PageContainer,
+  PageHeader,
+  PrimaryButton,
+  SecondaryButton,
+  Select,
+} from "@/components/ui";
+
+type StatusFilter = "all" | "verified" | "partial" | "missing" | "pending";
+
+const STATUS_BADGE: Record<
+  string,
+  { label: string; tone: "success" | "warning" | "danger" | "default" }
+> = {
+  verified: { label: "Verified", tone: "success" },
+  partial: { label: "Partial", tone: "warning" },
+  missing: { label: "Missing", tone: "danger" },
+  unverifiable: { label: "Unverifiable", tone: "default" },
+  pending: { label: "Not verified", tone: "default" },
+};
+
+const SAMPLE_SPEC = `## Core Requirements
+- [ ] User registration: Email and password signup with validation
+- [ ] Role-based permissions: Enforce workspace admin vs developer RBAC checks
+- [ ] Subscription billing: Stripe checkout and webhook handling
+- [ ] Automated refunds: Process refund requests and update invoice status`;
+
+export default function AssurancePage() {
+  const [repoId, setRepoId] = useState<string | null>(null);
+  const [projects, setProjects] = useState<AssuranceProject[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [detail, setDetail] = useState<AssuranceProjectDetail | null>(null);
+  const [loadingList, setLoadingList] = useState(false);
+  const [loadingDetail, setLoadingDetail] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  // Create project form
+  const [createOpen, setCreateOpen] = useState(false);
+  const [projName, setProjName] = useState("");
+  const [stagingUrl, setStagingUrl] = useState("");
+  const [specMarkdown, setSpecMarkdown] = useState("");
+  const [creating, setCreating] = useState(false);
+
+  // Verify & filter state
+  const [verifying, setVerifying] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
+
+  // Add requirement inline form
+  const [newReqTitle, setNewReqTitle] = useState("");
+  const [newReqDesc, setNewReqDesc] = useState("");
+  const [newReqCategory, setNewReqCategory] = useState("general");
+  const [addingReq, setAddingReq] = useState(false);
+
+  // Edit requirement inline
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editDesc, setEditDesc] = useState("");
+
+  const loadProjects = useCallback(async () => {
+    if (!repoId) return;
+    setLoadingList(true);
+    setError(null);
+    setSelectedId(null);
+    setDetail(null);
+    try {
+      const list = await api.listAssuranceProjects(repoId);
+      setProjects(list);
+      if (list.length > 0) {
+        setSelectedId(list[0].id);
+      }
+    } catch {
+      setError("Couldn't load requirement audits for this repository.");
+    } finally {
+      setLoadingList(false);
+    }
+  }, [repoId]);
+
+  const loadDetail = useCallback(async (projectId: string) => {
+    setLoadingDetail(true);
+    setActionError(null);
+    try {
+      const d = await api.getAssuranceProject(projectId);
+      setDetail(d);
+    } catch {
+      setActionError("Couldn't load audit project details.");
+    } finally {
+      setLoadingDetail(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    queueMicrotask(() => {
+      loadProjects();
+    });
+  }, [loadProjects]);
+
+  useEffect(() => {
+    if (!selectedId) return;
+    queueMicrotask(() => {
+      loadDetail(selectedId);
+    });
+  }, [selectedId, loadDetail]);
+
+  async function handleCreateProject() {
+    if (!repoId || !projName.trim()) return;
+    setCreating(true);
+    setActionError(null);
+    try {
+      const created = await api.createAssuranceProject({
+        repo_id: repoId,
+        name: projName.trim(),
+        staging_url: stagingUrl.trim() || null,
+        spec_markdown: specMarkdown.trim() || null,
+        auto_extract: true,
+      });
+      setProjName("");
+      setStagingUrl("");
+      setSpecMarkdown("");
+      setCreateOpen(false);
+      setProjects((prev) => [created, ...prev]);
+      setSelectedId(created.id);
+      setDetail(created);
+    } catch {
+      setActionError("Couldn't create requirement audit project.");
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  async function handleVerify() {
+    if (!detail) return;
+    setVerifying(true);
+    setActionError(null);
+    try {
+      const updated = await api.verifyAssuranceProject(detail.id);
+      setDetail(updated);
+      setProjects((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+    } catch {
+      setActionError("Verification run failed — try again in a moment.");
+    } finally {
+      setVerifying(false);
+    }
+  }
+
+  async function handleAddRequirement() {
+    if (!detail || !newReqTitle.trim()) return;
+    setAddingReq(true);
+    setActionError(null);
+    try {
+      await api.addProjectRequirement(detail.id, {
+        title: newReqTitle.trim(),
+        description: newReqDesc.trim(),
+        category: newReqCategory,
+      });
+      setNewReqTitle("");
+      setNewReqDesc("");
+      await loadDetail(detail.id);
+    } catch {
+      setActionError("Couldn't add requirement.");
+    } finally {
+      setAddingReq(false);
+    }
+  }
+
+  async function handleSaveEdit(reqId: string) {
+    if (!detail || !editTitle.trim()) return;
+    setActionError(null);
+    try {
+      await api.updateProjectRequirement(reqId, {
+        title: editTitle.trim(),
+        description: editDesc.trim(),
+      });
+      setEditingId(null);
+      await loadDetail(detail.id);
+    } catch {
+      setActionError("Couldn't update requirement.");
+    }
+  }
+
+  async function handleDeleteRequirement(reqId: string) {
+    if (!detail) return;
+    setActionError(null);
+    try {
+      await api.deleteProjectRequirement(reqId);
+      await loadDetail(detail.id);
+    } catch {
+      setActionError("Couldn't delete requirement.");
+    }
+  }
+
+  const filteredRequirements = useMemo(() => {
+    if (!detail) return [];
+    if (statusFilter === "all") return detail.requirements;
+    return detail.requirements.filter((r) => (r.latest_verification?.status ?? "pending") === statusFilter);
+  }, [detail, statusFilter]);
+
+  function toggleExpand(id: string) {
+    setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  }
+
+  function startEdit(req: ProjectRequirement) {
+    setEditingId(req.id);
+    setEditTitle(req.title);
+    setEditDesc(req.description);
+  }
+
+  return (
+    <PageContainer>
+      <PageHeader
+        eyebrow="Software Delivery Assurance"
+        icon={<FileCheck2 className="h-5 w-5" aria-hidden />}
+        title="Requirements & Audits"
+        subtitle="Upload a PRD, README, or checklist and independently verify each requirement against real commits, tests, and code evidence."
+        actions={
+          <div className="flex flex-wrap items-center gap-2.5">
+            <RepoPicker selectedRepoId={repoId} onChange={setRepoId} />
+            {repoId && (
+              <PrimaryButton onClick={() => setCreateOpen((o) => !o)} className="text-xs">
+                <Plus className="h-4 w-4" aria-hidden />
+                New Spec Audit
+              </PrimaryButton>
+            )}
+          </div>
+        }
+      />
+
+      {!repoId && !loadingList && !error && (
+        <div className="mt-8">
+          <ConnectRepoPrompt context="requirement-to-implementation verification" />
+        </div>
+      )}
+
+      {createOpen && repoId && (
+        <FadeIn className="mt-8">
+          <Card className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] pb-3">
+              <div>
+                <h2 className="text-sm font-semibold text-[var(--foreground)]">Create Requirement Audit</h2>
+                <p className="text-xs text-[var(--text-muted)]">
+                  Paste your PRD, checklist, or README below — VeriSprint extracts editable requirements automatically.
+                </p>
+              </div>
+              <SecondaryButton
+                onClick={() => {
+                  setProjName((n) => n || "Launch Readiness Audit");
+                  setSpecMarkdown(SAMPLE_SPEC);
+                }}
+                className="px-3 py-1.5 text-xs"
+              >
+                Load sample PRD
+              </SecondaryButton>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="block text-xs font-semibold text-[var(--text-dim)]">Audit / Milestone Name</label>
+                <Input
+                  className="mt-1.5 w-full"
+                  placeholder="e.g. Milestone 2 — Checkout & Auth"
+                  value={projName}
+                  onChange={(e) => setProjName(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[var(--text-dim)]">Staging URL (optional)</label>
+                <Input
+                  className="mt-1.5 w-full"
+                  placeholder="https://staging.example.com"
+                  value={stagingUrl}
+                  onChange={(e) => setStagingUrl(e.target.value)}
+                />
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[var(--text-dim)]">
+                Requirements Spec (Markdown bullets, checklists, or numbered list)
+              </label>
+              <textarea
+                rows={6}
+                className="mt-1.5 w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2.5 font-mono text-xs text-[var(--foreground)] focus:border-[var(--accent-neon-hover)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-neon)]/25"
+                placeholder="- [ ] User registration: Email and password validation&#10;- [ ] Stripe billing: Checkout and webhook persistence"
+                value={specMarkdown}
+                onChange={(e) => setSpecMarkdown(e.target.value)}
+              />
+            </div>
+            <div className="flex items-center gap-2.5">
+              <PrimaryButton onClick={handleCreateProject} disabled={creating || !projName.trim()}>
+                {creating ? "Extracting…" : "Create & Extract Requirements"}
+              </PrimaryButton>
+              <SecondaryButton onClick={() => setCreateOpen(false)}>Cancel</SecondaryButton>
+            </div>
+          </Card>
+        </FadeIn>
+      )}
+
+      {actionError && (
+        <div className="mt-6">
+          <ErrorState title="Assurance action failed" message={actionError} />
+        </div>
+      )}
+
+      {loadingList && (
+        <div className="mt-8">
+          <StatGridSkeleton count={3} />
+        </div>
+      )}
+
+      {!loadingList && error && (
+        <div className="mt-8">
+          <ErrorState title="Couldn't load audits" message={error} onRetry={loadProjects} />
+        </div>
+      )}
+
+      {!loadingList && !error && repoId && projects.length === 0 && !createOpen && (
+        <div className="mt-8">
+          <EmptyState
+            icon={<FileCheck2 className="h-5 w-5" aria-hidden />}
+            title="No requirement audits yet"
+            body="Create your first Spec Audit above by pasting a PRD, README, or milestone checklist to verify what's actually built in this repository."
+            action={
+              <PrimaryButton onClick={() => setCreateOpen(true)} className="text-xs">
+                <Plus className="h-4 w-4" aria-hidden />
+                New Spec Audit
+              </PrimaryButton>
+            }
+          />
+        </div>
+      )}
+
+      {!loadingList && projects.length > 0 && (
+        <div className="mt-8 space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <Select
+                aria-label="Select assurance project"
+                value={selectedId ?? ""}
+                onChange={(e) => setSelectedId(e.target.value)}
+              >
+                {projects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} ({p.coverage.coverage_pct}% coverage)
+                  </option>
+                ))}
+              </Select>
+              {detail?.staging_url && (
+                <span className="font-mono text-xs text-[var(--text-dim)]">Staging: {detail.staging_url}</span>
+              )}
+            </div>
+            <PrimaryButton onClick={handleVerify} disabled={verifying || !detail || detail.requirements.length === 0}>
+              <Play className="h-4 w-4" aria-hidden />
+              {verifying ? "Verifying Repository…" : "Run Verification"}
+            </PrimaryButton>
+          </div>
+
+          {loadingDetail && !detail && <PanelGridSkeleton count={2} />}
+
+          {detail && (
+            <>
+              <FadeIn>
+                <div className="rounded-2xl border border-[#232734] bg-[#111318] p-6 text-white shadow-lg">
+                  <div className="flex flex-wrap items-center justify-between gap-6">
+                    <div className="flex items-center gap-5">
+                      <ConfidenceRing
+                        score={detail.coverage.total > 0 ? Math.round(detail.coverage.coverage_pct) : null}
+                        size={96}
+                        label="Coverage"
+                        dark
+                      />
+                      <div>
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-emerald-300">
+                          Requirement Coverage Report
+                        </span>
+                        <h2 className="mt-2 text-lg font-semibold tracking-tight text-white">{detail.name}</h2>
+                        <p className="mt-1 max-w-md text-xs leading-relaxed text-slate-400">
+                          Method: <strong className="text-slate-200">Static repository evidence</strong> (commits, file
+                          paths, and test signals). Runtime execution is not tested yet.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                      <div className="rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5">
+                        <p className="font-mono text-[10px] uppercase tracking-wider text-slate-400">Verified</p>
+                        <p className="mt-1 font-mono text-xl font-bold tabular-nums text-emerald-400">
+                          {detail.coverage.verified}
+                        </p>
+                      </div>
+                      <div className="rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5">
+                        <p className="font-mono text-[10px] uppercase tracking-wider text-slate-400">Partial</p>
+                        <p className="mt-1 font-mono text-xl font-bold tabular-nums text-amber-300">
+                          {detail.coverage.partial}
+                        </p>
+                      </div>
+                      <div className="rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5">
+                        <p className="font-mono text-[10px] uppercase tracking-wider text-slate-400">Missing</p>
+                        <p className="mt-1 font-mono text-xl font-bold tabular-nums text-rose-400">
+                          {detail.coverage.missing}
+                        </p>
+                      </div>
+                      <div className="rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5">
+                        <p className="font-mono text-[10px] uppercase tracking-wider text-slate-400">Pending</p>
+                        <p className="mt-1 font-mono text-xl font-bold tabular-nums text-slate-300">
+                          {detail.coverage.pending}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {detail.coverage.total > 0 && (
+                    <div className="mt-5 flex h-2.5 w-full overflow-hidden rounded-full bg-white/10">
+                      {detail.coverage.verified > 0 && (
+                        <div
+                          className="h-full bg-emerald-400 transition-all duration-500"
+                          style={{ width: `${(detail.coverage.verified / detail.coverage.total) * 100}%` }}
+                        />
+                      )}
+                      {detail.coverage.partial > 0 && (
+                        <div
+                          className="h-full bg-amber-400 transition-all duration-500"
+                          style={{ width: `${(detail.coverage.partial / detail.coverage.total) * 100}%` }}
+                        />
+                      )}
+                      {detail.coverage.missing > 0 && (
+                        <div
+                          className="h-full bg-rose-500 transition-all duration-500"
+                          style={{ width: `${(detail.coverage.missing / detail.coverage.total) * 100}%` }}
+                        />
+                      )}
+                    </div>
+                  )}
+                </div>
+              </FadeIn>
+
+              <Card className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="inline-flex flex-wrap items-center gap-1 rounded-full border border-[var(--line)] bg-[#fafbfd] p-1">
+                    {(
+                      [
+                        { id: "all", label: `All (${detail.coverage.total})` },
+                        { id: "verified", label: `Verified (${detail.coverage.verified})` },
+                        { id: "partial", label: `Partial (${detail.coverage.partial})` },
+                        { id: "missing", label: `Missing (${detail.coverage.missing})` },
+                        { id: "pending", label: `Pending (${detail.coverage.pending})` },
+                      ] as { id: StatusFilter; label: string }[]
+                    ).map((tab) => (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setStatusFilter(tab.id)}
+                        className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors cursor-pointer ${
+                          statusFilter === tab.id
+                            ? "bg-[#014251] text-white"
+                            : "text-[var(--text-muted)] hover:bg-white hover:text-[var(--foreground)]"
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid gap-2.5 rounded-xl border border-[var(--line)] bg-[#fafbfd] p-3.5 sm:grid-cols-[1.2fr_1.4fr_auto_auto]">
+                  <Input
+                    placeholder="Add requirement title…"
+                    value={newReqTitle}
+                    onChange={(e) => setNewReqTitle(e.target.value)}
+                    className="bg-white text-xs"
+                  />
+                  <Input
+                    placeholder="Acceptance criteria / expected behavior…"
+                    value={newReqDesc}
+                    onChange={(e) => setNewReqDesc(e.target.value)}
+                    className="bg-white text-xs"
+                  />
+                  <Select
+                    aria-label="Requirement category"
+                    value={newReqCategory}
+                    onChange={(e) => setNewReqCategory(e.target.value)}
+                    className="bg-white text-xs"
+                  >
+                    <option value="general">General</option>
+                    <option value="auth">Auth</option>
+                    <option value="billing">Billing</option>
+                    <option value="api">API</option>
+                    <option value="ui">UI</option>
+                    <option value="data">Data</option>
+                    <option value="security">Security</option>
+                  </Select>
+                  <SecondaryButton
+                    onClick={handleAddRequirement}
+                    disabled={addingReq || !newReqTitle.trim()}
+                    className="px-4 py-2 text-xs"
+                  >
+                    <Plus className="h-3.5 w-3.5" aria-hidden />
+                    Add
+                  </SecondaryButton>
+                </div>
+
+                {filteredRequirements.length === 0 ? (
+                  <EmptyState
+                    icon={<ShieldCheck className="h-5 w-5" aria-hidden />}
+                    title="No requirements in this view"
+                    body="Add a requirement above or switch back to All."
+                  />
+                ) : (
+                  <StaggerGroup className="space-y-2.5">
+                    {filteredRequirements.map((req) => {
+                      const ver = req.latest_verification;
+                      const statusKey = ver?.status ?? "pending";
+                      const badge = STATUS_BADGE[statusKey] ?? STATUS_BADGE.pending;
+                      const isExpanded = !!expandedIds[req.id];
+                      const isEditing = editingId === req.id;
+
+                      return (
+                        <StaggerItem key={req.id}>
+                          <div className="rounded-xl border border-[var(--line)] bg-white p-4 transition-colors hover:border-[#cde0e4]">
+                            {isEditing ? (
+                              <div className="space-y-2.5">
+                                <Input
+                                  value={editTitle}
+                                  onChange={(e) => setEditTitle(e.target.value)}
+                                  className="w-full text-sm"
+                                />
+                                <Input
+                                  value={editDesc}
+                                  onChange={(e) => setEditDesc(e.target.value)}
+                                  className="w-full text-xs"
+                                />
+                                <div className="flex gap-2">
+                                  <PrimaryButton onClick={() => handleSaveEdit(req.id)} className="px-3.5 py-1.5 text-xs">
+                                    Save
+                                  </PrimaryButton>
+                                  <SecondaryButton onClick={() => setEditingId(null)} className="px-3.5 py-1.5 text-xs">
+                                    Cancel
+                                  </SecondaryButton>
+                                </div>
+                              </div>
+                            ) : (
+                              <>
+                                <div className="flex flex-wrap items-start justify-between gap-3">
+                                  <div className="min-w-0 flex-1">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <span className="rounded-md border border-[var(--line)] bg-[#fafbfd] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#014251]">
+                                        {req.key}
+                                      </span>
+                                      <Badge tone={badge.tone}>{badge.label}</Badge>
+                                      <Badge>{req.category}</Badge>
+                                      {ver && (
+                                        <span className="font-mono text-xs font-semibold text-[var(--text-muted)]">
+                                          {ver.score}/100 · {ver.confidence_band} confidence
+                                        </span>
+                                      )}
+                                    </div>
+                                    <h3 className="mt-2 text-sm font-semibold text-[var(--foreground)]">{req.title}</h3>
+                                    {req.description && req.description !== req.title && (
+                                      <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-muted)]">
+                                        {req.description}
+                                      </p>
+                                    )}
+                                  </div>
+
+                                  <div className="flex items-center gap-1.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => startEdit(req)}
+                                      aria-label={`Edit ${req.key}`}
+                                      className="rounded-lg p-1.5 text-[var(--text-dim)] hover:bg-[var(--surface-raised)] hover:text-[var(--foreground)] cursor-pointer"
+                                    >
+                                      <Pencil className="h-3.5 w-3.5" aria-hidden />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeleteRequirement(req.id)}
+                                      aria-label={`Delete ${req.key}`}
+                                      className="rounded-lg p-1.5 text-[var(--text-dim)] hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => toggleExpand(req.id)}
+                                      aria-label={`Toggle evidence for ${req.key}`}
+                                      className="inline-flex items-center gap-1 rounded-lg border border-[var(--line)] bg-[#fafbfd] px-2.5 py-1 text-xs font-medium text-[var(--text-muted)] hover:text-[var(--foreground)] cursor-pointer"
+                                    >
+                                      Evidence
+                                      {isExpanded ? (
+                                        <ChevronUp className="h-3.5 w-3.5" aria-hidden />
+                                      ) : (
+                                        <ChevronDown className="h-3.5 w-3.5" aria-hidden />
+                                      )}
+                                    </button>
+                                  </div>
+                                </div>
+
+                                {isExpanded && (
+                                  <div className="mt-3.5 space-y-3 border-t border-[var(--line)] pt-3 text-xs">
+                                    {!ver ? (
+                                      <p className="text-[var(--text-dim)]">
+                                        Not verified yet — click <strong>Run Verification</strong> above to check this
+                                        requirement against repository commits and tests.
+                                      </p>
+                                    ) : (
+                                      <>
+                                        <p className="leading-relaxed text-[var(--text-muted)]">{ver.rationale}</p>
+                                        {ver.matched_files.length > 0 && (
+                                          <div>
+                                            <p className="mb-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-dim)]">
+                                              Matched Files ({ver.matched_files.length})
+                                            </p>
+                                            <div className="flex flex-wrap gap-1.5">
+                                              {ver.matched_files.map((file) => (
+                                                <span
+                                                  key={file}
+                                                  className="inline-flex items-center gap-1 rounded-md border border-[var(--line)] bg-[#fafbfd] px-2 py-0.5 font-mono text-[11px] text-[var(--foreground)]"
+                                                >
+                                                  <FileCode2 className="h-3 w-3 text-[#014251]" aria-hidden />
+                                                  {file}
+                                                </span>
+                                              ))}
+                                            </div>
+                                          </div>
+                                        )}
+                                        {ver.gaps.length > 0 && (
+                                          <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3">
+                                            <p className="mb-1.5 flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-amber-900">
+                                              {statusKey === "missing" ? (
+                                                <XCircle className="h-3.5 w-3.5 text-rose-600" aria-hidden />
+                                              ) : (
+                                                <AlertTriangle className="h-3.5 w-3.5 text-amber-600" aria-hidden />
+                                              )}
+                                              Detected Gaps
+                                            </p>
+                                            <ul className="space-y-1 text-amber-950">
+                                              {ver.gaps.map((gap) => (
+                                                <li key={gap}>• {gap}</li>
+                                              ))}
+                                            </ul>
+                                          </div>
+                                        )}
+                                        {ver.gaps.length === 0 && statusKey === "verified" && (
+                                          <p className="inline-flex items-center gap-1.5 font-medium text-emerald-700">
+                                            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
+                                            No static implementation or test-evidence gaps detected.
+                                          </p>
+                                        )}
+                                      </>
+                                    )}
+                                  </div>
+                                )}
+                              </>
+                            )}
+                          </div>
+                        </StaggerItem>
+                      );
+                    })}
+                  </StaggerGroup>
+                )}
+              </Card>
+            </>
+          )}
+        </div>
+      )}
+    </PageContainer>
+  );
+}

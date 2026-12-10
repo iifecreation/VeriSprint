@@ -20,6 +20,7 @@ from app.routers import (
     admin_auth,
     ai_cost,
     allocation,
+    assurance,
     audit,
     auth,
     billing,
@@ -220,6 +221,7 @@ app.include_router(settings_router.router)
 app.include_router(mcp_config.router)
 app.include_router(ai_cost.router)
 app.include_router(pricing.router)
+app.include_router(assurance.router)
 
 # The MCP server (app/mcp_server.py) is a separate Starlette ASGI app, not a
 # FastAPI router — mounted rather than included so its own transport

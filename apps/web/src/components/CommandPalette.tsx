@@ -7,7 +7,8 @@ import { NAV_GROUPS, OPTIONAL_NAV_GROUP } from "./Sidebar";
 import { decodeAccessTokenClaims } from "@/lib/auth";
 
 const ROUTE_KEYWORDS: Record<string, string> = {
-  "/dashboard": "overview telemetry commits prs flags confidence",
+  "/dashboard": "overview telemetry commits prs flags confidence verification hub",
+  "/assurance": "requirements prd spec audit coverage verify gaps implementation",
   "/dev": "queue my work engineer pull requests",
   "/sprints": "burndown velocity forecast planning capacity deliverables",
   "/insights": "dora cycle time lead time rework risk radar goals flow",

@@ -1,0 +1,497 @@
+"""
+Phase 2 Software Delivery Assurance router:
+  - Create/list/inspect AssuranceProjects bound to a connected Repo.
+  - Extract editable requirements from PRDs/READMEs/specs or add/edit/delete individually.
+  - Run deterministic static-evidence verification across all project requirements,
+    returning honest coverage metrics, matched files, confidence bands, and explicit gaps.
+"""
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.assurance import extract_requirements_from_spec, verify_requirement_against_evidence
+from app.audit import record_audit
+from app.auth.dependencies import ensure_workspace_access, get_internal_user, get_repo_for_user
+from app.billing_access import require_active_access
+from app.db.models import (
+    AssuranceProject,
+    Commit,
+    EvidenceItem,
+    ProjectRequirement,
+    PullRequestSnapshot,
+    Repo,
+    RequirementVerification,
+    Ticket,
+    User,
+)
+from app.db.session import get_db
+from app.schemas import (
+    AssuranceCoverageSummary,
+    AssuranceProjectCreate,
+    AssuranceProjectDetailOut,
+    AssuranceProjectOut,
+    ExtractSpecRequest,
+    RequirementCreate,
+    RequirementOut,
+    RequirementUpdate,
+    RequirementVerificationOut,
+)
+
+router = APIRouter(prefix="/assurance", tags=["assurance"], dependencies=[Depends(require_active_access)])
+
+
+async def _load_project_for_user(db: AsyncSession, project_id: UUID, user: User) -> AssuranceProject:
+    project = await db.get(AssuranceProject, project_id)
+    if project is None:
+        raise HTTPException(status_code=404, detail="Assurance project not found")
+    ensure_workspace_access(user, project.workspace_id)
+    return project
+
+
+async def _build_project_requirements(
+    db: AsyncSession, project_id: UUID
+) -> tuple[list[RequirementOut], AssuranceCoverageSummary]:
+    req_rows = list(
+        (
+            await db.execute(
+                select(ProjectRequirement)
+                .where(ProjectRequirement.project_id == project_id)
+                .order_by(ProjectRequirement.created_at.asc(), ProjectRequirement.key.asc())
+            )
+        )
+        .scalars()
+        .all()
+    )
+    if not req_rows:
+        return [], AssuranceCoverageSummary(
+            total=0, verified=0, partial=0, missing=0, unverifiable=0, pending=0, coverage_pct=0.0
+        )
+
+    req_ids = [r.id for r in req_rows]
+    ver_rows = list(
+        (
+            await db.execute(
+                select(RequirementVerification)
+                .where(RequirementVerification.requirement_id.in_(req_ids))
+                .order_by(RequirementVerification.verified_at.desc())
+            )
+        )
+        .scalars()
+        .all()
+    )
+    latest_by_req: dict[UUID, RequirementVerification] = {}
+    for v in ver_rows:
+        if v.requirement_id not in latest_by_req:
+            latest_by_req[v.requirement_id] = v
+
+    counts = {"verified": 0, "partial": 0, "missing": 0, "unverifiable": 0, "pending": 0}
+    out_reqs: list[RequirementOut] = []
+    for r in req_rows:
+        latest = latest_by_req.get(r.id)
+        st = latest.status if latest else "pending"
+        counts[st if st in counts else "pending"] += 1
+        out_reqs.append(
+            RequirementOut(
+                id=r.id,
+                project_id=r.project_id,
+                key=r.key,
+                title=r.title,
+                description=r.description,
+                category=r.category,
+                priority=r.priority,
+                source_ref=r.source_ref,
+                created_at=r.created_at,
+                updated_at=r.updated_at,
+                latest_verification=RequirementVerificationOut.model_validate(latest) if latest else None,
+            )
+        )
+
+    total = len(req_rows)
+    coverage_pct = round(100.0 * (counts["verified"] + 0.5 * counts["partial"]) / total, 1) if total else 0.0
+    return out_reqs, AssuranceCoverageSummary(
+        total=total,
+        verified=counts["verified"],
+        partial=counts["partial"],
+        missing=counts["missing"],
+        unverifiable=counts["unverifiable"],
+        pending=counts["pending"],
+        coverage_pct=coverage_pct,
+    )
+
+
+async def _next_req_index(db: AsyncSession, project_id: UUID) -> int:
+    keys = (
+        await db.execute(select(ProjectRequirement.key).where(ProjectRequirement.project_id == project_id))
+    ).scalars().all()
+    max_num = 0
+    for k in keys:
+        if k.startswith("REQ-") and k[4:].isdigit():
+            max_num = max(max_num, int(k[4:]))
+    return max_num + 1
+
+
+@router.get("/projects", response_model=list[AssuranceProjectOut])
+async def list_assurance_projects(
+    repo: Repo = Depends(get_repo_for_user),
+    db: AsyncSession = Depends(get_db),
+) -> list[AssuranceProjectOut]:
+    rows = list(
+        (
+            await db.execute(
+                select(AssuranceProject)
+                .where(AssuranceProject.repo_id == repo.id)
+                .order_by(AssuranceProject.created_at.desc())
+            )
+        )
+        .scalars()
+        .all()
+    )
+    results: list[AssuranceProjectOut] = []
+    for proj in rows:
+        _, coverage = await _build_project_requirements(db, proj.id)
+        results.append(
+            AssuranceProjectOut(
+                id=proj.id,
+                workspace_id=proj.workspace_id,
+                repo_id=proj.repo_id,
+                name=proj.name,
+                description=proj.description,
+                staging_url=proj.staging_url,
+                created_at=proj.created_at,
+                updated_at=proj.updated_at,
+                coverage=coverage,
+            )
+        )
+    return results
+
+
+@router.post("/projects", response_model=AssuranceProjectDetailOut, status_code=201)
+async def create_assurance_project(
+    payload: AssuranceProjectCreate,
+    user: User = Depends(get_internal_user),
+    db: AsyncSession = Depends(get_db),
+) -> AssuranceProjectDetailOut:
+    repo = await db.get(Repo, payload.repo_id)
+    if repo is None:
+        raise HTTPException(status_code=404, detail="Repository not found")
+    ensure_workspace_access(user, repo.workspace_id)
+
+    project = AssuranceProject(
+        workspace_id=repo.workspace_id,
+        repo_id=repo.id,
+        name=payload.name.strip(),
+        description=payload.description.strip() if payload.description else None,
+        spec_markdown=payload.spec_markdown,
+        staging_url=payload.staging_url.strip() if payload.staging_url else None,
+        created_by_user_id=user.id,
+    )
+    db.add(project)
+    await db.flush()
+
+    extracted_count = 0
+    if payload.auto_extract and payload.spec_markdown:
+        extracted = extract_requirements_from_spec(payload.spec_markdown, start_index=1)
+        for item in extracted:
+            db.add(
+                ProjectRequirement(
+                    project_id=project.id,
+                    key=item.key,
+                    title=item.title,
+                    description=item.description,
+                    category=item.category,
+                    priority=item.priority,
+                    source_ref=item.source_ref,
+                )
+            )
+        extracted_count = len(extracted)
+
+    await record_audit(
+        db,
+        actor=user.email or user.github_login or str(user.id),
+        action="assurance.project_created",
+        entity_type="assurance_project",
+        entity_id=str(project.id),
+        workspace_id=repo.workspace_id,
+        repo_id=repo.id,
+        after={"name": project.name, "extracted_requirements": extracted_count},
+    )
+    await db.commit()
+    await db.refresh(project)
+
+    requirements, coverage = await _build_project_requirements(db, project.id)
+    return AssuranceProjectDetailOut(
+        id=project.id,
+        workspace_id=project.workspace_id,
+        repo_id=project.repo_id,
+        name=project.name,
+        description=project.description,
+        spec_markdown=project.spec_markdown,
+        staging_url=project.staging_url,
+        created_at=project.created_at,
+        updated_at=project.updated_at,
+        coverage=coverage,
+        requirements=requirements,
+    )
+
+
+@router.get("/projects/{project_id}", response_model=AssuranceProjectDetailOut)
+async def get_assurance_project(
+    project_id: UUID,
+    user: User = Depends(get_internal_user),
+    db: AsyncSession = Depends(get_db),
+) -> AssuranceProjectDetailOut:
+    project = await _load_project_for_user(db, project_id, user)
+    requirements, coverage = await _build_project_requirements(db, project.id)
+    return AssuranceProjectDetailOut(
+        id=project.id,
+        workspace_id=project.workspace_id,
+        repo_id=project.repo_id,
+        name=project.name,
+        description=project.description,
+        spec_markdown=project.spec_markdown,
+        staging_url=project.staging_url,
+        created_at=project.created_at,
+        updated_at=project.updated_at,
+        coverage=coverage,
+        requirements=requirements,
+    )
+
+
+@router.post("/projects/{project_id}/extract", response_model=AssuranceProjectDetailOut)
+async def extract_project_requirements(
+    project_id: UUID,
+    payload: ExtractSpecRequest,
+    user: User = Depends(get_internal_user),
+    db: AsyncSession = Depends(get_db),
+) -> AssuranceProjectDetailOut:
+    project = await _load_project_for_user(db, project_id, user)
+    project.spec_markdown = payload.spec_markdown
+
+    if payload.replace_existing:
+        existing = list(
+            (await db.execute(select(ProjectRequirement).where(ProjectRequirement.project_id == project.id)))
+            .scalars()
+            .all()
+        )
+        for row in existing:
+            await db.delete(row)
+        await db.flush()
+        start_idx = 1
+    else:
+        start_idx = await _next_req_index(db, project.id)
+
+    extracted = extract_requirements_from_spec(payload.spec_markdown, start_index=start_idx)
+    for item in extracted:
+        db.add(
+            ProjectRequirement(
+                project_id=project.id,
+                key=item.key,
+                title=item.title,
+                description=item.description,
+                category=item.category,
+                priority=item.priority,
+                source_ref=item.source_ref,
+            )
+        )
+
+    await db.commit()
+    await db.refresh(project)
+    requirements, coverage = await _build_project_requirements(db, project.id)
+    return AssuranceProjectDetailOut(
+        id=project.id,
+        workspace_id=project.workspace_id,
+        repo_id=project.repo_id,
+        name=project.name,
+        description=project.description,
+        spec_markdown=project.spec_markdown,
+        staging_url=project.staging_url,
+        created_at=project.created_at,
+        updated_at=project.updated_at,
+        coverage=coverage,
+        requirements=requirements,
+    )
+
+
+@router.post("/projects/{project_id}/requirements", response_model=RequirementOut, status_code=201)
+async def add_requirement(
+    project_id: UUID,
+    payload: RequirementCreate,
+    user: User = Depends(get_internal_user),
+    db: AsyncSession = Depends(get_db),
+) -> RequirementOut:
+    project = await _load_project_for_user(db, project_id, user)
+    next_idx = await _next_req_index(db, project.id)
+    req = ProjectRequirement(
+        project_id=project.id,
+        key=f"REQ-{next_idx}",
+        title=payload.title.strip(),
+        description=payload.description.strip(),
+        category=payload.category.strip() or "general",
+        priority=payload.priority,
+        source_ref=payload.source_ref,
+    )
+    db.add(req)
+    await db.commit()
+    await db.refresh(req)
+    return RequirementOut(
+        id=req.id,
+        project_id=req.project_id,
+        key=req.key,
+        title=req.title,
+        description=req.description,
+        category=req.category,
+        priority=req.priority,
+        source_ref=req.source_ref,
+        created_at=req.created_at,
+        updated_at=req.updated_at,
+        latest_verification=None,
+    )
+
+
+@router.patch("/requirements/{requirement_id}", response_model=RequirementOut)
+async def update_requirement(
+    requirement_id: UUID,
+    payload: RequirementUpdate,
+    user: User = Depends(get_internal_user),
+    db: AsyncSession = Depends(get_db),
+) -> RequirementOut:
+    req = await db.get(ProjectRequirement, requirement_id)
+    if req is None:
+        raise HTTPException(status_code=404, detail="Requirement not found")
+    await _load_project_for_user(db, req.project_id, user)
+
+    for field, value in payload.model_dump(exclude_unset=True).items():
+        if value is not None:
+            setattr(req, field, value.strip() if isinstance(value, str) else value)
+
+    await db.commit()
+    await db.refresh(req)
+    latest = (
+        await db.execute(
+            select(RequirementVerification)
+            .where(RequirementVerification.requirement_id == req.id)
+            .order_by(RequirementVerification.verified_at.desc())
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+    return RequirementOut(
+        id=req.id,
+        project_id=req.project_id,
+        key=req.key,
+        title=req.title,
+        description=req.description,
+        category=req.category,
+        priority=req.priority,
+        source_ref=req.source_ref,
+        created_at=req.created_at,
+        updated_at=req.updated_at,
+        latest_verification=RequirementVerificationOut.model_validate(latest) if latest else None,
+    )
+
+
+@router.delete("/requirements/{requirement_id}", status_code=204)
+async def delete_requirement(
+    requirement_id: UUID,
+    user: User = Depends(get_internal_user),
+    db: AsyncSession = Depends(get_db),
+) -> None:
+    req = await db.get(ProjectRequirement, requirement_id)
+    if req is None:
+        raise HTTPException(status_code=404, detail="Requirement not found")
+    await _load_project_for_user(db, req.project_id, user)
+    await db.delete(req)
+    await db.commit()
+
+
+@router.post("/projects/{project_id}/verify", response_model=AssuranceProjectDetailOut)
+async def verify_assurance_project(
+    project_id: UUID,
+    user: User = Depends(get_internal_user),
+    db: AsyncSession = Depends(get_db),
+) -> AssuranceProjectDetailOut:
+    """Run static-evidence verification across every requirement in the project."""
+    project = await _load_project_for_user(db, project_id, user)
+    req_rows = list(
+        (
+            await db.execute(
+                select(ProjectRequirement)
+                .where(ProjectRequirement.project_id == project.id)
+                .order_by(ProjectRequirement.created_at.asc())
+            )
+        )
+        .scalars()
+        .all()
+    )
+
+    commits = list((await db.execute(select(Commit).where(Commit.repo_id == project.repo_id))).scalars().all())
+    tickets = list((await db.execute(select(Ticket).where(Ticket.repo_id == project.repo_id))).scalars().all())
+    evidence_items = list(
+        (
+            await db.execute(
+                select(EvidenceItem)
+                .outerjoin(Commit, EvidenceItem.commit_id == Commit.id)
+                .outerjoin(PullRequestSnapshot, EvidenceItem.pull_request_snapshot_id == PullRequestSnapshot.id)
+                .where(
+                    or_(
+                        Commit.repo_id == project.repo_id,
+                        PullRequestSnapshot.repo_id == project.repo_id,
+                    )
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+
+    for req in req_rows:
+        outcome = verify_requirement_against_evidence(req, commits, evidence_items, tickets)
+        db.add(
+            RequirementVerification(
+                requirement_id=req.id,
+                status=outcome.status,
+                confidence_band=outcome.confidence_band,
+                score=outcome.score,
+                method=outcome.method,
+                rationale=outcome.rationale,
+                evidence_item_ids=outcome.evidence_item_ids,
+                matched_files=outcome.matched_files,
+                gaps=outcome.gaps,
+            )
+        )
+
+    await db.flush()
+    requirements, coverage = await _build_project_requirements(db, project.id)
+    await record_audit(
+        db,
+        actor=user.email or user.github_login or str(user.id),
+        action="assurance.project_verified",
+        entity_type="assurance_project",
+        entity_id=str(project.id),
+        workspace_id=project.workspace_id,
+        repo_id=project.repo_id,
+        after={
+            "total": coverage.total,
+            "verified": coverage.verified,
+            "partial": coverage.partial,
+            "missing": coverage.missing,
+            "coverage_pct": coverage.coverage_pct,
+        },
+    )
+    await db.commit()
+    await db.refresh(project)
+
+    return AssuranceProjectDetailOut(
+        id=project.id,
+        workspace_id=project.workspace_id,
+        repo_id=project.repo_id,
+        name=project.name,
+        description=project.description,
+        spec_markdown=project.spec_markdown,
+        staging_url=project.staging_url,
+        created_at=project.created_at,
+        updated_at=project.updated_at,
+        coverage=coverage,
+        requirements=requirements,
+    )

@@ -1115,6 +1115,75 @@ class OutboxEvent(Base):
     dispatched_at: Mapped[datetime | None] = mapped_column(nullable=True)
 
 
+class AssuranceProject(Base):
+    """
+    Phase 2 Software Delivery Assurance: a verification scope pairing one
+    connected repository with an uploaded PRD / README / specification and an
+    optional staging URL. Requirements extracted from the spec are verified
+    against real repository commits, tests, and evidence items.
+    """
+
+    __tablename__ = "assurance_projects"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    repo_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("repos.id"), index=True)
+    name: Mapped[str] = mapped_column(String(255))
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    spec_markdown: Mapped[str | None] = mapped_column(Text, nullable=True)
+    staging_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
+
+
+class ProjectRequirement(Base):
+    """
+    An individual verifiable requirement belonging to an AssuranceProject —
+    either extracted from a PRD/README/spec or entered/edited directly by the user.
+    """
+
+    __tablename__ = "project_requirements"
+    __table_args__ = (
+        UniqueConstraint("project_id", "key", name="uq_project_requirements_project_key"),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("assurance_projects.id", ondelete="CASCADE"), index=True)
+    key: Mapped[str] = mapped_column(String(64))  # e.g. "REQ-1"
+    title: Mapped[str] = mapped_column(String(255))
+    description: Mapped[str] = mapped_column(Text, default="")
+    category: Mapped[str] = mapped_column(String(64), default="general")  # auth | billing | api | ui | data | security | general
+    priority: Mapped[str] = mapped_column(String(32), default="must")  # must | should | could
+    source_ref: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
+
+
+class RequirementVerification(Base):
+    """
+    Append-style verification snapshot for a ProjectRequirement. Every verdict
+    carries its verification method (`static_evidence`, `llm_and_static`,
+    `manual`), confidence band, matched file paths, and explicit gaps.
+    """
+
+    __tablename__ = "requirement_verifications"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    requirement_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("project_requirements.id", ondelete="CASCADE"), index=True
+    )
+    status: Mapped[str] = mapped_column(String(32), default="pending", index=True)  # verified | partial | missing | unverifiable | pending
+    confidence_band: Mapped[str] = mapped_column(String(16), default="low")  # high | medium | low
+    score: Mapped[int] = mapped_column(default=0)
+    method: Mapped[str] = mapped_column(String(32), default="static_evidence")  # static_evidence | llm_and_static | manual
+    rationale: Mapped[str] = mapped_column(Text, default="")
+    evidence_item_ids: Mapped[list] = mapped_column(JSON, default=list)
+    matched_files: Mapped[list] = mapped_column(JSON, default=list)
+    gaps: Mapped[list] = mapped_column(JSON, default=list)
+    verified_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
 @event.listens_for(EvidenceItem, "before_update")
 def _prevent_evidence_item_mutation(mapper, connection, target) -> None:
     raise ValueError("EvidenceItem records are append-only and cannot be mutated")

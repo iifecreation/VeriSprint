@@ -7,12 +7,12 @@ import {
   ArrowUpRight,
   CheckCircle2,
   Clock,
+  FileCheck2,
   FileText,
   GitBranch,
   GitCommitVertical,
   GitPullRequest,
   LayoutDashboard,
-  MessageSquareText,
   Plus,
   Search,
   Sparkles,
@@ -55,6 +55,12 @@ const STATUS_SEGMENTS: Array<{
 
 const QUICK_LAUNCH = [
   {
+    href: "/assurance",
+    title: "Requirements Audit",
+    desc: "Verify PRD vs. shipped code",
+    icon: FileCheck2,
+  },
+  {
     href: "/reports",
     title: "Assurance Reports",
     desc: "Client & stakeholder proof",
@@ -65,12 +71,6 @@ const QUICK_LAUNCH = [
     title: "Orphan Commits",
     desc: "Find unlinked code",
     icon: GitCommitVertical,
-  },
-  {
-    href: "/chat",
-    title: "Ask Codebase",
-    desc: "Query commit evidence",
-    icon: MessageSquareText,
   },
   {
     href: "/reviewers",

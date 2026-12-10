@@ -11,6 +11,7 @@ import {
   CalendarCheck2,
   ChevronDown,
   CreditCard,
+  FileCheck2,
   FileText,
   GitCommitVertical,
   GitFork,
@@ -42,6 +43,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Assurance",
     links: [
       { href: "/dashboard", label: "Verification Hub", icon: LayoutDashboard },
+      { href: "/assurance", label: "Requirements & Audits", icon: FileCheck2 },
       { href: "/dev", label: "My Queue", icon: Terminal },
       { href: "/reports", label: "Assurance Reports", icon: FileText },
       { href: "/orphan-commits", label: "Orphan Work", icon: GitCommitVertical },

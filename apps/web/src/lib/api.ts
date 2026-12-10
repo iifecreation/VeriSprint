@@ -646,6 +646,7 @@ async function apiFetchNoAuth<T>(path: string, init?: RequestInit): Promise<T> {
   if (!res.ok) {
     throw new Error(`API ${path} failed: ${res.status} ${await res.text()}`);
   }
+  if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
 }
 
@@ -675,6 +676,7 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   if (!res.ok) {
     throw new Error(`API ${path} failed: ${res.status} ${await res.text()}`);
   }
+  if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
 }
 
@@ -899,6 +901,92 @@ export const api = {
   deleteAIToolSubscription: (id: string) => apiFetch<{ deleted: boolean }>(`/ai-tool-costs/${id}`, { method: "DELETE" }),
   getAIToolCostReport: (repoId?: string | null) =>
     apiFetch<AIToolCostReport>(`/ai-tool-costs/report${repoId ? `?repo_id=${repoId}` : ""}`),
+
+  // --- Phase 2 Software Delivery Assurance (Requirement-to-Implementation) ---
+  listAssuranceProjects: (repoId: string) =>
+    apiFetch<AssuranceProject[]>(`/assurance/projects?repo_id=${repoId}`),
+  createAssuranceProject: (payload: {
+    repo_id: string;
+    name: string;
+    description?: string | null;
+    spec_markdown?: string | null;
+    staging_url?: string | null;
+    auto_extract?: boolean;
+  }) => apiFetch<AssuranceProjectDetail>("/assurance/projects", { method: "POST", body: JSON.stringify(payload) }),
+  getAssuranceProject: (projectId: string) =>
+    apiFetch<AssuranceProjectDetail>(`/assurance/projects/${projectId}`),
+  extractProjectRequirements: (projectId: string, specMarkdown: string, replaceExisting = false) =>
+    apiFetch<AssuranceProjectDetail>(`/assurance/projects/${projectId}/extract`, {
+      method: "POST",
+      body: JSON.stringify({ spec_markdown: specMarkdown, replace_existing: replaceExisting }),
+    }),
+  addProjectRequirement: (
+    projectId: string,
+    payload: { title: string; description?: string; category?: string; priority?: "must" | "should" | "could"; source_ref?: string | null },
+  ) => apiFetch<ProjectRequirement>(`/assurance/projects/${projectId}/requirements`, { method: "POST", body: JSON.stringify(payload) }),
+  updateProjectRequirement: (
+    requirementId: string,
+    payload: { title?: string; description?: string; category?: string; priority?: "must" | "should" | "could" },
+  ) => apiFetch<ProjectRequirement>(`/assurance/requirements/${requirementId}`, { method: "PATCH", body: JSON.stringify(payload) }),
+  deleteProjectRequirement: (requirementId: string) =>
+    apiFetch<void>(`/assurance/requirements/${requirementId}`, { method: "DELETE" }),
+  verifyAssuranceProject: (projectId: string) =>
+    apiFetch<AssuranceProjectDetail>(`/assurance/projects/${projectId}/verify`, { method: "POST" }),
+};
+
+export type AssuranceCoverageSummary = {
+  total: number;
+  verified: number;
+  partial: number;
+  missing: number;
+  unverifiable: number;
+  pending: number;
+  coverage_pct: number;
+};
+
+export type RequirementVerification = {
+  id: string;
+  requirement_id: string;
+  status: "verified" | "partial" | "missing" | "unverifiable" | "pending";
+  confidence_band: "high" | "medium" | "low";
+  score: number;
+  method: string;
+  rationale: string;
+  evidence_item_ids: string[];
+  matched_files: string[];
+  gaps: string[];
+  verified_at: string;
+};
+
+export type ProjectRequirement = {
+  id: string;
+  project_id: string;
+  key: string;
+  title: string;
+  description: string;
+  category: string;
+  priority: string;
+  source_ref: string | null;
+  created_at: string;
+  updated_at: string;
+  latest_verification: RequirementVerification | null;
+};
+
+export type AssuranceProject = {
+  id: string;
+  workspace_id: string;
+  repo_id: string;
+  name: string;
+  description: string | null;
+  staging_url: string | null;
+  created_at: string;
+  updated_at: string;
+  coverage: AssuranceCoverageSummary;
+};
+
+export type AssuranceProjectDetail = AssuranceProject & {
+  spec_markdown: string | null;
+  requirements: ProjectRequirement[];
 };
 
 export { API_BASE_URL };
