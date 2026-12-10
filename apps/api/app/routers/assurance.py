@@ -25,8 +25,9 @@ from app.assurance import (
 )
 from app.audit import record_audit
 from app.auth.dependencies import ensure_workspace_access, get_internal_user, get_repo_for_user
+from app.auth.rate_limit import enforce_rate_limit
 from app.auth.security import hash_api_token
-from app.billing_access import require_active_access
+from app.billing_access import require_active_access, workspace_has_active_access
 from app.cost_accounting import (
     enforce_workspace_audit_budget,
     estimate_audit_cost_usd,
@@ -95,6 +96,12 @@ from app.static_auditor import (
 
 router = APIRouter(prefix="/assurance", tags=["assurance"], dependencies=[Depends(require_active_access)])
 agent_router = APIRouter(prefix="/assurance/agent", tags=["assurance-agent"])
+
+# Agent/CI check limits (finding S2). Per workspace, fixed 60-second window.
+AGENT_CHECK_RATE_LIMIT = 60
+AGENT_CHECK_MAX_COMMITS = 500
+AGENT_CHECK_MAX_TICKETS = 500
+AGENT_CHECK_MAX_EVIDENCE = 2000
 
 
 async def _load_project_for_user(db: AsyncSession, project_id: UUID, user: User) -> AssuranceProject:
@@ -1280,6 +1287,16 @@ async def agent_assurance_check(
     ).scalar_one_or_none()
     if workspace is None or workspace.status != WorkspaceStatus.ACTIVE:
         raise HTTPException(status_code=401, detail="Invalid, revoked, or inactive workspace token.")
+    # Same paywall as every session-authenticated /assurance route (finding S2):
+    # a token must not keep the product running after the trial ends.
+    if not workspace_has_active_access(workspace):
+        raise HTTPException(
+            status_code=402,
+            detail="This workspace's trial has ended. Subscribe from Settings -> Plan & Billing to keep using agent checks.",
+        )
+    await enforce_rate_limit(
+        key=f"rl:agent_check:{workspace.id}", max_attempts=AGENT_CHECK_RATE_LIMIT, window_seconds=60
+    )
 
     repo = (
         await db.execute(
@@ -1291,8 +1308,15 @@ async def agent_assurance_check(
 
     claim_results: list[AgentClaimCheckResult] = []
     if payload.claims:
-        commits = list((await db.execute(select(Commit).where(Commit.repo_id == repo.id))).scalars().all())
-        tickets = list((await db.execute(select(Ticket).where(Ticket.repo_id == repo.id))).scalars().all())
+        # Bounded reads: the most recent history only, never the whole repo per call.
+        commits = list((await db.execute(
+            select(Commit).where(Commit.repo_id == repo.id)
+            .order_by(Commit.committed_at.desc()).limit(AGENT_CHECK_MAX_COMMITS)
+        )).scalars().all())
+        tickets = list((await db.execute(
+            select(Ticket).where(Ticket.repo_id == repo.id)
+            .order_by(Ticket.created_at.desc()).limit(AGENT_CHECK_MAX_TICKETS)
+        )).scalars().all())
         evidence_items = list(
             (
                 await db.execute(
@@ -1300,6 +1324,8 @@ async def agent_assurance_check(
                     .outerjoin(Commit, EvidenceItem.commit_id == Commit.id)
                     .outerjoin(PullRequestSnapshot, EvidenceItem.pull_request_snapshot_id == PullRequestSnapshot.id)
                     .where(or_(Commit.repo_id == repo.id, PullRequestSnapshot.repo_id == repo.id))
+                    .order_by(EvidenceItem.created_at.desc())
+                    .limit(AGENT_CHECK_MAX_EVIDENCE)
                 )
             )
             .scalars()

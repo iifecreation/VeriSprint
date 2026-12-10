@@ -10,7 +10,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
-from app.config import get_settings, validate_production_settings
+from app.config import get_settings, is_production_like, validate_production_settings
 from app.db.session import AsyncSessionLocal
 from app.mcp_server import mcp_app
 from app.observability import init_sentry, record_error
@@ -104,6 +104,11 @@ app = FastAPI(
     ),
     version="0.1.0",
     lifespan=lifespan,
+    # Interactive docs and the raw schema aid reconnaissance in production
+    # (finding S3); serve them only in development/test environments.
+    docs_url=None if is_production_like(settings.env) else "/docs",
+    redoc_url=None if is_production_like(settings.env) else "/redoc",
+    openapi_url=None if is_production_like(settings.env) else "/openapi.json",
 )
 
 app.add_middleware(

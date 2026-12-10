@@ -24,6 +24,7 @@ from uuid import UUID
 from mcp.server.mcpserver import MCPServer
 from sqlalchemy import or_, select
 
+from app.billing_access import workspace_has_active_access
 from app.assurance import verify_requirement_against_evidence
 from app.auth.security import hash_api_token
 from app.cost_accounting import estimate_audit_cost_usd
@@ -70,6 +71,10 @@ async def _workspace_for_token(token: str) -> Workspace:
         workspace = result.scalar_one_or_none()
         if workspace is None or workspace.status != WorkspaceStatus.ACTIVE:
             raise ValueError("Invalid, revoked, or inactive workspace_token — check Settings → MCP.")
+        # Same paywall as the dashboard (finding S2): an MCP token must not
+        # keep the product running after the trial ends.
+        if not workspace_has_active_access(workspace):
+            raise ValueError("This workspace's trial has ended. Subscribe from Settings -> Plan & Billing to keep using MCP tools.")
         return workspace
 
 

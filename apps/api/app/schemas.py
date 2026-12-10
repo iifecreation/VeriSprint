@@ -1,7 +1,7 @@
 """Pydantic (API) schemas — request/response shapes, kept separate from ORM models."""
 import uuid
 from datetime import date, datetime
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
@@ -1342,8 +1342,10 @@ class AssuranceAuditRunOut(BaseModel):
 
 class AgentCheckRequest(BaseModel):
     repo_full_name: str = Field(min_length=3, max_length=255)
-    claims: list[str] = Field(default_factory=list, max_length=25)
-    diff_text: str | None = None
+    claims: list[Annotated[str, Field(max_length=2000)]] = Field(default_factory=list, max_length=25)
+    # Bounded: the diff is regex-scanned in-process (finding S2). 2 MB covers
+    # large real PRs; bigger diffs should go through a full audit run.
+    diff_text: str | None = Field(default=None, max_length=2_000_000)
     commit_sha: str = "HEAD000"
 
 

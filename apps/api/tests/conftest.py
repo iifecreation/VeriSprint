@@ -89,7 +89,11 @@ _CLEANUP_JOINED_DELETES = [
 
 @pytest_asyncio.fixture
 async def workspace(db) -> AsyncIterator[Workspace]:
-    ws = Workspace(name="test-workspace", github_installation_id=unique_int(), account_login=f"test-{unique_int()}")
+    ws = Workspace(
+        name="test-workspace", github_installation_id=unique_int(), account_login=f"test-{unique_int()}",
+        # Mirrors app/routers/github_app.py: every real workspace starts with an active trial.
+        trial_ends_at=datetime.now(timezone.utc) + timedelta(days=30),
+    )
     db.add(ws)
     await db.flush()
     ws_id = ws.id
@@ -118,7 +122,10 @@ async def workspace(db) -> AsyncIterator[Workspace]:
 async def other_workspace(db) -> AsyncIterator[Workspace]:
     """A second, independent workspace — for cross-tenant isolation tests.
     Same teardown discipline as `workspace`, just not reused as broadly."""
-    ws = Workspace(name="other-test-workspace", github_installation_id=unique_int(), account_login=f"test-{unique_int()}")
+    ws = Workspace(
+        name="other-test-workspace", github_installation_id=unique_int(), account_login=f"test-{unique_int()}",
+        trial_ends_at=datetime.now(timezone.utc) + timedelta(days=30),
+    )
     db.add(ws)
     await db.flush()
     ws_id = ws.id
