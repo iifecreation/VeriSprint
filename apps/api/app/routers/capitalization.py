@@ -59,7 +59,7 @@ async def get_capitalization_report(
         "non_capitalizable_maintenance": {"tickets": set(), "commit_count": 0},
     }
     for key in commit_keys:
-        ticket = ticket_by_key.get(key)
+        ticket = ticket_by_key.get(key) if key else None
         category = _classify(ticket) if ticket else "capitalizable_new_development"  # unlinked-to-tracked-ticket work assumed new dev, not penalized
         buckets[category]["commit_count"] += 1
         if ticket:

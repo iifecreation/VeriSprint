@@ -39,8 +39,10 @@ jobs:
       - name: Production dependency audit
         run: npm audit --omit=dev --audit-level=high
 
+      # next typegen creates the route types (LayoutProps, PageProps) that
+      # next build would otherwise generate — tsc alone can't see them.
       - name: Type-check
-        run: npx tsc --noEmit
+        run: npm run typecheck
 
       - name: Lint
         run: npm run lint
