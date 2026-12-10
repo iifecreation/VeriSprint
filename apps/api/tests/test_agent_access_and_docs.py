@@ -80,6 +80,12 @@ def test_api_docs_are_not_served_in_production():
         "SESSION_SECRET": secrets.token_urlsafe(48),
         "GITHUB_WEBHOOK_SECRET": secrets.token_urlsafe(32),
         "SENTRY_DSN": "",
+        # Never connected to here; just not the dev default password.
+        "DATABASE_URL": "postgresql+asyncpg://app:not-the-default@localhost:55532/verisprint",
+        "API_BASE_URL": "https://api.verisprint.test",
+        "WEB_BASE_URL": "https://app.verisprint.test",
+        "ADMIN_BASE_URL": "https://admin.verisprint.test",
+        "MARKETING_BASE_URL": "https://verisprint.test",
     }
     code = (
         "from fastapi.testclient import TestClient\n"

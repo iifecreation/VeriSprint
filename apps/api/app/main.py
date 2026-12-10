@@ -10,7 +10,8 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
-from app.config import get_settings, is_production_like, validate_production_settings
+from app.hardening import BodySizeLimitMiddleware, apply_security_headers
+from app.config import get_settings, is_production_like, validate_production_settings, validate_public_urls
 from app.db.session import AsyncSessionLocal
 from app.mcp_server import mcp_app
 from app.observability import init_sentry, record_error
@@ -66,6 +67,7 @@ from app.routers import (
 
 settings = get_settings()
 validate_production_settings(settings)
+validate_public_urls(settings)
 
 # One-line-per-record format with a timestamp — not full structured JSON, but
 # enough for any log aggregator (CloudWatch, Datadog, etc.) to parse a level
@@ -140,6 +142,9 @@ app.add_middleware(
 # for the larger analytics/report JSON payloads (allocation, changelog,
 # audit export) without touching small ones.
 app.add_middleware(GZipMiddleware, minimum_size=500)
+# Added last so it runs first: oversized bodies are refused before any other
+# middleware or route reads them.
+app.add_middleware(BodySizeLimitMiddleware)
 
 
 @app.middleware("http")
@@ -150,11 +155,7 @@ async def security_headers(request: Request, call_next):
     policy protect against this API's responses ever being misused if a
     browser is tricked into rendering or embedding one directly."""
     response = await call_next(request)
-    response.headers["X-Content-Type-Options"] = "nosniff"
-    response.headers["X-Frame-Options"] = "DENY"
-    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-    if settings.env == "production":
-        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    apply_security_headers(request.url.path, response.headers, production_like=is_production_like(settings.env))
     return response
 
 

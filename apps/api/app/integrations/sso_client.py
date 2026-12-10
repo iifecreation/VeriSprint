@@ -21,6 +21,8 @@ from functools import lru_cache
 from uuid import UUID
 
 import httpx
+
+from app.hardening import UnsafeURLError, assert_public_https_url
 import jwt
 from jwt import PyJWKClient
 from sqlalchemy import select
@@ -81,11 +83,22 @@ async def resolve_oidc_config(db: AsyncSession, *, workspace_account_login: str 
     )
 
 
+def _safe(url: str) -> str:
+    """SSRF guard (finding S7): the issuer is customer-supplied and the
+    endpoints come from a document the IdP serves, so every URL the server
+    fetches must be https and resolve to a public address. Checked at fetch
+    time, not only on save, because DNS can change in between."""
+    if not isinstance(url, str):
+        raise UnsafeURLError("IdP returned an invalid endpoint")
+    return assert_public_https_url(url)
+
+
 @lru_cache
 def _discover(issuer: str) -> dict:
     """Fetch and cache the IdP's OIDC discovery document, keyed by issuer so
     multiple per-workspace IdPs don't collide in the cache."""
-    resp = httpx.get(f"{issuer.rstrip('/')}/.well-known/openid-configuration", timeout=10)
+    url = _safe(f"{issuer.rstrip('/')}/.well-known/openid-configuration")
+    resp = httpx.get(url, timeout=10, follow_redirects=False)
     resp.raise_for_status()
     return resp.json()
 
@@ -109,7 +122,7 @@ def exchange_code_for_claims(config: OIDCConfig, code: str, code_verifier: str) 
     """Exchange an authorization code for tokens, verify the id_token, and return its claims."""
     doc = _discover(config.issuer)
     resp = httpx.post(
-        doc["token_endpoint"],
+        _safe(doc["token_endpoint"]),
         data={
             "grant_type": "authorization_code",
             "code": code,
@@ -119,11 +132,12 @@ def exchange_code_for_claims(config: OIDCConfig, code: str, code_verifier: str) 
             "code_verifier": code_verifier,
         },
         timeout=15,
+        follow_redirects=False,
     )
     resp.raise_for_status()
     id_token = resp.json()["id_token"]
 
-    jwk_client = PyJWKClient(doc["jwks_uri"])
+    jwk_client = PyJWKClient(_safe(doc["jwks_uri"]))
     signing_key = jwk_client.get_signing_key_from_jwt(id_token)
     claims = jwt.decode(
         id_token,

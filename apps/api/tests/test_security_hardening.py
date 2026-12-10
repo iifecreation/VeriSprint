@@ -392,11 +392,16 @@ async def test_admin_refresh_replay_revokes_entire_family(db):
 # ---------------------------------------------------------------------------
 
 
+# A non-default password: the production check refuses the dev default.
+_PROD_DB_URL = "postgresql+asyncpg://app:strong-password@db:5432/verisprint"
+
+
 def test_production_settings_rejects_default_or_empty_secrets():
     with pytest.raises(ValueError, match="JWT_SECRET"):
         Settings(
             _env_file=None,
             ENV="production",
+            DATABASE_URL=_PROD_DB_URL,
             JWT_SECRET="dev-jwt-secret-change-me",
             SESSION_SECRET="b" * 32,
             GITHUB_WEBHOOK_SECRET="gh-secret",
@@ -406,6 +411,7 @@ def test_production_settings_rejects_default_or_empty_secrets():
         Settings(
             _env_file=None,
             ENV="production",
+            DATABASE_URL=_PROD_DB_URL,
             JWT_SECRET="a" * 32,
             SESSION_SECRET="dev-secret-change-me",
             GITHUB_WEBHOOK_SECRET="gh-secret",
@@ -415,6 +421,7 @@ def test_production_settings_rejects_default_or_empty_secrets():
         Settings(
             _env_file=None,
             ENV="production",
+            DATABASE_URL=_PROD_DB_URL,
             JWT_SECRET="a" * 32,
             SESSION_SECRET="b" * 32,
             GITHUB_WEBHOOK_SECRET="",
@@ -423,6 +430,7 @@ def test_production_settings_rejects_default_or_empty_secrets():
     ok = Settings(
         _env_file=None,
         ENV="production",
+        DATABASE_URL=_PROD_DB_URL,
         JWT_SECRET="a" * 32,
         SESSION_SECRET="b" * 32,
         GITHUB_WEBHOOK_SECRET="gh-secret",
@@ -434,6 +442,7 @@ def test_github_webhook_verify_signature_fails_closed_in_production(monkeypatch)
     prod_settings = Settings(
         _env_file=None,
         ENV="production",
+        DATABASE_URL=_PROD_DB_URL,
         JWT_SECRET="a" * 32,
         SESSION_SECRET="b" * 32,
         GITHUB_WEBHOOK_SECRET="gh-secret",
@@ -779,7 +788,9 @@ async def test_cookie_session_bootstrap_and_logout_for_user_and_admin(db, worksp
 # ---------------------------------------------------------------------------
 
 
-async def test_sso_and_integration_secrets_are_encrypted_at_rest(db, workspace):
+async def test_sso_and_integration_secrets_are_encrypted_at_rest(db, workspace, monkeypatch):
+    # Saving an issuer resolves its host (SSRF guard); keep the test offline.
+    monkeypatch.setattr("app.hardening._default_resolve", lambda host, port: ["93.184.216.34"])
     admin_user = User(
         email=f"crypto-admin-{unique_int()}@example.com",
         role=UserRole.WORKSPACE_ADMIN,

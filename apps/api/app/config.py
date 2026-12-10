@@ -7,6 +7,7 @@ DATABASE_URL, VECTOR_DB_URL, SLACK_BOT_TOKEN, SLACK_SIGNING_SECRET,
 JIRA_API_TOKEN (optional), OBJECT_STORAGE_BUCKET.
 """
 from functools import lru_cache
+from urllib.parse import urlparse
 
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -47,6 +48,28 @@ def validate_production_settings(settings: "Settings") -> None:
     if not settings.github_webhook_secret.strip():
         errors.append("GITHUB_WEBHOOK_SECRET must be set in non-development environments")
 
+    if settings.jwt_secret.strip() and settings.jwt_secret == settings.session_secret:
+        errors.append("JWT_SECRET and SESSION_SECRET must be different values")
+
+    if "verisprint:verisprint@" in settings.database_url:
+        errors.append("DATABASE_URL must not use the default local-development password")
+
+    if errors:
+        raise ValueError("Invalid production configuration: " + "; ".join(errors))
+
+
+def validate_public_urls(settings: "Settings") -> None:
+    """For processes that serve users or send links (API, worker), not for
+    one-off tools like migrations: outside dev/test every public base URL must
+    be https and not localhost, or OAuth redirects, emailed links and CORS
+    would point at plaintext or local addresses."""
+    if not is_production_like(settings.env):
+        return
+    errors = []
+    for name in ("api_base_url", "web_base_url", "admin_base_url", "marketing_base_url"):
+        parsed = urlparse(getattr(settings, name))
+        if parsed.scheme != "https" or parsed.hostname in (None, "localhost", "127.0.0.1", "0.0.0.0"):
+            errors.append(f"{name.upper()} must be a public https:// URL")
     if errors:
         raise ValueError("Invalid production configuration: " + "; ".join(errors))
 

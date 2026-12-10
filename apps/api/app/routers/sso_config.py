@@ -1,4 +1,5 @@
 """Per-workspace SSO configuration (Phase 3 competitor-parity) — WORKSPACE_ADMIN-only, secrets never returned once stored."""
+import asyncio
 import secrets
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -12,6 +13,7 @@ from app.auth.secrets_crypto import encrypt_secret
 from app.auth.security import hash_api_token
 from app.db.models import User, WorkspaceSSOConfig
 from app.db.session import get_db
+from app.hardening import UnsafeURLError, assert_public_https_url
 from app.schemas import WorkspaceSSOConfigOut, WorkspaceSSOConfigUpsert
 
 router = APIRouter(prefix="/sso-config", tags=["sso-config"], dependencies=[Depends(require_feature_flag("workspace_sso"))])
@@ -43,6 +45,10 @@ async def upsert_sso_config(
 ) -> WorkspaceSSOConfigOut:
     if admin.workspace_id is None:
         raise HTTPException(status_code=400, detail="Your account isn't attached to a workspace")
+    try:
+        await asyncio.to_thread(assert_public_https_url, payload.issuer)
+    except UnsafeURLError as exc:
+        raise HTTPException(status_code=422, detail=f"Issuer URL rejected: {exc}") from exc
     result = await db.execute(select(WorkspaceSSOConfig).where(WorkspaceSSOConfig.workspace_id == admin.workspace_id))
     config = result.scalar_one_or_none()
     before = {"issuer": config.issuer, "enabled": config.enabled} if config else None

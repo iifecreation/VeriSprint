@@ -24,6 +24,7 @@ from app.auth.security import generate_pkce_pair
 from app.config import get_settings, is_production_like
 from app.db.models import User
 from app.db.session import AsyncSessionLocal
+from app.hardening import UnsafeURLError
 from app.integrations.sso_client import (
     OIDCNotConfigured,
     build_authorize_url,
@@ -49,6 +50,10 @@ async def sso_login(workspace: str | None = None) -> RedirectResponse:
             authorize_url = await asyncio.to_thread(build_authorize_url, config, state, code_challenge)
         except OIDCNotConfigured as exc:
             raise HTTPException(status_code=501, detail=str(exc)) from exc
+        except UnsafeURLError as exc:
+            raise HTTPException(
+                status_code=502, detail="This workspace's SSO identity provider address isn't allowed. Ask your admin to fix it."
+            ) from exc
 
     response = RedirectResponse(authorize_url)
     response.set_cookie(
@@ -81,6 +86,10 @@ async def sso_callback(request: Request, code: str, state: str) -> RedirectRespo
             claims = await asyncio.to_thread(exchange_code_for_claims, config, code, unpacked["code_verifier"])
         except OIDCNotConfigured as exc:
             raise HTTPException(status_code=501, detail=str(exc)) from exc
+        except UnsafeURLError as exc:
+            raise HTTPException(
+                status_code=502, detail="This workspace's SSO identity provider address isn't allowed. Ask your admin to fix it."
+            ) from exc
 
         issuer = claims.get("iss") or config.issuer
         subject = claims["sub"]

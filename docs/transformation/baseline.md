@@ -66,9 +66,9 @@ PR #5 items, checked one by one against `main`:
 
 | PR #5 item | On main? | Plan |
 |---|---|---|
-| SCIM and MCP bearer tokens stored hashed (migration `b7e3d1a9c4f2`) | **No.** Both stored and compared in plaintext (`models.py:179`, `models.py:924`, `scim.py:37`, `mcp_server.py:68`, `assurance.py:1278`). | Port in Phase 1 with a fresh migration on current head. |
-| `hardening.py` (request size limits, security middleware) | No | Review and port relevant parts in Phase 1. |
-| Next.js `proxy.ts` CSP with nonces (web, admin) | No (static headers only in `next.config.ts`) | Port in Phase 1. |
+| SCIM and MCP bearer tokens stored hashed (migration `b7e3d1a9c4f2`) | **No.** Both stored and compared in plaintext (`models.py:179`, `models.py:924`, `scim.py:37`, `mcp_server.py:68`, `assurance.py:1278`). | **Ported** (S1, fresh migration `a9d4e7c2b1f3`). |
+| `hardening.py` (request size limits, security middleware) | No | **Ported, re-written onto current code** (`app/hardening.py`): 1 MB body limit with per-route exceptions (GitHub webhook 25 MB, agent check 8.5 MB); JSON-API CSP, COOP, Permissions-Policy, `no-store` on auth/admin/billing paths; HSTS now on every production-like env (was exact `ENV=production`, so staging got none); production refuses a reused JWT/session secret, the dev DB password and non-https/localhost base URLs (URL check in API and worker only, so migrations still run). Not ported: `TrustedHostMiddleware`/`ALLOWED_HOSTS` (needs the real hostnames, Phase 7). The SSRF helper led to finding S7. |
+| Next.js `proxy.ts` CSP with nonces (web, admin) | No (static headers only in `next.config.ts`) | **Ported** (`src/proxy.ts`, `src/lib/csp.ts`; root layouts render per request). Verified on production builds: every server-rendered script carries the per-request nonce, React hydrates, parser-inserted `<script>` and inline handlers are blocked (both ran under the old `'unsafe-inline'` policy). Marketing keeps its static CSP (static site, no sessions) plus the missing headers. |
 | Auth rate-limit and session changes | Partly; needs diff review | Phase 1. |
 | Seeded feature-flag rows migration | No | Phase 2 (needed so hidden modules have explicit rows). |
 | Dockerfiles for web/admin/marketing, `deploy/` (Oracle + Cloudflare + Caddy) | No | Phase 7 input. Review before use; spec says not to assume it is safe. |
@@ -92,6 +92,7 @@ Severity: **critical** = false verification result, data leak, or auth bypass; *
 | C2 | medium | `pr_autoroute` exposes a `pr_policy_auto_approve` flag. Spec forbids automatic approval. | `feature_flags` usage | 2 |
 | C3 | low | Per-person productivity ranking (`contributions`) reachable in product. Spec: retire from default product. | inventory | 2 |
 | S6 | ~~medium~~ **retracted** | Originally reported as "SSO `client_secret` stored in plaintext". **Wrong**: `routers/sso_config.py` encrypts it with Fernet (`app/auth/secrets_crypto.py`) on save and `sso_client.py` decrypts on use; the finding came from reading the model only. Real residual risks: (a) rows saved before encryption existed stay plaintext until re-saved; (b) without `ENCRYPTION_KEY` the key is derived from `SESSION_SECRET`, so rotating `SESSION_SECRET` makes stored secrets undecryptable. Operational rule: always set `ENCRYPTION_KEY` in staging/production and never rotate `SESSION_SECRET` without re-encrypting. | `secrets_crypto.py` | runbook |
+| S7 | high | **New, fixed.** SSRF via per-workspace SSO issuer: a workspace admin could save any issuer URL, and the unauthenticated `/sso/login` route then fetched `<issuer>/.well-known/openid-configuration` server-side, and POSTed the client secret to whatever `token_endpoint` the document named, with no address check (e.g. `169.254.169.254`). Now every server-side SSO fetch requires https and a public address (checked on save and again at fetch), redirects are not followed. | `sso_client.py`, `sso_config.py` | 1 |
 | O1 | high | No staging environment, no backup/restore evidence, no load test, no observability verification. | none exist in repo | 1/7 |
 
 ## 5. Reproduction for E1

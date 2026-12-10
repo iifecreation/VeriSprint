@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { Geist_Mono, Nunito } from "next/font/google";
 import { NetworkBanner } from "@/components/NetworkBanner";
 import "./globals.css";
@@ -15,7 +16,9 @@ export const metadata: Metadata = {
   description: "Internal operator console — cross-tenant workspace, billing, and system-health administration.",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // Render per request: the CSP nonce (src/proxy.ts) only exists at request time.
+  await connection();
   return (
     <html lang="en" className={`${nunito.variable} ${geistMono.variable} antialiased`}>
       <body className="min-h-screen bg-[var(--background)] text-[var(--foreground)] antialiased">

@@ -93,6 +93,12 @@ services:
       ENV: production
       DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
       VECTOR_DB_URL: ${VECTOR_DB_URL:-${DATABASE_URL}}
+      # Worker emails links and calls back into the API; startup refuses
+      # non-https or localhost values in production.
+      API_BASE_URL: ${API_BASE_URL:?API_BASE_URL is required}
+      WEB_BASE_URL: ${WEB_BASE_URL:?WEB_BASE_URL is required}
+      ADMIN_BASE_URL: ${ADMIN_BASE_URL:?ADMIN_BASE_URL is required}
+      MARKETING_BASE_URL: ${MARKETING_BASE_URL:?MARKETING_BASE_URL is required}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be >= 32 bytes}
       SESSION_SECRET: ${SESSION_SECRET:?SESSION_SECRET must be >= 32 bytes}
