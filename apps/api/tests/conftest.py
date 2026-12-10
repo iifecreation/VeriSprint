@@ -61,7 +61,7 @@ async def db() -> AsyncIterator[AsyncSession]:
 # one repo. New Phase tables get appended here, not inserted into the
 # per-test bodies — one place to keep current.
 _CLEANUP_TABLES_BY_REPO = [
-    "deployments", "audit_log_entries", "team_goals", "tickets",
+    "deployments", "audit_log_entries", "team_goals", "tickets", "report_documents",
     "code_line_fingerprints",  # FK to commits.id — must clear before "commits" below
     "commits", "pull_request_snapshots", "pull_requests", "sprints",
 ]
@@ -81,6 +81,7 @@ _CLEANUP_JOINED_DELETES = [
     "SELECT id FROM pull_requests WHERE repo_id IN (SELECT id FROM repos WHERE workspace_id = :w))",
     "DELETE FROM ticket_status_changes WHERE ticket_id IN ("
     "SELECT id FROM tickets WHERE repo_id IN (SELECT id FROM repos WHERE workspace_id = :w))",
+    "DELETE FROM client_portal_links WHERE workspace_id = :w",
     "DELETE FROM refresh_tokens WHERE subject_type = 'user' AND subject_id IN ("
     "SELECT id FROM users WHERE workspace_id = :w)",
 ]

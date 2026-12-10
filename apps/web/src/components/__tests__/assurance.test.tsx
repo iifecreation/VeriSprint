@@ -7,6 +7,7 @@ const mockGetProject = vi.fn();
 const mockVerifyProject = vi.fn();
 const mockAuditProject = vi.fn();
 const mockRuntimeAudit = vi.fn();
+const mockPublishReport = vi.fn();
 
 vi.mock("@/components/RepoPicker", () => ({
   RepoPicker: ({ onChange }: { onChange: (id: string) => void }) => {
@@ -25,6 +26,7 @@ vi.mock("@/lib/api", () => ({
     verifyAssuranceProject: (...args: unknown[]) => mockVerifyProject(...args),
     auditAssuranceProject: (...args: unknown[]) => mockAuditProject(...args),
     runRuntimeAudit: (...args: unknown[]) => mockRuntimeAudit(...args),
+    publishAssuranceReport: (...args: unknown[]) => mockPublishReport(...args),
   },
 }));
 
@@ -148,6 +150,7 @@ describe("AssurancePage", () => {
     mockVerifyProject.mockReset();
     mockAuditProject.mockReset();
     mockRuntimeAudit.mockReset();
+    mockPublishReport.mockReset();
   });
 
   it("renders coverage breakdown, filters by status, and expands detected gaps", async () => {
@@ -254,5 +257,32 @@ describe("AssurancePage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Select Repo" }));
     await waitFor(() => expect(screen.getByText("Continuous Assurance Regression Detected")).toBeInTheDocument());
     expect(screen.getByText(/readiness dropped from ready_static_only to not_ready/)).toBeInTheDocument();
+  });
+
+  it("publishes a shareable client assurance report with portal and print link", async () => {
+    mockListProjects.mockResolvedValue([SAMPLE_PROJECT]);
+    mockGetProject.mockResolvedValue(SAMPLE_PROJECT);
+    mockPublishReport.mockResolvedValue({
+      report_id: "rep-1",
+      share_token: "tok-abc123",
+      portal_path: "/portal/tok-abc123",
+      title: "Launch Readiness Audit — Software Delivery Assurance Report",
+      summary_markdown: "## Executive Assurance Summary",
+      readiness_status: "not_ready",
+      coverage_pct: 50,
+      expires_at: "2027-01-09T10:00:00Z",
+      created_at: "2026-12-10T10:00:00Z",
+    });
+
+    render(<AssurancePage />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Select Repo" }));
+    await waitFor(() => expect(screen.getByText("Launch Readiness Audit")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Publish Client Report" })).not.toBeDisabled());
+
+    fireEvent.click(screen.getByRole("button", { name: "Publish Client Report" }));
+    await waitFor(() => expect(mockPublishReport).toHaveBeenCalledWith("proj-1", 30));
+    expect(screen.getByText("Shareable Client Assurance Report Published")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open / Print PDF" })).toHaveAttribute("href", "/portal/tok-abc123");
   });
 });

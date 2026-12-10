@@ -7,15 +7,20 @@ Phase 2 & 3a Software Delivery Assurance router:
   - Run deterministic Static Application Audits over stored commit diffs, EvidenceItems,
     and merged PR review history, persisting concrete findings with file paths and fixes.
 """
+import secrets
 import time
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, HTTPException
 from sqlalchemy import delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.assurance import extract_requirements_from_spec, verify_requirement_against_evidence
+from app.assurance import (
+    extract_requirements_from_spec,
+    render_assurance_report_markdown,
+    verify_requirement_against_evidence,
+)
 from app.audit import record_audit
 from app.auth.dependencies import ensure_workspace_access, get_internal_user, get_repo_for_user
 from app.billing_access import require_active_access
@@ -30,6 +35,7 @@ from app.db.models import (
     AssuranceFinding,
     AssuranceProject,
     AssuranceSnapshot,
+    ClientPortalLink,
     Commit,
     EvidenceItem,
     ProjectRequirement,
@@ -37,6 +43,8 @@ from app.db.models import (
     PullRequestReview,
     PullRequestSnapshot,
     Repo,
+    ReportDocument,
+    ReportType,
     RequirementVerification,
     Ticket,
     User,
@@ -59,6 +67,8 @@ from app.schemas import (
     AssuranceProjectDetailOut,
     AssuranceProjectOut,
     AssuranceRegressionDiffOut,
+    AssuranceReportOut,
+    AssuranceReportRequest,
     ExtractSpecRequest,
     RequirementCreate,
     RequirementDeltaOut,
@@ -959,6 +969,92 @@ async def get_assurance_project_regressions(
     """Compare the latest two AssuranceSnapshots to detect readiness or coverage regressions."""
     project = await _load_project_for_user(db, project_id, user)
     return await _build_latest_regression(db, project.id)
+
+
+@router.post("/projects/{project_id}/report", response_model=AssuranceReportOut, status_code=201)
+async def publish_assurance_client_report(
+    project_id: UUID,
+    payload: AssuranceReportRequest | None = None,
+    user: User = Depends(get_internal_user),
+    db: AsyncSession = Depends(get_db),
+) -> AssuranceReportOut:
+    """Publish a white-labeled, shareable Client Assurance Report backed by a revocable portal link."""
+    project = await _load_project_for_user(db, project_id, user)
+    repo = await db.get(Repo, project.repo_id)
+    repo_full_name = repo.full_name if repo else str(project.repo_id)
+
+    detail = await _build_project_detail(db, project)
+    summary_markdown = render_assurance_report_markdown(
+        project_name=project.name,
+        repo_full_name=repo_full_name,
+        staging_url=project.staging_url,
+        readiness_status=detail.readiness_status,
+        has_static_audit=project.last_audited_at is not None,
+        has_runtime_audit=project.last_runtime_audited_at is not None,
+        coverage=detail.coverage,
+        requirements=detail.requirements,
+        findings=detail.findings,
+        finding_counts=detail.finding_counts,
+        latest_regression=detail.latest_regression,
+    )
+
+    now = datetime.now(UTC)
+    expires_days = payload.expires_in_days if payload is not None else 30
+    expires_at = now + timedelta(days=expires_days) if expires_days is not None else None
+    share_token = secrets.token_urlsafe(24)
+    title = f"{project.name} — Software Delivery Assurance Report"
+
+    report = ReportDocument(
+        repo_id=project.repo_id,
+        report_type=ReportType.CLIENT_PORTAL,
+        title=title,
+        period_start=project.created_at,
+        period_end=now,
+        status="ready",
+        summary_text=summary_markdown,
+        share_token=share_token,
+    )
+    db.add(report)
+    await db.flush()
+
+    link = ClientPortalLink(
+        workspace_id=project.workspace_id,
+        report_id=report.id,
+        token=share_token,
+        expires_at=expires_at,
+        revoked=False,
+    )
+    db.add(link)
+
+    await record_audit(
+        db,
+        actor=user.email or user.github_login or str(user.id),
+        action="assurance.client_report_published",
+        entity_type="report_document",
+        entity_id=str(report.id),
+        workspace_id=project.workspace_id,
+        repo_id=project.repo_id,
+        after={
+            "project_id": str(project.id),
+            "readiness_status": detail.readiness_status,
+            "coverage_pct": detail.coverage.coverage_pct,
+            "expires_at": expires_at.isoformat() if expires_at else None,
+        },
+    )
+    await db.commit()
+    await db.refresh(report)
+
+    return AssuranceReportOut(
+        report_id=report.id,
+        share_token=share_token,
+        portal_path=f"/portal/{share_token}",
+        title=title,
+        summary_markdown=summary_markdown,
+        readiness_status=detail.readiness_status,
+        coverage_pct=detail.coverage.coverage_pct,
+        expires_at=expires_at,
+        created_at=report.created_at,
+    )
 
 
 @agent_router.post("/check", response_model=AgentCheckOut)

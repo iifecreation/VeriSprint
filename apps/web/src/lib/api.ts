@@ -942,6 +942,11 @@ export const api = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+  publishAssuranceReport: (projectId: string, expiresInDays = 30) =>
+    apiFetch<AssuranceReport>(`/assurance/projects/${projectId}/report`, {
+      method: "POST",
+      body: JSON.stringify({ expires_in_days: expiresInDays }),
+    }),
 };
 
 export type AssuranceCoverageSummary = {
@@ -1052,6 +1057,18 @@ export type AssuranceRegressionDiff = {
   new_findings: string[];
   resolved_findings: string[];
   summary: string;
+};
+
+export type AssuranceReport = {
+  report_id: string;
+  share_token: string;
+  portal_path: string;
+  title: string;
+  summary_markdown: string;
+  readiness_status: string;
+  coverage_pct: number;
+  expires_at: string | null;
+  created_at: string;
 };
 
 export type AssuranceProjectDetail = AssuranceProject & {

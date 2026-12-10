@@ -1,6 +1,7 @@
 "use client";
 
 import { use, useCallback, useEffect, useState } from "react";
+import { Printer } from "lucide-react";
 import { api, type PublicPortalReport } from "@/lib/api";
 import { PanelGridSkeleton } from "@/components/Skeletons";
 import { RichText } from "@/components/RichText";
@@ -54,19 +55,31 @@ export default function PublicPortalPage({ params }: { params: Promise<{ token: 
 
   return (
     <div className="min-h-screen bg-[var(--background)]">
-      <header className="border-b border-[var(--line)] bg-[var(--surface)] px-6 py-5" style={{ borderTopColor: accent, borderTopWidth: 4 }}>
-        <div className="mx-auto flex max-w-2xl items-center gap-3">
-          {report.branding.logo_url && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={report.branding.logo_url} alt={report.branding.name} className="h-8 w-8 rounded-lg object-cover" />
+      <header className="border-b border-[var(--line)] bg-[var(--surface)] px-6 py-5 print:border-b-0 print:py-3" style={{ borderTopColor: accent, borderTopWidth: 4 }}>
+        <div className="mx-auto flex max-w-2xl items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            {report.branding.logo_url && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={report.branding.logo_url} alt={report.branding.name} className="h-8 w-8 rounded-lg object-cover" />
+            )}
+            <span className="font-bold text-[var(--foreground)]">{report.branding.name}</span>
+          </div>
+          {report.status === "ready" && (
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--line-strong)] bg-white px-3.5 py-1.5 text-xs font-semibold text-[var(--foreground)] shadow-xs transition-colors hover:bg-[var(--surface-raised)] cursor-pointer print:hidden"
+            >
+              <Printer className="h-3.5 w-3.5" aria-hidden />
+              Download / Print PDF
+            </button>
           )}
-          <span className="font-bold text-[var(--foreground)]">{report.branding.name}</span>
         </div>
       </header>
 
-      <main className="mx-auto max-w-2xl px-6 py-14">
+      <main className="mx-auto max-w-2xl px-6 py-14 print:max-w-none print:px-0 print:py-4">
         <FadeIn>
-          <Card className="p-8">
+          <Card className="p-8 print:border-0 print:p-0 print:shadow-none">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h1 className="text-2xl font-bold text-[var(--foreground)]">{report.title}</h1>

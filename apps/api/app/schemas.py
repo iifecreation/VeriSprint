@@ -1325,6 +1325,22 @@ class AgentCheckOut(BaseModel):
     diff_findings: list[dict[str, str | None]] = Field(default_factory=list)
 
 
+class AssuranceReportRequest(BaseModel):
+    expires_in_days: int | None = Field(default=30, ge=1, le=365)
+
+
+class AssuranceReportOut(BaseModel):
+    report_id: uuid.UUID
+    share_token: str
+    portal_path: str
+    title: str
+    summary_markdown: str
+    readiness_status: str
+    coverage_pct: float
+    expires_at: datetime | None
+    created_at: datetime
+
+
 class AssuranceProjectDetailOut(AssuranceProjectOut):
     spec_markdown: str | None
     requirements: list[RequirementOut] = Field(default_factory=list)

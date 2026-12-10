@@ -1,5 +1,6 @@
 """Tests for Phase 2 Requirement-to-Implementation Verification (Assurance)."""
 from datetime import UTC, datetime, timedelta
+from uuid import uuid4
 
 import pytest
 from fastapi import HTTPException
@@ -9,9 +10,11 @@ from app.db.models import Commit, EvidenceItem, EvidenceKind, User, UserRole
 from app.routers.assurance import (
     create_assurance_project,
     get_assurance_project,
+    publish_assurance_client_report,
     verify_assurance_project,
 )
-from app.schemas import AssuranceProjectCreate
+from app.routers.client_portal import get_public_portal_report
+from app.schemas import AssuranceProjectCreate, AssuranceReportRequest
 
 
 def test_extract_requirements_from_spec_parses_headings_and_checklists():
@@ -135,4 +138,55 @@ async def test_assurance_project_enforces_workspace_isolation(db, workspace, oth
 
     with pytest.raises(HTTPException) as exc:
         await get_assurance_project(project_id=created.id, user=outsider, db=db)
+    assert exc.value.status_code == 403
+
+
+async def test_publish_assurance_client_report_serves_public_portal_and_isolates_tenants(
+    db, workspace, other_workspace, repo
+):
+    suffix = uuid4().hex[:8]
+    owner = User(workspace_id=workspace.id, email=f"rep-owner-{suffix}@example.com", role=UserRole.WORKSPACE_ADMIN)
+    outsider = User(
+        workspace_id=other_workspace.id, email=f"rep-outsider-{suffix}@example.com", role=UserRole.WORKSPACE_ADMIN
+    )
+    db.add_all([owner, outsider])
+    await db.commit()
+
+    created = await create_assurance_project(
+        payload=AssuranceProjectCreate(
+            repo_id=repo.id,
+            name="Client Milestone 3",
+            spec_markdown="- User login\n- Stripe checkout",
+        ),
+        user=owner,
+        db=db,
+    )
+    await verify_assurance_project(project_id=created.id, user=owner, db=db)
+
+    published = await publish_assurance_client_report(
+        project_id=created.id,
+        payload=AssuranceReportRequest(expires_in_days=14),
+        user=owner,
+        db=db,
+    )
+    assert published.portal_path == f"/portal/{published.share_token}"
+    assert "Executive Assurance Summary" in published.summary_markdown
+    assert "Client Milestone 3" in published.summary_markdown
+    assert "Runtime staging probes have not been executed" in published.summary_markdown
+
+    # Public portal serves the report with workspace branding and no login
+    public = await get_public_portal_report(token=published.share_token, db=db)
+    assert public.status == "ready"
+    assert public.branding.name == workspace.name
+    assert public.summary_text is not None
+    assert "Requirement Verification Breakdown" in public.summary_text
+
+    # Cross-tenant outsider cannot publish a report for another workspace's project
+    with pytest.raises(HTTPException) as exc:
+        await publish_assurance_client_report(
+            project_id=created.id,
+            payload=AssuranceReportRequest(expires_in_days=14),
+            user=outsider,
+            db=db,
+        )
     assert exc.value.status_code == 403

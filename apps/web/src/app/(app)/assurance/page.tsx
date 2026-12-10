@@ -6,12 +6,15 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Copy,
+  ExternalLink,
   FileCheck2,
   FileCode2,
   Globe,
   Pencil,
   Play,
   Plus,
+  Share2,
   ShieldAlert,
   ShieldCheck,
   Trash2,
@@ -21,6 +24,7 @@ import {
   api,
   type AssuranceProject,
   type AssuranceProjectDetail,
+  type AssuranceReport,
   type ProjectRequirement,
 } from "@/lib/api";
 import { RepoPicker } from "@/components/RepoPicker";
@@ -112,10 +116,13 @@ export default function AssurancePage() {
   const [specMarkdown, setSpecMarkdown] = useState("");
   const [creating, setCreating] = useState(false);
 
-  // Verify, static audit, runtime probe & filter state
+  // Verify, static audit, runtime probe, shareable report & filter state
   const [verifying, setVerifying] = useState(false);
   const [auditing, setAuditing] = useState(false);
   const [runtimeAuditing, setRuntimeAuditing] = useState(false);
+  const [publishingReport, setPublishingReport] = useState(false);
+  const [publishedReport, setPublishedReport] = useState<AssuranceReport | null>(null);
+  const [copiedLink, setCopiedLink] = useState(false);
   const [runtimeUrl, setRuntimeUrl] = useState("");
   const [runtimePaths, setRuntimePaths] = useState("");
   const [confirmNonProd, setConfirmNonProd] = useState(false);
@@ -162,6 +169,8 @@ export default function AssurancePage() {
       setDetail(d);
       setRuntimeUrl(d.staging_url ?? "");
       setConfirmNonProd(false);
+      setPublishedReport(null);
+      setCopiedLink(false);
     } catch {
       setActionError("Couldn't load audit project details.");
     } finally {
@@ -259,6 +268,31 @@ export default function AssurancePage() {
     } finally {
       setRuntimeAuditing(false);
     }
+  }
+
+  async function handlePublishClientReport() {
+    if (!detail) return;
+    setPublishingReport(true);
+    setActionError(null);
+    setCopiedLink(false);
+    try {
+      const rep = await api.publishAssuranceReport(detail.id, 30);
+      setPublishedReport(rep);
+    } catch {
+      setActionError("Couldn't publish shareable client assurance report.");
+    } finally {
+      setPublishingReport(false);
+    }
+  }
+
+  function handleCopyPortalLink() {
+    if (!publishedReport) return;
+    const url =
+      typeof window !== "undefined"
+        ? `${window.location.origin}${publishedReport.portal_path}`
+        : publishedReport.portal_path;
+    navigator.clipboard?.writeText(url).catch(() => {});
+    setCopiedLink(true);
   }
 
   async function handleAddRequirement() {
@@ -474,6 +508,10 @@ export default function AssurancePage() {
               )}
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              <SecondaryButton onClick={handlePublishClientReport} disabled={publishingReport || !detail}>
+                <Share2 className="h-4 w-4" aria-hidden />
+                {publishingReport ? "Publishing…" : "Publish Client Report"}
+              </SecondaryButton>
               <SecondaryButton onClick={handleRunStaticAudit} disabled={auditing || !detail}>
                 <ShieldAlert className="h-4 w-4" aria-hidden />
                 {auditing ? "Scanning Repository…" : "Run Static Audit"}
@@ -486,6 +524,35 @@ export default function AssurancePage() {
           </div>
 
           {loadingDetail && !detail && <PanelGridSkeleton count={2} />}
+
+          {publishedReport && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#b9d9e0] bg-[#f2f9fb] px-4 py-3.5 text-xs text-[#014251]">
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold">Shareable Client Assurance Report Published</p>
+                <p className="mt-0.5 truncate font-mono text-[11px] text-[var(--text-muted)]">
+                  {publishedReport.portal_path}
+                  {publishedReport.expires_at
+                    ? ` · expires ${new Date(publishedReport.expires_at).toLocaleDateString()}`
+                    : ""}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <SecondaryButton onClick={handleCopyPortalLink} className="px-3 py-1.5 text-xs">
+                  <Copy className="h-3.5 w-3.5" aria-hidden />
+                  {copiedLink ? "Copied Link" : "Copy Link"}
+                </SecondaryButton>
+                <a
+                  href={publishedReport.portal_path}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#014251] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#025568]"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+                  Open / Print PDF
+                </a>
+              </div>
+            </div>
+          )}
 
           {detail && (
             <>

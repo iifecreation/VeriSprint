@@ -9,6 +9,7 @@ Every verdict explicitly states its method (`static_evidence`) and concrete gaps
 never presenting static repository checks as runtime verification.
 """
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from app.db.models import Commit, EvidenceItem, EvidenceKind, ProjectRequirement, Ticket
@@ -282,3 +283,114 @@ def verify_requirement_against_evidence(
         matched_files=sorted(matched_files)[:25],
         gaps=gaps,
     )
+
+
+_READINESS_LABELS: dict[str, str] = {
+    "not_ready": "Not Ready",
+    "needs_review": "Needs Review",
+    "ready_static_only": "Static Checks Clear (Runtime Not Tested)",
+    "ready_verified": "Static + Runtime Checks Clear",
+    "not_audited": "Not Audited Yet",
+}
+
+
+def render_assurance_report_markdown(
+    *,
+    project_name: str,
+    repo_full_name: str,
+    staging_url: str | None,
+    readiness_status: str,
+    has_static_audit: bool,
+    has_runtime_audit: bool,
+    coverage: object,
+    requirements: Sequence[object],
+    findings: Sequence[object],
+    finding_counts: object,
+    latest_regression: object | None = None,
+) -> str:
+    """Render a white-label, client-ready Software Delivery Assurance report in Markdown."""
+    verdict_label = _READINESS_LABELS.get(readiness_status, readiness_status)
+    methods_used: list[str] = ["static repository evidence"]
+    if has_static_audit:
+        methods_used.append("static diff & code scan (`static_scan`)")
+    if has_runtime_audit:
+        methods_used.append("sandboxed read-only staging HTTP probes (`runtime_probe`)")
+
+    lines: list[str] = [
+        "## Executive Assurance Summary",
+        "",
+        f"- **Project / Milestone:** {project_name}",
+        f"- **Repository:** `{repo_full_name}`",
+        f"- **Overall Readiness Verdict:** **{verdict_label}**",
+        (
+            f"- **Requirement Coverage:** **{getattr(coverage, 'coverage_pct', 0.0)}%** "
+            f"({getattr(coverage, 'verified', 0)} verified · {getattr(coverage, 'partial', 0)} partial · "
+            f"{getattr(coverage, 'missing', 0)} missing · {getattr(coverage, 'pending', 0)} pending)"
+        ),
+        (
+            f"- **Application Audit Findings:** {getattr(finding_counts, 'total', 0)} total "
+            f"({getattr(finding_counts, 'critical', 0)} critical · {getattr(finding_counts, 'high', 0)} high · "
+            f"{getattr(finding_counts, 'medium', 0)} medium · {getattr(finding_counts, 'low', 0)} low)"
+        ),
+        f"- **Verification Methods Used:** {', '.join(methods_used)}",
+    ]
+    if staging_url:
+        lines.append(f"- **Staging Target:** {staging_url}")
+    if not has_runtime_audit:
+        lines.append(
+            "- **Scope Disclosure:** Runtime staging probes have not been executed for this report; "
+            "verdicts reflect static repository evidence only."
+        )
+
+    if latest_regression is not None and getattr(latest_regression, "has_previous_snapshot", False):
+        lines.extend(
+            [
+                "",
+                "## Continuous Assurance Status",
+                "",
+                f"- {getattr(latest_regression, 'summary', '')}",
+                f"- **Coverage delta since previous snapshot:** {getattr(latest_regression, 'coverage_delta_pct', 0.0):+.1f}%",
+            ]
+        )
+
+    lines.extend(["", "## Requirement Verification Breakdown", ""])
+    if not requirements:
+        lines.append("No requirements have been added to this assurance project yet.")
+    else:
+        for req in requirements:
+            ver = getattr(req, "latest_verification", None)
+            st = getattr(ver, "status", "pending") if ver else "pending"
+            score_str = f"{getattr(ver, 'score', 0)}/100 ({getattr(ver, 'confidence_band', 'low')} confidence)" if ver else "not verified"
+            lines.append(f"### {getattr(req, 'key', 'REQ')} — {getattr(req, 'title', '')}")
+            lines.append(f"- **Status:** `{st}` · **Score:** {score_str} · **Category:** `{getattr(req, 'category', 'general')}`")
+            if ver:
+                matched = getattr(ver, "matched_files", []) or []
+                if matched:
+                    lines.append(f"- **Evidence files:** {', '.join(f'`{f}`' for f in matched[:8])}")
+                gaps = getattr(ver, "gaps", []) or []
+                if gaps:
+                    lines.append("- **Open gaps:**")
+                    for g in gaps:
+                        lines.append(f"  - {g}")
+            lines.append("")
+
+    lines.extend(["## Application Audit Findings", ""])
+    if not findings:
+        if has_static_audit or has_runtime_audit:
+            lines.append("No static or runtime audit findings were detected in the latest scan.")
+        else:
+            lines.append("Static and runtime application audits have not been run yet.")
+    else:
+        for finding in findings:
+            sev = str(getattr(finding, "severity", "low")).upper()
+            cat = getattr(finding, "category", "general")
+            method = getattr(finding, "method", "static_scan")
+            title = getattr(finding, "title", "")
+            fp = getattr(finding, "file_path", None)
+            rec = getattr(finding, "recommendation", "")
+            loc = f" (`{fp}`)" if fp else ""
+            lines.append(f"- **[{sev}]** {title}{loc} — `{cat}` via `{method}`")
+            if rec:
+                lines.append(f"  - *Recommended fix:* {rec}")
+
+    return "\n".join(lines).strip()
