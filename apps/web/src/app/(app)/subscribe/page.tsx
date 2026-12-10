@@ -20,7 +20,7 @@ const TIER_LABEL: Record<string, string> = {
 };
 
 const TIER_HIGHLIGHTS: Record<string, string[]> = {
-  team: ["Up to 10 GitHub repos", "Evidence Ledger & Confidence Scores", "Auto-drafted standups & drift alerts"],
+  team: ["All your connected repos", "Evidence Ledger & Confidence Scores", "Auto-drafted standups & drift alerts"],
   growth: ["Unlimited repos & GitHub orgs", "Risk Radar, PR AutoRoute & Value Stream", "DORA benchmarks & cost capitalization"],
   agency: ["Client Proof-of-Work Portals", "White-label branding & custom reports", "Multi-tenant client delivery views"],
 };
@@ -58,9 +58,15 @@ export default function SubscribePage() {
     queueMicrotask(loadPlans);
   }, [loadPlans]);
 
+  // Only offer plans that can actually be bought with the selected
+  // provider — an active plan with no Stripe/Paystack product behind it
+  // would just fail at checkout.
   const orderedPlans = useMemo(
-    () => [...plans].filter((p) => p.is_active).sort((a, b) => a.price_usd - b.price_usd),
-    [plans],
+    () =>
+      [...plans]
+        .filter((p) => p.is_active && p.price_usd > 0 && (provider === "stripe" ? p.has_stripe_price : p.has_paystack_plan))
+        .sort((a, b) => a.price_usd - b.price_usd),
+    [plans, provider],
   );
 
   async function subscribe(tier: string) {
@@ -246,8 +252,8 @@ export default function SubscribePage() {
         ) : (
           <div className="mt-8 w-full max-w-2xl">
             <EmptyState
-              title="No billing plans configured yet"
-              body="Plans aren't configured yet on this deployment. Contact the workspace owner, or an operator can set live prices from the Operator Console's Pricing panel."
+              title="Online checkout isn't open yet"
+              body="Email hello@verisprint.dev and we'll set up your plan directly."
             />
           </div>
         )}

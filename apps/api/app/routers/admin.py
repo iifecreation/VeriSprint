@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -417,7 +418,12 @@ async def get_revenue_summary(
         by_status[status.value] = by_status.get(status.value, 0) + 1
         total_mrr += mrr
 
-    return RevenueSummary(total_mrr=total_mrr, workspace_count=len(rows), by_plan_tier=by_plan_tier, by_status=by_status)
+    cfg = get_settings()
+    return RevenueSummary(
+        total_mrr=total_mrr, workspace_count=len(rows), by_plan_tier=by_plan_tier, by_status=by_status,
+        stripe_configured=bool(cfg.stripe_secret_key and cfg.stripe_webhook_secret),
+        paystack_configured=bool(cfg.paystack_secret_key),
+    )
 
 
 @router.get("/subscriptions", response_model=list[AdminWorkspaceSubscriptionOut])
@@ -613,14 +619,27 @@ async def replay_webhook_event(
     return event
 
 
+class AdminEraseRequest(BaseModel):
+    # Must equal the workspace's account login — a deliberate, typed
+    # confirmation, so a misclick, script bug or stolen session can't wipe
+    # a customer with one empty POST.
+    confirm_account_login: str = Field(min_length=1, max_length=255)
+
+
 @router.post("/workspaces/{workspace_id}/erase")
 async def admin_erase_workspace(
     workspace_id: UUID,
+    payload: AdminEraseRequest,
     admin: AdminAccount = Depends(get_current_admin),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     from app.workers.retention import erase_workspace_data
 
+    workspace = await db.get(Workspace, workspace_id)
+    if workspace is None:
+        raise HTTPException(status_code=404, detail="Workspace not found")
+    if payload.confirm_account_login.strip() != (workspace.account_login or ""):
+        raise HTTPException(status_code=400, detail="Type the workspace's account name exactly to confirm erasure")
     try:
         summary = await erase_workspace_data(db, workspace_id=workspace_id, actor=admin.email)
     except ValueError as exc:

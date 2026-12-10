@@ -94,12 +94,13 @@ describe("admin session bootstrap and refresh", () => {
 
     await api.adminListWebhooks("failed");
     await api.adminReplayWebhook("wh-1");
-    await api.adminEraseWorkspace("ws-1");
+    await api.adminEraseWorkspace("ws-1", "acme");
 
     expect(fetchMock.mock.calls[0][0]).toMatch(/\/admin\/webhooks\?status=failed$/);
     expect(fetchMock.mock.calls[1][0]).toMatch(/\/admin\/webhooks\/wh-1\/replay$/);
     expect(fetchMock.mock.calls[1][1].method).toBe("POST");
     expect(fetchMock.mock.calls[2][0]).toMatch(/\/admin\/workspaces\/ws-1\/erase$/);
     expect(fetchMock.mock.calls[2][1].method).toBe("POST");
+    expect(JSON.parse(fetchMock.mock.calls[2][1].body)).toEqual({ confirm_account_login: "acme" });
   });
 });

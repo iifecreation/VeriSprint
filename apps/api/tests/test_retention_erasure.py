@@ -245,3 +245,32 @@ async def test_run_retention_cleanup_enforces_retention_windows(db):
         )
         await db.execute(text("DELETE FROM refresh_tokens WHERE id = :id"), {"id": active_token_id})
         await db.commit()
+
+
+async def test_operator_erase_requires_typed_account_name(db):
+    """One empty POST used to permanently wipe a customer workspace."""
+    from app.auth.security import create_admin_access_token, hash_password
+    from app.db.models import AdminAccount, Workspace
+    from app.main import app
+
+    n = unique_int()
+    operator = AdminAccount(email=f"erase-op-{n}@example.com", password_hash=hash_password("x" * 16))
+    workspace = Workspace(name=f"erase-confirm-{n}", account_login=f"erase-confirm-{n}", github_installation_id=n)
+    db.add_all([operator, workspace])
+    await db.commit()
+    headers = {"Authorization": f"Bearer {create_admin_access_token(admin_id=operator.id, token_version=operator.token_version)}"}
+    url = f"/admin/workspaces/{workspace.id}/erase"
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        assert (await client.post(url, headers=headers)).status_code == 422
+        assert (await client.post(url, headers=headers, json={"confirm_account_login": "wrong"})).status_code == 400
+        await db.refresh(workspace)
+        assert workspace.name == f"erase-confirm-{n}"  # untouched
+
+        ok = await client.post(url, headers=headers, json={"confirm_account_login": f"erase-confirm-{n}"})
+        assert ok.status_code == 200 and ok.json()["erased"] is True
+
+    # The GitHub installation is released, so a reinstall creates a fresh workspace.
+    await db.refresh(workspace)
+    assert workspace.account_login == "[erased]"
+    assert workspace.github_installation_id == -n

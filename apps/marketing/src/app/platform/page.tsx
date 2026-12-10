@@ -310,7 +310,7 @@ export default function PlatformOverviewPage() {
             Why Unified Evidence Beats Point Solutions
           </h2>
           <p className="mt-4 text-base text-[var(--text-muted)] leading-relaxed">
-            Most teams stitch together Jellyfish for DORA, Swarmia for Slack nudges, Jira for sprint boards, and manual spreadsheets for R&D tax credits. Here is how VeriSprint compares.
+            Most teams piece delivery status together from ticket boards, standup notes and spreadsheets. Here is what changes when every status is checked against the code itself.
           </p>
         </Reveal>
 
@@ -322,9 +322,7 @@ export default function PlatformOverviewPage() {
                 <th className="py-4 px-4 text-xs font-mono uppercase tracking-wider text-brand font-bold bg-brand/10 rounded-t-lg">
                   VeriSprint
                 </th>
-                <th className="py-4 px-4 text-xs font-mono uppercase tracking-wider text-[var(--text-dim)]">Jellyfish / LinearB</th>
-                <th className="py-4 px-4 text-xs font-mono uppercase tracking-wider text-[var(--text-dim)]">Swarmia</th>
-                <th className="py-4 px-4 text-xs font-mono uppercase tracking-wider text-[var(--text-dim)]">Jira / Standups</th>
+                <th className="py-4 px-4 text-xs font-mono uppercase tracking-wider text-[var(--text-dim)]">Tickets &amp; standups alone</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--line)] text-sm">
@@ -337,8 +335,6 @@ export default function PlatformOverviewPage() {
                       <span>{row.verisprint}</span>
                     </div>
                   </td>
-                  <td className="py-4 px-4 text-[var(--text-muted)]">{row.legacyAnalytics}</td>
-                  <td className="py-4 px-4 text-[var(--text-muted)]">{row.swarmia}</td>
                   <td className="py-4 px-4 text-[var(--text-dim)]">{row.jira}</td>
                 </tr>
               ))}
@@ -423,7 +419,7 @@ export default function PlatformOverviewPage() {
           {
             question: "Can we start with one repo and expand later?",
             answer:
-              "Yes. The Free trial includes the complete Verification Engine and Client Portal for one repository for 2 days, no credit card required. Multi-repo services, team segmentation, and advanced DORA metrics can be toggled on per-workspace whenever your team is ready.",
+              "Yes. The Free trial includes the complete Verification Engine and Client Portal for one repository for 30 days, no credit card required. Multi-repo services, team segmentation, and advanced DORA metrics can be toggled on per-workspace whenever your team is ready.",
           },
         ]}
       />

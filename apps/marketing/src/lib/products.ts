@@ -74,7 +74,7 @@ export const PRODUCTS: Product[] = [
     slug: "team-intelligence",
     eyebrow: "Product 2 of 6",
     name: "Team Intelligence",
-    pitch: "The competitor-parity layer — the same DORA, efficiency, allocation, goal-tracking, and forecasting metrics Jellyfish/LinearB/Allstacks sell, computed here from the same real evidence instead of a second, separate data pipeline.",
+    pitch: "The delivery metrics engineering leaders expect — DORA, efficiency, allocation, goal tracking and forecasting — computed from the same real evidence instead of a second, separate data pipeline.",
     stat: { value: "4", label: "Standard DORA metrics, benchmarked against your own history" },
     features: [
       { icon: BarChart3, title: "DORA Metrics Panel", body: "Deployment frequency, lead time for changes, and the rest of the standard four DORA metrics, benchmarked against your own team's history." },
@@ -129,7 +129,7 @@ export const PRODUCTS: Product[] = [
     slug: "team-health",
     eyebrow: "Product 5 of 6",
     name: "Team Health",
-    pitch: "The Swarmia-parity layer — developer experience signals correlated with real delivery data, and team norms that track themselves instead of living in a wiki nobody reads.",
+    pitch: "Developer experience signals correlated with real delivery data, and team norms that track themselves instead of living in a wiki nobody reads.",
     stat: { value: "100%", label: "Anonymous — no survey response is ever traceable to a person" },
     features: [
       { icon: HeartHandshake, title: "Pulse Surveys", body: "Short, genuinely anonymous developer-experience check-ins — no response is ever traceable back to a person, even in the audit log." },

@@ -162,7 +162,7 @@ export default function InsightsPage() {
         eyebrow="Engineering Telemetry"
         icon={<Activity className="h-5 w-5" aria-hidden />}
         title="DORA & Flow Insights"
-        subtitle="LinearB-grade Cycle Time breakdown, DORA Four Keys, investment profile, code health, risk radar, and team goals."
+        subtitle="Cycle time breakdown, DORA Four Keys, investment profile, code health, risk radar, and team goals."
         actions={
           <div className="flex flex-wrap items-center gap-2.5">
             <RepoPicker selectedRepoId={repoId} onChange={setRepoId} />
@@ -229,7 +229,7 @@ export default function InsightsPage() {
                 <div>
                   <h2 className="font-semibold text-[var(--foreground)]">Available Telemetry Modules</h2>
                   <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-                    Optional Insights modules can be toggled per workspace from Operator Console → Feature Flags.
+                    Some modules aren&apos;t included in your current plan — upgrade from Billing, or contact us to turn them on.
                   </p>
                 </div>
                 <Badge>{lockedModules.length} disabled</Badge>

@@ -374,7 +374,7 @@ export function FeatureDisabledState({
         <div>
           <p className="text-sm font-semibold text-[var(--foreground)]">{feature} is not enabled for this workspace</p>
           <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-muted)]">
-            {description ?? "An operator can activate this module per workspace from Operator Console → Feature Flags."}
+            {description ?? "Not included in your current plan — upgrade from Billing, or contact us to turn it on."}
           </p>
         </div>
       </div>

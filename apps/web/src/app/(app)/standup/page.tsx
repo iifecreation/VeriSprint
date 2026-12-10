@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { CalendarCheck2, Check, Copy, RefreshCw, Sparkles, User } from "lucide-react";
 import { api, type StandupUpdate } from "@/lib/api";
 import { RepoPicker } from "@/components/RepoPicker";
+import { RichText } from "@/components/RichText";
 import { TicketListSkeleton } from "@/components/Skeletons";
 import { StaggerGroup, StaggerItem } from "@/components/Reveal";
 import { Badge, Card, ConnectRepoPrompt, EmptyState, ErrorState, GhostButton, Input, PageContainer, PageHeader, PrimaryButton, SecondaryButton } from "@/components/ui";
@@ -153,7 +154,7 @@ export default function StandupPage() {
                       )}
                     </GhostButton>
                   </div>
-                  <p className="whitespace-pre-wrap text-sm leading-relaxed text-[var(--foreground)]">{s.draft_text}</p>
+                  <RichText text={s.draft_text} className="text-sm text-[var(--foreground)]" />
                 </Card>
               </StaggerItem>
             ))}

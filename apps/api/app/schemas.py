@@ -470,6 +470,10 @@ class RevenueSummary(BaseModel):
     workspace_count: int
     by_plan_tier: dict[str, int]
     by_status: dict[str, int]
+    # Real configuration state, not a claim: both keys present means the
+    # provider can create checkouts *and* verify its webhooks.
+    stripe_configured: bool = False
+    paystack_configured: bool = False
 
 
 class FeatureFlagOut(BaseModel):
@@ -562,7 +566,8 @@ class PricingPlanOut(BaseModel):
 
 class PricingPlanUpdate(BaseModel):
     name: str | None = None
-    price_usd: float | None = Field(default=None, ge=0)
+    # Paid tiers only: a $0 price would silently make the product free.
+    price_usd: float | None = Field(default=None, gt=0, le=1_000_000)
     billing_interval: Literal["month", "year"] | None = None
     is_active: bool | None = None
 
@@ -996,10 +1001,10 @@ class EfficiencyReport(BaseModel):
     weekly_trend: list[EfficiencyTrendPoint] = Field(default_factory=list)
     method_note: str = (
         "Rework Rate and Refactor Rate are file-level/shape-based heuristics, not true git-blame "
-        "analysis — see app/metrics.py. Deploy Time, Change Failure Rate, and MTTR are null until "
+        "analysis. Deploy Time, Change Failure Rate, and MTTR are null until "
         "this workspace's repos send GitHub deployment_status events. Benchmark bands (Elite/Good/"
         "Fair/Needs Focus) are a reasonable midpoint of publicly-published industry convention, not "
-        "a claim about where your org actually ranks — see app/benchmarks.py."
+        "a claim about where your org actually ranks."
     )
 
 
@@ -1026,15 +1031,15 @@ class InvestmentProfileReport(BaseModel):
     inefficiency_pool_pct: float | None
     method_note: str = (
         "Categories are classified from each linked ticket's title/description against a fixed, "
-        "ordered keyword list (first match wins, not configurable yet, not an LLM guess) — see "
-        "app/routers/allocation.py. Work with no linked ticket, or whose ticket matches no keyword, "
+        "ordered keyword list (first match wins, not configurable yet, not an LLM guess). "
+        "Work with no linked ticket, or whose ticket matches no keyword, "
         "is reported separately as 'uncategorized' rather than guessed into a bucket. Percentages "
         "are of *categorized* code-change volume (additions+deletions) and sum to 100% across the "
         "4 categories; uncategorized volume is reported alongside, not folded in. Inefficiency Pool "
         "reuses the Git Efficiency Metrics panel's Rework Rate heuristic as a cross-cutting measure "
         "— it already lives inside one of the 4 categories above, not a separate slice. Target "
         "percentages are a reasonable midpoint of publicly-published industry convention, not a "
-        "claim about where your org should be — see app/benchmarks.py."
+        "claim about where your org should be."
     )
 
 
@@ -1053,11 +1058,10 @@ class DeliveryAccuracyReport(BaseModel):
         "Planning Accuracy = planned tickets that reached done, within this sprint's window, over all "
         "planned tickets. Capacity Accuracy = ALL tickets (planned + added mid-sprint) that reached done "
         "in-window, over planned tickets — it can be high even when Planning Accuracy is low if unplanned "
-        "work displaced planned work (LinearB's 'scope creep' quadrant). Both are null when the sprint had "
+        "work displaced planned work (a 'scope creep' pattern). Both are null when the sprint had "
         "no planned tickets. A ticket with no TicketStatusChange history (predates that table) still counts "
         "toward Planning Accuracy if it's currently done, but never toward Capacity Accuracy — there's no "
-        "timestamp confirming it finished specifically within this window. See app/delivery_risk.py and "
-        "app/benchmarks.py's classify_delivery_risk_quadrant."
+        "timestamp confirming it finished specifically within this window."
     )
 
 

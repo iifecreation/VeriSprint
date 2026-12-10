@@ -9,7 +9,7 @@ import { RevealGroup, RevealItem } from "@/components/Reveal";
 
 export const metadata: Metadata = {
   title: "Pricing — VeriSprint",
-  description: "Transparent per-developer pricing: a free 2-day trial for one repo, Team and Growth tiers starting around $12–35/developer/month, custom Agency and Enterprise tiers.",
+  description: "Transparent per-developer pricing: a free 30-day trial for one repo, Team and Growth tiers starting around $12–35/developer/month, custom Agency and Enterprise tiers.",
 };
 
 type LivePlan = { tier: string; price_usd: number; billing_interval: string };
@@ -43,8 +43,8 @@ const TIERS: Tier[] = [
     key: "free",
     name: "Free",
     fallbackPrice: "$0",
-    fallbackNote: "2-day trial — no card required",
-    description: "One repo, the core Evidence Ledger and Confidence Score pipeline — free for 2 days, no card required.",
+    fallbackNote: "30-day trial — no card required",
+    description: "One repo, the core Evidence Ledger and Confidence Score pipeline — free for 30 days, no card required.",
     fallbackCta: { label: "Connect a repo", href: INSTALL_URL },
     features: [
       "1 connected repo",
@@ -112,20 +112,20 @@ export default async function PricingPage() {
         accentText="more repos or reporting."
         subtitle={
           anyLive
-            ? "Every workspace gets a free 2-day trial, no credit card required. Team and Growth are self-serve — connect a repo, then subscribe from Settings whenever you're ready."
-            : "Every workspace gets a free 2-day trial, no credit card required. We're in early access, so paid tiers are confirmed directly with our team at launch — the ranges below are our stated pricing direction, not a placeholder."
+            ? "Every workspace gets a free 30-day trial, no credit card required. Team and Growth are self-serve — connect a repo, then subscribe from Settings whenever you're ready."
+            : "Every workspace gets a free 30-day trial, no credit card required. We're in early access, so paid tiers are confirmed directly with our team at launch — the ranges below are our stated pricing direction, not a placeholder."
         }
         media={{
           src: "/images/reporting-portal-visual.svg",
           alt: "Stacked verified report folio sheets held with a mineral-teal clasp and proof seal",
-          caption: "2-Day Free Trial • No Card Required",
+          caption: "30-Day Free Trial • No Card Required",
         }}
         stat={{
           eyebrow: "Free Trial Included",
           value: "2 Days • $0",
           note: "Full Verification Engine, Claimed vs. Shipped, standup drafts, and Client Portal on 1 repo — no credit card required.",
         }}
-        primaryCta={{ label: "Start 2-Day Free Trial", href: INSTALL_URL }}
+        primaryCta={{ label: "Start 30-Day Free Trial", href: INSTALL_URL }}
         secondaryCta={{ label: "View Plan Tiers ↓", href: "#plans" }}
       />
       <Section id="plans" className="bg-[var(--background)]">
@@ -196,7 +196,7 @@ export default async function PricingPage() {
             title="Self-Serve Rollout Track"
             caption="From Free Trial to Production Workspace"
             stages={[
-              { code: "01 TRIAL", label: "Connect 1 Repo Free", detail: "Full Verification Engine & Confidence Scores free for 2 days." },
+              { code: "01 TRIAL", label: "Connect 1 Repo Free", detail: "Full Verification Engine & Confidence Scores free for 30 days." },
               { code: "02 INVITE", label: "Role-Based Seats", detail: "Client Portal recipients are always free and never count as seats." },
               { code: "03 BILLING", label: "Stripe or Paystack", detail: "Self-serve upgrade from Workspace Settings whenever you're ready." },
               { code: "04 SCALE", label: "Enterprise Options", detail: "OIDC SSO, SCIM provisioning, and private VPC inference." },
@@ -216,7 +216,7 @@ export default async function PricingPage() {
           },
           {
             question: "How long does the Free trial last?",
-            answer: "2 days from the moment you connect a repo — no credit card required to start. That's enough to see a real Evidence Ledger and Confidence Score on your own commits. After the trial, pick Team or Growth from Settings → Plan & Billing to keep going.",
+            answer: "30 days from the moment you connect a repo — no credit card required to start. That's enough to see a real Evidence Ledger and Confidence Score on your own commits. After the trial, pick Team or Growth from Settings → Plan & Billing to keep going.",
           },
           {
             question: "Do Phase 2/3 features cost extra on top of a tier?",
@@ -236,7 +236,7 @@ export default async function PricingPage() {
       <ClosingCTABanner
         title="Questions about"
         accentText="a plan?"
-        subtitle={`Email ${CONTACT_EMAIL} or connect a repo to explore the full Evidence Ledger free for 2 days.`}
+        subtitle={`Email ${CONTACT_EMAIL} or connect a repo to explore the full Evidence Ledger free for 30 days.`}
         primaryCta={{ label: "Connect a repo, free", href: INSTALL_URL }}
         secondaryCta={{ label: "Talk to our team", href: "/contact" }}
       />

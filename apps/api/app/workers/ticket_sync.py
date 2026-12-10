@@ -88,6 +88,7 @@ async def sync_repo_tickets(
             await db.flush()
             existing_by_key[key] = ticket
             created += 1
+            outbox_events.append(queue_job(db, "compute_confidence", str(ticket.id)))
             outbox_events.append(queue_job(db, "reconcile_ticket", str(ticket.id)))
         else:
             changed = False
@@ -107,6 +108,7 @@ async def sync_repo_tickets(
                 )
                 existing.status = item["status"]
                 changed = True
+                outbox_events.append(queue_job(db, "compute_confidence", str(existing.id)))
                 outbox_events.append(queue_job(db, "reconcile_ticket", str(existing.id)))
             if existing.source == "manual":
                 existing.source = provider

@@ -87,8 +87,14 @@ export default function RevenueOperationsPage() {
           />
           <StatCard
             label="Payment Gateway"
-            value="Connected"
-            sublabel="Stripe / Paystack Webhooks Active"
+            value={
+              !data ? "—" : data.stripe_configured || data.paystack_configured ? "Configured" : "Not configured"
+            }
+            sublabel={
+              !data
+                ? undefined
+                : [data.stripe_configured ? "Stripe ✓" : "Stripe ✗", data.paystack_configured ? "Paystack ✓" : "Paystack ✗"].join(" · ")
+            }
             icon={<CreditCard className="h-4 w-4" />}
           />
         </div>

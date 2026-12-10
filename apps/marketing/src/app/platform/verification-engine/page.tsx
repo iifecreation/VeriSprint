@@ -231,7 +231,7 @@ export default function VerificationEnginePage() {
       <ClosingCTABanner
         title="See the Evidence Ledger on"
         accentText="Your Own Commits"
-        subtitle="Connect a repo — the Free trial runs 2 days and requires no credit card."
+        subtitle="Connect a repo — the Free trial runs 30 days and requires no credit card."
         primaryCta={{ label: "Connect a GitHub Repo", href: INSTALL_URL }}
         secondaryCta={{ label: "Read Verification Docs", href: "/docs" }}
       />

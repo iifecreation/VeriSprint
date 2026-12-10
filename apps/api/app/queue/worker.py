@@ -25,10 +25,12 @@ from app.workers.digest import send_daily_digest
 from app.workers.drift import detect_ticket_drift
 from app.workers.goal_alerts import check_goal_breaches
 from app.workers.ingestion import (
+    backfill_repo_history,
     ingest_deployment_status,
     ingest_pull_request,
     ingest_pull_request_review,
     ingest_push,
+    sync_installation_repos,
 )
 from app.workers.metrics import collect_system_metrics
 from app.workers.orphans import detect_orphan_commits
@@ -58,6 +60,8 @@ if settings.sentry_dsn:
 class WorkerSettings:
     functions = [
         capture_worker_errors("ingestion")(ingest_push),
+        capture_worker_errors("ingestion")(sync_installation_repos),
+        capture_worker_errors("ingestion")(backfill_repo_history),
         capture_worker_errors("ingestion")(ingest_pull_request),
         capture_worker_errors("ingestion")(ingest_pull_request_review),
         capture_worker_errors("ingestion")(ingest_deployment_status),

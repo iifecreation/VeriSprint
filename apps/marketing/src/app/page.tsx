@@ -29,7 +29,6 @@ import {
   Database,
   FileCheck2,
   Check,
-  Minus,
 } from "lucide-react";
 
 const INTEGRATIONS = [
@@ -231,7 +230,7 @@ export default function HomePage() {
                 </div>
 
                 <p className="text-xs font-mono text-[#6f7589]">
-                  2-day free trial • No credit card • First Evidence Ledger same day
+                  30-day free trial • No credit card • First Evidence Ledger same day
                 </p>
               </div>
             </FadeInOnLoad>
@@ -471,45 +470,28 @@ export default function HomePage() {
       {/* Comparison Matrix */}
       <Section variant="sky" className="border-b border-[var(--line)]">
         <Reveal className="mx-auto max-w-4xl text-center mb-14">
-          <p className="text-xs font-semibold uppercase tracking-widest font-mono text-[#0f766e] mb-3">Feature Parity</p>
+          <p className="text-xs font-semibold uppercase tracking-widest font-mono text-[#0f766e] mb-3">One platform</p>
           <h2 className="text-3xl font-semibold tracking-[-0.03em] text-[#111111] sm:text-5xl">
             Everything you need, <br /> none of the fragmentation.
           </h2>
           <p className="mt-5 text-lg text-[var(--text-muted)] leading-relaxed max-w-2xl mx-auto">
-            Every headline capability across Jellyfish, LinearB, GitClear, Swarmia, and Allstacks has a real, working
-            home here — not a roadmap promise. See <Link href="/features" className="text-[#014251] font-semibold underline">Features</Link>.
+            Verification, delivery metrics, reporting and team health in one place — every item below is a working
+            part of the product today. See <Link href="/features" className="text-[#014251] font-semibold underline">Features</Link>.
           </p>
         </Reveal>
 
-        <Reveal className="mx-auto max-w-6xl overflow-x-auto">
-          <table className="w-full text-left border-collapse border border-[var(--line)] rounded-3xl overflow-hidden bg-white shadow-[0_8px_28px_rgba(170,169,193,0.14)]">
-            <thead>
-              <tr className="bg-[#f4f6fa] border-b border-[var(--line)]">
-                <th className="py-4 px-6 font-mono text-sm text-[#52576b] w-1/3">Feature</th>
-                <th className="py-4 px-6 font-mono text-sm font-bold text-white bg-[#014251] text-center">VeriSprint</th>
-                <th className="py-4 px-4 font-mono text-xs text-[#6f7589] text-center">Jellyfish</th>
-                <th className="py-4 px-4 font-mono text-xs text-[#6f7589] text-center">LinearB</th>
-                <th className="py-4 px-4 font-mono text-xs text-[#6f7589] text-center">GitClear</th>
-                <th className="py-4 px-4 font-mono text-xs text-[#6f7589] text-center">Swarmia</th>
-                <th className="py-4 px-4 font-mono text-xs text-[#6f7589] text-center">Allstacks</th>
-              </tr>
-            </thead>
-            <tbody className="bg-white divide-y divide-[var(--line)]">
-              {COMPARISON_MATRIX.map((row) => (
-                <tr key={row.feature} className="hover:bg-[#fafafc] transition-colors">
-                  <td className="py-3.5 px-6 text-sm text-[#111111] font-medium">{row.feature}</td>
-                  <td className="py-3.5 px-6 text-center border-x border-[#014251]/15 bg-[#eef5f6]">
-                    {row.vs ? <Check className="mx-auto h-4 w-4 text-[#014251]" strokeWidth={2.5} /> : <Minus className="mx-auto h-4 w-4 text-[#6f7589]" />}
-                  </td>
-                  <td className="py-3.5 px-4 text-center text-[#6f7589]">{row.jelly ? <Check className="mx-auto h-4 w-4 text-emerald-600" /> : <Minus className="mx-auto h-4 w-4 opacity-40" />}</td>
-                  <td className="py-3.5 px-4 text-center text-[#6f7589]">{row.linear ? <Check className="mx-auto h-4 w-4 text-emerald-600" /> : <Minus className="mx-auto h-4 w-4 opacity-40" />}</td>
-                  <td className="py-3.5 px-4 text-center text-[#6f7589]">{row.gitclear ? <Check className="mx-auto h-4 w-4 text-emerald-600" /> : <Minus className="mx-auto h-4 w-4 opacity-40" />}</td>
-                  <td className="py-3.5 px-4 text-center text-[#6f7589]">{row.swarmia ? <Check className="mx-auto h-4 w-4 text-emerald-600" /> : <Minus className="mx-auto h-4 w-4 opacity-40" />}</td>
-                  <td className="py-3.5 px-4 text-center text-[#6f7589]">{row.allstacks ? <Check className="mx-auto h-4 w-4 text-emerald-600" /> : <Minus className="mx-auto h-4 w-4 opacity-40" />}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <Reveal className="mx-auto max-w-5xl">
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {COMPARISON_MATRIX.map((row) => (
+              <li
+                key={row.feature}
+                className="flex items-start gap-2.5 rounded-2xl border border-[var(--line)] bg-white px-4 py-3 text-sm font-medium text-[#111111] shadow-[0_4px_14px_rgba(170,169,193,0.10)]"
+              >
+                <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#014251]" strokeWidth={2.5} />
+                {row.feature}
+              </li>
+            ))}
+          </ul>
         </Reveal>
       </Section>
 
@@ -542,7 +524,7 @@ export default function HomePage() {
             items={[
               "Read-only ingestion — write scopes only for optional PR automation; verify in GitHub's own permission screen",
               "Every score links back to its evidence — verify in your own dashboard",
-              "2-day free trial, no card required — verify in 5 minutes",
+              "30-day free trial, no card required — verify in 5 minutes",
             ]}
           />
         </Reveal>
@@ -571,7 +553,7 @@ export default function HomePage() {
               },
               {
                 question: "What happens on the Free trial?",
-                answer: "2 days with one connected repo, the full Evidence Ledger and Confidence Score pipeline, claimed-vs-shipped reconciliation, auto-drafted standups, and the Client Proof-of-Work Portal — no credit card to start. See Pricing for what each paid tier adds after the trial ends.",
+                answer: "30 days with one connected repo, the full Evidence Ledger and Confidence Score pipeline, claimed-vs-shipped reconciliation, auto-drafted standups, and the Client Proof-of-Work Portal — no credit card to start. See Pricing for what each paid tier adds after the trial ends.",
               },
               {
                 question: "How is this different from Jellyfish, LinearB, GitClear, Swarmia, or Allstacks?",

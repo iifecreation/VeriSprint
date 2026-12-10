@@ -5,6 +5,7 @@ import { BookOpenCheck, HeartHandshake, Send, Users } from "lucide-react";
 import { api, type PulseSurvey, type WorkingAgreement } from "@/lib/api";
 import { useAccessTokenClaims } from "@/lib/auth";
 import { PanelGridSkeleton, TicketListSkeleton } from "@/components/Skeletons";
+import { RichText } from "@/components/RichText";
 import { StaggerGroup, StaggerItem } from "@/components/Reveal";
 import {
   Badge,
@@ -330,7 +331,7 @@ function WorkingAgreementsSection({ workspaceId, canManage }: { workspaceId: str
                     <h3 className="font-semibold text-[var(--foreground)]">{a.title}</h3>
                     {canManage && <SecondaryButton className="px-3 py-1 text-xs" onClick={() => startEdit(a)}>Edit</SecondaryButton>}
                   </div>
-                  <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-[var(--text-muted)]">{a.body_markdown}</p>
+                  <RichText text={a.body_markdown} className="mt-2 text-sm text-[var(--text-muted)]" />
                   <p className="mt-2 font-mono text-xs text-[var(--text-dim)]">Updated {new Date(a.updated_at).toLocaleDateString()}</p>
                 </Card>
               </StaggerItem>

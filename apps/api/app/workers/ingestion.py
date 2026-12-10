@@ -5,13 +5,29 @@ persists Commit/PullRequest rows, then hands off to the analysis job.
 """
 import asyncio
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from uuid import UUID
 
 from sqlalchemy import select
 
-from app.db.models import Commit, Deployment, PullRequest, PullRequestReview, PullRequestSnapshot, Repo
+from app.config import get_settings
+from app.db.models import (
+    Commit,
+    Deployment,
+    PullRequest,
+    PullRequestReview,
+    PullRequestSnapshot,
+    Repo,
+    Workspace,
+    WorkspacePlanTier,
+)
 from app.db.session import AsyncSessionLocal
-from app.integrations.github_client import fetch_commit_details, fetch_pull_request_diff
+from app.integrations.github_client import (
+    fetch_commit_details,
+    fetch_pull_request_diff,
+    list_installation_repos,
+    list_recent_commits,
+)
 from app.integrations.object_storage import put_raw_diff
 from app.queue.outbox import flush_outbox_events, queue_job
 
@@ -21,6 +37,75 @@ TICKET_KEY_RE = re.compile(r"\b([A-Z][A-Z0-9]+-\d+)\b")
 def _extract_ticket_key(text: str) -> str | None:
     match = TICKET_KEY_RE.search(text or "")
     return match.group(1) if match else None
+
+
+async def repo_within_plan(db, repo: Repo) -> bool:
+    """Free-trial workspaces get their first TRIAL_MAX_REPOS repos (by
+    connection order) analyzed; paid plans get every repo. Without this, an
+    "All repositories" install on a large org would run thousands of paid AI
+    analyses for a workspace that never subscribes."""
+    workspace = await db.get(Workspace, repo.workspace_id)
+    if workspace is None:
+        return False
+    if workspace.plan_tier != WorkspacePlanTier.FREE:
+        return True
+    allowed = (
+        await db.execute(
+            select(Repo.id)
+            .where(Repo.workspace_id == repo.workspace_id, Repo.is_active.is_(True))
+            .order_by(Repo.created_at, Repo.id)
+            .limit(get_settings().trial_max_repos)
+        )
+    ).scalars().all()
+    return repo.id in allowed
+
+
+async def _ingest_commits(db, repo: Repo, installation_id: int, commit_payloads: list[dict]) -> list:
+    """Store each not-yet-seen commit (diff in object storage, row in the DB)
+    and queue its analysis. Shared by push webhooks and history import."""
+    outbox_events = []
+    for commit_payload in commit_payloads:
+        existing = await db.execute(
+            select(Commit).where(Commit.repo_id == repo.id, Commit.sha == commit_payload["id"])
+        )
+        if existing.scalar_one_or_none() is not None:
+            continue
+
+        details = await asyncio.to_thread(
+            fetch_commit_details, installation_id, repo.full_name, commit_payload["id"]
+        )
+        object_key = f"{repo.id}/{commit_payload['id']}.diff"
+        await asyncio.to_thread(put_raw_diff, object_key, details["diff"])
+
+        # The push payload's own added/modified/removed lists are the
+        # commit's *tree-diff* paths; GitHub's Commit API `files` list
+        # (details["file_paths"]) is the authoritative source we already
+        # paid the API call for — prefer it, falling back to the webhook
+        # payload only if the API returned nothing (e.g. a huge commit
+        # GitHub truncates the files list for).
+        touched_paths = details["file_paths"] or (
+            commit_payload.get("added", []) + commit_payload.get("modified", []) + commit_payload.get("removed", [])
+        )
+        commit = Commit(
+            repo_id=repo.id,
+            sha=commit_payload["id"],
+            author_github_login=commit_payload.get("author", {}).get("username", "unknown"),
+            message=commit_payload["message"],
+            committed_at=datetime.fromisoformat(commit_payload["timestamp"]).astimezone(timezone.utc),
+            raw_diff_object_key=object_key,
+            files_changed=len(touched_paths),
+            additions=details["additions"],
+            deletions=details["deletions"],
+            touched_file_paths=touched_paths,
+            linked_ticket_key=_extract_ticket_key(commit_payload["message"]),
+            status="ingested",
+        )
+        db.add(commit)
+        await db.flush()
+
+        outbox_events.append(queue_job(db, "analyze_commit", str(commit.id)))
+        outbox_events.append(queue_job(db, "classify_code_provenance", str(commit.id)))
+    return outbox_events
 
 
 async def ingest_push(ctx, payload: dict) -> None:
@@ -33,52 +118,73 @@ async def ingest_push(ctx, payload: dict) -> None:
         repo = result.scalar_one_or_none()
         if repo is None:
             return  # repo not yet registered (installation webhook lagging)
+        if not await repo_within_plan(db, repo):
+            return  # beyond the trial's repo allowance
 
-        outbox_events = []
-        for commit_payload in payload.get("commits", []):
-            existing = await db.execute(
-                select(Commit).where(Commit.repo_id == repo.id, Commit.sha == commit_payload["id"])
-            )
-            if existing.scalar_one_or_none() is not None:
-                continue
-
-            details = await asyncio.to_thread(
-                fetch_commit_details, installation_id, repo_full_name, commit_payload["id"]
-            )
-            object_key = f"{repo.id}/{commit_payload['id']}.diff"
-            await asyncio.to_thread(put_raw_diff, object_key, details["diff"])
-
-            # The push payload's own added/modified/removed lists are the
-            # commit's *tree-diff* paths; GitHub's Commit API `files` list
-            # (details["file_paths"]) is the authoritative source we already
-            # paid the API call for — prefer it, falling back to the webhook
-            # payload only if the API returned nothing (e.g. a huge commit
-            # GitHub truncates the files list for).
-            touched_paths = details["file_paths"] or (
-                commit_payload.get("added", []) + commit_payload.get("modified", []) + commit_payload.get("removed", [])
-            )
-            commit = Commit(
-                repo_id=repo.id,
-                sha=commit_payload["id"],
-                author_github_login=commit_payload.get("author", {}).get("username", "unknown"),
-                message=commit_payload["message"],
-                committed_at=datetime.fromisoformat(commit_payload["timestamp"]).astimezone(timezone.utc),
-                raw_diff_object_key=object_key,
-                files_changed=len(touched_paths),
-                additions=details["additions"],
-                deletions=details["deletions"],
-                touched_file_paths=touched_paths,
-                linked_ticket_key=_extract_ticket_key(commit_payload["message"]),
-                status="ingested",
-            )
-            db.add(commit)
-            await db.flush()
-
-            outbox_events.append(queue_job(db, "analyze_commit", str(commit.id)))
-            outbox_events.append(queue_job(db, "classify_code_provenance", str(commit.id)))
-
+        outbox_events = await _ingest_commits(db, repo, installation_id, payload.get("commits", []))
         await db.commit()
         await flush_outbox_events(db, outbox_events)
+
+
+async def sync_installation_repos(ctx, installation_id: int) -> dict[str, int]:
+    """arq job: make sure every repo the installation can see has a Repo row,
+    then import recent history for the new ones. Covers "All repositories"
+    installs (no repo list in the webhook) and repos added later."""
+    async with AsyncSessionLocal() as db:
+        workspace = (
+            await db.execute(select(Workspace).where(Workspace.github_installation_id == installation_id))
+        ).scalar_one_or_none()
+        if workspace is None:
+            return {"created": 0}
+        visible = await asyncio.to_thread(list_installation_repos, installation_id)
+        existing = {
+            r.github_repo_id: r
+            for r in (await db.execute(select(Repo).where(Repo.workspace_id == workspace.id))).scalars().all()
+        }
+        outbox_events = []
+        created = 0
+        for item in visible:
+            repo = existing.get(item["id"])
+            if repo is None:
+                repo = Repo(workspace_id=workspace.id, github_repo_id=item["id"], full_name=item["full_name"])
+                db.add(repo)
+                await db.flush()
+                created += 1
+            has_commits = (await db.execute(select(Commit.id).where(Commit.repo_id == repo.id).limit(1))).first()
+            if not has_commits and await repo_within_plan(db, repo):
+                outbox_events.append(queue_job(db, "backfill_repo_history", str(repo.id)))
+        await db.commit()
+        await flush_outbox_events(db, outbox_events)
+        return {"created": created, "backfills": len(outbox_events)}
+
+
+async def backfill_repo_history(ctx, repo_id: str) -> dict[str, int]:
+    """arq job: import the last BACKFILL_DAYS of default-branch commits (up to
+    BACKFILL_MAX_COMMITS) so a newly connected repo has evidence on day one."""
+    settings = get_settings()
+    async with AsyncSessionLocal() as db:
+        repo = await db.get(Repo, UUID(repo_id))
+        if repo is None or not repo.is_active or not await repo_within_plan(db, repo):
+            return {"imported": 0}
+        workspace = await db.get(Workspace, repo.workspace_id)
+        if workspace is None or workspace.github_installation_id is None:
+            return {"imported": 0}
+        since = datetime.now(timezone.utc) - timedelta(days=settings.backfill_days)
+        commits = await asyncio.to_thread(
+            list_recent_commits, workspace.github_installation_id, repo.full_name, since, settings.backfill_max_commits
+        )
+        if not commits:
+            # A quiet repo would otherwise stay empty — fall back to its most
+            # recent commits, however old.
+            commits = await asyncio.to_thread(
+                list_recent_commits, workspace.github_installation_id, repo.full_name, None,
+                min(20, settings.backfill_max_commits),
+            )
+        # Oldest first, so evidence accumulates in the order the work happened.
+        outbox_events = await _ingest_commits(db, repo, workspace.github_installation_id, list(reversed(commits)))
+        await db.commit()
+        await flush_outbox_events(db, outbox_events)
+        return {"imported": len(outbox_events) // 2}
 
 
 async def ingest_pull_request(ctx, payload: dict) -> None:
@@ -94,7 +200,7 @@ async def ingest_pull_request(ctx, payload: dict) -> None:
     async with AsyncSessionLocal() as db:
         result = await db.execute(select(Repo).where(Repo.full_name == repo_full_name))
         repo = result.scalar_one_or_none()
-        if repo is None:
+        if repo is None or not await repo_within_plan(db, repo):
             return
 
         existing = await db.execute(

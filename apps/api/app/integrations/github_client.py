@@ -8,9 +8,10 @@ write function below is called only from behind its own FeatureFlag,
 default off.
 """
 import time
+from datetime import datetime
 
 import jwt
-from github import Auth, Github
+from github import Auth, Github, GithubIntegration
 from github.GithubException import GithubException
 
 from app.config import get_settings
@@ -134,3 +135,33 @@ def approve_pull_request(installation_id: int, repo_full_name: str, pr_number: i
     repo = gh.get_repo(repo_full_name)
     pr = repo.get_pull(pr_number)
     pr.create_review(body=body, event="APPROVE")
+
+
+def list_installation_repos(installation_id: int) -> list[dict]:
+    """Every repo an installation can see — needed for "All repositories"
+    installs, whose webhook payload carries no repo list."""
+    auth = Auth.AppAuth(settings.github_app_id, settings.github_app_private_key)
+    gi = GithubIntegration(auth=auth)
+    installation = gi.get_app_installation(installation_id)
+    return [{"id": r.id, "full_name": r.full_name} for r in installation.get_repos()]
+
+
+def list_recent_commits(installation_id: int, repo_full_name: str, since: datetime | None, max_commits: int) -> list[dict]:
+    """Recent commits on the default branch (newest first, merge commits
+    skipped), for importing history when a repo is first connected."""
+    gh = get_installation_client(installation_id)
+    repo = gh.get_repo(repo_full_name)
+    out: list[dict] = []
+    commits = repo.get_commits(sha=repo.default_branch, since=since) if since else repo.get_commits(sha=repo.default_branch)
+    for c in commits:
+        if len(c.parents) > 1:
+            continue
+        out.append({
+            "id": c.sha,
+            "message": c.commit.message,
+            "timestamp": c.commit.author.date.isoformat(),
+            "author": {"username": c.author.login if c.author else (c.commit.author.name or "unknown")},
+        })
+        if len(out) >= max_commits:
+            break
+    return out

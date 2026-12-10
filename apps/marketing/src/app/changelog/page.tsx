@@ -106,7 +106,7 @@ export default function ChangelogPage() {
       <ClosingCTABanner
         title="See what's live"
         accentText="on your own code"
-        subtitle="Connect any GitHub repository for a free 2-day trial — no credit card required."
+        subtitle="Connect any GitHub repository for a free 30-day trial — no credit card required."
         primaryCta={{ label: "Connect GitHub repo", href: INSTALL_URL }}
         secondaryCta={{ label: "View Pricing", href: "/pricing" }}
       />

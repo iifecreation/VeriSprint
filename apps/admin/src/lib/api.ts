@@ -111,6 +111,8 @@ export type AdminRevenue = {
   workspace_count: number;
   by_plan_tier: Record<string, number>;
   by_status: Record<string, number>;
+  stripe_configured: boolean;
+  paystack_configured: boolean;
 };
 
 export type AdminFeatureFlag = {
@@ -312,8 +314,11 @@ export const api = {
     apiFetch<AdminWebhookEvent[]>(`/admin/webhooks${status ? `?status=${encodeURIComponent(status)}` : ""}`),
   adminReplayWebhook: (webhookEventId: string) =>
     apiFetch<AdminWebhookEvent>(`/admin/webhooks/${webhookEventId}/replay`, { method: "POST" }),
-  adminEraseWorkspace: (workspaceId: string) =>
-    apiFetch<{ erased: boolean; workspace_id: string }>(`/admin/workspaces/${workspaceId}/erase`, { method: "POST" }),
+  adminEraseWorkspace: (workspaceId: string, confirmAccountLogin: string) =>
+    apiFetch<{ erased: boolean; workspace_id: string }>(`/admin/workspaces/${workspaceId}/erase`, {
+      method: "POST",
+      body: JSON.stringify({ confirm_account_login: confirmAccountLogin }),
+    }),
 };
 
 export { API_BASE_URL };

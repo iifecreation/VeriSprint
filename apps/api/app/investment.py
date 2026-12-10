@@ -5,6 +5,7 @@ Experience / Keeping the Lights On taxonomy. Pulled out of
 app/routers/allocation.py so app/goals.py can target a category's share as a
 goal metric without a router importing another router's internals.
 """
+import re
 from datetime import datetime
 from uuid import UUID
 
@@ -23,10 +24,14 @@ CATEGORY_KEYWORDS: dict[str, tuple[str, ...]] = {
     "developer_experience": (
         "tech debt", "technical debt", "refactor", "tooling", "dev experience", "devex", "developer experience",
         "test automation", "ci/cd", "pipeline", "lint", "flaky test", "code quality",
+        "dead code", "cleanup", "clean up", "test coverage", "rewrite test", "migrate test",
     ),
     "keeping_the_lights_on": (
         "security", "vulnerability", "cve", "dependency bump", "upgrade dependency", "monitoring", "uptime",
         "incident", "outage", "compliance", "on-call", "patch release",
+        # Plain maintenance vocabulary — without these, ordinary bug fixes
+        # landed in "uncategorized".
+        "bug", "fix", "hotfix", "leak", "crash", "regression", "incorrect", "broken",
     ),
     "feature_enhancements": (
         "enhance", "improve", "performance", "scalability", "optimi", "rfe", "polish", "ux improvement",
@@ -38,10 +43,18 @@ CATEGORY_KEYWORDS: dict[str, tuple[str, ...]] = {
 def classify(ticket: Ticket) -> str | None:
     """Returns None (uncategorized) rather than guessing when nothing matches."""
     text = f"{ticket.title} {ticket.description or ''}".lower()
-    for category, keywords in CATEGORY_KEYWORDS.items():
-        if any(kw in text for kw in keywords):
+    for category, pattern in _CATEGORY_PATTERNS.items():
+        if pattern.search(text):
             return category
     return None
+
+
+# Match keywords at the start of a word, so "fix" doesn't fire on "prefix"
+# while stems like "optimi" still catch "optimize"/"optimization".
+_CATEGORY_PATTERNS = {
+    category: re.compile(r"\b(?:" + "|".join(re.escape(kw) for kw in keywords) + ")")
+    for category, keywords in CATEGORY_KEYWORDS.items()
+}
 
 
 class InvestmentProfile:

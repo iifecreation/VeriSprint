@@ -135,11 +135,11 @@ export function InteractivePricingEstimator({
             <span className="text-xs font-normal text-[var(--text-dim)]"> / mo</span>
           </p>
           <p className="mt-2 text-[11px] text-[var(--text-muted)]">
-            Includes a 2-day free trial on 1 connected repo with zero credit card required.
+            Includes a 30-day free trial on 1 connected repo with zero credit card required.
           </p>
           <Link href={INSTALL_URL} className="mt-4 block group">
             <ShimmerButton className="w-full py-2.5 text-xs">
-              <span>Start 2-day free trial</span>
+              <span>Start 30-day free trial</span>
               <KineticArrow className="h-3.5 w-3.5" />
             </ShimmerButton>
           </Link>

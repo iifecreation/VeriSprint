@@ -190,7 +190,11 @@ async def _handle_installation_created(db: AsyncSession, body: dict) -> None:
             "repositories": [r["full_name"] for r in repositories],
         },
     )
+    # Discover repos (an "All repositories" install lists none here) and
+    # import recent history so the workspace isn't empty until the next push.
+    sync_event = queue_job(db, "sync_installation_repos", installation["id"])
     await db.commit()
+    await flush_outbox_events(db, [sync_event])
 
 
 async def _handle_installation_deleted(db: AsyncSession, body: dict) -> None:
@@ -256,12 +260,15 @@ async def _handle_installation_repositories(db: AsyncSession, body: dict) -> Non
                 full_name=repo["full_name"],
             )
         )
+    sync_events = []
     if added:
         await record_audit(
             db, actor=sender.get("login", "github-webhook"), workspace_id=workspace.id,
             action="integration.repos_added", entity_type="workspace", entity_id=str(workspace.id),
             after={"full_names": [r["full_name"] for r in added]},
         )
+        # Newly added repos get their recent history imported too.
+        sync_events.append(queue_job(db, "sync_installation_repos", body["installation"]["id"]))
 
     removed = body.get("repositories_removed", [])
     if removed:
@@ -281,6 +288,7 @@ async def _handle_installation_repositories(db: AsyncSession, body: dict) -> Non
             )
 
     await db.commit()
+    await flush_outbox_events(db, sync_events)
 
 
 @router.get("/install")

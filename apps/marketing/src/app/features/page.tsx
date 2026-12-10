@@ -202,7 +202,7 @@ export default function FeaturesPage() {
           },
           {
             question: "Which of these work without a paid plan?",
-            answer: "The Free trial includes the full Verification Engine (Evidence Ledger, Confidence Score, Claimed vs. Shipped), auto-drafted standups, and the Client Proof-of-Work Portal for one repo, for 2 days. See Pricing for what each paid tier unlocks.",
+            answer: "The Free trial includes the full Verification Engine (Evidence Ledger, Confidence Score, Claimed vs. Shipped), auto-drafted standups, and the Client Proof-of-Work Portal for one repo, for 30 days. See Pricing for what each paid tier unlocks.",
           },
           {
             question: "Is the Delivery Forecast a trained ML model?",
@@ -218,7 +218,7 @@ export default function FeaturesPage() {
       <ClosingCTABanner
         title="See it against your"
         accentText="own commits"
-        subtitle="Connect a repo — the Free trial runs 2 days, no credit card required."
+        subtitle="Connect a repo — the Free trial runs 30 days, no credit card required."
         primaryCta={{ label: "Connect a GitHub repo", href: INSTALL_URL }}
         secondaryCta={{ label: "Read Help Center", href: "/docs" }}
       />

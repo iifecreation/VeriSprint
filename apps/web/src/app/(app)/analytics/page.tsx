@@ -168,7 +168,7 @@ export default function AnalyticsPage() {
         eyebrow="Business Alignment & DevFinOps"
         icon={<BarChart3 className="h-5 w-5" aria-hidden />}
         title="Allocation & CapEx"
-        subtitle="Jellyfish-grade resource allocation, software capitalization (CapEx vs OpEx), value stream timing, and code provenance."
+        subtitle="Resource allocation, software capitalization (CapEx vs OpEx), value stream timing, and code provenance."
         actions={<RepoPicker selectedRepoId={repoId} onChange={setRepoId} />}
       />
 
@@ -214,7 +214,7 @@ export default function AnalyticsPage() {
                 <div>
                   <h2 className="font-semibold text-[var(--foreground)]">Available Analytics Modules</h2>
                   <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-                    Enable deeper reporting modules per workspace from Operator Console → Feature Flags.
+                    Some modules aren&apos;t included in your current plan — upgrade from Billing, or contact us to turn them on.
                   </p>
                 </div>
                 <Badge>{lockedModules.length} disabled</Badge>

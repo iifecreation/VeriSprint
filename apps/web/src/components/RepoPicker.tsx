@@ -52,7 +52,7 @@ export function RepoPicker({
             onChange(preferred);
           }
         })
-        .catch(() => setError("Couldn't reach the API — is it running on NEXT_PUBLIC_API_BASE_URL?"))
+        .catch(() => setError("Couldn't load your repositories — check your connection and try again."))
         .finally(() => setLoading(false));
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps

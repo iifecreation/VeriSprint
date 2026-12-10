@@ -47,7 +47,7 @@ export default function TermsPage() {
 
       <h2>4. Plans and billing</h2>
       <p>
-        The Free trial runs for 2 days from when you connect a repo and requires no payment method. Paid tiers are billed per the plan you
+        The Free trial runs for 30 days from when you connect a repo and requires no payment method. Paid tiers are billed per the plan you
         select at{" "}
         <a href="/pricing" className="text-brand underline">Pricing</a>, processed by Stripe. You can downgrade or
         cancel at any time from your workspace settings; downgrades take effect at the end of the current billing

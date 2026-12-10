@@ -203,6 +203,12 @@ async def erase_workspace_data(
     workspace.installed_by_user_id = None
     workspace.status = WorkspaceStatus.CANCELED
     workspace.name = "[erased]"
+    # Release the GitHub identity: with the real installation id still
+    # attached, reinstalling the app would find this erased row and silently
+    # do nothing. Negating keeps the column unique and non-null.
+    workspace.account_login = "[erased]"
+    if workspace.github_installation_id and workspace.github_installation_id > 0:
+        workspace.github_installation_id = -workspace.github_installation_id
     workspace.logo_url = None
     workspace.mcp_token = None
     await db.flush()

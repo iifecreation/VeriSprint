@@ -134,7 +134,16 @@ class Settings(BaseSettings):
     # How long a brand-new workspace can use core features before it needs a
     # paid plan — see app/billing_access.py. A config value rather than a
     # hardcoded constant so it can be tuned without a redeploy.
-    trial_days: int = Field(default=2, alias="TRIAL_DAYS")
+    trial_days: int = Field(default=30, alias="TRIAL_DAYS")
+    # History imported when a repo is first connected, so a new workspace
+    # isn't empty until the next push. Each commit costs one AI analysis,
+    # so both are capped.
+    backfill_days: int = Field(default=30, alias="BACKFILL_DAYS")
+    backfill_max_commits: int = Field(default=100, alias="BACKFILL_MAX_COMMITS")
+    # Repos analyzed during the free trial (the marketing site promises one).
+    # Paid plans are unlimited. Caps AI cost when someone installs the app on
+    # an org with hundreds of repos and never pays.
+    trial_max_repos: int = Field(default=1, alias="TRIAL_MAX_REPOS")
 
     # Ticket sync (optional for MVP demo; manual entry works without it)
     jira_api_token: str = Field(default="", alias="JIRA_API_TOKEN")

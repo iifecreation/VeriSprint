@@ -23,6 +23,7 @@ unparseable model response raises, it does not fall back to a canned answer.
 """
 import asyncio
 import json
+import re
 import logging
 from functools import lru_cache
 from uuid import UUID
@@ -65,7 +66,27 @@ def _openai_compatible_headers() -> dict:
     return headers
 
 
-def _complete_json(system: str, user: str, schema: dict, max_tokens: int = 2048) -> dict:
+class LLMIncompleteResponse(RuntimeError):
+    """Claude stopped before finishing (hit max_tokens or declined). Raised
+    instead of returning a half-written answer, so callers mark the job
+    failed with a clear reason rather than storing truncated output."""
+
+
+def _anthropic_text(response) -> str:
+    # Thinking counts against max_tokens on current models, so a too-small
+    # cap truncates the visible answer — check why generation stopped.
+    if response.stop_reason == "max_tokens":
+        raise LLMIncompleteResponse("Claude hit max_tokens before finishing the response")
+    if response.stop_reason == "refusal":
+        category = getattr(getattr(response, "stop_details", None), "category", None)
+        raise LLMIncompleteResponse(f"Claude declined the request (category: {category})")
+    text = next((b.text for b in response.content if b.type == "text"), None)
+    if text is None:
+        raise LLMIncompleteResponse("Claude returned no text content")
+    return text
+
+
+def _complete_json(system: str, user: str, schema: dict, max_tokens: int = 16000) -> dict:
     """Ask the configured LLM provider for a response matching `schema`, and return the parsed dict."""
     if settings.llm_provider == "openai_compatible":
         _require_on_prem_config()
@@ -100,11 +121,10 @@ def _complete_json(system: str, user: str, schema: dict, max_tokens: int = 2048)
         system=system,
         messages=[{"role": "user", "content": user}],
     )
-    text = next(b.text for b in response.content if b.type == "text")
-    return json.loads(text)
+    return json.loads(_anthropic_text(response))
 
 
-def _complete_text(system: str, user: str, max_tokens: int = 1024) -> str:
+def _complete_text(system: str, user: str, max_tokens: int = 16000) -> str:
     """Ask the configured LLM provider for a plain-text response."""
     if settings.llm_provider == "openai_compatible":
         _require_on_prem_config()
@@ -130,7 +150,7 @@ def _complete_text(system: str, user: str, max_tokens: int = 1024) -> str:
         system=system,
         messages=[{"role": "user", "content": user}],
     )
-    return next(b.text for b in response.content if b.type == "text")
+    return _anthropic_text(response)
 
 
 # ---------------------------------------------------------------------------
@@ -195,7 +215,6 @@ def analyze_commit_diff(commit_message: str, diff: str) -> dict:
         ),
         user=f"Commit message:\n{commit_message}\n\nDiff:\n{truncated}{truncation_note}",
         schema=EVIDENCE_SCHEMA,
-        max_tokens=2048,
     )
 
 
@@ -230,7 +249,6 @@ def score_ticket_confidence(ticket_title: str, ticket_status: str, evidence: lis
         ),
         user=f"Ticket: {ticket_title}\nStatus: {ticket_status}\n\nEvidence from linked commits:\n{evidence_text}",
         schema=CONFIDENCE_SCHEMA,
-        max_tokens=512,
     )
 
 
@@ -274,7 +292,6 @@ def detect_ticket_drift(ticket_title: str, acceptance_criteria: str, evidence: l
             f"Evidence of what was actually shipped:\n{evidence_text}"
         ),
         schema=DRIFT_SCHEMA,
-        max_tokens=512,
     )
 
 
@@ -316,7 +333,6 @@ def draft_report(report_type: str, title: str, context: str) -> str:
     return _complete_text(
         system=system,
         user=f"{title}\n\n{context}",
-        max_tokens=2048,
     )
 
 
@@ -414,20 +430,37 @@ async def answer_repo_chat_question(repo_id: UUID, question: str, asked_by: str 
     """
     items = await retrieve_repo_chat_evidence(repo_id, question, limit=40)
 
-    context = "\n".join(f"- ({item.id}) [{item.kind.value}] {item.description}" for item in items) or "(no evidence available for this repo yet)"
+    # Short labels (E1, E2, ...) are easy for the model to cite exactly;
+    # the ticket key and file let it answer "which ticket..." questions.
+    def _line(n: int, item) -> str:
+        where = ", ".join(x for x in (f"ticket {item.ticket_key}" if item.ticket_key else "", item.file_path or "") if x)
+        return f"- [E{n}] ({where or 'no ticket'}) [{item.kind.value}] {item.description}"
+
+    context = "\n".join(_line(n, item) for n, item in enumerate(items, 1)) or "(no evidence available for this repo yet)"
 
     answer_text = await asyncio.to_thread(
         _complete_text,
         system=(
             "You answer questions about a codebase's recent activity using only the "
-            "evidence items provided. Cite the evidence IDs you relied on in square "
-            "brackets, e.g. [abc-123]. If the evidence doesn't answer the question, say so."
+            "evidence items provided. Cite the evidence labels you relied on in square "
+            "brackets exactly as given, e.g. [E3]. If the evidence doesn't answer the question, say so."
         ),
         user=f"Evidence:\n{context}\n\nQuestion: {question}",
-        max_tokens=1024,
     )
 
-    cited_ids = {str(item.id) for item in items if str(item.id) in answer_text}
+    # Map [E3] labels back to the real evidence IDs (stored and returned, so
+    # every citation is traceable to an exact Evidence Ledger record).
+    label_to_item = {f"E{n}": item for n, item in enumerate(items, 1)}
+    cited_ids: set[str] = set()
+
+    def _resolve(match: re.Match) -> str:
+        item = label_to_item.get(match.group(1))
+        if item is None:
+            return match.group(0)
+        cited_ids.add(str(item.id))
+        return f"[{item.id}]"
+
+    answer_text = re.sub(r"\[(E\d+)\]", _resolve, answer_text)
     citations = [EvidenceItemOut.model_validate(item) for item in items if str(item.id) in cited_ids]
 
     # Log every interaction (Section 8 data model: ChatQuery) — auditability,

@@ -276,6 +276,10 @@ function BillingSection({ isWorkspaceAdmin }: { isWorkspaceAdmin: boolean }) {
   }
 
   if (!sub) return null;
+  // Only plans backed by a real Stripe/Paystack product can be checked out.
+  const purchasablePlans = plans.filter(
+    (p) => p.is_active && p.price_usd > 0 && (provider === "stripe" ? p.has_stripe_price : p.has_paystack_plan),
+  );
 
   return (
     <Card className="mt-8 space-y-5">
@@ -323,9 +327,9 @@ function BillingSection({ isWorkspaceAdmin }: { isWorkspaceAdmin: boolean }) {
             <p className="mt-1.5 text-xs text-[var(--text-dim)]">Paystack is available for workspaces billed in regions Stripe doesn&apos;t support.</p>
           </div>
 
-          {plans.length > 0 && (
+          {purchasablePlans.length > 0 && (
             <div className="grid gap-4 sm:grid-cols-3">
-              {plans.map((p) => (
+              {purchasablePlans.map((p) => (
                 <div
                   key={p.tier}
                   className={`flex flex-col justify-between rounded-2xl border p-4 transition-colors ${
@@ -354,7 +358,11 @@ function BillingSection({ isWorkspaceAdmin }: { isWorkspaceAdmin: boolean }) {
               ))}
             </div>
           )}
-          {plans.length === 0 && <p className="text-xs text-[var(--text-dim)]">No self-serve plans configured yet.</p>}
+          {purchasablePlans.length === 0 && (
+            <p className="text-xs text-[var(--text-dim)]">
+              Online checkout isn&apos;t open yet — email <a href="mailto:hello@verisprint.dev" className="underline">hello@verisprint.dev</a> to upgrade.
+            </p>
+          )}
           {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">{error}</p>}
         </>
       )}
@@ -397,7 +405,7 @@ function TeamSection() {
       await refresh();
       setStatus("idle");
     } catch {
-      setError("Couldn't send that invite — check the email address, or that email sending is configured (RESEND_API_KEY).");
+      setError("Couldn't send that invite — check the email address and try again, or contact us if it keeps failing.");
       setStatus("error");
     }
   }

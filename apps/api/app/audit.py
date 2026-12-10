@@ -9,7 +9,7 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models import AuditLogEntry, User
+from app.db.models import AuditLogEntry, Repo, User
 
 
 async def record_audit(
@@ -30,6 +30,13 @@ async def record_audit(
     sites should already be inside a transaction they commit themselves, so
     the audit entry and the change it describes land atomically together.
     """
+    if workspace_id is None and repo_id is not None:
+        # Background jobs (confidence scores, flags, standups) only know the
+        # repo. Without the workspace, the customer's audit log — which is
+        # filtered by workspace — silently hid every engine decision.
+        repo = await db.get(Repo, repo_id)
+        if repo is not None:
+            workspace_id = repo.workspace_id
     db.add(
         AuditLogEntry(
             repo_id=repo_id,

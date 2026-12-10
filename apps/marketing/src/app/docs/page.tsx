@@ -297,7 +297,7 @@ export default function DocsPage() {
       <ClosingCTABanner
         title="Ready to connect"
         accentText="your first repo?"
-        subtitle="2-day free trial with read-only GitHub ingestion — zero credit card required."
+        subtitle="30-day free trial with read-only GitHub ingestion — zero credit card required."
         primaryCta={{ label: "Connect GitHub repo", href: INSTALL_URL }}
         secondaryCta={{ label: "Talk to us", href: "/contact" }}
       />

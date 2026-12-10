@@ -142,7 +142,33 @@ def test_deterministic_confidence_formula_values():
         EvidenceItem(kind=EvidenceKind.TEST_MISSING, description="No tests"),
         EvidenceItem(kind=EvidenceKind.RISK, description="Unchecked input"),
     ]
-    assert compute_deterministic_confidence(risky_missing).score == 10
+    assert compute_deterministic_confidence(risky_missing).score == 20
+
+    # A missing-test note is resolved by a test added for the same ticket,
+    # and reviewer risk notes only nudge the score (finished, tested work
+    # used to land at ~50/100).
+    tested_with_notes = [
+        EvidenceItem(kind=EvidenceKind.SUMMARY, description="Fixed leak"),
+        EvidenceItem(kind=EvidenceKind.TEST_ADDED, description="Regression test"),
+        EvidenceItem(kind=EvidenceKind.TEST_MISSING, description="Edge case untested"),
+        EvidenceItem(kind=EvidenceKind.CALL_GRAPH_CHANGE, description="New finally block"),
+        EvidenceItem(kind=EvidenceKind.RISK, description="Behaviour change"),
+        EvidenceItem(kind=EvidenceKind.RISK, description="Null handling"),
+    ]
+    assert compute_deterministic_confidence(tested_with_notes).score == 80
+
+
+def test_confidence_blends_evidence_with_claim_match_review():
+    from app.confidence_formula import blend_with_claim_match
+
+    evidence = compute_deterministic_confidence([EvidenceItem(kind=EvidenceKind.SUMMARY, description="Added endpoint")])
+    assert blend_with_claim_match(evidence, None) == (50, evidence.rationale)
+    score, rationale = blend_with_claim_match(evidence, 90)
+    assert score == 70
+    assert "evidence formula 50" in rationale and "claim-match review 90" in rationale
+    # No evidence at all stays 0 — the LLM can't vouch for work it never saw.
+    empty = compute_deterministic_confidence([])
+    assert blend_with_claim_match(empty, 95)[0] == 0
 
 
 async def test_compute_confidence_uses_formula_and_degrades_without_llm(db, repo, monkeypatch):
@@ -290,8 +316,10 @@ async def test_jira_and_linear_ticket_sync_upserts_logs_transitions_and_enforces
             assert len(changes) == 1
             assert changes[0].from_status == "todo"
             assert changes[0].to_status == "done"
-        assert all(job_name == "reconcile_ticket" for job_name, _ in enqueued)
-        assert len(enqueued) == 3
+        # Every created/transitioned ticket is both re-scored and reconciled.
+        assert sorted({job_name for job_name, _ in enqueued}) == ["compute_confidence", "reconcile_ticket"]
+        assert sum(1 for job_name, _ in enqueued if job_name == "reconcile_ticket") == 3
+        assert sum(1 for job_name, _ in enqueued if job_name == "compute_confidence") == 3
     finally:
         await db.execute(text("DELETE FROM integrations WHERE workspace_id = :w"), {"w": workspace.id})
         await db.execute(text("DELETE FROM outbox_events"))
@@ -342,3 +370,51 @@ async def test_evidence_item_integrity_hash_and_append_only_guard(db, repo, monk
         with pytest.raises(ValueError, match="append-only"):
             await verify_db.flush()
         await verify_db.rollback()
+
+
+async def test_repo_scoped_system_audit_events_get_their_workspace(db):
+    """Engine events (actor=system) only pass repo_id; they must still land in
+    the workspace's audit log, which is filtered by workspace."""
+    from app.audit import record_audit
+    from app.db.models import AuditLogEntry, Repo, Workspace
+
+    n = unique_int()
+    ws = Workspace(name=f"audit-ws-{n}", account_login=f"audit-ws-{n}", github_installation_id=n)
+    db.add(ws)
+    await db.flush()
+    repo = Repo(workspace_id=ws.id, github_repo_id=n, full_name=f"audit-org/repo-{n}")
+    db.add(repo)
+    await db.flush()
+    await record_audit(db, actor="system", action="confidence_score.computed", entity_type="ticket",
+                       entity_id="t-1", repo_id=repo.id)
+    await db.commit()
+    entry = (await db.execute(select(AuditLogEntry).where(AuditLogEntry.repo_id == repo.id))).scalar_one()
+    assert entry.workspace_id == ws.id
+
+
+async def test_free_trial_only_analyzes_first_repo_paid_plans_all(db):
+    """The marketing site promises one repo on the trial; without a limit an
+    "All repositories" install could trigger thousands of paid AI analyses."""
+    from app.db.models import Repo, Workspace, WorkspacePlanTier
+    from app.workers.ingestion import repo_within_plan
+
+    n = unique_int()
+    ws = Workspace(name=f"limit-{n}", account_login=f"limit-{n}", github_installation_id=n)
+    db.add(ws)
+    await db.flush()
+    from datetime import datetime, timedelta, timezone
+
+    t0 = datetime.now(timezone.utc)
+    first = Repo(workspace_id=ws.id, github_repo_id=n, full_name=f"limit-org/first-{n}", created_at=t0)
+    db.add(first)
+    await db.flush()
+    second = Repo(workspace_id=ws.id, github_repo_id=n + 1, full_name=f"limit-org/second-{n}", created_at=t0 + timedelta(seconds=1))
+    db.add(second)
+    await db.commit()
+
+    assert await repo_within_plan(db, first) is True
+    assert await repo_within_plan(db, second) is False
+
+    ws.plan_tier = WorkspacePlanTier.TEAM
+    await db.commit()
+    assert await repo_within_plan(db, second) is True

@@ -77,6 +77,11 @@ async def create_ticket(
         repo_id=ticket.repo_id, after={"key": ticket.key, "status": ticket.status},
     )
     await db.commit()
+    # Commits for this key may already be analysed (ticket created after the
+    # work, or imported from Jira later) — score it now instead of waiting
+    # for the next commit that mentions it.
+    await enqueue("compute_confidence", str(ticket.id))
+    await enqueue("reconcile_ticket", str(ticket.id))
     await db.refresh(ticket)
     return await _to_ticket_out(db, ticket)
 
@@ -139,6 +144,8 @@ async def update_ticket(
     # A status or acceptance-criteria change can change the claimed-vs-shipped
     # picture — re-run reconciliation, and re-check for drift if the criteria changed.
     if "status" in updates:
+        # The confidence score reads the ticket's status too.
+        await enqueue("compute_confidence", str(ticket.id))
         await enqueue("reconcile_ticket", str(ticket.id))
     if "acceptance_criteria" in updates:
         await enqueue("detect_ticket_drift", str(ticket.id))

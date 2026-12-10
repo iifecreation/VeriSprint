@@ -76,9 +76,12 @@ async def set_pricing_plan(
     is_new = plan is None
     before = None
     if plan is None:
+        if payload.price_usd is None:
+            # Creating a plan with no price used to publish it at $0.
+            raise HTTPException(status_code=422, detail="Set a price above $0 to create this plan")
         plan = PricingPlan(
             tier=plan_tier, name=payload.name or _DEFAULT_NAME[plan_tier],
-            price_usd=payload.price_usd if payload.price_usd is not None else 0.0,
+            price_usd=payload.price_usd,
             billing_interval=payload.billing_interval or "month",
         )
         db.add(plan)

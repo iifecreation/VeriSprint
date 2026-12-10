@@ -112,13 +112,18 @@ export default function WorkspaceDetailPage({ params }: { params: Promise<{ id: 
 
   async function handleEraseWorkspace() {
     if (!ws) return;
-    if (!window.confirm(`Permanently erase all repositories, diffs, commits, tickets, and user accounts for "${ws.name}"?`)) {
+    const typed = window.prompt(
+      `This permanently erases every repository, diff, commit, ticket and user account for "${ws.name}". It cannot be undone.\n\nType the account name "${ws.account_login}" to confirm:`,
+    );
+    if (typed === null) return;
+    if (typed.trim() !== ws.account_login) {
+      setActionError("The account name didn't match — nothing was erased.");
       return;
     }
     setErasing(true);
     setActionError(null);
     try {
-      await api.adminEraseWorkspace(id);
+      await api.adminEraseWorkspace(id, typed.trim());
       router.push("/workspaces");
     } catch (err: unknown) {
       setActionError(err instanceof Error ? err.message : "Failed to erase workspace data");

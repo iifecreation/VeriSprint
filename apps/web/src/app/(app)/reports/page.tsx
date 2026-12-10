@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ArrowUpRight, FileText, Layers, Sparkles } from "lucide-react";
 import { api, type ReportDocument, type ReportSectionOption, type ReportTemplateOption, type Sprint } from "@/lib/api";
 import { RepoPicker } from "@/components/RepoPicker";
+import { RichText } from "@/components/RichText";
 import { DateRangeToolbar } from "@/components/SEICharts";
 import { TicketListSkeleton } from "@/components/Skeletons";
 import { StaggerGroup, StaggerItem } from "@/components/Reveal";
@@ -222,12 +223,13 @@ export default function ReportsPage() {
                     </div>
                   </div>
                   {r.status === "ready" && (
-                    <p className="mt-3 whitespace-pre-wrap rounded-xl border border-[var(--line)] bg-[#fafbfd] p-4 text-sm leading-relaxed text-[var(--text-muted)]">
-                      {r.summary_text}
-                    </p>
+                    <RichText
+                      text={r.summary_text}
+                      className="mt-3 rounded-xl border border-[var(--line)] bg-[#fafbfd] p-4 text-sm text-[var(--text-muted)]"
+                    />
                   )}
                   {r.status === "failed" && (
-                    <p className="mt-3 text-sm text-rose-600">Generation failed — check the worker logs (likely a missing ANTHROPIC_API_KEY).</p>
+                    <p className="mt-3 text-sm text-rose-600">Generation failed — try again in a few minutes, or contact us if it keeps happening.</p>
                   )}
                 </Card>
               </StaggerItem>

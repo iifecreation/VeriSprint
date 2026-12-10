@@ -66,7 +66,7 @@ export default function AboutPage() {
       <ClosingCTABanner
         title="Try it on a real"
         accentText="repository"
-        subtitle="Free 2-day trial on any GitHub repo with no credit card required."
+        subtitle="Free 30-day trial on any GitHub repo with no credit card required."
         primaryCta={{ label: "Connect GitHub repo", href: INSTALL_URL }}
         secondaryCta={{ label: "Read how it works", href: "/how-it-works" }}
       />

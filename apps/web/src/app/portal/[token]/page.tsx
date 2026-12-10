@@ -3,6 +3,7 @@
 import { use, useCallback, useEffect, useState } from "react";
 import { api, type PublicPortalReport } from "@/lib/api";
 import { PanelGridSkeleton } from "@/components/Skeletons";
+import { RichText } from "@/components/RichText";
 import { FadeIn } from "@/components/Reveal";
 import { Badge, Card, ErrorState } from "@/components/ui";
 
@@ -85,7 +86,7 @@ export default function PublicPortalPage({ params }: { params: Promise<{ token: 
             )}
             {report.status === "failed" && <p className="mt-8 text-sm text-rose-600">This summary couldn&apos;t be generated. Contact your agency contact.</p>}
             {report.status === "ready" && (
-              <p className="mt-8 whitespace-pre-wrap leading-relaxed text-[var(--text-muted)]">{report.summary_text}</p>
+              <RichText text={report.summary_text ?? ""} className="mt-8 text-[var(--text-muted)]" />
             )}
           </Card>
         </FadeIn>

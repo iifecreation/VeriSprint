@@ -210,7 +210,7 @@ export default function DemoPage() {
           },
           {
             question: "Do I need to talk to anyone to just try it myself?",
-            answer: "No. Connect a repo and the first Evidence Ledger starts appearing on your next push — the Free trial runs 2 days with no credit card required. The walkthrough call exists for teams who'd rather see it guided first.",
+            answer: "No. Connect a repo and your recent history is imported and analyzed right away — the Free trial runs 30 days with no credit card required. The walkthrough call exists for teams who'd rather see it guided first.",
           },
         ]}
       />

@@ -4,11 +4,13 @@ import { useState } from "react";
 import { ArrowUpRight, Bot, GitCommitHorizontal, MessageSquareText, Send, Sparkles, User } from "lucide-react";
 import { api, type EvidenceItem } from "@/lib/api";
 import { RepoPicker } from "@/components/RepoPicker";
+import { RichText } from "@/components/RichText";
 import { SkeletonBox } from "@/components/Skeletons";
 import { FadeIn } from "@/components/Reveal";
 import { Badge, Card, ErrorState, Input, PageContainer, PageHeader, PrimaryButton } from "@/components/ui";
 
 type Exchange = { question: string; answer: string; citations: EvidenceItem[] };
+
 
 const SUGGESTED_PROMPTS = [
   "What shipped this week?",
@@ -35,7 +37,7 @@ export default function ChatPage() {
       setExchanges((prev) => [...prev, { question: q, answer: result.answer, citations: result.citations }]);
       setQuestion("");
     } catch {
-      setError("Couldn't reach the API — check ANTHROPIC_API_KEY is configured server-side.");
+      setError("Couldn't get an answer right now — please try again in a moment.");
     } finally {
       setLoading(false);
     }
@@ -98,20 +100,20 @@ export default function ChatPage() {
                   <Bot className="h-4 w-4" aria-hidden />
                 </span>
                 <div className="max-w-2xl flex-1 rounded-2xl rounded-tl-sm border border-[var(--line)] bg-[#fafbfd] px-4 py-3.5 text-sm text-[var(--foreground)]">
-                  <p className="whitespace-pre-wrap leading-relaxed">{ex.answer}</p>
+                  <RichText text={ex.answer} citations={ex.citations} />
                   {ex.citations.length > 0 && (
                     <div className="mt-3.5 border-t border-[var(--line)] pt-3">
                       <p className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-dim)]">
                         Grounded citations ({ex.citations.length})
                       </p>
                       <ul className="space-y-1.5">
-                        {ex.citations.map((c) => (
+                        {ex.citations.map((c, i) => (
                           <li
                             key={c.id}
                             className="flex items-start gap-2 rounded-lg border border-[var(--line)] bg-white px-2.5 py-1.5 text-xs text-[var(--text-muted)]"
                           >
                             <GitCommitHorizontal className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#014251]" aria-hidden />
-                            <span className="font-mono text-[11px] font-semibold text-[#014251]">[{c.id.slice(0, 8)}]</span>
+                            <span className="font-mono text-[11px] font-semibold text-[#014251]">[{i + 1}]</span>
                             <span className="leading-snug">{c.description}</span>
                           </li>
                         ))}
