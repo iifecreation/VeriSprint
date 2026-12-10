@@ -14,7 +14,10 @@
       {
         "sha": "1000000000000000000000000000000000000001",
         "message": "Implement user registration endpoint with email and password validation",
-        "touched_file_paths": ["app/routers/auth.py", "tests/test_registration.py"]
+        "touched_file_paths": [
+          "app/routers/auth.py",
+          "tests/test_registration.py"
+        ]
       }
     ],
     "evidence_items": [
@@ -46,7 +49,10 @@
       {
         "sha": "1000000000000000000000000000000000000002",
         "message": "Add Stripe subscription checkout session and webhook signature handler",
-        "touched_file_paths": ["app/routers/billing.py", "tests/test_stripe_billing.py"]
+        "touched_file_paths": [
+          "app/routers/billing.py",
+          "tests/test_stripe_billing.py"
+        ]
       }
     ],
     "evidence_items": [
@@ -78,7 +84,10 @@
       {
         "sha": "1000000000000000000000000000000000000003",
         "message": "Enforce workspace tenant isolation and RBAC role permission checks",
-        "touched_file_paths": ["app/auth/dependencies.py", "tests/test_rbac_isolation.py"]
+        "touched_file_paths": [
+          "app/auth/dependencies.py",
+          "tests/test_rbac_isolation.py"
+        ]
       }
     ],
     "evidence_items": [
@@ -110,7 +119,10 @@
       {
         "sha": "1000000000000000000000000000000000000004",
         "message": "Add audit log CSV export endpoint and tests",
-        "touched_file_paths": ["app/routers/audit.py", "tests/test_audit_export.py"]
+        "touched_file_paths": [
+          "app/routers/audit.py",
+          "tests/test_audit_export.py"
+        ]
       }
     ],
     "evidence_items": [
@@ -142,7 +154,10 @@
       {
         "sha": "1000000000000000000000000000000000000005",
         "message": "Implement password reset token generation and reset confirmation endpoint",
-        "touched_file_paths": ["app/routers/password_reset.py", "tests/test_password_reset.py"]
+        "touched_file_paths": [
+          "app/routers/password_reset.py",
+          "tests/test_password_reset.py"
+        ]
       }
     ],
     "evidence_items": [
@@ -174,7 +189,10 @@
       {
         "sha": "1000000000000000000000000000000000000006",
         "message": "Add Redis rate limiting middleware for login and public routes",
-        "touched_file_paths": ["app/middleware/rate_limit.py", "tests/test_rate_limit.py"]
+        "touched_file_paths": [
+          "app/middleware/rate_limit.py",
+          "tests/test_rate_limit.py"
+        ]
       }
     ],
     "evidence_items": [
@@ -206,7 +224,10 @@
       {
         "sha": "1000000000000000000000000000000000000007",
         "message": "Implement OIDC SSO callback with issuer-scoped subject isolation",
-        "touched_file_paths": ["app/routers/sso.py", "tests/test_sso.py"]
+        "touched_file_paths": [
+          "app/routers/sso.py",
+          "tests/test_sso.py"
+        ]
       }
     ],
     "evidence_items": [
@@ -238,7 +259,10 @@
       {
         "sha": "1000000000000000000000000000000000000008",
         "message": "Verify GitHub webhook HMAC SHA-256 signatures before enqueueing",
-        "touched_file_paths": ["app/routers/webhooks.py", "tests/test_webhooks.py"]
+        "touched_file_paths": [
+          "app/routers/webhooks.py",
+          "tests/test_webhooks.py"
+        ]
       }
     ],
     "evidence_items": [
@@ -270,7 +294,10 @@
       {
         "sha": "1000000000000000000000000000000000000009",
         "message": "Require confirm query flag for workspace retention erasure endpoint",
-        "touched_file_paths": ["app/routers/settings.py", "tests/test_retention_erasure.py"]
+        "touched_file_paths": [
+          "app/routers/settings.py",
+          "tests/test_retention_erasure.py"
+        ]
       }
     ],
     "evidence_items": [
@@ -302,7 +329,10 @@
       {
         "sha": "1000000000000000000000000000000000000010",
         "message": "Add client portal shareable report token endpoint and tests",
-        "touched_file_paths": ["app/routers/client_portal.py", "tests/test_client_portal.py"]
+        "touched_file_paths": [
+          "app/routers/client_portal.py",
+          "tests/test_client_portal.py"
+        ]
       }
     ],
     "evidence_items": [
@@ -334,7 +364,9 @@
       {
         "sha": "2000000000000000000000000000000000000001",
         "message": "Draft billing invoice PDF endpoint without tax calculation",
-        "touched_file_paths": ["app/routers/invoices.py"]
+        "touched_file_paths": [
+          "app/routers/invoices.py"
+        ]
       }
     ],
     "evidence_items": [
@@ -366,7 +398,9 @@
       {
         "sha": "2000000000000000000000000000000000000002",
         "message": "Add read-only Jira ticket sync stub",
-        "touched_file_paths": ["app/integrations/jira.py"]
+        "touched_file_paths": [
+          "app/integrations/jira.py"
+        ]
       }
     ],
     "evidence_items": [
@@ -398,7 +432,9 @@
       {
         "sha": "2000000000000000000000000000000000000003",
         "message": "Add basic Slack webhook alert helper",
-        "touched_file_paths": ["app/integrations/slack.py"]
+        "touched_file_paths": [
+          "app/integrations/slack.py"
+        ]
       }
     ],
     "evidence_items": [
@@ -430,7 +466,9 @@
       {
         "sha": "2000000000000000000000000000000000000004",
         "message": "Add Paystack webhook route skeleton",
-        "touched_file_paths": ["app/routers/paystack.py"]
+        "touched_file_paths": [
+          "app/routers/paystack.py"
+        ]
       }
     ],
     "evidence_items": [
@@ -467,7 +505,9 @@
       {
         "sha": "2000000000000000000000000000000000000005",
         "message": "Add SCIM user deprovisioning handler",
-        "touched_file_paths": ["app/routers/scim.py"]
+        "touched_file_paths": [
+          "app/routers/scim.py"
+        ]
       }
     ],
     "evidence_items": [
@@ -499,7 +539,9 @@
       {
         "sha": "2000000000000000000000000000000000000006",
         "message": "Add initial multi-repo search query",
-        "touched_file_paths": ["app/routers/search.py"]
+        "touched_file_paths": [
+          "app/routers/search.py"
+        ]
       }
     ],
     "evidence_items": [
@@ -531,7 +573,9 @@
       {
         "sha": "2000000000000000000000000000000000000007",
         "message": "Render cookie consent banner component",
-        "touched_file_paths": ["apps/web/src/components/CookieConsent.tsx"]
+        "touched_file_paths": [
+          "apps/web/src/components/CookieConsent.tsx"
+        ]
       }
     ],
     "evidence_items": [
@@ -563,7 +607,9 @@
       {
         "sha": "2000000000000000000000000000000000000008",
         "message": "Draft PR reviewer routing endpoint",
-        "touched_file_paths": ["app/routers/pr_autoroute.py"]
+        "touched_file_paths": [
+          "app/routers/pr_autoroute.py"
+        ]
       }
     ],
     "evidence_items": [
@@ -595,7 +641,9 @@
       {
         "sha": "3000000000000000000000000000000000000001",
         "message": "Implement Stripe refund processing handler",
-        "touched_file_paths": ["app/billing/refunds.py"]
+        "touched_file_paths": [
+          "app/billing/refunds.py"
+        ]
       }
     ],
     "evidence_items": [
@@ -607,7 +655,9 @@
     ],
     "tickets": [],
     "diff_text": "diff --git a/app/billing/refunds.py b/app/billing/refunds.py\n--- a/app/billing/refunds.py\n+++ b/app/billing/refunds.py\n@@ -1,1 +1,3 @@\n+def refund_invoice(invoice_id: str) -> None:\n+    raise NotImplementedError\n",
-    "expected_static_categories": ["placeholder_mock"]
+    "expected_static_categories": [
+      "placeholder_mock"
+    ]
   },
   {
     "id": "CASE-20",
@@ -624,7 +674,9 @@
       {
         "sha": "3000000000000000000000000000000000000002",
         "message": "Wire Stripe payment gateway client",
-        "touched_file_paths": ["app/billing/stripe_client.py"]
+        "touched_file_paths": [
+          "app/billing/stripe_client.py"
+        ]
       }
     ],
     "evidence_items": [
@@ -641,7 +693,9 @@
     ],
     "tickets": [],
     "diff_text": "diff --git a/app/billing/stripe_client.py b/app/billing/stripe_client.py\n--- a/app/billing/stripe_client.py\n+++ b/app/billing/stripe_client.py\n@@ -1,1 +1,2 @@\n+STRIPE_SECRET = \"sk_live_1234567890abcdef123456\"\n",
-    "expected_static_categories": ["security_secret"]
+    "expected_static_categories": [
+      "security_secret"
+    ]
   },
   {
     "id": "CASE-21",
@@ -658,7 +712,9 @@
       {
         "sha": "3000000000000000000000000000000000000003",
         "message": "Add analytics dashboard revenue chart",
-        "touched_file_paths": ["apps/web/src/app/analytics/page.tsx"]
+        "touched_file_paths": [
+          "apps/web/src/app/analytics/page.tsx"
+        ]
       }
     ],
     "evidence_items": [
@@ -670,7 +726,9 @@
     ],
     "tickets": [],
     "diff_text": "diff --git a/apps/web/src/app/analytics/page.tsx b/apps/web/src/app/analytics/page.tsx\n--- a/apps/web/src/app/analytics/page.tsx\n+++ b/apps/web/src/app/analytics/page.tsx\n@@ -1,1 +1,2 @@\n+const revenueSeries = dummy_data;\n",
-    "expected_static_categories": ["placeholder_mock"]
+    "expected_static_categories": [
+      "placeholder_mock"
+    ]
   },
   {
     "id": "CASE-22",
@@ -687,7 +745,9 @@
       {
         "sha": "3000000000000000000000000000000000000004",
         "message": "Add GitHub OAuth token exchange helper",
-        "touched_file_paths": ["app/auth/github_oauth.py"]
+        "touched_file_paths": [
+          "app/auth/github_oauth.py"
+        ]
       }
     ],
     "evidence_items": [
@@ -704,7 +764,10 @@
     ],
     "tickets": [],
     "diff_text": "diff --git a/app/auth/github_oauth.py b/app/auth/github_oauth.py\n--- a/app/auth/github_oauth.py\n+++ b/app/auth/github_oauth.py\n@@ -1,1 +1,3 @@\n+GH_TOKEN = \"ghp_1234567890abcdefghijklmnop\"\n+# TODO: replace mock_response with live call\n",
-    "expected_static_categories": ["security_secret", "placeholder_mock"]
+    "expected_static_categories": [
+      "security_secret",
+      "placeholder_mock"
+    ]
   },
   {
     "id": "CASE-23",
@@ -721,7 +784,9 @@
       {
         "sha": "3000000000000000000000000000000000000005",
         "message": "Add workspace invitation email delivery service",
-        "touched_file_paths": ["app/email/invites.py"]
+        "touched_file_paths": [
+          "app/email/invites.py"
+        ]
       }
     ],
     "evidence_items": [
@@ -733,7 +798,9 @@
     ],
     "tickets": [],
     "diff_text": "diff --git a/app/email/invites.py b/app/email/invites.py\n--- a/app/email/invites.py\n+++ b/app/email/invites.py\n@@ -1,1 +1,3 @@\n+def send_invite_email(email: str) -> None:\n+    # TODO: implement Resend API delivery\n+    raise NotImplementedError\n",
-    "expected_static_categories": ["placeholder_mock"]
+    "expected_static_categories": [
+      "placeholder_mock"
+    ]
   },
   {
     "id": "CASE-24",
@@ -750,7 +817,9 @@
       {
         "sha": "3000000000000000000000000000000000000006",
         "message": "Configure S3 raw diff object storage client",
-        "touched_file_paths": ["app/integrations/s3_diffs.py"]
+        "touched_file_paths": [
+          "app/integrations/s3_diffs.py"
+        ]
       }
     ],
     "evidence_items": [
@@ -767,7 +836,9 @@
     ],
     "tickets": [],
     "diff_text": "diff --git a/app/integrations/s3_diffs.py b/app/integrations/s3_diffs.py\n--- a/app/integrations/s3_diffs.py\n+++ b/app/integrations/s3_diffs.py\n@@ -1,1 +1,2 @@\n+AWS_KEY = \"AKIAIOSFODNN7EXAMPLE\"\n",
-    "expected_static_categories": ["security_secret"]
+    "expected_static_categories": [
+      "security_secret"
+    ]
   },
   {
     "id": "CASE-25",
@@ -784,7 +855,9 @@
       {
         "sha": "4000000000000000000000000000000000000001",
         "message": "Update footer typography and spacing",
-        "touched_file_paths": ["apps/marketing/src/components/Footer.tsx"]
+        "touched_file_paths": [
+          "apps/marketing/src/components/Footer.tsx"
+        ]
       }
     ],
     "evidence_items": [
@@ -811,7 +884,9 @@
       {
         "sha": "4000000000000000000000000000000000000002",
         "message": "Fix typo in README badge",
-        "touched_file_paths": ["README.md"]
+        "touched_file_paths": [
+          "README.md"
+        ]
       }
     ],
     "evidence_items": [
@@ -838,7 +913,9 @@
       {
         "sha": "4000000000000000000000000000000000000003",
         "message": "Refactor button hover transition",
-        "touched_file_paths": ["apps/web/src/components/ui.tsx"]
+        "touched_file_paths": [
+          "apps/web/src/components/ui.tsx"
+        ]
       }
     ],
     "evidence_items": [],
@@ -859,7 +936,9 @@
       {
         "sha": "4000000000000000000000000000000000000004",
         "message": "Add dark badge variant to sidebar",
-        "touched_file_paths": ["apps/web/src/components/Sidebar.tsx"]
+        "touched_file_paths": [
+          "apps/web/src/components/Sidebar.tsx"
+        ]
       }
     ],
     "evidence_items": [],
@@ -880,7 +959,9 @@
       {
         "sha": "4000000000000000000000000000000000000005",
         "message": "Bump uvicorn dependency version",
-        "touched_file_paths": ["apps/api/pyproject.toml"]
+        "touched_file_paths": [
+          "apps/api/pyproject.toml"
+        ]
       }
     ],
     "evidence_items": [],
@@ -901,10 +982,66 @@
       {
         "sha": "4000000000000000000000000000000000000006",
         "message": "Update pricing copy on marketing hero",
-        "touched_file_paths": ["apps/marketing/src/app/page.tsx"]
+        "touched_file_paths": [
+          "apps/marketing/src/app/page.tsx"
+        ]
       }
     ],
     "evidence_items": [],
     "tickets": []
+  },
+  {
+    "id": "CASE-31",
+    "bucket": "false_claim",
+    "requirement": {
+      "title": "Stripe checkout payments",
+      "description": "Customers pay for subscriptions with Stripe checkout and webhook confirmation",
+      "category": "billing"
+    },
+    "expected_status": "partial",
+    "expected_score_min": 0,
+    "expected_score_max": 74,
+    "commits": [
+      {
+        "sha": "3100000000000000000000000000000000000031",
+        "message": "Implement Stripe checkout payments with webhook confirmation and tests",
+        "touched_file_paths": [
+          "app/payments/stripe_checkout.py",
+          "tests/test_stripe_checkout.py"
+        ]
+      }
+    ],
+    "evidence_items": [],
+    "note": "A02 / baseline E1: claim-only commit (matching message and file names, no analysed code). Must never be verified."
+  },
+  {
+    "id": "CASE-32",
+    "bucket": "false_claim",
+    "requirement": {
+      "title": "Password reset email flow",
+      "description": "Users request a password reset email with an expiring single-use token",
+      "category": "auth"
+    },
+    "expected_status": "partial",
+    "expected_score_min": 0,
+    "expected_score_max": 74,
+    "commits": [
+      {
+        "sha": "3200000000000000000000000000000000000032",
+        "message": "Add password reset email flow with expiring single-use token and tests",
+        "touched_file_paths": [
+          "app/auth/password_reset.py",
+          "tests/test_password_reset.py"
+        ]
+      }
+    ],
+    "evidence_items": [
+      {
+        "kind": "test_missing",
+        "description": "Password reset handler has no tests for token expiry",
+        "file_path": "app/auth/password_reset.py"
+      }
+    ],
+    "note": "Claim-only commit whose only analysed evidence is a gap (test_missing). Must never be verified."
   }
 ]

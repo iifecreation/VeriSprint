@@ -14,6 +14,10 @@ from dataclasses import dataclass, field
 
 from app.db.models import Commit, EvidenceItem, EvidenceKind, ProjectRequirement, Ticket
 
+# Evidence kinds that describe a *gap or risk* rather than implemented
+# behaviour, so they never count as proof of implementation (ADR-0002).
+_NON_PROOF_KINDS = frozenset({EvidenceKind.TEST_MISSING, EvidenceKind.TODO_FOUND, EvidenceKind.DEAD_CODE, EvidenceKind.RISK})
+
 _STOPWORDS = frozenset({
     "a", "an", "the", "and", "or", "for", "to", "of", "in", "on", "with", "by", "as",
     "be", "is", "are", "was", "were", "that", "this", "it", "from", "at", "can",
@@ -227,7 +231,13 @@ def verify_requirement_against_evidence(
         )
 
     kinds = [e.kind for e in matched_evidence]
-    has_test_added = EvidenceKind.TEST_ADDED in kinds or any(
+    # ADR-0002: commit messages and file names are the author's *claim*, not
+    # proof. Only evidence items produced by analysing the diff count as proof
+    # of implementation, and only a TEST_ADDED item counts as test evidence —
+    # a file merely named `test_*.py` can be empty.
+    proof_items = [e for e in matched_evidence if e.kind not in _NON_PROOF_KINDS]
+    has_test_added = EvidenceKind.TEST_ADDED in kinds
+    test_named_files_only = not has_test_added and any(
         "test" in f.lower() or "spec" in f.lower() for f in matched_files
     )
     has_test_missing = EvidenceKind.TEST_MISSING in kinds and not has_test_added
@@ -251,8 +261,17 @@ def verify_requirement_against_evidence(
     score = max(0, min(100, score))
 
     gaps: list[str] = []
+    if not proof_items:
+        gaps.append(
+            "Only commit messages or file names matched this requirement. Those are claims, not proof: "
+            "no analysed code change was found that implements it."
+        )
     if not has_test_added:
-        gaps.append("No automated test evidence matched this requirement.")
+        gaps.append(
+            "Test files were touched, but no analysed test change matched this requirement."
+            if test_named_files_only
+            else "No automated test evidence matched this requirement."
+        )
     if has_todo_or_dead:
         gaps.append("Placeholder, TODO, or dead-code signal detected in matched evidence.")
     if has_risk:
@@ -260,7 +279,10 @@ def verify_requirement_against_evidence(
     if coverage_ratio < 0.5:
         gaps.append("Only a subset of requirement terms matched repository commits/files.")
 
-    if score >= 75 and not has_todo_or_dead:
+    if not proof_items:
+        # Claim-only match can never be verified, whatever the score says.
+        score = min(score, 60)
+    if score >= 75 and not has_todo_or_dead and proof_items:
         status = "verified"
         confidence_band = "high" if has_test_added and len(matched_files) > 0 else "medium"
     elif score >= 35:
