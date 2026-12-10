@@ -1132,6 +1132,7 @@ class AssuranceProject(Base):
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     spec_markdown: Mapped[str | None] = mapped_column(Text, nullable=True)
     staging_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    last_audited_at: Mapped[datetime | None] = mapped_column(nullable=True)
     created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
@@ -1182,6 +1183,30 @@ class RequirementVerification(Base):
     matched_files: Mapped[list] = mapped_column(JSON, default=list)
     gaps: Mapped[list] = mapped_column(JSON, default=list)
     verified_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class AssuranceFinding(Base):
+    """
+    Phase 3a Static Application Auditor finding scoped to an AssuranceProject.
+    Captures concrete placeholder/mock code, hardcoded secrets, missing tests,
+    dead code/TODOs, risk signals, and unreviewed merged PRs with file paths
+    and actionable recommendations.
+    """
+
+    __tablename__ = "assurance_findings"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("assurance_projects.id", ondelete="CASCADE"), index=True)
+    repo_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("repos.id"), index=True)
+    severity: Mapped[str] = mapped_column(String(16), index=True)  # critical | high | medium | low
+    category: Mapped[str] = mapped_column(String(32), index=True)  # placeholder_mock | security_secret | missing_tests | dead_code_todo | unreviewed_pr
+    title: Mapped[str] = mapped_column(String(255))
+    description: Mapped[str] = mapped_column(Text)
+    file_path: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    evidence_ref: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    method: Mapped[str] = mapped_column(String(32), default="static_scan")
+    recommendation: Mapped[str] = mapped_column(Text, default="")
+    detected_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
 @event.listens_for(EvidenceItem, "before_update")

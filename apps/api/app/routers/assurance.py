@@ -1,14 +1,17 @@
 """
-Phase 2 Software Delivery Assurance router:
+Phase 2 & 3a Software Delivery Assurance router:
   - Create/list/inspect AssuranceProjects bound to a connected Repo.
   - Extract editable requirements from PRDs/READMEs/specs or add/edit/delete individually.
   - Run deterministic static-evidence verification across all project requirements,
     returning honest coverage metrics, matched files, confidence bands, and explicit gaps.
+  - Run deterministic Static Application Audits over stored commit diffs, EvidenceItems,
+    and merged PR review history, persisting concrete findings with file paths and fixes.
 """
+from datetime import UTC, datetime
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import or_, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.assurance import extract_requirements_from_spec, verify_requirement_against_evidence
@@ -16,10 +19,13 @@ from app.audit import record_audit
 from app.auth.dependencies import ensure_workspace_access, get_internal_user, get_repo_for_user
 from app.billing_access import require_active_access
 from app.db.models import (
+    AssuranceFinding,
     AssuranceProject,
     Commit,
     EvidenceItem,
     ProjectRequirement,
+    PullRequest,
+    PullRequestReview,
     PullRequestSnapshot,
     Repo,
     RequirementVerification,
@@ -29,6 +35,8 @@ from app.db.models import (
 from app.db.session import get_db
 from app.schemas import (
     AssuranceCoverageSummary,
+    AssuranceFindingCounts,
+    AssuranceFindingOut,
     AssuranceProjectCreate,
     AssuranceProjectDetailOut,
     AssuranceProjectOut,
@@ -38,6 +46,7 @@ from app.schemas import (
     RequirementUpdate,
     RequirementVerificationOut,
 )
+from app.static_auditor import ReadinessStatus, compute_readiness_status, run_static_repository_audit
 
 router = APIRouter(prefix="/assurance", tags=["assurance"], dependencies=[Depends(require_active_access)])
 
@@ -121,6 +130,57 @@ async def _build_project_requirements(
     )
 
 
+_SEVERITY_RANK = {"critical": 0, "high": 1, "medium": 2, "low": 3}
+
+
+async def _build_project_findings(
+    db: AsyncSession, project: AssuranceProject
+) -> tuple[list[AssuranceFindingOut], AssuranceFindingCounts, ReadinessStatus]:
+    rows = list(
+        (
+            await db.execute(
+                select(AssuranceFinding)
+                .where(AssuranceFinding.project_id == project.id)
+                .order_by(AssuranceFinding.detected_at.desc())
+            )
+        )
+        .scalars()
+        .all()
+    )
+    rows.sort(key=lambda f: (_SEVERITY_RANK.get(f.severity, 9), f.category, f.file_path or ""))
+    counts = AssuranceFindingCounts(
+        total=len(rows),
+        critical=sum(1 for r in rows if r.severity == "critical"),
+        high=sum(1 for r in rows if r.severity == "high"),
+        medium=sum(1 for r in rows if r.severity == "medium"),
+        low=sum(1 for r in rows if r.severity == "low"),
+    )
+    readiness = compute_readiness_status(rows, has_been_audited=project.last_audited_at is not None)
+    return [AssuranceFindingOut.model_validate(r) for r in rows], counts, readiness
+
+
+async def _build_project_detail(db: AsyncSession, project: AssuranceProject) -> AssuranceProjectDetailOut:
+    requirements, coverage = await _build_project_requirements(db, project.id)
+    findings, finding_counts, readiness = await _build_project_findings(db, project)
+    return AssuranceProjectDetailOut(
+        id=project.id,
+        workspace_id=project.workspace_id,
+        repo_id=project.repo_id,
+        name=project.name,
+        description=project.description,
+        spec_markdown=project.spec_markdown,
+        staging_url=project.staging_url,
+        last_audited_at=project.last_audited_at,
+        readiness_status=readiness,
+        finding_counts=finding_counts,
+        created_at=project.created_at,
+        updated_at=project.updated_at,
+        coverage=coverage,
+        requirements=requirements,
+        findings=findings,
+    )
+
+
 async def _next_req_index(db: AsyncSession, project_id: UUID) -> int:
     keys = (
         await db.execute(select(ProjectRequirement.key).where(ProjectRequirement.project_id == project_id))
@@ -151,6 +211,7 @@ async def list_assurance_projects(
     results: list[AssuranceProjectOut] = []
     for proj in rows:
         _, coverage = await _build_project_requirements(db, proj.id)
+        _, finding_counts, readiness = await _build_project_findings(db, proj)
         results.append(
             AssuranceProjectOut(
                 id=proj.id,
@@ -159,6 +220,9 @@ async def list_assurance_projects(
                 name=proj.name,
                 description=proj.description,
                 staging_url=proj.staging_url,
+                last_audited_at=proj.last_audited_at,
+                readiness_status=readiness,
+                finding_counts=finding_counts,
                 created_at=proj.created_at,
                 updated_at=proj.updated_at,
                 coverage=coverage,
@@ -220,20 +284,7 @@ async def create_assurance_project(
     await db.commit()
     await db.refresh(project)
 
-    requirements, coverage = await _build_project_requirements(db, project.id)
-    return AssuranceProjectDetailOut(
-        id=project.id,
-        workspace_id=project.workspace_id,
-        repo_id=project.repo_id,
-        name=project.name,
-        description=project.description,
-        spec_markdown=project.spec_markdown,
-        staging_url=project.staging_url,
-        created_at=project.created_at,
-        updated_at=project.updated_at,
-        coverage=coverage,
-        requirements=requirements,
-    )
+    return await _build_project_detail(db, project)
 
 
 @router.get("/projects/{project_id}", response_model=AssuranceProjectDetailOut)
@@ -243,20 +294,7 @@ async def get_assurance_project(
     db: AsyncSession = Depends(get_db),
 ) -> AssuranceProjectDetailOut:
     project = await _load_project_for_user(db, project_id, user)
-    requirements, coverage = await _build_project_requirements(db, project.id)
-    return AssuranceProjectDetailOut(
-        id=project.id,
-        workspace_id=project.workspace_id,
-        repo_id=project.repo_id,
-        name=project.name,
-        description=project.description,
-        spec_markdown=project.spec_markdown,
-        staging_url=project.staging_url,
-        created_at=project.created_at,
-        updated_at=project.updated_at,
-        coverage=coverage,
-        requirements=requirements,
-    )
+    return await _build_project_detail(db, project)
 
 
 @router.post("/projects/{project_id}/extract", response_model=AssuranceProjectDetailOut)
@@ -298,20 +336,7 @@ async def extract_project_requirements(
 
     await db.commit()
     await db.refresh(project)
-    requirements, coverage = await _build_project_requirements(db, project.id)
-    return AssuranceProjectDetailOut(
-        id=project.id,
-        workspace_id=project.workspace_id,
-        repo_id=project.repo_id,
-        name=project.name,
-        description=project.description,
-        spec_markdown=project.spec_markdown,
-        staging_url=project.staging_url,
-        created_at=project.created_at,
-        updated_at=project.updated_at,
-        coverage=coverage,
-        requirements=requirements,
-    )
+    return await _build_project_detail(db, project)
 
 
 @router.post("/projects/{project_id}/requirements", response_model=RequirementOut, status_code=201)
@@ -462,7 +487,7 @@ async def verify_assurance_project(
         )
 
     await db.flush()
-    requirements, coverage = await _build_project_requirements(db, project.id)
+    _, coverage = await _build_project_requirements(db, project.id)
     await record_audit(
         db,
         actor=user.email or user.github_login or str(user.id),
@@ -482,16 +507,117 @@ async def verify_assurance_project(
     await db.commit()
     await db.refresh(project)
 
-    return AssuranceProjectDetailOut(
-        id=project.id,
+    return await _build_project_detail(db, project)
+
+
+@router.post("/projects/{project_id}/audit", response_model=AssuranceProjectDetailOut)
+async def audit_assurance_project(
+    project_id: UUID,
+    user: User = Depends(get_internal_user),
+    db: AsyncSession = Depends(get_db),
+) -> AssuranceProjectDetailOut:
+    """Run deterministic Static Application Audit over commits, diffs, evidence, and PR reviews."""
+    project = await _load_project_for_user(db, project_id, user)
+
+    commits = list(
+        (
+            await db.execute(
+                select(Commit)
+                .where(Commit.repo_id == project.repo_id)
+                .order_by(Commit.committed_at.desc())
+            )
+        )
+        .scalars()
+        .all()
+    )
+    evidence_items = list(
+        (
+            await db.execute(
+                select(EvidenceItem)
+                .outerjoin(Commit, EvidenceItem.commit_id == Commit.id)
+                .outerjoin(PullRequestSnapshot, EvidenceItem.pull_request_snapshot_id == PullRequestSnapshot.id)
+                .where(
+                    or_(
+                        Commit.repo_id == project.repo_id,
+                        PullRequestSnapshot.repo_id == project.repo_id,
+                    )
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    merged_prs = list(
+        (
+            await db.execute(
+                select(PullRequest)
+                .where(
+                    PullRequest.repo_id == project.repo_id,
+                    or_(PullRequest.state == "merged", PullRequest.merged_at.is_not(None)),
+                )
+                .order_by(PullRequest.merged_at.desc().nullslast())
+            )
+        )
+        .scalars()
+        .all()
+    )
+    reviewed_pr_ids: set[UUID] = set()
+    if merged_prs:
+        reviewed_pr_ids = set(
+            (
+                await db.execute(
+                    select(PullRequestReview.pull_request_id).where(
+                        PullRequestReview.pull_request_id.in_([pr.id for pr in merged_prs])
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+
+    detected = run_static_repository_audit(commits, evidence_items, merged_prs, reviewed_pr_ids)
+
+    await db.execute(delete(AssuranceFinding).where(AssuranceFinding.project_id == project.id))
+    await db.flush()
+
+    for finding in detected:
+        db.add(
+            AssuranceFinding(
+                project_id=project.id,
+                repo_id=project.repo_id,
+                severity=finding.severity,
+                category=finding.category,
+                title=finding.title,
+                description=finding.description,
+                file_path=finding.file_path,
+                evidence_ref=finding.evidence_ref,
+                method=finding.method,
+                recommendation=finding.recommendation,
+            )
+        )
+
+    project.last_audited_at = datetime.now(UTC)
+    await db.flush()
+
+    _, finding_counts, readiness = await _build_project_findings(db, project)
+    await record_audit(
+        db,
+        actor=user.email or user.github_login or str(user.id),
+        action="assurance.static_audit_completed",
+        entity_type="assurance_project",
+        entity_id=str(project.id),
         workspace_id=project.workspace_id,
         repo_id=project.repo_id,
-        name=project.name,
-        description=project.description,
-        spec_markdown=project.spec_markdown,
-        staging_url=project.staging_url,
-        created_at=project.created_at,
-        updated_at=project.updated_at,
-        coverage=coverage,
-        requirements=requirements,
+        after={
+            "readiness_status": readiness,
+            "total_findings": finding_counts.total,
+            "critical": finding_counts.critical,
+            "high": finding_counts.high,
+            "medium": finding_counts.medium,
+            "low": finding_counts.low,
+        },
     )
+    await db.commit()
+    await db.refresh(project)
+
+    return await _build_project_detail(db, project)

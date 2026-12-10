@@ -11,6 +11,7 @@ import {
   Pencil,
   Play,
   Plus,
+  ShieldAlert,
   ShieldCheck,
   Trash2,
   XCircle,
@@ -40,6 +41,7 @@ import {
 } from "@/components/ui";
 
 type StatusFilter = "all" | "verified" | "partial" | "missing" | "pending";
+type SeverityFilter = "all" | "critical" | "high" | "medium" | "low";
 
 const STATUS_BADGE: Record<
   string,
@@ -50,6 +52,34 @@ const STATUS_BADGE: Record<
   missing: { label: "Missing", tone: "danger" },
   unverifiable: { label: "Unverifiable", tone: "default" },
   pending: { label: "Not verified", tone: "default" },
+};
+
+const READINESS_BADGE: Record<
+  string,
+  { label: string; tone: "success" | "warning" | "danger" | "default" }
+> = {
+  not_ready: { label: "Not Ready", tone: "danger" },
+  needs_review: { label: "Needs Review", tone: "warning" },
+  ready_static_only: { label: "Static Checks Clear", tone: "success" },
+  not_audited: { label: "Not Audited", tone: "default" },
+};
+
+const SEVERITY_BADGE: Record<
+  string,
+  { label: string; tone: "danger" | "warning" | "default" }
+> = {
+  critical: { label: "Critical", tone: "danger" },
+  high: { label: "High", tone: "danger" },
+  medium: { label: "Medium", tone: "warning" },
+  low: { label: "Low", tone: "default" },
+};
+
+const CATEGORY_LABEL: Record<string, string> = {
+  security_secret: "Security / Secret",
+  placeholder_mock: "Placeholder / Stub",
+  missing_tests: "Missing Tests",
+  dead_code_todo: "Dead Code / TODO",
+  unreviewed_pr: "Unreviewed PR",
 };
 
 const SAMPLE_SPEC = `## Core Requirements
@@ -75,9 +105,11 @@ export default function AssurancePage() {
   const [specMarkdown, setSpecMarkdown] = useState("");
   const [creating, setCreating] = useState(false);
 
-  // Verify & filter state
+  // Verify, static audit & filter state
   const [verifying, setVerifying] = useState(false);
+  const [auditing, setAuditing] = useState(false);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [severityFilter, setSeverityFilter] = useState<SeverityFilter>("all");
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
 
   // Add requirement inline form
@@ -177,6 +209,21 @@ export default function AssurancePage() {
     }
   }
 
+  async function handleRunStaticAudit() {
+    if (!detail) return;
+    setAuditing(true);
+    setActionError(null);
+    try {
+      const updated = await api.auditAssuranceProject(detail.id);
+      setDetail(updated);
+      setProjects((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+    } catch {
+      setActionError("Static application audit failed — try again in a moment.");
+    } finally {
+      setAuditing(false);
+    }
+  }
+
   async function handleAddRequirement() {
     if (!detail || !newReqTitle.trim()) return;
     setAddingReq(true);
@@ -228,6 +275,12 @@ export default function AssurancePage() {
     if (statusFilter === "all") return detail.requirements;
     return detail.requirements.filter((r) => (r.latest_verification?.status ?? "pending") === statusFilter);
   }, [detail, statusFilter]);
+
+  const filteredFindings = useMemo(() => {
+    if (!detail) return [];
+    if (severityFilter === "all") return detail.findings;
+    return detail.findings.filter((f) => f.severity === severityFilter);
+  }, [detail, severityFilter]);
 
   function toggleExpand(id: string) {
     setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -380,10 +433,16 @@ export default function AssurancePage() {
                 <span className="font-mono text-xs text-[var(--text-dim)]">Staging: {detail.staging_url}</span>
               )}
             </div>
-            <PrimaryButton onClick={handleVerify} disabled={verifying || !detail || detail.requirements.length === 0}>
-              <Play className="h-4 w-4" aria-hidden />
-              {verifying ? "Verifying Repository…" : "Run Verification"}
-            </PrimaryButton>
+            <div className="flex flex-wrap items-center gap-2">
+              <SecondaryButton onClick={handleRunStaticAudit} disabled={auditing || !detail}>
+                <ShieldAlert className="h-4 w-4" aria-hidden />
+                {auditing ? "Scanning Repository…" : "Run Static Audit"}
+              </SecondaryButton>
+              <PrimaryButton onClick={handleVerify} disabled={verifying || !detail || detail.requirements.length === 0}>
+                <Play className="h-4 w-4" aria-hidden />
+                {verifying ? "Verifying Repository…" : "Run Verification"}
+              </PrimaryButton>
+            </div>
           </div>
 
           {loadingDetail && !detail && <PanelGridSkeleton count={2} />}
@@ -688,6 +747,129 @@ export default function AssurancePage() {
                       );
                     })}
                   </StaggerGroup>
+                )}
+              </Card>
+
+              <Card className="space-y-4">
+                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--line)] pb-4">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="text-sm font-semibold text-[var(--foreground)]">Static Application Audit</h2>
+                      <Badge tone={(READINESS_BADGE[detail.readiness_status] ?? READINESS_BADGE.not_audited).tone}>
+                        {(READINESS_BADGE[detail.readiness_status] ?? READINESS_BADGE.not_audited).label}
+                      </Badge>
+                      <span className="rounded-md border border-[var(--line)] bg-[#fafbfd] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--text-dim)]">
+                        static_scan
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">
+                      Deterministic scan over stored diffs, code evidence, and PR reviews for secrets, stubs, TODOs,
+                      missing tests, and unreviewed merges. Does not prove live runtime behavior.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 font-mono text-xs font-semibold text-rose-700">
+                      Critical: {detail.finding_counts.critical}
+                    </span>
+                    <span className="rounded-lg border border-orange-200 bg-orange-50 px-2.5 py-1 font-mono text-xs font-semibold text-orange-700">
+                      High: {detail.finding_counts.high}
+                    </span>
+                    <span className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 font-mono text-xs font-semibold text-amber-800">
+                      Medium: {detail.finding_counts.medium}
+                    </span>
+                    <span className="rounded-lg border border-[var(--line)] bg-[#fafbfd] px-2.5 py-1 font-mono text-xs font-semibold text-[var(--text-muted)]">
+                      Low: {detail.finding_counts.low}
+                    </span>
+                  </div>
+                </div>
+
+                {detail.readiness_status === "not_audited" ? (
+                  <EmptyState
+                    icon={<ShieldAlert className="h-5 w-5" aria-hidden />}
+                    title="Static application audit has not been run yet"
+                    body="Click Run Static Audit above to scan indexed diffs, code evidence, and merged pull requests for placeholders, leaked credentials, missing tests, and unreviewed changes."
+                    action={
+                      <SecondaryButton onClick={handleRunStaticAudit} disabled={auditing} className="text-xs">
+                        <ShieldAlert className="h-4 w-4" aria-hidden />
+                        {auditing ? "Scanning Repository…" : "Run Static Audit"}
+                      </SecondaryButton>
+                    }
+                  />
+                ) : (
+                  <>
+                    <div className="inline-flex flex-wrap items-center gap-1 rounded-full border border-[var(--line)] bg-[#fafbfd] p-1">
+                      {(
+                        [
+                          { id: "all", label: `All (${detail.finding_counts.total})` },
+                          { id: "critical", label: `Critical (${detail.finding_counts.critical})` },
+                          { id: "high", label: `High (${detail.finding_counts.high})` },
+                          { id: "medium", label: `Medium (${detail.finding_counts.medium})` },
+                          { id: "low", label: `Low (${detail.finding_counts.low})` },
+                        ] as { id: SeverityFilter; label: string }[]
+                      ).map((tab) => (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => setSeverityFilter(tab.id)}
+                          className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors cursor-pointer ${
+                            severityFilter === tab.id
+                              ? "bg-[#014251] text-white"
+                              : "text-[var(--text-muted)] hover:bg-white hover:text-[var(--foreground)]"
+                          }`}
+                        >
+                          {tab.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    {filteredFindings.length === 0 ? (
+                      <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs font-medium text-emerald-800">
+                        <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden />
+                        {detail.finding_counts.total === 0
+                          ? "No static issues detected in indexed diffs or evidence items. Runtime checks are still recommended before release."
+                          : "No findings match the selected severity filter."}
+                      </div>
+                    ) : (
+                      <div className="space-y-2.5">
+                        {filteredFindings.map((finding) => {
+                          const sev = SEVERITY_BADGE[finding.severity] ?? SEVERITY_BADGE.low;
+                          return (
+                            <div
+                              key={finding.id}
+                              className="rounded-xl border border-[var(--line)] bg-white p-4 transition-colors hover:border-[#cde0e4]"
+                            >
+                              <div className="flex flex-wrap items-center gap-2">
+                                <Badge tone={sev.tone}>{sev.label}</Badge>
+                                <Badge>{CATEGORY_LABEL[finding.category] ?? finding.category}</Badge>
+                                <span className="rounded-md border border-[var(--line)] bg-[#fafbfd] px-2 py-0.5 font-mono text-[10px] text-[var(--text-dim)]">
+                                  {finding.method}
+                                </span>
+                                {finding.file_path && (
+                                  <span className="inline-flex items-center gap-1 rounded-md border border-[var(--line)] bg-[#fafbfd] px-2 py-0.5 font-mono text-[11px] text-[var(--foreground)]">
+                                    <FileCode2 className="h-3 w-3 text-[#014251]" aria-hidden />
+                                    {finding.file_path}
+                                  </span>
+                                )}
+                                {finding.evidence_ref && (
+                                  <span className="font-mono text-[11px] text-[var(--text-dim)]">
+                                    ref: {finding.evidence_ref}
+                                  </span>
+                                )}
+                              </div>
+                              <h3 className="mt-2 text-sm font-semibold text-[var(--foreground)]">{finding.title}</h3>
+                              <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-muted)]">
+                                {finding.description}
+                              </p>
+                              <p className="mt-2 rounded-lg border border-[var(--line)] bg-[#fafbfd] px-3 py-2 text-xs text-[var(--foreground)]">
+                                <span className="font-semibold text-[#014251]">Recommended fix: </span>
+                                {finding.recommendation}
+                              </p>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </>
                 )}
               </Card>
             </>

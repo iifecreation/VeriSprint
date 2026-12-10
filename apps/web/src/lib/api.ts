@@ -932,6 +932,8 @@ export const api = {
     apiFetch<void>(`/assurance/requirements/${requirementId}`, { method: "DELETE" }),
   verifyAssuranceProject: (projectId: string) =>
     apiFetch<AssuranceProjectDetail>(`/assurance/projects/${projectId}/verify`, { method: "POST" }),
+  auditAssuranceProject: (projectId: string) =>
+    apiFetch<AssuranceProjectDetail>(`/assurance/projects/${projectId}/audit`, { method: "POST" }),
 };
 
 export type AssuranceCoverageSummary = {
@@ -972,6 +974,31 @@ export type ProjectRequirement = {
   latest_verification: RequirementVerification | null;
 };
 
+export type AssuranceReadinessStatus = "not_ready" | "needs_review" | "ready_static_only" | "not_audited";
+
+export type AssuranceFindingCounts = {
+  total: number;
+  critical: number;
+  high: number;
+  medium: number;
+  low: number;
+};
+
+export type AssuranceFinding = {
+  id: string;
+  project_id: string;
+  repo_id: string;
+  severity: "critical" | "high" | "medium" | "low";
+  category: string;
+  title: string;
+  description: string;
+  file_path: string | null;
+  evidence_ref: string | null;
+  method: string;
+  recommendation: string;
+  detected_at: string;
+};
+
 export type AssuranceProject = {
   id: string;
   workspace_id: string;
@@ -979,6 +1006,9 @@ export type AssuranceProject = {
   name: string;
   description: string | null;
   staging_url: string | null;
+  last_audited_at: string | null;
+  readiness_status: AssuranceReadinessStatus;
+  finding_counts: AssuranceFindingCounts;
   created_at: string;
   updated_at: string;
   coverage: AssuranceCoverageSummary;
@@ -987,6 +1017,7 @@ export type AssuranceProject = {
 export type AssuranceProjectDetail = AssuranceProject & {
   spec_markdown: string | null;
   requirements: ProjectRequirement[];
+  findings: AssuranceFinding[];
 };
 
 export { API_BASE_URL };

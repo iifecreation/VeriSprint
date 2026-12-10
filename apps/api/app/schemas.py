@@ -1202,6 +1202,31 @@ class ExtractSpecRequest(BaseModel):
     replace_existing: bool = False
 
 
+class AssuranceFindingCounts(BaseModel):
+    total: int = 0
+    critical: int = 0
+    high: int = 0
+    medium: int = 0
+    low: int = 0
+
+
+class AssuranceFindingOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    project_id: uuid.UUID
+    repo_id: uuid.UUID
+    severity: Literal["critical", "high", "medium", "low"]
+    category: str
+    title: str
+    description: str
+    file_path: str | None
+    evidence_ref: str | None
+    method: str
+    recommendation: str
+    detected_at: datetime
+
+
 class AssuranceProjectOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -1211,6 +1236,9 @@ class AssuranceProjectOut(BaseModel):
     name: str
     description: str | None
     staging_url: str | None
+    last_audited_at: datetime | None = None
+    readiness_status: Literal["not_ready", "needs_review", "ready_static_only", "not_audited"] = "not_audited"
+    finding_counts: AssuranceFindingCounts = Field(default_factory=AssuranceFindingCounts)
     created_at: datetime
     updated_at: datetime
     coverage: AssuranceCoverageSummary
@@ -1219,3 +1247,4 @@ class AssuranceProjectOut(BaseModel):
 class AssuranceProjectDetailOut(AssuranceProjectOut):
     spec_markdown: str | None
     requirements: list[RequirementOut] = Field(default_factory=list)
+    findings: list[AssuranceFindingOut] = Field(default_factory=list)

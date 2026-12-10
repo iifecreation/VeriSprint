@@ -5,6 +5,7 @@ import AssurancePage from "@/app/(app)/assurance/page";
 const mockListProjects = vi.fn();
 const mockGetProject = vi.fn();
 const mockVerifyProject = vi.fn();
+const mockAuditProject = vi.fn();
 
 vi.mock("@/components/RepoPicker", () => ({
   RepoPicker: ({ onChange }: { onChange: (id: string) => void }) => {
@@ -21,6 +22,7 @@ vi.mock("@/lib/api", () => ({
     listAssuranceProjects: (...args: unknown[]) => mockListProjects(...args),
     getAssuranceProject: (...args: unknown[]) => mockGetProject(...args),
     verifyAssuranceProject: (...args: unknown[]) => mockVerifyProject(...args),
+    auditAssuranceProject: (...args: unknown[]) => mockAuditProject(...args),
   },
 }));
 
@@ -32,6 +34,15 @@ const SAMPLE_PROJECT = {
   description: null,
   spec_markdown: "- User registration\n- Stripe refunds",
   staging_url: "https://staging.example.com",
+  last_audited_at: "2026-12-10T10:10:00Z",
+  readiness_status: "not_ready",
+  finding_counts: {
+    total: 2,
+    critical: 1,
+    high: 1,
+    medium: 0,
+    low: 0,
+  },
   created_at: "2026-12-10T10:00:00Z",
   updated_at: "2026-12-10T10:00:00Z",
   coverage: {
@@ -95,6 +106,36 @@ const SAMPLE_PROJECT = {
       },
     },
   ],
+  findings: [
+    {
+      id: "find-1",
+      project_id: "proj-1",
+      repo_id: "repo-1",
+      severity: "critical",
+      category: "security_secret",
+      title: "Live Stripe secret key committed in source",
+      description: "Added line in commit abc1234 matched a live stripe secret key pattern.",
+      file_path: "app/payments.py",
+      evidence_ref: "abc1234",
+      method: "static_scan",
+      recommendation: "Rotate the exposed credential immediately and load it from environment variables.",
+      detected_at: "2026-12-10T10:10:00Z",
+    },
+    {
+      id: "find-2",
+      project_id: "proj-1",
+      repo_id: "repo-1",
+      severity: "high",
+      category: "placeholder_mock",
+      title: "Unimplemented stub (NotImplementedError)",
+      description: "Added line in commit abc1234 indicates placeholder or unimplemented production logic.",
+      file_path: "app/refunds.py",
+      evidence_ref: "abc1234",
+      method: "static_scan",
+      recommendation: "Replace placeholder/stub code with real implementation and add an integration test.",
+      detected_at: "2026-12-10T10:10:00Z",
+    },
+  ],
 };
 
 describe("AssurancePage", () => {
@@ -102,6 +143,7 @@ describe("AssurancePage", () => {
     mockListProjects.mockReset();
     mockGetProject.mockReset();
     mockVerifyProject.mockReset();
+    mockAuditProject.mockReset();
   });
 
   it("renders coverage breakdown, filters by status, and expands detected gaps", async () => {
@@ -124,5 +166,28 @@ describe("AssurancePage", () => {
     expect(
       screen.getByText(/No matching implementation commits or code evidence found/),
     ).toBeInTheDocument();
+  });
+
+  it("renders static application audit findings, filters by severity, and triggers re-scan", async () => {
+    mockListProjects.mockResolvedValue([SAMPLE_PROJECT]);
+    mockGetProject.mockResolvedValue(SAMPLE_PROJECT);
+    mockAuditProject.mockResolvedValue(SAMPLE_PROJECT);
+
+    render(<AssurancePage />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Select Repo" }));
+
+    await waitFor(() => expect(screen.getByText("Static Application Audit")).toBeInTheDocument());
+    expect(screen.getByText("Not Ready")).toBeInTheDocument();
+    expect(screen.getByText("Live Stripe secret key committed in source")).toBeInTheDocument();
+    expect(screen.getByText("app/payments.py")).toBeInTheDocument();
+    expect(screen.getByText(/Rotate the exposed credential immediately/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Critical (1)" }));
+    expect(screen.getByText("Live Stripe secret key committed in source")).toBeInTheDocument();
+    expect(screen.queryByText("Unimplemented stub (NotImplementedError)")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Run Static Audit" }));
+    await waitFor(() => expect(mockAuditProject).toHaveBeenCalledWith("proj-1"));
   });
 });
