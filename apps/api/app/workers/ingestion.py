@@ -40,25 +40,33 @@ def _extract_ticket_key(text: str) -> str | None:
     return match.group(1) if match else None
 
 
+async def plan_allowed_repo_ids(db, workspace: Workspace) -> set[UUID] | None:
+    """Repo IDs a workspace's plan lets VeriSprint analyse; None = every repo.
+
+    Free-trial workspaces get their first TRIAL_MAX_REPOS active repos (by
+    connection order, ties broken by id) analyzed; paid plans get every repo.
+    Without this, an "All repositories" install on a large org would run
+    thousands of paid AI analyses for a workspace that never subscribes.
+
+    This is a ranking over the stored rows, not a counter, so concurrent
+    callers always agree on the same set (acceptance R08)."""
+    if workspace.plan_tier != WorkspacePlanTier.FREE:
+        return None
+    rows = await db.execute(
+        select(Repo.id)
+        .where(Repo.workspace_id == workspace.id, Repo.is_active.is_(True))
+        .order_by(Repo.created_at, Repo.id)
+        .limit(get_settings().trial_max_repos)
+    )
+    return set(rows.scalars().all())
+
+
 async def repo_within_plan(db, repo: Repo) -> bool:
-    """Free-trial workspaces get their first TRIAL_MAX_REPOS repos (by
-    connection order) analyzed; paid plans get every repo. Without this, an
-    "All repositories" install on a large org would run thousands of paid AI
-    analyses for a workspace that never subscribes."""
     workspace = await db.get(Workspace, repo.workspace_id)
     if workspace is None:
         return False
-    if workspace.plan_tier != WorkspacePlanTier.FREE:
-        return True
-    allowed = (
-        await db.execute(
-            select(Repo.id)
-            .where(Repo.workspace_id == repo.workspace_id, Repo.is_active.is_(True))
-            .order_by(Repo.created_at, Repo.id)
-            .limit(get_settings().trial_max_repos)
-        )
-    ).scalars().all()
-    return repo.id in allowed
+    allowed = await plan_allowed_repo_ids(db, workspace)
+    return allowed is None or repo.id in allowed
 
 
 async def _ingest_commits(db, repo: Repo, installation_id: int, commit_payloads: list[dict]) -> list:
@@ -150,15 +158,24 @@ async def sync_installation_repos(ctx, installation_id: int) -> dict[str, int]:
         }
         outbox_events = []
         created = 0
+        repos: list[Repo] = []
         for item in visible:
             repo = existing.get(item["id"])
             if repo is None:
                 repo = Repo(workspace_id=workspace.id, github_repo_id=item["id"], full_name=item["full_name"])
                 db.add(repo)
-                await db.flush()
                 created += 1
+            repos.append(repo)
+        await db.flush()
+        # Decide the plan once, after every row exists. Deciding inside the
+        # loop let each newly inserted repo briefly rank "first" (rows from one
+        # transaction share created_at), queueing a backfill per repo.
+        allowed = await plan_allowed_repo_ids(db, workspace)
+        for repo in repos:
+            if allowed is not None and repo.id not in allowed:
+                continue
             has_commits = (await db.execute(select(Commit.id).where(Commit.repo_id == repo.id).limit(1))).first()
-            if not has_commits and await repo_within_plan(db, repo):
+            if not has_commits:
                 outbox_events.append(queue_job(db, "backfill_repo_history", str(repo.id)))
         await db.commit()
         await flush_outbox_events(db, outbox_events)

@@ -91,7 +91,7 @@ Severity: **critical** = false verification result, data leak, or auth bypass; *
 | C1 | medium | Competitor comparisons reintroduced on marketing site (F21). Fails R16. | §2 | 2 |
 | C2 | medium | `pr_autoroute` exposes a `pr_policy_auto_approve` flag. Spec forbids automatic approval. | `feature_flags` usage | 2 |
 | C3 | low | Per-person productivity ranking (`contributions`) reachable in product. Spec: retire from default product. | inventory | 2 |
-| S6 | medium | SSO `client_secret` stored in plaintext. It is sent to the identity provider, so it needs encryption at rest, not hashing. | `models.py` WorkspaceSSOConfig | 1 |
+| S6 | ~~medium~~ **retracted** | Originally reported as "SSO `client_secret` stored in plaintext". **Wrong**: `routers/sso_config.py` encrypts it with Fernet (`app/auth/secrets_crypto.py`) on save and `sso_client.py` decrypts on use; the finding came from reading the model only. Real residual risks: (a) rows saved before encryption existed stay plaintext until re-saved; (b) without `ENCRYPTION_KEY` the key is derived from `SESSION_SECRET`, so rotating `SESSION_SECRET` makes stored secrets undecryptable. Operational rule: always set `ENCRYPTION_KEY` in staging/production and never rotate `SESSION_SECRET` without re-encrypting. | `secrets_crypto.py` | runbook |
 | O1 | high | No staging environment, no backup/restore evidence, no load test, no observability verification. | none exist in repo | 1/7 |
 
 ## 5. Reproduction for E1

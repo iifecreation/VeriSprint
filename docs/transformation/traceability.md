@@ -31,7 +31,7 @@ Last updated: Phase 1 slice 1 (commits `857f09a`, `1112182`, `9b0d20e`), branch 
 | R05 | All-repo install discovery + quota | implemented | previous live run | needs automated test with mocked GitHub |
 | R06 | Bounded history import with progress/resume | implemented (partial) | backfill job | no progress/resume |
 | R07 | Operator bootstrap | implemented (partial) | CLI | no MFA, bootstrap not audited |
-| R08 | Trial on 300 repos, atomic cap | **not started** | — | current cap is ordering-based, not atomic |
+| R08 | Trial on 300 repos, atomic cap | **implemented, partially verified** | `tests/test_trial_repo_cap.py` (5-repo install: FREE queues exactly TRIAL_MAX_REPOS backfills, TEAM all; redelivery queues nothing outside plan). Fails on old code (2 backfills for cap 1). | Cap is a deterministic ranking (created_at, id), so concurrent workers agree; the bug was deciding per-repo mid-insert. Not load-tested at 300 repos or with two installs racing; that needs the staging host. |
 | R09 | Trial duration consistent | verified | config + copy grep (baseline §2 F12/F22) | |
 | R10 | Empty deletion rejected, typed confirmation | implemented | `test_operator_erase_requires_typed_account_name` | no reauth |
 | R11 | Reinstall after deletion | implemented | retention test (installation ID released) | live reinstall not re-run |
@@ -56,7 +56,7 @@ Last updated: Phase 1 slice 1 (commits `857f09a`, `1112182`, `9b0d20e`), branch 
 | A05 | Real fix with tests → verified only if criteria pass | implemented (unsafe, see E1) | 3 |
 | A06 | Missing credentials → blocked, no mock success | implemented (partial: 501/503 responses) | 1 |
 | A07 | Button → persisted, reload, role, tenant | not started (no E2E suite) | 1-2 |
-| A08 | Viewer hits admin route → rejected | not started (no viewer role) | 1 |
+| A08 | Viewer hits admin route → rejected | **verified (API + UI gating)** | `tests/test_roles_2_0.py::test_viewer_reads_but_cannot_mutate` (GET 200; POST 403 "read-only"; admin route 403) |
 | A09 | Cross-tenant report/evidence ID | implemented (partial tests exist) | 1 |
 | A10 | PR changes → prior verdict stale | not started | 5 |
 | A11 | Duplicate webhook → one run, one charge | implemented (webhook inbox dedupe); no usage ledger | 5 |
@@ -79,7 +79,7 @@ Last updated: Phase 1 slice 1 (commits `857f09a`, `1112182`, `9b0d20e`), branch 
 | S1 | SCIM/MCP tokens plaintext | **verified** | `test_token_hashing.py` (2); migration `a9d4e7c2b1f3` rehearsed: plaintext token at old revision matches app digest after upgrade |
 | S2 | Agent check bypasses paywall, no rate limit, unbounded load | **verified** | `test_agent_access_and_docs.py`: 402 on expired trial (agent, MCP, dashboard), 429 rate limit, payload size limits. Rate limiter fails open if Redis is down (known limitation) |
 | S3 | API docs public in production | **verified** | `test_api_docs_are_not_served_in_production` (404 on /docs, /redoc, /openapi.json with ENV=production) |
-| S4 | Milestone decision not reviewer-restricted | not started | — |
-| S5 | Role model incomplete | not started | — |
+| S4 | Milestone decision not reviewer-restricted | **fixed** (88e43c0) | `test_milestone_decision_is_reviewer_owner_admin_only` (developer/viewer 403; reviewer/owner/admin 200); web hides controls (`assurance.test.tsx`). Behaviour change: MANAGER can no longer decide. |
+| S5 | Role model incomplete | **fixed** (88e43c0) | OWNER/REVIEWER/VIEWER + migration b3c8f1e6d924 (rehearsed incl. downgrade); owner protections tested (403 admin→owner, 409 last owner). Remaining: SUPER_ADMIN/operator split is unchanged; operator MFA is R07. |
 | E1 | Verifier false approval | implemented (guard) | `test_verdict_guard.py`; full rule-based engine in Phase 3 (ADR-0002) |
-| S6 | SSO `client_secret` stored plaintext (must be encrypted, not hashed: it is sent to the IdP) | not started | — |
+| S6 | SSO `client_secret` plaintext | **retracted**: already Fernet-encrypted (`secrets_crypto.py`). Residual: set `ENCRYPTION_KEY` in production; legacy plaintext rows until re-saved | code review |
