@@ -1,12 +1,12 @@
 """Tests for weekly time-series buckets in compute_efficiency_metrics."""
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from app.db.models import Commit, PullRequest
 from app.metrics import compute_efficiency_metrics
 
 
 async def test_compute_efficiency_metrics_populates_weekly_trend(db, repo):
-    now = datetime(2026, 12, 9, 12, 0, tzinfo=timezone.utc)
+    now = datetime(2026, 12, 9, 12, 0, tzinfo=UTC)
     week1_merge = now - timedelta(days=10)
     week2_merge = now - timedelta(days=2)
 

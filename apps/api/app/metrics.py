@@ -17,7 +17,7 @@ What's here instead is a file-level proxy, documented at each function.
 """
 from collections import defaultdict
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from uuid import UUID
 
 from sqlalchemy import select
@@ -145,7 +145,7 @@ async def compute_efficiency_metrics(
         sizes.append(pr_size)
         week_key: date | None = None
         if pr.merged_at is not None:
-            merged_day = pr.merged_at.astimezone(timezone.utc).date()
+            merged_day = pr.merged_at.astimezone(UTC).date()
             week_key = merged_day - timedelta(days=merged_day.weekday())
             weekly_pr_counts[week_key] += 1
             weekly_sizes[week_key].append(pr_size)
@@ -183,8 +183,8 @@ async def compute_efficiency_metrics(
 
     metrics.deploy_time_hours = await _compute_deploy_time(db, prs)
 
-    end_day = period_end.astimezone(timezone.utc).date()
-    start_day = period_start.astimezone(timezone.utc).date()
+    end_day = period_end.astimezone(UTC).date()
+    start_day = period_start.astimezone(UTC).date()
     end_week = end_day - timedelta(days=end_day.weekday())
     start_week = max(
         start_day - timedelta(days=start_day.weekday()),

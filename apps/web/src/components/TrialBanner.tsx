@@ -51,7 +51,7 @@ export function TrialBanner() {
     return (
       <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-rose-200 bg-rose-50 px-4 py-2 text-center text-sm font-medium text-rose-800">
         <span>Your last payment failed — update your billing details to avoid losing access.</span>
-        <Link href="/settings" className="underline underline-offset-2 hover:opacity-80">
+        <Link href="/billing" className="underline underline-offset-2 hover:opacity-80">
           Update payment
         </Link>
       </div>

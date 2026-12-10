@@ -17,7 +17,12 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth.dependencies import ensure_workspace_access, get_internal_user, get_repo_ids_for_scope, require_feature_flag
+from app.auth.dependencies import (
+    ensure_workspace_access,
+    get_internal_user,
+    get_repo_ids_for_scope,
+    require_feature_flag,
+)
 from app.benchmarks import classify
 from app.billing_access import require_active_access
 from app.db.models import Team, User

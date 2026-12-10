@@ -4,7 +4,7 @@ delivery signals so the workspace cockpit surfaces Commit Velocity, Open/Merged 
 Orphan Commits, Active Contributors, and Cycle Time directly alongside ticket evidence.
 """
 from collections import defaultdict
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends
 from sqlalchemy import func, select
@@ -21,7 +21,7 @@ router = APIRouter(prefix="/dashboard", tags=["dashboard"], dependencies=[Depend
 
 @router.get("/summary")
 async def dashboard_summary(repo: Repo = Depends(get_repo_for_user), db: AsyncSession = Depends(get_db)) -> dict:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     cutoff_30d = now - timedelta(days=30)
 
     ticket_count = await db.scalar(
@@ -73,7 +73,7 @@ async def dashboard_summary(repo: Repo = Depends(get_repo_for_user), db: AsyncSe
     )
     efficiency = await compute_efficiency_metrics(db, [repo.id], cutoff_30d, now)
 
-    start_14d = datetime.combine((now - timedelta(days=13)).date(), datetime.min.time(), tzinfo=timezone.utc)
+    start_14d = datetime.combine((now - timedelta(days=13)).date(), datetime.min.time(), tzinfo=UTC)
     commit_rows = (
         await db.execute(
             select(Commit.committed_at).where(Commit.repo_id == repo.id, Commit.committed_at >= start_14d)
@@ -92,16 +92,16 @@ async def dashboard_summary(repo: Repo = Depends(get_repo_for_user), db: AsyncSe
 
     commits_by_day: dict[str, int] = defaultdict(int)
     for ts in commit_rows:
-        commits_by_day[ts.astimezone(timezone.utc).date().isoformat()] += 1
+        commits_by_day[ts.astimezone(UTC).date().isoformat()] += 1
 
     prs_by_day: dict[str, int] = defaultdict(int)
-    for ts in pr_rows:
-        if ts is not None:
-            prs_by_day[ts.astimezone(timezone.utc).date().isoformat()] += 1
+    for pr_ts in pr_rows:
+        if pr_ts is not None:
+            prs_by_day[pr_ts.astimezone(UTC).date().isoformat()] += 1
 
     daily_activity = []
     for offset in range(13, -1, -1):
-        day_str = (now - timedelta(days=offset)).astimezone(timezone.utc).date().isoformat()
+        day_str = (now - timedelta(days=offset)).astimezone(UTC).date().isoformat()
         daily_activity.append({
             "date": day_str,
             "commits": commits_by_day[day_str],

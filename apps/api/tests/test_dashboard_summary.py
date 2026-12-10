@@ -1,12 +1,12 @@
 """Tests for GET /dashboard/summary rich 30-day repository telemetry."""
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from app.db.models import Commit, PullRequest, Ticket
 from app.routers.dashboard import dashboard_summary
 
 
 async def test_dashboard_summary_includes_real_git_and_pr_telemetry(db, repo):
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     t1 = Ticket(repo_id=repo.id, key="ENG-10", title="Auth", status="in_progress")
     c1 = Commit(
         repo_id=repo.id,
