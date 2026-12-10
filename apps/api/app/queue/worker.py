@@ -14,7 +14,7 @@ from arq import cron
 from arq.connections import RedisSettings
 
 from app.config import get_settings, validate_production_settings
-from app.observability import capture_worker_errors
+from app.observability import capture_worker_errors, init_sentry
 from app.queue.outbox import sweep_pending_outbox
 from app.workers.analysis import analyze_commit, analyze_pull_request_snapshot
 from app.workers.anomaly import detect_activity_anomalies
@@ -53,9 +53,7 @@ settings = get_settings()
 validate_production_settings(settings)
 
 if settings.sentry_dsn:
-    import sentry_sdk
-
-    sentry_sdk.init(dsn=settings.sentry_dsn, environment=settings.env, send_default_pii=False)
+    init_sentry(dsn=settings.sentry_dsn, environment=settings.env)
 
 
 class WorkerSettings:

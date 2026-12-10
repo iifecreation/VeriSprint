@@ -163,3 +163,26 @@ def capture_worker_errors(source: str) -> Callable[[Callable[P, Awaitable[T]]], 
         return wrapper
 
     return decorator
+
+
+def init_sentry(*, dsn: str, environment: str, traces_sample_rate: float | None = None) -> None:
+    """Start Sentry with personal data and customer code kept out of events.
+
+    Shared by the API and the worker. Sentry SDK 3 removed `send_default_pii`
+    (passing it raises TypeError at startup); `data_collection` replaces it.
+    Request bodies and LLM inputs/outputs can contain customer source code, so
+    neither is sent.
+    """
+    import sentry_sdk
+
+    sentry_sdk.init(
+        dsn=dsn,
+        environment=environment,
+        traces_sample_rate=traces_sample_rate,
+        data_collection={
+            "user_info": False,
+            "http_bodies": [],
+            "gen_ai": {"inputs": False, "outputs": False},
+            "stack_frame_variables": False,
+        },
+    )

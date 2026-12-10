@@ -13,7 +13,7 @@ from sqlalchemy import text
 from app.config import get_settings, validate_production_settings
 from app.db.session import AsyncSessionLocal
 from app.mcp_server import mcp_app
-from app.observability import record_error
+from app.observability import init_sentry, record_error
 from app.routers import (
     accuracy,
     admin,
@@ -80,14 +80,7 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 if settings.sentry_dsn:
-    import sentry_sdk
-
-    sentry_sdk.init(
-        dsn=settings.sentry_dsn,
-        environment=settings.env,
-        traces_sample_rate=settings.sentry_traces_sample_rate,
-        send_default_pii=False,
-    )
+    init_sentry(dsn=settings.sentry_dsn, environment=settings.env, traces_sample_rate=settings.sentry_traces_sample_rate)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
