@@ -19,11 +19,17 @@ from app.assurance import extract_requirements_from_spec, verify_requirement_aga
 from app.audit import record_audit
 from app.auth.dependencies import ensure_workspace_access, get_internal_user, get_repo_for_user
 from app.billing_access import require_active_access
-from app.cost_accounting import estimate_audit_cost_usd
+from app.cost_accounting import (
+    enforce_workspace_audit_budget,
+    estimate_audit_cost_usd,
+    get_monthly_workspace_usage,
+    get_plan_audit_limits,
+)
 from app.db.models import (
     AssuranceAuditRun,
     AssuranceFinding,
     AssuranceProject,
+    AssuranceSnapshot,
     Commit,
     EvidenceItem,
     ProjectRequirement,
@@ -38,6 +44,7 @@ from app.db.models import (
     WorkspaceStatus,
 )
 from app.db.session import get_db
+from app.regression_diff import compute_regression_diff, finding_fingerprint
 from app.runtime_auditor import StagingUrlError, run_runtime_staging_audit
 from app.schemas import (
     AgentCheckOut,
@@ -51,8 +58,10 @@ from app.schemas import (
     AssuranceProjectCreate,
     AssuranceProjectDetailOut,
     AssuranceProjectOut,
+    AssuranceRegressionDiffOut,
     ExtractSpecRequest,
     RequirementCreate,
+    RequirementDeltaOut,
     RequirementOut,
     RequirementUpdate,
     RequirementVerificationOut,
@@ -181,33 +190,115 @@ async def _build_project_findings(
     return [AssuranceFindingOut.model_validate(r) for r in rows], counts, readiness
 
 
-async def _build_project_cost_summary(db: AsyncSession, project_id: UUID) -> AssuranceCostSummary:
+async def _build_project_cost_summary(
+    db: AsyncSession, project: AssuranceProject
+) -> AssuranceCostSummary:
     runs = list(
         (
             await db.execute(
                 select(AssuranceAuditRun)
-                .where(AssuranceAuditRun.project_id == project_id)
+                .where(AssuranceAuditRun.project_id == project.id)
                 .order_by(AssuranceAuditRun.created_at.desc())
             )
         )
         .scalars()
         .all()
     )
-    if not runs:
-        return AssuranceCostSummary()
+    workspace = await db.get(Workspace, project.workspace_id)
+    limits = get_plan_audit_limits(workspace.plan_tier if workspace else None)
+    monthly_runs_used, _ = await get_monthly_workspace_usage(db, project.workspace_id)
     return AssuranceCostSummary(
         total_runs=len(runs),
         total_duration_ms=sum(r.duration_ms for r in runs),
         total_llm_tokens=sum(r.llm_input_tokens + r.llm_output_tokens for r in runs),
         total_estimated_cost_usd=round(sum(r.estimated_cost_usd for r in runs), 6),
-        last_run_cost_usd=round(runs[0].estimated_cost_usd, 6),
+        last_run_cost_usd=round(runs[0].estimated_cost_usd, 6) if runs else None,
+        plan_tier=limits.plan_tier,
+        monthly_runs_used=monthly_runs_used,
+        monthly_runs_limit=limits.max_monthly_audit_runs,
+        monthly_cost_cap_usd=limits.monthly_cost_cap_usd,
+    )
+
+
+async def _record_project_snapshot(
+    db: AsyncSession, project: AssuranceProject, trigger: str
+) -> AssuranceSnapshot:
+    reqs, coverage = await _build_project_requirements(db, project.id)
+    findings, finding_counts, readiness = await _build_project_findings(db, project)
+    snap = AssuranceSnapshot(
+        project_id=project.id,
+        repo_id=project.repo_id,
+        trigger=trigger,
+        readiness_status=readiness,
+        coverage_pct=coverage.coverage_pct,
+        verified_count=coverage.verified,
+        partial_count=coverage.partial,
+        missing_count=coverage.missing,
+        critical_findings=finding_counts.critical,
+        high_findings=finding_counts.high,
+        medium_findings=finding_counts.medium,
+        requirement_statuses_json={
+            r.key: (r.latest_verification.status if r.latest_verification else "pending") for r in reqs
+        },
+        finding_keys_json=[
+            finding_fingerprint(f.severity, f.category, f.file_path, f.title) for f in findings
+        ],
+    )
+    db.add(snap)
+    await db.flush()
+    return snap
+
+
+async def _build_latest_regression(
+    db: AsyncSession, project_id: UUID
+) -> AssuranceRegressionDiffOut | None:
+    snaps = list(
+        (
+            await db.execute(
+                select(AssuranceSnapshot)
+                .where(AssuranceSnapshot.project_id == project_id)
+                .order_by(AssuranceSnapshot.created_at.desc(), AssuranceSnapshot.id.desc())
+                .limit(2)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    if not snaps:
+        return None
+    current = snaps[0]
+    previous = snaps[1] if len(snaps) > 1 else None
+    report = compute_regression_diff(previous, current)
+    return AssuranceRegressionDiffOut(
+        has_previous_snapshot=report.has_previous_snapshot,
+        has_regression=report.has_regression,
+        readiness_regressed=report.readiness_regressed,
+        previous_readiness=report.previous_readiness,
+        current_readiness=report.current_readiness,
+        coverage_delta_pct=report.coverage_delta_pct,
+        regressed_requirements=[
+            RequirementDeltaOut(
+                key=d.key, previous_status=d.previous_status, current_status=d.current_status
+            )
+            for d in report.regressed_requirements
+        ],
+        improved_requirements=[
+            RequirementDeltaOut(
+                key=d.key, previous_status=d.previous_status, current_status=d.current_status
+            )
+            for d in report.improved_requirements
+        ],
+        new_findings=report.new_findings,
+        resolved_findings=report.resolved_findings,
+        summary=report.summary,
     )
 
 
 async def _build_project_detail(db: AsyncSession, project: AssuranceProject) -> AssuranceProjectDetailOut:
     requirements, coverage = await _build_project_requirements(db, project.id)
     findings, finding_counts, readiness = await _build_project_findings(db, project)
-    cost_summary = await _build_project_cost_summary(db, project.id)
+    cost_summary = await _build_project_cost_summary(db, project)
+    latest_regression = await _build_latest_regression(db, project.id)
     return AssuranceProjectDetailOut(
         id=project.id,
         workspace_id=project.workspace_id,
@@ -226,6 +317,7 @@ async def _build_project_detail(db: AsyncSession, project: AssuranceProject) -> 
         requirements=requirements,
         findings=findings,
         cost_summary=cost_summary,
+        latest_regression=latest_regression,
     )
 
 
@@ -488,6 +580,8 @@ async def verify_assurance_project(
     """Run static-evidence verification across every requirement in the project."""
     started = time.monotonic()
     project = await _load_project_for_user(db, project_id, user)
+    workspace = await db.get(Workspace, project.workspace_id)
+    limits = await enforce_workspace_audit_budget(db, workspace)
     req_rows = list(
         (
             await db.execute(
@@ -500,7 +594,18 @@ async def verify_assurance_project(
         .all()
     )
 
-    commits = list((await db.execute(select(Commit).where(Commit.repo_id == project.repo_id))).scalars().all())
+    commits = list(
+        (
+            await db.execute(
+                select(Commit)
+                .where(Commit.repo_id == project.repo_id)
+                .order_by(Commit.committed_at.desc())
+                .limit(limits.max_commits_per_audit)
+            )
+        )
+        .scalars()
+        .all()
+    )
     tickets = list((await db.execute(select(Ticket).where(Ticket.repo_id == project.repo_id))).scalars().all())
     evidence_items = list(
         (
@@ -555,6 +660,7 @@ async def verify_assurance_project(
         )
     )
     _, coverage = await _build_project_requirements(db, project.id)
+    await _record_project_snapshot(db, project, trigger="requirement_verify")
     await record_audit(
         db,
         actor=user.email or user.github_login or str(user.id),
@@ -586,6 +692,8 @@ async def audit_assurance_project(
     """Run deterministic Static Application Audit over commits, diffs, evidence, and PR reviews."""
     started = time.monotonic()
     project = await _load_project_for_user(db, project_id, user)
+    workspace = await db.get(Workspace, project.workspace_id)
+    limits = await enforce_workspace_audit_budget(db, workspace)
 
     commits = list(
         (
@@ -593,6 +701,7 @@ async def audit_assurance_project(
                 select(Commit)
                 .where(Commit.repo_id == project.repo_id)
                 .order_by(Commit.committed_at.desc())
+                .limit(limits.max_commits_per_audit)
             )
         )
         .scalars()
@@ -643,7 +752,7 @@ async def audit_assurance_project(
             .all()
         )
 
-    detected = run_static_repository_audit(commits, evidence_items, merged_prs, reviewed_pr_ids)
+    detected = run_static_repository_audit(commits[: limits.max_diffs_per_audit], evidence_items, merged_prs, reviewed_pr_ids)
 
     await db.execute(
         delete(AssuranceFinding).where(
@@ -691,6 +800,7 @@ async def audit_assurance_project(
     await db.flush()
 
     _, finding_counts, readiness = await _build_project_findings(db, project)
+    await _record_project_snapshot(db, project, trigger="static_audit")
     await record_audit(
         db,
         actor=user.email or user.github_login or str(user.id),
@@ -724,6 +834,8 @@ async def runtime_audit_assurance_project(
     """Run opt-in, sandboxed read-only HTTP runtime probes against a confirmed staging URL."""
     started = time.monotonic()
     project = await _load_project_for_user(db, project_id, user)
+    workspace = await db.get(Workspace, project.workspace_id)
+    await enforce_workspace_audit_budget(db, workspace)
     if not payload.confirm_non_production:
         raise HTTPException(
             status_code=400,
@@ -791,6 +903,7 @@ async def runtime_audit_assurance_project(
     await db.flush()
 
     _, finding_counts, readiness = await _build_project_findings(db, project)
+    await _record_project_snapshot(db, project, trigger="runtime_probe")
     await record_audit(
         db,
         actor=user.email or user.github_login or str(user.id),
@@ -835,6 +948,17 @@ async def list_assurance_audit_runs(
         .all()
     )
     return [AssuranceAuditRunOut.model_validate(r) for r in rows]
+
+
+@router.get("/projects/{project_id}/regressions", response_model=AssuranceRegressionDiffOut | None)
+async def get_assurance_project_regressions(
+    project_id: UUID,
+    user: User = Depends(get_internal_user),
+    db: AsyncSession = Depends(get_db),
+) -> AssuranceRegressionDiffOut | None:
+    """Compare the latest two AssuranceSnapshots to detect readiness or coverage regressions."""
+    project = await _load_project_for_user(db, project_id, user)
+    return await _build_latest_regression(db, project.id)
 
 
 @agent_router.post("/check", response_model=AgentCheckOut)

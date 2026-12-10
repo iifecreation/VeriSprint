@@ -1034,6 +1034,24 @@ export type AssuranceCostSummary = {
   total_llm_tokens: number;
   total_estimated_cost_usd: number;
   last_run_cost_usd: number | null;
+  plan_tier?: string;
+  monthly_runs_used?: number;
+  monthly_runs_limit?: number;
+  monthly_cost_cap_usd?: number;
+};
+
+export type AssuranceRegressionDiff = {
+  has_previous_snapshot: boolean;
+  has_regression: boolean;
+  readiness_regressed: boolean;
+  previous_readiness: string | null;
+  current_readiness: string;
+  coverage_delta_pct: number;
+  regressed_requirements: { key: string; previous_status: string; current_status: string }[];
+  improved_requirements: { key: string; previous_status: string; current_status: string }[];
+  new_findings: string[];
+  resolved_findings: string[];
+  summary: string;
 };
 
 export type AssuranceProjectDetail = AssuranceProject & {
@@ -1041,6 +1059,7 @@ export type AssuranceProjectDetail = AssuranceProject & {
   requirements: ProjectRequirement[];
   findings: AssuranceFinding[];
   cost_summary?: AssuranceCostSummary;
+  latest_regression?: AssuranceRegressionDiff | null;
 };
 
 export { API_BASE_URL };

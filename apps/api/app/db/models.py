@@ -1235,6 +1235,32 @@ class AssuranceAuditRun(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
+class AssuranceSnapshot(Base):
+    """
+    Phase 6 continuous assurance snapshot capturing point-in-time readiness,
+    requirement statuses, and finding fingerprints so subsequent runs can
+    detect regressions ("was ready yesterday, isn't today").
+    """
+
+    __tablename__ = "assurance_snapshots"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("assurance_projects.id", ondelete="CASCADE"), index=True)
+    repo_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("repos.id"), index=True)
+    trigger: Mapped[str] = mapped_column(String(32))  # requirement_verify | static_audit | runtime_probe | push_webhook
+    readiness_status: Mapped[str] = mapped_column(String(32))
+    coverage_pct: Mapped[float] = mapped_column(default=0.0)
+    verified_count: Mapped[int] = mapped_column(default=0)
+    partial_count: Mapped[int] = mapped_column(default=0)
+    missing_count: Mapped[int] = mapped_column(default=0)
+    critical_findings: Mapped[int] = mapped_column(default=0)
+    high_findings: Mapped[int] = mapped_column(default=0)
+    medium_findings: Mapped[int] = mapped_column(default=0)
+    requirement_statuses_json: Mapped[dict] = mapped_column(JSON, default=dict)
+    finding_keys_json: Mapped[list] = mapped_column(JSON, default=list)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
 @event.listens_for(EvidenceItem, "before_update")
 def _prevent_evidence_item_mutation(mapper, connection, target) -> None:
     raise ValueError("EvidenceItem records are append-only and cannot be mutated")

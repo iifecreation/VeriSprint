@@ -228,4 +228,31 @@ describe("AssurancePage", () => {
       }),
     );
   });
+
+  it("renders continuous regression alert banner when readiness drops between snapshots", async () => {
+    const regressed = {
+      ...SAMPLE_PROJECT,
+      latest_regression: {
+        has_previous_snapshot: true,
+        has_regression: true,
+        readiness_regressed: true,
+        previous_readiness: "ready_static_only",
+        current_readiness: "not_ready",
+        coverage_delta_pct: -25,
+        regressed_requirements: [{ key: "REQ-1", previous_status: "verified", current_status: "partial" }],
+        improved_requirements: [],
+        new_findings: ["critical:security_secret:app/payments.py:Live Stripe secret key committed in source"],
+        resolved_findings: [],
+        summary: "Regression detected: readiness dropped from ready_static_only to not_ready; 1 requirement(s) regressed (REQ-1).",
+      },
+    };
+    mockListProjects.mockResolvedValue([regressed]);
+    mockGetProject.mockResolvedValue(regressed);
+
+    render(<AssurancePage />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Select Repo" }));
+    await waitFor(() => expect(screen.getByText("Continuous Assurance Regression Detected")).toBeInTheDocument());
+    expect(screen.getByText(/readiness dropped from ready_static_only to not_ready/)).toBeInTheDocument();
+  });
 });

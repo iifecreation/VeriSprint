@@ -568,10 +568,45 @@ export default function AssurancePage() {
                       <span>Compute: {detail.cost_summary.total_duration_ms}ms</span>
                       <span>LLM tokens: {detail.cost_summary.total_llm_tokens.toLocaleString()}</span>
                       <span>Est. cost: ${detail.cost_summary.total_estimated_cost_usd.toFixed(4)}</span>
+                      {detail.cost_summary.monthly_runs_limit != null && (
+                        <span>
+                          Monthly quota: {detail.cost_summary.monthly_runs_used ?? 0}/{detail.cost_summary.monthly_runs_limit}
+                        </span>
+                      )}
                     </div>
                   )}
                 </div>
               </FadeIn>
+
+              {detail.latest_regression?.has_previous_snapshot && (
+                <div
+                  className={`flex flex-wrap items-start justify-between gap-3 rounded-2xl border px-4 py-3.5 text-xs ${
+                    detail.latest_regression.has_regression
+                      ? "border-rose-200 bg-rose-50/90 text-rose-950"
+                      : "border-emerald-200 bg-emerald-50/70 text-emerald-900"
+                  }`}
+                >
+                  <div className="flex items-start gap-2.5">
+                    {detail.latest_regression.has_regression ? (
+                      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" aria-hidden />
+                    ) : (
+                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" aria-hidden />
+                    )}
+                    <div>
+                      <p className="font-semibold">
+                        {detail.latest_regression.has_regression
+                          ? "Continuous Assurance Regression Detected"
+                          : "Continuous Assurance Stable"}
+                      </p>
+                      <p className="mt-0.5 leading-relaxed">{detail.latest_regression.summary}</p>
+                    </div>
+                  </div>
+                  <span className="rounded-md border border-current/20 bg-white/70 px-2 py-0.5 font-mono text-[11px] font-semibold">
+                    Coverage Δ {detail.latest_regression.coverage_delta_pct >= 0 ? "+" : ""}
+                    {detail.latest_regression.coverage_delta_pct}%
+                  </span>
+                </div>
+              )}
 
               <Card className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">

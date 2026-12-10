@@ -1257,6 +1257,30 @@ class AssuranceCostSummary(BaseModel):
     total_llm_tokens: int = 0
     total_estimated_cost_usd: float = 0.0
     last_run_cost_usd: float | None = None
+    plan_tier: str = "free"
+    monthly_runs_used: int = 0
+    monthly_runs_limit: int = 30
+    monthly_cost_cap_usd: float = 2.0
+
+
+class RequirementDeltaOut(BaseModel):
+    key: str
+    previous_status: str
+    current_status: str
+
+
+class AssuranceRegressionDiffOut(BaseModel):
+    has_previous_snapshot: bool
+    has_regression: bool
+    readiness_regressed: bool
+    previous_readiness: str | None
+    current_readiness: str
+    coverage_delta_pct: float
+    regressed_requirements: list[RequirementDeltaOut] = Field(default_factory=list)
+    improved_requirements: list[RequirementDeltaOut] = Field(default_factory=list)
+    new_findings: list[str] = Field(default_factory=list)
+    resolved_findings: list[str] = Field(default_factory=list)
+    summary: str
 
 
 class AssuranceAuditRunOut(BaseModel):
@@ -1306,3 +1330,4 @@ class AssuranceProjectDetailOut(AssuranceProjectOut):
     requirements: list[RequirementOut] = Field(default_factory=list)
     findings: list[AssuranceFindingOut] = Field(default_factory=list)
     cost_summary: AssuranceCostSummary = Field(default_factory=AssuranceCostSummary)
+    latest_regression: AssuranceRegressionDiffOut | None = None
