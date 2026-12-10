@@ -18,7 +18,7 @@ async def test_by_plan_tier_counts_tenants_not_mrr_dollars(db, workspace, other_
     # and a tenant-count would disagree for both tiers in this test, not
     # just happen to produce the same number by coincidence.
     other_workspace.plan_tier = WorkspacePlanTier.TEAM
-    other_workspace.mrr = 15.0
+    other_workspace.mrr = 99999.0
     await db.commit()
 
     admin = AdminAccount(email=f"revenue-tester-{unique_int()}@example.com", password_hash="x")
@@ -30,12 +30,12 @@ async def test_by_plan_tier_counts_tenants_not_mrr_dollars(db, workspace, other_
     # workspace's $0 MRR must not make it vanish from the breakdown.
     assert sum(summary.by_plan_tier.values()) == summary.workspace_count
     assert summary.by_plan_tier.get("free", 0) >= 1
-    # `other_workspace` is on TEAM with $15 MRR — a dollar-sum bug would put
-    # 15.0 here instead of a tenant count of (at least) 1.
+    # `other_workspace` is on TEAM with $99,999 MRR — a dollar-sum bug would put
+    # >= 99999 here instead of a small integer tenant count.
     assert summary.by_plan_tier["team"] >= 1
-    assert summary.by_plan_tier["team"] != 15
+    assert summary.by_plan_tier["team"] < 99999
     # total_mrr is still a real dollar sum (unaffected by this fix).
-    assert summary.total_mrr >= 15.0
+    assert summary.total_mrr >= 99999.0
 
 
 async def test_list_subscriptions_returns_workspace_metadata_and_filters(db, workspace, other_workspace):
