@@ -42,6 +42,16 @@ def _prehash(password: str) -> bytes:
     return hashlib.sha256(password.encode("utf-8")).hexdigest().encode("ascii")
 
 
+def hash_api_token(token: str) -> str:
+    """Digest for storing a random bearer token (MCP/agent, SCIM).
+
+    Tokens are 256-bit `secrets.token_urlsafe` values, so a plain SHA-256 is
+    sufficient: there is nothing to brute-force, unlike a password. Only the
+    digest is stored; a database read no longer yields a working credential.
+    """
+    return hashlib.sha256(token.strip().encode("utf-8")).hexdigest()
+
+
 def hash_password(password: str) -> str:
     return bcrypt.hashpw(_prehash(password), bcrypt.gensalt()).decode("ascii")
 

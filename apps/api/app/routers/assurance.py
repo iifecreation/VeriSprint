@@ -25,6 +25,7 @@ from app.assurance import (
 )
 from app.audit import record_audit
 from app.auth.dependencies import ensure_workspace_access, get_internal_user, get_repo_for_user
+from app.auth.security import hash_api_token
 from app.billing_access import require_active_access
 from app.cost_accounting import (
     enforce_workspace_audit_budget,
@@ -1275,7 +1276,7 @@ async def agent_assurance_check(
         raise HTTPException(status_code=401, detail="Missing X-VeriSprint-Token header.")
 
     workspace = (
-        await db.execute(select(Workspace).where(Workspace.mcp_token == clean_token))
+        await db.execute(select(Workspace).where(Workspace.mcp_token_hash == hash_api_token(clean_token)))
     ).scalar_one_or_none()
     if workspace is None or workspace.status != WorkspaceStatus.ACTIVE:
         raise HTTPException(status_code=401, detail="Invalid, revoked, or inactive workspace token.")

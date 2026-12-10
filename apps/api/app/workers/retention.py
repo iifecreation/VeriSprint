@@ -210,7 +210,7 @@ async def erase_workspace_data(
     if workspace.github_installation_id and workspace.github_installation_id > 0:
         workspace.github_installation_id = -workspace.github_installation_id
     workspace.logo_url = None
-    workspace.mcp_token = None
+    workspace.mcp_token_hash = None
     await db.flush()
 
     if user_ids:

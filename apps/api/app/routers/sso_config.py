@@ -9,6 +9,7 @@ from app.audit import record_audit_for_user
 from app.auth import rbac_matrix
 from app.auth.dependencies import require_feature_flag, require_role
 from app.auth.secrets_crypto import encrypt_secret
+from app.auth.security import hash_api_token
 from app.db.models import User, WorkspaceSSOConfig
 from app.db.session import get_db
 from app.schemas import WorkspaceSSOConfigOut, WorkspaceSSOConfigUpsert
@@ -19,7 +20,7 @@ router = APIRouter(prefix="/sso-config", tags=["sso-config"], dependencies=[Depe
 def _to_out(config: WorkspaceSSOConfig) -> WorkspaceSSOConfigOut:
     return WorkspaceSSOConfigOut(
         id=config.id, workspace_id=config.workspace_id, issuer=config.issuer, client_id=config.client_id,
-        enabled=config.enabled, has_scim_token=config.scim_token is not None, created_at=config.created_at,
+        enabled=config.enabled, has_scim_token=config.scim_token_hash is not None, created_at=config.created_at,
     )
 
 
@@ -83,7 +84,7 @@ async def rotate_scim_token(
         raise HTTPException(status_code=404, detail="Configure SSO before generating a SCIM token")
 
     new_token = secrets.token_urlsafe(32)
-    config.scim_token = new_token
+    config.scim_token_hash = hash_api_token(new_token)
     await record_audit_for_user(db, user=admin, action="sso_config.scim_token_rotated", entity_type="workspace_sso_config", entity_id=str(config.id))
     await db.commit()
     return {"scim_token": new_token}

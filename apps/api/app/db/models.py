@@ -175,8 +175,10 @@ class Workspace(Base):
     # A real, random per-workspace bearer token for the MCP server (see
     # app/mcp_server.py) — an external MCP client (Claude Desktop, Cursor,
     # etc.) authenticates a tool call with this, same rotate-not-recover
-    # discipline as WorkspaceSSOConfig.scim_token. Null until generated.
-    mcp_token: Mapped[str | None] = mapped_column(String(255), unique=True, index=True)
+    # discipline as WorkspaceSSOConfig.scim_token_hash. Null until generated.
+    # Stores only the SHA-256 digest (app.auth.security.hash_api_token); the
+    # plaintext is returned once on rotation and never persisted.
+    mcp_token_hash: Mapped[str | None] = mapped_column(String(255), unique=True, index=True)
     # Set once, at creation (see app/routers/github_app.py::_handle_installation_created)
     # to created_at + 2 days — never extended automatically. A workspace's
     # real, effective access is `app.billing_access.workspace_has_active_access`,
@@ -921,7 +923,8 @@ class WorkspaceSSOConfig(Base):
     # A real, random per-workspace bearer token for SCIM provisioning requests
     # (Phase 3: "SSO/SAML+SCIM extension") — rotate via the settings endpoint,
     # never returned again after creation except on explicit rotation.
-    scim_token: Mapped[str | None] = mapped_column(String(255), unique=True, index=True)
+    # SHA-256 digest only (app.auth.security.hash_api_token).
+    scim_token_hash: Mapped[str | None] = mapped_column(String(255), unique=True, index=True)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
 

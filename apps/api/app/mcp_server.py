@@ -25,6 +25,7 @@ from mcp.server.mcpserver import MCPServer
 from sqlalchemy import or_, select
 
 from app.assurance import verify_requirement_against_evidence
+from app.auth.security import hash_api_token
 from app.cost_accounting import estimate_audit_cost_usd
 from app.db.evidence_queries import select_evidence_for_ticket
 from app.db.models import (
@@ -65,7 +66,7 @@ async def _workspace_for_token(token: str) -> Workspace:
     if not clean_token:
         raise ValueError("Invalid or revoked workspace_token — generate one from Settings → MCP.")
     async with AsyncSessionLocal() as db:
-        result = await db.execute(select(Workspace).where(Workspace.mcp_token == clean_token))
+        result = await db.execute(select(Workspace).where(Workspace.mcp_token_hash == hash_api_token(clean_token)))
         workspace = result.scalar_one_or_none()
         if workspace is None or workspace.status != WorkspaceStatus.ACTIVE:
             raise ValueError("Invalid, revoked, or inactive workspace_token — check Settings → MCP.")
