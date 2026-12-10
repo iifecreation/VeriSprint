@@ -5,17 +5,17 @@ import Link from "next/link";
 import {
   AlertTriangle,
   ArrowUpRight,
-  CalendarCheck2,
   CheckCircle2,
   Clock,
+  FileText,
   GitBranch,
   GitCommitVertical,
+  GitPullRequest,
   LayoutDashboard,
   MessageSquareText,
   Plus,
   Search,
   Sparkles,
-  Timer,
 } from "lucide-react";
 import { api, API_BASE_URL, type DashboardSummary, type Ticket } from "@/lib/api";
 import { RepoPicker } from "@/components/RepoPicker";
@@ -55,28 +55,28 @@ const STATUS_SEGMENTS: Array<{
 
 const QUICK_LAUNCH = [
   {
-    href: "/chat",
-    title: "Ask Codebase",
-    desc: "Query commits & PRs",
-    icon: MessageSquareText,
+    href: "/reports",
+    title: "Assurance Reports",
+    desc: "Client & stakeholder proof",
+    icon: FileText,
   },
   {
     href: "/orphan-commits",
     title: "Orphan Commits",
-    desc: "Find unlinked work",
+    desc: "Find unlinked code",
     icon: GitCommitVertical,
   },
   {
-    href: "/standup",
-    title: "Draft Standup",
-    desc: "Commit-backed summary",
-    icon: CalendarCheck2,
+    href: "/chat",
+    title: "Ask Codebase",
+    desc: "Query commit evidence",
+    icon: MessageSquareText,
   },
   {
-    href: "/sprints",
-    title: "Sprint Burndown",
-    desc: "Confidence-weighted",
-    icon: Timer,
+    href: "/reviewers",
+    title: "PR Assurance",
+    desc: "File-history routing",
+    icon: GitPullRequest,
   },
 ];
 
@@ -191,10 +191,10 @@ export default function DashboardPage() {
   return (
     <PageContainer>
       <PageHeader
-        eyebrow="Delivery Cockpit"
+        eyebrow="Software Delivery Assurance"
         icon={<LayoutDashboard className="h-5 w-5" aria-hidden />}
-        title="PM Dashboard"
-        subtitle="Claimed vs. shipped across the whole team — every status claim and confidence rating links directly to commit and PR evidence."
+        title="Verification Hub"
+        subtitle="Independently verify what was actually built against tickets, PRs, and commit evidence — before you approve, pay, or deploy."
         actions={<RepoPicker selectedRepoId={repoId} onChange={setRepoId} />}
       />
 

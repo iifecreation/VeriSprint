@@ -9,6 +9,7 @@ import {
   Activity,
   BarChart3,
   CalendarCheck2,
+  ChevronDown,
   CreditCard,
   FileText,
   GitCommitVertical,
@@ -38,43 +39,44 @@ type NavGroup = { label: string; links: NavLink[] };
 
 export const NAV_GROUPS: NavGroup[] = [
   {
-    label: "Delivery",
+    label: "Assurance",
     links: [
-      { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+      { href: "/dashboard", label: "Verification Hub", icon: LayoutDashboard },
       { href: "/dev", label: "My Queue", icon: Terminal },
-      { href: "/sprints", label: "Sprints & Deliverables", icon: Timer },
-    ],
-  },
-  {
-    label: "Metrics & Alignment",
-    links: [
-      { href: "/insights", label: "DORA & Flow", icon: Activity },
-      { href: "/analytics", label: "Allocation & CapEx", icon: BarChart3 },
-      { href: "/multi-repo", label: "Cross-Repo", icon: GitFork },
-      { href: "/reviewers", label: "PR AutoRoute", icon: GitPullRequest },
-    ],
-  },
-  {
-    label: "Evidence & Rituals",
-    links: [
-      { href: "/chat", label: "Ask Codebase", icon: MessageSquareText },
-      { href: "/standup", label: "Standups", icon: CalendarCheck2 },
+      { href: "/reports", label: "Assurance Reports", icon: FileText },
       { href: "/orphan-commits", label: "Orphan Work", icon: GitCommitVertical },
-      { href: "/accuracy", label: "Accuracy", icon: Target },
-      { href: "/team", label: "Team & DevEx", icon: Users },
-      { href: "/roi", label: "Time & ROI", icon: TrendingUp },
-      { href: "/reports", label: "Reports", icon: FileText },
+      { href: "/chat", label: "Ask Codebase", icon: MessageSquareText },
+    ],
+  },
+  {
+    label: "Verification & Flow",
+    links: [
+      { href: "/reviewers", label: "PR Assurance", icon: GitPullRequest },
+      { href: "/sprints", label: "Delivery & Sprints", icon: Timer },
+      { href: "/multi-repo", label: "Cross-Repo", icon: GitFork },
+      { href: "/insights", label: "DORA & Flow", icon: Activity },
+      { href: "/accuracy", label: "Calibration", icon: Target },
     ],
   },
   {
     label: "Governance",
     links: [
+      { href: "/audit", label: "Audit Trail", icon: ShieldCheck, roles: ["workspace_admin", "manager"] },
       { href: "/billing", label: "Billing", icon: CreditCard, roles: ["workspace_admin"] },
-      { href: "/audit", label: "Audit Log", icon: ShieldCheck, roles: ["workspace_admin", "manager"] },
       { href: "/settings", label: "Settings", icon: Settings, roles: ["workspace_admin"] },
     ],
   },
 ];
+
+export const OPTIONAL_NAV_GROUP: NavGroup = {
+  label: "Optional Modules",
+  links: [
+    { href: "/analytics", label: "Allocation & CapEx", icon: BarChart3 },
+    { href: "/standup", label: "Standups", icon: CalendarCheck2 },
+    { href: "/team", label: "Team & DevEx", icon: Users },
+    { href: "/roi", label: "Time & ROI", icon: TrendingUp },
+  ],
+};
 
 function Logo() {
   return (
@@ -96,6 +98,12 @@ function NavContent({
   pathname: string | null;
   onNavigate?: () => void;
 }) {
+  const isOptionalActive = OPTIONAL_NAV_GROUP.links.some(
+    (link) => pathname === link.href || (pathname?.startsWith(link.href + "/") ?? false),
+  );
+  const [showOptional, setShowOptional] = useState(isOptionalActive);
+  const optionalExpanded = showOptional || isOptionalActive;
+
   return (
     <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
       {visibleGroups.map((group) => (
@@ -139,6 +147,57 @@ function NavContent({
           </div>
         </div>
       ))}
+
+      <div className="border-t border-[var(--line)] pt-3">
+        <button
+          type="button"
+          onClick={() => setShowOptional((prev) => !prev)}
+          aria-expanded={optionalExpanded}
+          className="flex w-full items-center justify-between rounded-lg px-3 py-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--text-dim)] transition-colors hover:bg-[var(--surface-raised)] hover:text-[var(--foreground)] cursor-pointer"
+        >
+          <span>{OPTIONAL_NAV_GROUP.label}</span>
+          <ChevronDown
+            className={`h-3.5 w-3.5 transition-transform ${optionalExpanded ? "rotate-180" : ""}`}
+            aria-hidden
+          />
+        </button>
+        {optionalExpanded && (
+          <div className="mt-1.5 space-y-0.5">
+            {OPTIONAL_NAV_GROUP.links.map((link) => {
+              const active = pathname === link.href || (pathname?.startsWith(link.href + "/") ?? false);
+              const Icon = link.icon;
+              return (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  onClick={onNavigate}
+                  className={`relative flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition-colors ${
+                    active
+                      ? "text-white font-semibold"
+                      : "text-[var(--text-muted)] hover:bg-[var(--surface-raised)] hover:text-[var(--foreground)]"
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="sidebar-active-pill"
+                      transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                      className="absolute inset-0 rounded-xl bg-[#014251] shadow-xs"
+                      aria-hidden
+                    />
+                  )}
+                  <Icon
+                    className={`relative z-10 h-4 w-4 shrink-0 ${
+                      active ? "text-emerald-200" : "text-[var(--text-dim)]"
+                    }`}
+                    aria-hidden
+                  />
+                  <span className="relative z-10 truncate">{link.label}</span>
+                </Link>
+              );
+            })}
+          </div>
+        )}
+      </div>
     </nav>
   );
 }

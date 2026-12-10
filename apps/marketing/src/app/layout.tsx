@@ -18,9 +18,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "VeriSprint — What actually shipped, backed by commits",
+  title: "VeriSprint — Software Delivery Assurance",
   description:
-    "VeriSprint reads real GitHub activity and turns it into an Evidence Ledger, per-ticket Confidence Scores, and claimed-vs-shipped reconciliation — no more status-update theater.",
+    "Don't just trust that it's built. Verify it. Independently verify software delivered by developers, contractors, and AI coding agents with an auditable Evidence Ledger before you approve, pay, or deploy.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

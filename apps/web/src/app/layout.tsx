@@ -15,8 +15,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "VeriSprint",
-  description: "What actually shipped, backed by commits — not self-reported status.",
+  title: "VeriSprint — Software Delivery Assurance",
+  description: "Independently verify software delivered by developers, contractors, and AI coding agents — backed by commit and PR evidence.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Command, CreditCard, Search, X } from "lucide-react";
-import { NAV_GROUPS } from "./Sidebar";
+import { NAV_GROUPS, OPTIONAL_NAV_GROUP } from "./Sidebar";
 import { decodeAccessTokenClaims } from "@/lib/auth";
 
 const ROUTE_KEYWORDS: Record<string, string> = {
@@ -62,7 +62,7 @@ export function CommandPalette() {
   }, []);
 
   const items = useMemo(() => {
-    const all = NAV_GROUPS.flatMap((group) =>
+    const all = [...NAV_GROUPS, OPTIONAL_NAV_GROUP].flatMap((group) =>
       group.links
         .filter((link) => !link.roles || (role && link.roles.includes(role)))
         .map((link) => ({

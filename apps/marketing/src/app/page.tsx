@@ -143,34 +143,23 @@ const FEATURES: ShowcaseFeatureItem[] = [
   },
 ];
 
-const COMPARISON_MATRIX = [
-  { feature: "Evidence-first verification (Commit ↔ Ticket)", vs: true, jelly: false, linear: false, gitclear: false, swarmia: false, allstacks: false },
-  { feature: "AI Repo Chat", vs: true, jelly: false, linear: false, gitclear: false, swarmia: false, allstacks: false },
-  { feature: "Client Proof-of-Work Portal", vs: true, jelly: false, linear: false, gitclear: false, swarmia: false, allstacks: false },
-  { feature: "Investor Update Generator", vs: true, jelly: false, linear: false, gitclear: false, swarmia: false, allstacks: false },
-  { feature: "Onboarding Doc Generator", vs: true, jelly: false, linear: false, gitclear: false, swarmia: false, allstacks: false },
-  { feature: "Multi-Repo / Monorepo Intelligence", vs: true, jelly: false, linear: false, gitclear: false, swarmia: false, allstacks: false },
-  { feature: "Ticket Drift & Orphan Commit Detectors", vs: true, jelly: false, linear: false, gitclear: false, swarmia: false, allstacks: false },
-  { feature: "Investment Allocation", vs: true, jelly: true, linear: false, gitclear: false, swarmia: false, allstacks: false },
-  { feature: "Cost Capitalization Report", vs: true, jelly: true, linear: false, gitclear: false, swarmia: false, allstacks: true },
-  { feature: "SSO (OIDC) + SCIM Provisioning", vs: true, jelly: true, linear: false, gitclear: false, swarmia: false, allstacks: false },
-  { feature: "DORA Metrics Panel", vs: true, jelly: false, linear: true, gitclear: false, swarmia: false, allstacks: false },
-  { feature: "Team Goals & Targets", vs: true, jelly: false, linear: true, gitclear: false, swarmia: false, allstacks: false },
-  { feature: "Blocker Nudge Bot", vs: true, jelly: false, linear: true, gitclear: false, swarmia: false, allstacks: false },
-  { feature: "PR AutoRoute (reviewer assignment)", vs: true, jelly: false, linear: true, gitclear: false, swarmia: false, allstacks: false },
-  { feature: "AI Contribution Tracker", vs: true, jelly: false, linear: true, gitclear: true, swarmia: true, allstacks: false },
-  { feature: "Code Health Signals", vs: true, jelly: false, linear: false, gitclear: true, swarmia: false, allstacks: false },
-  { feature: "Visual Changelog", vs: true, jelly: false, linear: false, gitclear: true, swarmia: false, allstacks: false },
-  { feature: "Private / On-Prem LLM Option", vs: true, jelly: false, linear: false, gitclear: true, swarmia: false, allstacks: false },
-  { feature: "Pulse Surveys", vs: true, jelly: false, linear: false, gitclear: false, swarmia: true, allstacks: false },
-  { feature: "Working Agreements", vs: true, jelly: false, linear: false, gitclear: false, swarmia: true, allstacks: false },
-  { feature: "Delivery Forecast", vs: true, jelly: false, linear: false, gitclear: false, swarmia: false, allstacks: true },
-  { feature: "Risk Radar", vs: true, jelly: false, linear: false, gitclear: false, swarmia: false, allstacks: true },
-  { feature: "Value Stream View", vs: true, jelly: false, linear: false, gitclear: false, swarmia: false, allstacks: true },
-  { feature: "Open Integration Framework", vs: true, jelly: false, linear: false, gitclear: false, swarmia: false, allstacks: true },
-  { feature: "MCP Server (query your evidence from Claude/Cursor)", vs: true, jelly: true, linear: false, gitclear: false, swarmia: false, allstacks: false },
-  { feature: "AI Tool Cost Tracking", vs: true, jelly: true, linear: false, gitclear: false, swarmia: false, allstacks: false },
-  { feature: "Report Builder (pick-your-sections reports)", vs: true, jelly: true, linear: false, gitclear: false, swarmia: false, allstacks: false },
+const ASSURANCE_CAPABILITIES: string[] = [
+  "Claim-to-code verification (Commit ↔ Ticket)",
+  "Deterministic 0–100 Confidence Scores + claim-match synthesis",
+  "Client Proof-of-Work & Stakeholder Assurance Portals",
+  "MCP Server for independent AI coding agent verification",
+  "AI Repo Chat with grounded diff & evidence citations",
+  "Ticket Drift & Orphan Commit detection",
+  "Multi-Repo / Monorepo delivery stitching",
+  "Code Provenance (original vs. AI-disclosed vs. boilerplate)",
+  "Code Health & test coverage gap signals",
+  "PR AutoRoute & safe workflow automation",
+  "Append-only Compliance Audit Trail & CSV export",
+  "Modular Assurance Report Builder",
+  "Delivery Forecast & Planning Risk Matrix",
+  "Basic DORA & Git Flow telemetry",
+  "OIDC SSO + SCIM Provisioning & 5-Role RBAC",
+  "Private / On-Premise LLM routing option",
 ];
 
 export default function HomePage() {
@@ -186,19 +175,21 @@ export default function HomePage() {
         <div className="grid gap-10 lg:grid-cols-12 lg:items-end">
           {/* Left Copy Column */}
           <div className="lg:col-span-7">
+            <p className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#cde0e4] bg-[#eef5f6] px-3.5 py-1 font-mono text-[11px] font-semibold uppercase tracking-widest text-[#014251]">
+              Software Delivery Assurance
+            </p>
             <KineticHeading
               as="h1"
               immediate
               delay={0.04}
-              text="What your team actually shipped —"
-              accentText="and proof it happened."
+              text="Don't just trust that it's built —"
+              accentText="verify it."
               className="text-4xl font-medium tracking-[-0.04em] text-[#111111] sm:text-6xl lg:text-[72px] !leading-[1.02]"
             />
             <FadeInOnLoad delay={0.14}>
               <p className="mt-6 max-w-xl text-base sm:text-lg text-[#52576b] leading-relaxed">
-                VeriSprint reads every commit and pull request in depth and turns raw code activity into a verified,
-                plain-language account of what was really built — reconciled against what was claimed in standups,
-                tickets, and status updates.
+                Independently verify software delivered by developers, contractors, and AI coding agents before you
+                approve, pay, or deploy — backed by commit diffs, tests, and an auditable Evidence Ledger.
               </p>
             </FadeInOnLoad>
           </div>
@@ -247,17 +238,15 @@ export default function HomePage() {
           />
           <div className="relative z-10 mx-auto max-w-5xl">
             <div className="mb-6 flex flex-wrap items-center justify-between gap-3 text-white/90">
-              <p className="font-mono text-xs uppercase tracking-widest">Live Verification Workbench</p>
+              <p className="font-mono text-xs uppercase tracking-widest">Independent Verification Workbench</p>
               <div className="flex items-center gap-6 font-mono text-xs text-white/80">
                 <span>
-                  <AnimatedMetric value={100} suffix="%" className="font-bold text-white" /> traceable
+                  <AnimatedMetric value={100} suffix="%" className="font-bold text-white" /> commit-linked
                 </span>
                 <span>
                   <AnimatedMetric value={0} suffix=" B" className="font-bold text-white" /> model training
                 </span>
-                <span>
-                  &lt; <AnimatedMetric value={450} suffix="ms" className="font-bold text-white" /> SLA
-                </span>
+                <span className="font-bold text-white">Tenant-isolated</span>
               </div>
             </div>
             <HeroParallax>
@@ -467,28 +456,28 @@ export default function HomePage() {
         </RevealGroup>
       </Section>
 
-      {/* Comparison Matrix */}
+      {/* Assurance Capabilities */}
       <Section variant="sky" className="border-b border-[var(--line)]">
         <Reveal className="mx-auto max-w-4xl text-center mb-14">
-          <p className="text-xs font-semibold uppercase tracking-widest font-mono text-[#0f766e] mb-3">One platform</p>
+          <p className="text-xs font-semibold uppercase tracking-widest font-mono text-[#0f766e] mb-3">Built for verification</p>
           <h2 className="text-3xl font-semibold tracking-[-0.03em] text-[#111111] sm:text-5xl">
-            Everything you need, <br /> none of the fragmentation.
+            Independent proof, <br /> not self-reported status.
           </h2>
           <p className="mt-5 text-lg text-[var(--text-muted)] leading-relaxed max-w-2xl mx-auto">
-            Verification, delivery metrics, reporting and team health in one place — every item below is a working
-            part of the product today. See <Link href="/features" className="text-[#014251] font-semibold underline">Features</Link>.
+            Claim-to-code verification, client assurance portals, AI-agent checks, and compliance audit trails —
+            every capability below is live in the product today. See <Link href="/features" className="text-[#014251] font-semibold underline">Features</Link>.
           </p>
         </Reveal>
 
         <Reveal className="mx-auto max-w-5xl">
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {COMPARISON_MATRIX.map((row) => (
+            {ASSURANCE_CAPABILITIES.map((feature) => (
               <li
-                key={row.feature}
+                key={feature}
                 className="flex items-start gap-2.5 rounded-2xl border border-[var(--line)] bg-white px-4 py-3 text-sm font-medium text-[#111111] shadow-[0_4px_14px_rgba(170,169,193,0.10)]"
               >
                 <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#014251]" strokeWidth={2.5} />
-                {row.feature}
+                {feature}
               </li>
             ))}
           </ul>
@@ -498,10 +487,10 @@ export default function HomePage() {
       {/* Personas — Interactive Role Stage */}
       <Section variant="default" className="border-b border-[var(--line)]">
         <SectionHeader
-          eyebrow="Role-Specific Views"
+          eyebrow="Who It Serves"
           title="Built for"
-          accentText="your role"
-          subtitle="Verification that serves the whole team, not just the VP of Engineering."
+          accentText="every stakeholder"
+          subtitle="Software agencies, founders, AI builders, and engineering leaders who need independent proof before they approve, pay, or deploy."
         />
         <RoleShowcaseSection />
       </Section>
