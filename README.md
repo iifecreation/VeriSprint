@@ -31,24 +31,27 @@ out beyond code review.
 
 ```
 apps/
-  web/              Next.js frontend (app) — dashboard, dev view, chat,
-                     standups, sprints/burndown (+ delivery forecast),
-                     insights, analytics (value stream, cost capitalization,
-                     investment allocation, visual changelog, AI contribution
-                     tracker), reviewers (PR AutoRoute), team (pulse surveys,
-                     working agreements), reports, orphan commits, accuracy,
-                     ROI, audit log, settings (+ integrations, SSO/SCIM
-                     config), public client portal, login/OAuth callback.
-                     Shares apps/marketing's design system (sky-gradient/
-                     neon-lime/glass-card) as its own copy — no shared
-                     package, each app is a fully independent deploy.
+  web/              Next.js frontend (app) — dashboard (30d Git/PR telemetry + 14d pulse),
+                     dev view (personal PR & ticket queue), chat, standups,
+                     sprints/burndown (+ delivery forecast & risk matrix),
+                     insights (DORA, 4-phase cycle time & weekly trend, investment
+                     profile, code health, risk radar, cascading goals), analytics
+                     (value stream, cost capitalization, investment allocation,
+                     visual changelog, AI contribution/cost tracker, code provenance),
+                     reviewers (PR AutoRoute), multi-repo, team (pulse surveys,
+                     working agreements), reports, orphan commits, accuracy, ROI,
+                     billing, audit log, settings (+ integrations, SSO/SCIM config),
+                     public client portal, Command Palette (⌘K), login/OAuth callback.
+                     Uses the Light Swiss Studio design system with Nunito UI
+                     typography (#fafafc studio paper, #014251 mineral-teal accent).
   admin/            Next.js operator console — a separate app/deploy from
                      apps/web with its own auth end to end: own login
                      (/admin/auth/*), own AdminAccount table (not `users`),
                      own JWT token type, own localStorage token keys — hits
                      the same backend API otherwise. Overview, Workspaces
                      (incl. drill-down + "view as this workspace"), Users,
-                     Errors, Metrics, Revenue, Flags, Audit.
+                     Billing & Subscriptions, Pricing, Errors, Metrics,
+                     Revenue, Flags (incl. SEI Pack rollout), Audit, Messages.
   marketing/        Next.js public marketing site — homepage, features,
                      how it works, pricing, security & trust, docs,
                      changelog, about, contact — a separate app/deploy from
@@ -497,17 +500,13 @@ curl, set it into the app's own `localStorage` keys from the browser console
 `verisprint_admin_access_token`/`verisprint_admin_refresh_token` for
 `apps/admin`) and reload.
 
-**`apps/api/tests/` now has a real automated suite** (52 tests, all passing)
-covering every Phase 2/3 competitor-parity module that's pure enough to unit
-test or DB-backed enough to need one: `compute_efficiency_metrics` (PR size,
-cycle time breakdown, rework/refactor, CFR/MTTR, person/team filtering),
-`compute_investment_profile` (category classification, keyword priority
-order), `compute_delivery_accuracy` + `classify_delivery_risk_quadrant` (all
-four risk postures), `compute_progress_pct`/`is_goal_breaching` (every
-direction — higher/lower/target-seeking — and the halfway-mark breach rule),
-`classify_pull_request` (PR policy labeling/auto-approve rules),
-`get_repo_ids_for_scope` (Team/Service segmentation), and the Report
-Builder's four Phase 6 sections. Run it with:
+**`apps/api/tests/` has an automated Postgres-backed suite** (138 tests, all passing)
+covering core workflows, tenant isolation, security hardening, and every Phase 2/3+
+SEI module (`compute_efficiency_metrics` + `weekly_trend`, `dashboard_summary` 30d
+telemetry + `daily_activity`, `compute_investment_profile`, `compute_delivery_accuracy`
++ `classify_delivery_risk_quadrant`, `compute_progress_pct`/`is_goal_breaching`,
+`classify_pull_request`, `get_repo_ids_for_scope`, Report Builder sections, and admin
+revenue/subscriptions). Run it with:
 
 ```bash
 cd apps/api && source .venv/bin/activate && pytest
@@ -525,27 +524,18 @@ testing those directly would commit to the real dev database outside the
 suite's cleanup; their underlying logic is covered through the pure
 functions they call instead.
 
-`apps/web` now has a real test runner too — Vitest + React Testing Library,
-set up per this Next.js version's own documented guide
-(`node_modules/next/dist/docs/01-app/02-guides/testing/vitest.md`), covering
-`lib/auth.ts`'s real logic (JWT claim decoding, the refresh-token
-de-duplication lock, clearing tokens on a failed refresh) and a handful of
-shared UI components (`Badge`'s per-tone styling, `StatCard`'s optional
-hint, `PageHeader`). Run it with `cd apps/web && npm test`. `apps/admin` and
-`apps/marketing` still have no test runner configured — both are smaller
-surfaces with comparatively little logic of their own (operator CRUD
-screens and static marketing pages, respectively); UI verification there is
-still by hand against the dev server.
+All three Next.js apps also have Vitest + React Testing Library test suites alongside
+`tsc --noEmit`, ESLint, and `next build`:
+- `apps/web` (`cd apps/web && npm test`): 11 test files (52 tests) covering `lib/auth.ts`,
+  shared UI primitives, `RepoPicker` persistence, `SEICharts` visualizations,
+  `CommandPalette`, `TrialBanner`, `Billing`, `Subscribe`, `AuthLayout`, and cookie consent.
+- `apps/admin` (`cd apps/admin && npm test`): 3 test files (9 tests) covering admin auth,
+  UI states/skeletons, and Operator Feature Flag / SEI Pack rollout controls.
+- `apps/marketing` (`cd apps/marketing && npm test`): 2 test files (15 tests) covering
+  interactive marketing components and cookie consent.
 
-**CI**: `.github/workflows/api-tests.yml` and `.github/workflows/web-tests.yml`
-run on every push to `main` and every PR, path-scoped to their own app so a
-frontend-only change doesn't spin up Postgres for nothing (and vice versa).
-`api-tests.yml` runs real Postgres + Redis service containers (same image +
-credentials as `docker-compose.yml`), migrates, then runs `pytest`.
-`web-tests.yml` runs `tsc --noEmit`, `npm test`, and `npm run build` —
-catching the class of break the Vitest suite alone wouldn't (a type error or
-build failure in one of the many page components Vitest doesn't cover,
-which is most of them; this app's actual business logic lives in `apps/api`
-by design, see the Stack section above). Neither workflow exists yet for
-`apps/admin`/`apps/marketing`, consistent with neither having a local test
-runner configured either.
+**CI**: `.github/workflows/` (`api-tests.yml`, `web-tests.yml`, `admin-tests.yml`,
+`marketing-tests.yml`) runs path-scoped checks on pushes and PRs against `main`.
+`api-tests.yml` runs real Postgres + Redis service containers (matching
+`docker-compose.yml`), runs migrations, and executes `pytest`; the frontend workflows run
+TypeScript (`tsc --noEmit`), lint, Vitest, and production `next build` verification.
