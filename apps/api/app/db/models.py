@@ -21,6 +21,7 @@ from datetime import date, datetime
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     JSON,
+    BigInteger,
     Date,
     Enum,
     Float,
@@ -133,6 +134,15 @@ class AdminAccount(Base):
     is_active: Mapped[bool] = mapped_column(default=True)
     last_login_at: Mapped[datetime | None]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    # Operator MFA (R07, app/auth/totp.py). The TOTP secret is Fernet-encrypted
+    # (enc:v1:...); a pending secret is set during enrollment and only becomes
+    # `mfa_secret` once a code from it is confirmed. `mfa_last_step` blocks
+    # replay of an accepted code; recovery codes are SHA-256 digests.
+    mfa_secret: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    mfa_pending_secret: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    mfa_enabled_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    mfa_last_step: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    mfa_recovery_hashes: Mapped[list] = mapped_column(JSON, default=list)
 
 
 class WorkspacePlanTier(str, enum.Enum):

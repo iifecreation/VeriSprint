@@ -167,6 +167,15 @@ class Settings(BaseSettings):
     # Paid plans are unlimited. Caps AI cost when someone installs the app on
     # an org with hundreds of repos and never pays.
     trial_max_repos: int = Field(default=1, alias="TRIAL_MAX_REPOS")
+    # Operator Console MFA (R07). Unset = required in every production-like
+    # env (staging included), optional in dev/test.
+    operator_mfa_required: bool | None = Field(default=None, alias="OPERATOR_MFA_REQUIRED")
+
+    @property
+    def operator_mfa_enforced(self) -> bool:
+        if self.operator_mfa_required is not None:
+            return self.operator_mfa_required
+        return is_production_like(self.env)
 
     # Ticket sync (optional for MVP demo; manual entry works without it)
     jira_api_token: str = Field(default="", alias="JIRA_API_TOKEN")

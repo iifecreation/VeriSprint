@@ -10,7 +10,24 @@ export type CurrentAdmin = {
   email: string;
   name: string | null;
   last_login_at: string | null;
+  mfa_enabled?: boolean;
 };
+
+export type MfaSetup = { secret: string; otpauth_uri: string };
+
+/** `detail` values /admin/auth/login uses for the second factor (R07). */
+export type LoginFailure = "mfa_required" | "mfa_invalid" | "mfa_enrollment_required" | "rate_limited" | "invalid" | "unreachable";
+
+/** Classify an apiFetch error from /admin/auth/login without exposing the raw body. */
+export function classifyLoginError(err: unknown): LoginFailure {
+  const message = err instanceof Error ? err.message : "";
+  if (message.includes("Server unreachable")) return "unreachable";
+  if (message.includes("(429)")) return "rate_limited";
+  for (const code of ["mfa_enrollment_required", "mfa_required", "mfa_invalid"] as const) {
+    if (message.includes(`"${code}"`)) return code;
+  }
+  return "invalid";
+}
 
 export type TokenPair = {
   access_token: string;
@@ -267,8 +284,16 @@ export const api = {
     }
   },
 
-  login: (email: string, password: string) =>
-    apiFetchNoAuth<TokenPair>("/admin/auth/login", { method: "POST", body: JSON.stringify({ email, password }) }),
+  login: (email: string, password: string, otp?: string) =>
+    apiFetchNoAuth<TokenPair>("/admin/auth/login", {
+      method: "POST",
+      body: JSON.stringify(otp ? { email, password, otp } : { email, password }),
+    }),
+  mfaSetup: () => apiFetch<MfaSetup>("/admin/auth/mfa/setup", { method: "POST" }),
+  mfaConfirm: (code: string) =>
+    apiFetch<{ recovery_codes: string[] }>("/admin/auth/mfa/confirm", { method: "POST", body: JSON.stringify({ code }) }),
+  mfaDisable: (code: string) =>
+    apiFetch<{ ok: boolean }>("/admin/auth/mfa/disable", { method: "POST", body: JSON.stringify({ code }) }),
   me: () => apiFetch<CurrentAdmin>("/admin/auth/me"),
 
   adminOverview: () => apiFetch<AdminOverview>("/admin/overview"),

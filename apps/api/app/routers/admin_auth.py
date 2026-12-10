@@ -31,14 +31,29 @@ from app.auth.refresh import (
 from app.auth.security import TokenError, decode_token, verify_password
 from app.db.models import AdminAccount
 from app.db.session import get_db
-from app.schemas import AdminAccountOut, AdminTokenPair, LoginRequest, RefreshRequest
+from app.auth import operator_mfa
+from app.config import get_settings
+from app.schemas import (
+    AdminAccountOut,
+    AdminLoginRequest,
+    AdminMfaCodeRequest,
+    AdminMfaConfirmOut,
+    AdminMfaSetupOut,
+    AdminTokenPair,
+    RefreshRequest,
+)
+
+# Machine-readable `detail` values the Operator Console branches on.
+MFA_REQUIRED = "mfa_required"
+MFA_INVALID = "mfa_invalid"
+MFA_ENROLLMENT_REQUIRED = "mfa_enrollment_required"
 
 router = APIRouter(prefix="/admin/auth", tags=["admin-auth"])
 
 
 @router.post("/login", response_model=AdminTokenPair)
 async def admin_login(
-    payload: LoginRequest, request: Request, response: Response, db: AsyncSession = Depends(get_db)
+    payload: AdminLoginRequest, request: Request, response: Response, db: AsyncSession = Depends(get_db)
 ) -> AdminTokenPair:
     # Same dual-window discipline as the customer login (app/routers/auth.py)
     # — operator accounts are at least as attractive a brute-force target.
@@ -50,6 +65,27 @@ async def admin_login(
     if admin is None or not admin.is_active or not verify_password(payload.password, admin.password_hash):
         raise HTTPException(status_code=401, detail="Invalid email or password")
 
+    # Second factor (R07). Checked only after the password, under the same
+    # rate limits, so codes can't be brute-forced either.
+    second_factor = None
+    if operator_mfa.has_mfa(admin):
+        if not payload.otp:
+            raise HTTPException(status_code=401, detail=MFA_REQUIRED)
+        second_factor = operator_mfa.verify_second_factor(admin, payload.otp)
+        if second_factor is None:
+            await record_audit(
+                db, actor=admin.email, action="admin.mfa_failed", entity_type="admin_account", entity_id=str(admin.id)
+            )
+            await db.commit()
+            raise HTTPException(status_code=401, detail=MFA_INVALID)
+    elif get_settings().operator_mfa_enforced:
+        raise HTTPException(status_code=403, detail=MFA_ENROLLMENT_REQUIRED)
+
+    if second_factor == "recovery":
+        await record_audit(
+            db, actor=admin.email, action="admin.mfa_recovery_code_used", entity_type="admin_account",
+            entity_id=str(admin.id), after={"recovery_codes_left": len(admin.mfa_recovery_hashes or [])},
+        )
     admin.last_login_at = datetime.now(timezone.utc)
     await record_audit(db, actor=admin.email, action="admin.logged_in", entity_type="admin_account", entity_id=str(admin.id))
     pair = await issue_admin_token_pair(db, admin)
@@ -132,3 +168,51 @@ async def admin_logout(
 @router.get("/me", response_model=AdminAccountOut)
 async def admin_me(admin: AdminAccount = Depends(get_current_admin)) -> AdminAccount:
     return admin
+
+
+@router.post("/mfa/setup", response_model=AdminMfaSetupOut)
+async def admin_mfa_setup(
+    admin: AdminAccount = Depends(get_current_admin), db: AsyncSession = Depends(get_db)
+) -> AdminMfaSetupOut:
+    """Start (or restart) enrollment: a new pending secret for an authenticator
+    app. MFA is not enforced until /mfa/confirm sees a valid code from it."""
+    if operator_mfa.has_mfa(admin):
+        raise HTTPException(status_code=409, detail="MFA is already enabled for this account")
+    secret, uri = operator_mfa.start_enrollment(admin)
+    await db.commit()
+    return AdminMfaSetupOut(secret=secret, otpauth_uri=uri)
+
+
+@router.post("/mfa/confirm", response_model=AdminMfaConfirmOut)
+async def admin_mfa_confirm(
+    payload: AdminMfaCodeRequest,
+    admin: AdminAccount = Depends(get_current_admin), db: AsyncSession = Depends(get_db),
+) -> AdminMfaConfirmOut:
+    await enforce_rate_limit(key=f"ratelimit:admin_mfa:{admin.id}", max_attempts=10, window_seconds=900)
+    if operator_mfa.has_mfa(admin):
+        raise HTTPException(status_code=409, detail="MFA is already enabled for this account")
+    codes = operator_mfa.confirm_enrollment(admin, payload.code)
+    if codes is None:
+        raise HTTPException(status_code=400, detail="That code doesn't match. Check your authenticator app's clock and try again.")
+    await record_audit(db, actor=admin.email, action="admin.mfa_enabled", entity_type="admin_account", entity_id=str(admin.id))
+    await db.commit()
+    return AdminMfaConfirmOut(recovery_codes=codes)
+
+
+@router.post("/mfa/disable")
+async def admin_mfa_disable(
+    payload: AdminMfaCodeRequest,
+    admin: AdminAccount = Depends(get_current_admin), db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Turn MFA off (needs a current code). Refused where MFA is mandatory."""
+    if get_settings().operator_mfa_enforced:
+        raise HTTPException(status_code=409, detail="MFA is mandatory in this environment and can't be turned off")
+    await enforce_rate_limit(key=f"ratelimit:admin_mfa:{admin.id}", max_attempts=10, window_seconds=900)
+    if not operator_mfa.has_mfa(admin):
+        raise HTTPException(status_code=409, detail="MFA isn't enabled for this account")
+    if operator_mfa.verify_second_factor(admin, payload.code) is None:
+        raise HTTPException(status_code=400, detail="That code doesn't match")
+    operator_mfa.disable(admin)
+    await record_audit(db, actor=admin.email, action="admin.mfa_disabled", entity_type="admin_account", entity_id=str(admin.id))
+    await db.commit()
+    return {"ok": True}

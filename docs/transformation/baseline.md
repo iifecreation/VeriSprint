@@ -41,7 +41,7 @@ Each claim was re-checked against the code on this branch, not taken from the re
 | F09/F10 | Installation repo discovery + history backfill jobs | present, registered in worker | verified live in previous session; no automated test of the GitHub calls |
 | F11 | Free trial analyses only the first repo | present | `test_free_trial_only_analyzes_first_repo_paid_plans_all`. **Not atomic under concurrency (R08 open).** |
 | F12 | Trial default 30 days | present (`Field(default=30, alias="TRIAL_DAYS")`) | config + copy grep |
-| F13 | `python -m app.cli create-operator` | present | no automated test; no MFA (R07 open) |
+| F13 | `python -m app.cli create-operator` | present | now tested, audited and enrolls MFA (R07, Phase 1) |
 | F14/F15 | Erase requires typed account login; releases installation ID | present | `test_operator_erase_requires_typed_account_name` |
 | F16 | Repo-scoped audit events get workspace | present | `test_repo_scoped_system_audit_events_get_their_workspace` |
 | F17 | Price must be > 0 | present | schema validation |

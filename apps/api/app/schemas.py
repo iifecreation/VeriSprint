@@ -1,9 +1,9 @@
 """Pydantic (API) schemas — request/response shapes, kept separate from ORM models."""
 import uuid
 from datetime import date, datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
 
 
 class RepoOut(BaseModel):
@@ -385,6 +385,36 @@ class AdminAccountOut(BaseModel):
     name: str | None
     last_login_at: datetime | None
     created_at: datetime
+    mfa_enabled: bool = False
+
+    @model_validator(mode="before")
+    @classmethod
+    def _mfa_flag(cls, data: Any) -> Any:
+        # Never expose the secret; derive the flag from the ORM row.
+        if hasattr(data, "mfa_enabled_at"):
+            return {
+                "id": data.id, "email": data.email, "name": data.name, "last_login_at": data.last_login_at,
+                "created_at": data.created_at, "mfa_enabled": data.mfa_enabled_at is not None,
+            }
+        return data
+
+
+class AdminLoginRequest(LoginRequest):
+    # 6-digit authenticator code, or a recovery code (xxxxxxxx-xxxxxxxx).
+    otp: str | None = Field(default=None, max_length=32)
+
+
+class AdminMfaSetupOut(BaseModel):
+    secret: str
+    otpauth_uri: str
+
+
+class AdminMfaCodeRequest(BaseModel):
+    code: str = Field(min_length=6, max_length=32)
+
+
+class AdminMfaConfirmOut(BaseModel):
+    recovery_codes: list[str]
 
 
 class AdminTokenPair(BaseModel):
