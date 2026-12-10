@@ -53,10 +53,16 @@ class UserRole(str, enum.Enum):
     can't reach the other). See AdminAccount's docstring."""
 
     SUPER_ADMIN = "super_admin"  # deprecated/historical only — see docstring above
+    # 2.0 roles (01_PRODUCT_REQUIREMENTS §3). Additive: existing values keep
+    # their meaning. Spec "Admin" = WORKSPACE_ADMIN, "Engineer" = DEVELOPER;
+    # MANAGER is kept for existing members.
+    OWNER = "owner"  # everything WORKSPACE_ADMIN can do; only owners grant/remove owner; never zero owners
     WORKSPACE_ADMIN = "workspace_admin"  # full control within their own workspace: billing, integrations, users
     MANAGER = "manager"  # full read access to dashboards/alerts/reports; cannot manage billing
     DEVELOPER = "developer"  # own Evidence Ledger + standup drafts; read-only team dashboard
     CLIENT = "client"  # read-only single Client Portal; no dashboards, no raw code
+    REVIEWER = "reviewer"  # reads like an internal member; records milestone accept/reject decisions
+    VIEWER = "viewer"  # read-only: every mutating request is rejected centrally (get_internal_user)
 
 
 class User(Base):

@@ -9,7 +9,7 @@ tracked in each of their docstrings.
 """
 from uuid import UUID
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -62,8 +62,12 @@ def require_role(*allowed: UserRole):
     the separate `get_current_admin`/`AdminAccount` path (see its docstring),
     never through a customer `User` row."""
 
+    # OWNER holds every WORKSPACE_ADMIN permission, so any admin-gated route
+    # admits owners without each router having to list both.
+    effective = set(allowed) | ({UserRole.OWNER} if UserRole.WORKSPACE_ADMIN in allowed else set())
+
     async def _check(user: User = Depends(get_current_user)) -> User:
-        if user.role in allowed:
+        if user.role in effective:
             return user
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -73,13 +77,27 @@ def require_role(*allowed: UserRole):
     return _check
 
 
-async def get_internal_user(user: User = Depends(get_current_user)) -> User:
+_SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+
+
+async def get_internal_user(request: Request, user: User = Depends(get_current_user)) -> User:
     """Gate for every internal (non-public) router — CLIENT is a read-only
     Client Portal role (spec Section 6: "no dashboards, no raw code") and must
-    never reach these endpoints, even ones scoped to their own workspace."""
+    never reach these endpoints, even ones scoped to their own workspace.
+
+    VIEWER is read-only everywhere. Enforced here, centrally, on the HTTP
+    method, because many mutating routes are gated only by this dependency;
+    a per-route list would silently miss the next new endpoint."""
     if user.role == UserRole.CLIENT:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Client accounts can't access this")
+    if user.role == UserRole.VIEWER and request.method.upper() not in _SAFE_METHODS:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Viewer accounts are read-only")
     return user
+
+
+def is_workspace_admin(user: User) -> bool:
+    """Owner or admin — use instead of comparing to WORKSPACE_ADMIN directly."""
+    return user.role in (UserRole.OWNER, UserRole.WORKSPACE_ADMIN)
 
 
 def ensure_workspace_access(user: User, workspace_id: UUID) -> None:

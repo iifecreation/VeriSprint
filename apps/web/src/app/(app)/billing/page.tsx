@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Calendar, CheckCircle2, CreditCard, DollarSign, ExternalLink, Lock, RefreshCw, ShieldCheck, Sparkles } from "lucide-react";
 import { api, type PricingPlan, type Subscription } from "@/lib/api";
-import { useAccessTokenClaims } from "@/lib/auth";
+import { useAccessTokenClaims, isWorkspaceAdminRole } from "@/lib/auth";
 import { PanelGridSkeleton, StatGridSkeleton } from "@/components/Skeletons";
 import { StaggerGroup, StaggerItem } from "@/components/Reveal";
 import {
@@ -46,7 +46,7 @@ const STATUS_TONE: Record<string, "success" | "brand" | "warning" | "danger" | "
  */
 export default function BillingPage() {
   const claims = useAccessTokenClaims();
-  const isWorkspaceAdmin = claims?.role === "workspace_admin";
+  const isWorkspaceAdmin = isWorkspaceAdminRole(claims?.role);
   const [sub, setSub] = useState<Subscription | null>(null);
   const [plans, setPlans] = useState<PricingPlan[]>([]);
   const [loading, setLoading] = useState(true);

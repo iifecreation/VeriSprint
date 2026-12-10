@@ -151,13 +151,13 @@ async def _handle_installation_created(db: AsyncSession, body: dict) -> None:
                 github_id=installer_github_id,
                 github_login=sender.get("login"),
                 avatar_url=sender.get("avatar_url"),
-                role=UserRole.WORKSPACE_ADMIN,
+                role=UserRole.OWNER,  # the installer owns the new workspace
                 workspace_id=workspace.id,
             )
             db.add(installer)
         elif installer.workspace_id is None:
             installer.workspace_id = workspace.id
-            installer.role = UserRole.WORKSPACE_ADMIN
+            installer.role = UserRole.OWNER
         await db.flush()
         workspace.installed_by_user_id = installer.id
 

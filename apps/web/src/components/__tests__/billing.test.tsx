@@ -2,7 +2,8 @@ import { describe, expect, it, vi, afterEach } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 
-vi.mock("@/lib/auth", () => ({
+vi.mock("@/lib/auth", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/auth")>()),
   useAccessTokenClaims: () => ({ role: "workspace_admin", workspace_id: "ws-1", sub: "u-1" }),
 }));
 

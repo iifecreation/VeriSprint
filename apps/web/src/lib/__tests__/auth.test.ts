@@ -1,10 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   bootstrapSession,
+  canRecordMilestoneDecision,
   clearTokens,
   decodeAccessTokenClaims,
   getAccessToken,
   isLoggedIn,
+  isReadOnlyRole,
+  isWorkspaceAdminRole,
   logout,
   refreshAccessToken,
   setAccessToken,
@@ -231,5 +234,25 @@ describe("new settings & ticket sync API helpers", () => {
     const [url, init] = (fetch as ReturnType<typeof vi.fn>).mock.calls[0];
     expect(url).toBe("http://localhost:8000/settings/workspace?confirm=true");
     expect(init.method).toBe("DELETE");
+  });
+});
+
+describe("2.0 role helpers", () => {
+  it("treats owner as a workspace admin", () => {
+    expect(isWorkspaceAdminRole("owner")).toBe(true);
+    expect(isWorkspaceAdminRole("workspace_admin")).toBe(true);
+    for (const r of ["manager", "developer", "reviewer", "viewer", "client", null, undefined]) {
+      expect(isWorkspaceAdminRole(r)).toBe(false);
+    }
+  });
+
+  it("lets only owner, admin and reviewer decide milestones", () => {
+    expect(["owner", "workspace_admin", "reviewer"].every(canRecordMilestoneDecision)).toBe(true);
+    expect(["manager", "developer", "viewer", "client"].some(canRecordMilestoneDecision)).toBe(false);
+  });
+
+  it("marks viewer as read-only", () => {
+    expect(isReadOnlyRole("viewer")).toBe(true);
+    expect(isReadOnlyRole("developer")).toBe(false);
   });
 });

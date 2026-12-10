@@ -233,7 +233,7 @@ async def impersonate_workspace(
 
     target_result = await db.execute(
         select(User)
-        .where(User.workspace_id == ws.id, User.role == UserRole.WORKSPACE_ADMIN)
+        .where(User.workspace_id == ws.id, User.role.in_((UserRole.OWNER, UserRole.WORKSPACE_ADMIN)))
         .order_by(User.created_at)
         .limit(1)
     )

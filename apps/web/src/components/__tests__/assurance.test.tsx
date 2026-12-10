@@ -10,6 +10,15 @@ const mockRuntimeAudit = vi.fn();
 const mockPublishReport = vi.fn();
 const mockImportTickets = vi.fn();
 const mockMilestoneDecision = vi.fn();
+let mockRole: string | null = "reviewer";
+
+vi.mock("@/lib/auth", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/auth")>();
+  return {
+    ...actual,
+    useAccessTokenClaims: () => (mockRole ? { role: mockRole, workspace_id: "ws-1", sub: "u-1" } : null),
+  };
+});
 
 vi.mock("@/components/RepoPicker", () => ({
   RepoPicker: ({ onChange }: { onChange: (id: string) => void }) => {
@@ -354,5 +363,20 @@ describe("AssurancePage", () => {
         notes: "Hold $1,500 until Stripe refunds pass tests.",
       }),
     );
+  });
+
+  it("hides milestone decision controls from roles that cannot decide", async () => {
+    mockRole = "developer";
+    const projectWithMilestone = { ...SAMPLE_PROJECT, contractor_name: "Acme Dev Studio", approval_status: "pending_review" };
+    mockListProjects.mockResolvedValue([projectWithMilestone]);
+    mockGetProject.mockResolvedValue(projectWithMilestone);
+
+    render(<AssurancePage />);
+    fireEvent.click(screen.getByRole("button", { name: "Select Repo" }));
+    await waitFor(() => expect(screen.getByText("Acme Dev Studio")).toBeInTheDocument());
+
+    expect(screen.queryByRole("button", { name: "Approve Milestone" })).not.toBeInTheDocument();
+    expect(screen.getByText(/Only reviewers, admins and owners can record a milestone decision/)).toBeInTheDocument();
+    mockRole = "reviewer";
   });
 });

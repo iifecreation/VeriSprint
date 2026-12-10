@@ -63,9 +63,9 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Governance",
     links: [
-      { href: "/audit", label: "Audit Trail", icon: ShieldCheck, roles: ["workspace_admin", "manager"] },
-      { href: "/billing", label: "Billing", icon: CreditCard, roles: ["workspace_admin"] },
-      { href: "/settings", label: "Settings", icon: Settings, roles: ["workspace_admin"] },
+      { href: "/audit", label: "Audit Trail", icon: ShieldCheck, roles: ["owner", "workspace_admin", "manager"] },
+      { href: "/billing", label: "Billing", icon: CreditCard, roles: ["owner", "workspace_admin"] },
+      { href: "/settings", label: "Settings", icon: Settings, roles: ["owner", "workspace_admin"] },
     ],
   },
 ];

@@ -24,7 +24,8 @@ from app.assurance import (
     verify_requirement_against_evidence,
 )
 from app.audit import record_audit
-from app.auth.dependencies import ensure_workspace_access, get_internal_user, get_repo_for_user
+from app.auth import rbac_matrix
+from app.auth.dependencies import ensure_workspace_access, get_internal_user, get_repo_for_user, require_role
 from app.auth.rate_limit import enforce_rate_limit
 from app.auth.security import hash_api_token
 from app.billing_access import require_active_access, workspace_has_active_access
@@ -1231,7 +1232,9 @@ async def import_project_tickets(
 async def record_milestone_decision(
     project_id: UUID,
     payload: MilestoneDecisionRequest,
-    user: User = Depends(get_internal_user),
+    # Finding S4: accepting or rejecting a delivery is a reviewer decision,
+    # not something any member (including the engineer who built it) can do.
+    user: User = Depends(require_role(*rbac_matrix.write_roles("milestone_decisions"))),
     db: AsyncSession = Depends(get_db),
 ) -> AssuranceProjectDetailOut:
     """

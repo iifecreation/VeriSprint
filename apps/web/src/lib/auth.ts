@@ -153,3 +153,21 @@ export function useAccessTokenClaims(): ReturnType<typeof decodeAccessTokenClaim
   }, []);
   return claims;
 }
+
+/**
+ * Role helpers (VeriSprint 2.0 roles). Mirrors the API: `owner` has every
+ * `workspace_admin` permission, `reviewer` records milestone decisions,
+ * `viewer` is read-only. UI visibility is a convenience only — the API
+ * enforces every one of these rules server-side.
+ */
+export function isWorkspaceAdminRole(role: string | null | undefined): boolean {
+  return role === "owner" || role === "workspace_admin";
+}
+
+export function canRecordMilestoneDecision(role: string | null | undefined): boolean {
+  return isWorkspaceAdminRole(role) || role === "reviewer";
+}
+
+export function isReadOnlyRole(role: string | null | undefined): boolean {
+  return role === "viewer";
+}

@@ -17,7 +17,7 @@ import {
   type WorkspaceSSOConfig,
   type WorkspaceSettings,
 } from "@/lib/api";
-import { clearTokens, useAccessTokenClaims } from "@/lib/auth";
+import { clearTokens, useAccessTokenClaims, isWorkspaceAdminRole } from "@/lib/auth";
 import { API_BASE_URL } from "@/lib/config";
 import { PanelGridSkeleton, SkeletonBox } from "@/components/Skeletons";
 import {
@@ -33,10 +33,13 @@ import {
 } from "@/components/ui";
 
 const KNOWN_PROVIDERS = ["linear", "jira", "pagerduty", "datadog", "opsgenie"] as const;
-const INVITABLE_ROLES = ["manager", "developer", "workspace_admin"] as const;
+const INVITABLE_ROLES = ["viewer", "developer", "reviewer", "manager", "workspace_admin"] as const;
 const ROLE_LABEL: Record<string, string> = {
   super_admin: "Super Admin",
+  owner: "Owner",
   workspace_admin: "Workspace Admin",
+  reviewer: "Reviewer",
+  viewer: "Viewer",
   manager: "Manager",
   developer: "Developer",
   client: "Client",
@@ -78,7 +81,7 @@ export default function SettingsPage() {
   }
 
   const role = useAccessTokenClaims()?.role;
-  const isWorkspaceAdmin = role === "workspace_admin";
+  const isWorkspaceAdmin = isWorkspaceAdminRole(role);
 
   if (!workspaceId) {
     return (
@@ -370,13 +373,32 @@ function BillingSection({ isWorkspaceAdmin }: { isWorkspaceAdmin: boolean }) {
   );
 }
 
+/** The API's `detail` text (written for users) from an apiFetch error, never the raw body. */
+function apiErrorDetail(err: unknown, fallback: string): string {
+  const message = err instanceof Error ? err.message : "";
+  const match = message.match(/\{[\s\S]*\}$/);
+  if (match) {
+    try {
+      const detail = (JSON.parse(match[0]) as { detail?: unknown }).detail;
+      if (typeof detail === "string" && detail.length > 0) return detail;
+    } catch {
+      // not JSON — fall through to the generic message
+    }
+  }
+  return fallback;
+}
+
 function TeamSection() {
-  const currentUserId = useAccessTokenClaims()?.sub ?? null;
+  const claims = useAccessTokenClaims();
+  const currentUserId = claims?.sub ?? null;
+  // Only owners may grant the owner role or act on owners (enforced by the API).
+  const amOwner = claims?.role === "owner";
+  const assignableRoles: readonly string[] = amOwner ? [...INVITABLE_ROLES, "owner"] : INVITABLE_ROLES;
   const [members, setMembers] = useState<CurrentUser[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
-  const [role, setRole] = useState<(typeof INVITABLE_ROLES)[number]>("developer");
+  const [role, setRole] = useState<string>("developer");
   const [status, setStatus] = useState<"idle" | "inviting" | "error">("idle");
   const [error, setError] = useState<string | null>(null);
   const [invited, setInvited] = useState<string | null>(null);
@@ -404,19 +426,29 @@ function TeamSection() {
       setName("");
       await refresh();
       setStatus("idle");
-    } catch {
-      setError("Couldn't send that invite — check the email address and try again, or contact us if it keeps failing.");
+    } catch (err) {
+      setError(apiErrorDetail(err, "Couldn't send that invite — check the email address and try again, or contact us if it keeps failing."));
       setStatus("error");
     }
   }
 
   async function handleRoleChange(userId: string, newRole: string) {
-    await api.changeUserRole(userId, newRole);
+    setError(null);
+    try {
+      await api.changeUserRole(userId, newRole);
+    } catch (err) {
+      setError(apiErrorDetail(err, "Couldn't change that role. Try again, or contact us if it keeps failing."));
+    }
     await refresh();
   }
 
   async function handleRemove(userId: string) {
-    await api.removeUser(userId);
+    setError(null);
+    try {
+      await api.removeUser(userId);
+    } catch (err) {
+      setError(apiErrorDetail(err, "Couldn't remove that teammate. Try again, or contact us if it keeps failing."));
+    }
     await refresh();
   }
 
@@ -447,9 +479,9 @@ function TeamSection() {
             <Select
               aria-label="Invite role"
               value={role}
-              onChange={(e) => setRole(e.target.value as (typeof INVITABLE_ROLES)[number])}
+              onChange={(e) => setRole(e.target.value)}
             >
-              {INVITABLE_ROLES.map((r) => (
+              {assignableRoles.map((r) => (
                 <option key={r} value={r}>{ROLE_LABEL[r]}</option>
               ))}
             </Select>
@@ -482,7 +514,7 @@ function TeamSection() {
               <div className="flex shrink-0 items-center gap-2">
                 {isSelf ? (
                   <Badge tone="brand">{ROLE_LABEL[m.role] ?? m.role} (you)</Badge>
-                ) : (INVITABLE_ROLES as readonly string[]).includes(m.role) ? (
+                ) : assignableRoles.includes(m.role) ? (
                   <>
                     <Select
                       aria-label={`Role for ${m.name || m.email || m.github_login}`}
@@ -490,7 +522,7 @@ function TeamSection() {
                       value={m.role}
                       onChange={(e) => handleRoleChange(m.id, e.target.value)}
                     >
-                      {INVITABLE_ROLES.map((r) => (
+                      {assignableRoles.map((r) => (
                         <option key={r} value={r}>{ROLE_LABEL[r]}</option>
                       ))}
                     </Select>
@@ -506,7 +538,10 @@ function TeamSection() {
                   // and risked silently promoting them on next interaction).
                   <>
                     <Badge tone="default">{ROLE_LABEL[m.role] ?? m.role}</Badge>
-                    <SecondaryButton className="px-3 py-1 text-xs" onClick={() => handleRemove(m.id)}>Remove</SecondaryButton>
+                    {/* Only an owner may remove an owner; the API enforces it too. */}
+                    {(m.role !== "owner" || amOwner) && (
+                      <SecondaryButton className="px-3 py-1 text-xs" onClick={() => handleRemove(m.id)}>Remove</SecondaryButton>
+                    )}
                   </>
                 )}
               </div>

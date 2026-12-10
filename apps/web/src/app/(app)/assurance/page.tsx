@@ -29,6 +29,7 @@ import {
   type ProjectRequirement,
 } from "@/lib/api";
 import { RepoPicker } from "@/components/RepoPicker";
+import { canRecordMilestoneDecision, useAccessTokenClaims } from "@/lib/auth";
 import { FadeIn, StaggerGroup, StaggerItem } from "@/components/Reveal";
 import { PanelGridSkeleton, StatGridSkeleton } from "@/components/Skeletons";
 import {
@@ -151,6 +152,8 @@ export default function AssurancePage() {
   // Milestone human sign-off state
   const [decisionNotes, setDecisionNotes] = useState("");
   const [savingDecision, setSavingDecision] = useState(false);
+  // Owners, admins and reviewers decide milestones; the API enforces this too.
+  const mayDecideMilestone = canRecordMilestoneDecision(useAccessTokenClaims()?.role);
 
   // Verify, static audit, runtime probe, shareable report & filter state
   const [verifying, setVerifying] = useState(false);
@@ -381,8 +384,13 @@ export default function AssurancePage() {
       });
       setDetail(updated);
       setProjects((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
-    } catch {
-      setActionError("Couldn't record milestone sign-off decision.");
+    } catch (err) {
+      const forbidden = err instanceof Error && /failed: 403/.test(err.message);
+      setActionError(
+        forbidden
+          ? "Only reviewers, admins and owners can record a milestone decision."
+          : "Couldn't record milestone sign-off decision.",
+      );
     } finally {
       setSavingDecision(false);
     }
@@ -1326,6 +1334,11 @@ export default function AssurancePage() {
                   </p>
                 )}
 
+                {!mayDecideMilestone ? (
+                  <p className="text-xs text-[var(--text-dim)]">
+                    Only reviewers, admins and owners can record a milestone decision. Ask one to review this delivery.
+                  </p>
+                ) : (
                 <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
                   <Input
                     aria-label="Milestone review notes"
@@ -1358,6 +1371,7 @@ export default function AssurancePage() {
                     </SecondaryButton>
                   </div>
                 </div>
+                )}
               </Card>
             </>
           )}

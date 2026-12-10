@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { BookOpenCheck, HeartHandshake, Send, Users } from "lucide-react";
 import { api, type PulseSurvey, type WorkingAgreement } from "@/lib/api";
-import { useAccessTokenClaims } from "@/lib/auth";
+import { useAccessTokenClaims, isWorkspaceAdminRole } from "@/lib/auth";
 import { PanelGridSkeleton, TicketListSkeleton } from "@/components/Skeletons";
 import { RichText } from "@/components/RichText";
 import { StaggerGroup, StaggerItem } from "@/components/Reveal";
@@ -34,7 +34,7 @@ export default function TeamPage() {
   const claims = useAccessTokenClaims();
   const workspaceId = claims?.workspace_id ?? null;
   const role = claims?.role ?? null;
-  const canManage = role === "workspace_admin" || role === "manager";
+  const canManage = isWorkspaceAdminRole(role) || role === "manager";
 
   const loadFlags = useCallback(() => {
     setFlagError(null);

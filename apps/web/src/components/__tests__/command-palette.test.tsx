@@ -8,7 +8,8 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: mockPush }),
 }));
 
-vi.mock("@/lib/auth", () => ({
+vi.mock("@/lib/auth", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/auth")>()),
   decodeAccessTokenClaims: () => ({ sub: "u1", workspace_id: "w1", role: "workspace_admin" }),
 }));
 

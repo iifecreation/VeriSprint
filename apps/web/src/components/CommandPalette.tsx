@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Command, CreditCard, Search, X } from "lucide-react";
 import { NAV_GROUPS, OPTIONAL_NAV_GROUP } from "./Sidebar";
-import { decodeAccessTokenClaims } from "@/lib/auth";
+import { decodeAccessTokenClaims, isWorkspaceAdminRole } from "@/lib/auth";
 
 const ROUTE_KEYWORDS: Record<string, string> = {
   "/dashboard": "overview telemetry commits prs flags confidence verification hub",
@@ -72,7 +72,7 @@ export function CommandPalette() {
         })),
     );
     const hasBilling = all.some((i) => i.href === "/billing");
-    if (!hasBilling && role === "workspace_admin") {
+    if (!hasBilling && isWorkspaceAdminRole(role)) {
       all.push({ href: "/billing", label: "Billing", icon: CreditCard, group: "Admin" });
     }
     const q = query.trim().toLowerCase();
