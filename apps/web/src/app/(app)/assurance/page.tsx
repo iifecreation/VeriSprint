@@ -193,7 +193,9 @@ export default function AssurancePage() {
       const list = await api.listAssuranceProjects(repoId);
       setProjects(list);
       if (list.length > 0) {
-        setSelectedId(list[0].id);
+        // Deep link from the overview's risk list: /assurance?project=<id>
+        const wanted = new URLSearchParams(window.location.search).get("project");
+        setSelectedId(list.find((p) => p.id === wanted)?.id ?? list[0].id);
       }
     } catch {
       setError("Couldn't load requirement audits for this repository.");

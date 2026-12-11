@@ -14,9 +14,18 @@ from app.auth.dependencies import get_repo_for_user
 from app.billing_access import require_active_access
 from app.db.models import Commit, ConfidenceScore, PullRequest, ReconciliationFlag, Repo, Ticket
 from app.db.session import get_db
+from app.delivery_overview import build_overview
 from app.metrics import compute_efficiency_metrics
+from app.schemas import DeliveryOverviewOut
 
 router = APIRouter(prefix="/dashboard", tags=["dashboard"], dependencies=[Depends(require_active_access)])
+
+
+@router.get("/overview", response_model=DeliveryOverviewOut)
+async def delivery_overview(repo: Repo = Depends(get_repo_for_user), db: AsyncSession = Depends(get_db)) -> DeliveryOverviewOut:
+    """Delivery risk and verification overview for one repository (see app/delivery_overview.py)."""
+    o = await build_overview(db, repo.id)
+    return DeliveryOverviewOut.model_validate(o, from_attributes=True)
 
 
 @router.get("/summary")

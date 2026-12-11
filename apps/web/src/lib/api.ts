@@ -104,6 +104,38 @@ export type DashboardSummary = {
   daily_activity: DailyActivityPoint[];
 };
 
+export type OverviewRisk = {
+  kind: "claim" | "flag" | "audit" | "requirement" | "orphan";
+  severity: "critical" | "high" | "medium" | "low";
+  title: string;
+  detail: string;
+  href: string;
+};
+
+export type OverviewProject = {
+  id: string;
+  name: string;
+  readiness_status: "not_ready" | "needs_review" | "ready_static_only" | "ready_verified" | "not_audited";
+  requirements: Record<"total" | "verified" | "partial" | "missing" | "unverifiable" | "pending", number>;
+  coverage_pct: number | null;
+  critical_findings: number;
+  high_findings: number;
+  last_audited_at: string | null;
+  approval_status: string;
+};
+
+export type DeliveryOverview = {
+  generated_at: string;
+  claims: Record<"claimed" | "supported" | "partial" | "not_supported" | "not_scored", number>;
+  requirements: Record<"total" | "verified" | "partial" | "missing" | "unverifiable" | "pending", number>;
+  projects: OverviewProject[];
+  risks: OverviewRisk[];
+  risk_total: number;
+  orphan_commits_30d: number;
+  open_flags: number;
+  freshness: Record<"last_commit_at" | "last_claim_check_at" | "last_requirement_check_at" | "last_audit_at", string | null>;
+};
+
 export type EvidenceItem = {
   id: string;
   commit_id: string;
@@ -706,6 +738,7 @@ export const api = {
   detectDrift: (ticketId: string) => apiFetch<{ queued: boolean }>(`/tickets/${ticketId}/detect-drift`, { method: "POST" }),
 
   dashboardSummary: (repoId: string) => apiFetch<DashboardSummary>(`/dashboard/summary?repo_id=${repoId}`),
+  deliveryOverview: (repoId: string) => apiFetch<DeliveryOverview>(`/dashboard/overview?repo_id=${repoId}`),
 
   listStandups: (repoId: string, day: string) =>
     apiFetch<StandupUpdate[]>(`/standup?repo_id=${repoId}&day=${day}`),

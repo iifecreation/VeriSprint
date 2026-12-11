@@ -43,7 +43,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Assurance",
     links: [
-      { href: "/dashboard", label: "Verification Hub", icon: LayoutDashboard },
+      { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
       { href: "/assurance", label: "Requirements & Audits", icon: FileCheck2 },
       { href: "/dev", label: "My Queue", icon: Terminal },
       { href: "/reports", label: "Assurance Reports", icon: FileText },

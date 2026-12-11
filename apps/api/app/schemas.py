@@ -1433,3 +1433,37 @@ class ImportTicketsResponse(BaseModel):
     imported_count: int
     skipped_count: int
     project: AssuranceProjectDetailOut
+
+
+# --- Delivery risk & verification overview (Phase 2) -------------------------
+
+class OverviewRiskOut(BaseModel):
+    kind: str  # claim | flag | audit | requirement | orphan
+    severity: str  # critical | high | medium | low
+    title: str
+    detail: str
+    href: str
+
+
+class OverviewProjectOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    readiness_status: str
+    requirements: dict[str, int]
+    coverage_pct: float | None
+    critical_findings: int
+    high_findings: int
+    last_audited_at: datetime | None
+    approval_status: str
+
+
+class DeliveryOverviewOut(BaseModel):
+    generated_at: datetime
+    claims: dict[str, int]
+    requirements: dict[str, int]
+    projects: list[OverviewProjectOut]
+    risks: list[OverviewRiskOut]
+    risk_total: int
+    orphan_commits_30d: int
+    open_flags: int
+    freshness: dict[str, datetime | None]

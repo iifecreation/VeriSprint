@@ -59,7 +59,7 @@ describe("CommandPalette", () => {
     fireEvent.change(searchInput, { target: { value: "standup" } });
     expect(screen.queryByText("Standups")).not.toBeInTheDocument();
     // Core assurance pages are never flag-gated.
-    fireEvent.change(searchInput, { target: { value: "verification" } });
-    expect(screen.getByText("Verification Hub")).toBeInTheDocument();
+    fireEvent.change(searchInput, { target: { value: "overview" } });
+    expect(screen.getByText("Overview")).toBeInTheDocument();
   });
 });

@@ -37,7 +37,7 @@ Dispositions follow `docs/VeriSprint_2/01_PRODUCT_REQUIREMENTS.md` §2: **keep**
 |---|---|---|
 | `/` | keep | Redirect/landing |
 | `/login`, `/forgot-password`, `/reset-password`, `/accept-invite`, `/auth/callback` | keep | Add email verification + MFA (Phase 1) |
-| `/dashboard` | refactor | Becomes delivery risk + verification overview (Phase 2) |
+| `/dashboard` | refactor (**done**, Phase 2) | Delivery risk + verification overview from `GET /dashboard/overview`; productivity signals removed. `GET /dashboard/summary` kept for compatibility, no longer used by the UI |
 | `/assurance` | refactor | Core 2.0 surface: projects, requirements, audits, findings (Phase 3) |
 | `/chat` | keep | Repo chat with citations |
 | `/reports` | refactor | Versioned assurance reports + exports |
@@ -45,7 +45,7 @@ Dispositions follow `docs/VeriSprint_2/01_PRODUCT_REQUIREMENTS.md` §2: **keep**
 | `/billing`, `/subscribe` | keep | Real provider state only |
 | `/settings` | keep | Integrations, MCP token, members |
 | `/orphan-commits` | keep | Unclaimed work |
-| `/accuracy` | refactor | Fold into verification overview |
+| `/accuracy` | refactor (**pending**) | Still a per-person, per-month view: needs a decision (workspace-level calibration vs. retire) before folding in, since 2.0 rules out ranking people |
 | `/dev` | investigate | Per-developer view; must not become a ranking |
 | `/team` | refactor | Membership + roles only |
 | `/sprints` | investigate | Keep only if tied to verification |
