@@ -1,0 +1,254 @@
+{
+  "engine": {
+    "dataset": "evals/dataset.json",
+    "cases": 32,
+    "author_relabelled_cases": 8,
+    "independently_labelled": false,
+    "buckets": {
+      "completed": 10,
+      "partial": 8,
+      "placeholder_trap": 6,
+      "false_claim": 8
+    },
+    "confusion": {
+      "contradicted->contradicted": 4,
+      "inconclusive->inconclusive": 4,
+      "missing->missing": 6,
+      "partial->partial": 8,
+      "verified->verified": 10
+    },
+    "per_class": {
+      "verified": {
+        "support": 10,
+        "predicted": 10,
+        "precision": 1.0,
+        "precision_ci95": [
+          0.7225,
+          1.0
+        ],
+        "recall": 1.0,
+        "recall_ci95": [
+          0.7225,
+          1.0
+        ]
+      },
+      "partial": {
+        "support": 8,
+        "predicted": 8,
+        "precision": 1.0,
+        "precision_ci95": [
+          0.6756,
+          1.0
+        ],
+        "recall": 1.0,
+        "recall_ci95": [
+          0.6756,
+          1.0
+        ]
+      },
+      "contradicted": {
+        "support": 4,
+        "predicted": 4,
+        "precision": 1.0,
+        "precision_ci95": [
+          0.5101,
+          1.0
+        ],
+        "recall": 1.0,
+        "recall_ci95": [
+          0.5101,
+          1.0
+        ]
+      },
+      "missing": {
+        "support": 6,
+        "predicted": 6,
+        "precision": 1.0,
+        "precision_ci95": [
+          0.6097,
+          1.0
+        ],
+        "recall": 1.0,
+        "recall_ci95": [
+          0.6097,
+          1.0
+        ]
+      },
+      "inconclusive": {
+        "support": 4,
+        "predicted": 4,
+        "precision": 1.0,
+        "precision_ci95": [
+          0.5101,
+          1.0
+        ],
+        "recall": 1.0,
+        "recall_ci95": [
+          0.5101,
+          1.0
+        ]
+      }
+    },
+    "false_approvals": {
+      "count": 0,
+      "of": 22,
+      "rate_ci95": [
+        0.0,
+        0.1487
+      ]
+    },
+    "false_rejections": {
+      "count": 0,
+      "of": 10,
+      "rate_ci95": [
+        0.0,
+        0.2775
+      ]
+    },
+    "abstention": {
+      "count": 4,
+      "of": 32,
+      "rate_ci95": [
+        0.0497,
+        0.2807
+      ]
+    },
+    "citations": {
+      "cited": 45,
+      "valid": 45,
+      "valid_rate": 1.0
+    },
+    "latency_ms_per_case": {
+      "repeats": 50,
+      "p50": 0.0224,
+      "p95": 0.0324,
+      "max": 0.0327
+    },
+    "cost_usd_per_case": 0.0,
+    "mismatches": []
+  },
+  "gate": [
+    {
+      "check": "Independently labelled cases",
+      "required": ">= 100",
+      "measured": "0 independent (32 author-labelled)",
+      "result": "NOT MET"
+    },
+    {
+      "check": "False approvals on critical held-out cases",
+      "required": "0",
+      "measured": "0 on 22 non-verified cases; no held-out set",
+      "result": "BLOCKED (no held-out set)"
+    },
+    {
+      "check": "Valid citations",
+      "required": ">= 95%",
+      "measured": "100%",
+      "result": "MET on this dataset"
+    },
+    {
+      "check": "Precision of verified",
+      "required": ">= 90%",
+      "measured": "1.0 CI (0.7225, 1.0) (n=10)",
+      "result": "MET on this dataset; not independent"
+    }
+  ],
+  "journey": {
+    "synthetic_repo": {
+      "requirements": 20,
+      "criteria_per_requirement": 2,
+      "implemented_commits": 20,
+      "noise_commits": 300,
+      "design": "1/2 implemented+tested, 1/4 untested, 1/4 stub"
+    },
+    "iterations": 10,
+    "coverage_last_iteration": {
+      "total": 20,
+      "verified": 10,
+      "partial": 5,
+      "missing": 0,
+      "unverifiable": 0,
+      "pending": 0,
+      "coverage_pct": 62.5,
+      "contradicted": 5,
+      "inconclusive": 0
+    },
+    "steps_ms": {
+      "create_project": {
+        "n": 10,
+        "wall_p50": 11.1,
+        "wall_p95": 76.2,
+        "cpu_p50": 5.7
+      },
+      "upload_baseline": {
+        "n": 10,
+        "wall_p50": 14.0,
+        "wall_p95": 113.1,
+        "cpu_p50": 6.4
+      },
+      "confirm_baseline": {
+        "n": 10,
+        "wall_p50": 16.3,
+        "wall_p95": 27.2,
+        "cpu_p50": 7.3
+      },
+      "verify": {
+        "n": 10,
+        "wall_p50": 54.1,
+        "wall_p95": 100.1,
+        "cpu_p50": 41.1
+      },
+      "static_audit": {
+        "n": 10,
+        "wall_p50": 27.4,
+        "wall_p95": 40.4,
+        "cpu_p50": 16.0
+      },
+      "report_version": {
+        "n": 10,
+        "wall_p50": 15.4,
+        "wall_p95": 27.8,
+        "cpu_p50": 8.1
+      },
+      "export_pdf": {
+        "n": 10,
+        "wall_p50": 29.5,
+        "wall_p95": 33.5,
+        "cpu_p50": 25.9
+      },
+      "project_detail": {
+        "n": 10,
+        "wall_p50": 10.6,
+        "wall_p95": 90.7,
+        "cpu_p50": 6.5
+      }
+    },
+    "runs": {
+      "requirement_verify": {
+        "n": 10,
+        "mean_duration_ms": 38.4,
+        "mean_cost_usd": 7.68e-05
+      },
+      "static_audit": {
+        "n": 10,
+        "mean_duration_ms": 8,
+        "mean_cost_usd": 1.6e-05
+      }
+    },
+    "journey_cost_usd": 9.28e-05,
+    "cost_per_verified_requirement_usd": 7.68e-06,
+    "journey_cost_per_verified_requirement_usd": 9.28e-06,
+    "pdf_bytes_p50": 9147,
+    "llm_tokens": 0,
+    "cleanup_workspaces_left": 0
+  },
+  "meta": {
+    "date": "2026-12-11 10:48 UTC",
+    "sha": "2084adc",
+    "dirty": true,
+    "python": "3.12.12",
+    "machine": "Darwin arm64, 8 CPUs",
+    "database": "PostgreSQL (DATABASE_URL)",
+    "command": "python scripts/benchmark.py --iterations 10 --repeats 50 --out ../../docs/transformation/benchmark"
+  }
+}

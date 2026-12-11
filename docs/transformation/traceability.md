@@ -79,6 +79,12 @@ Last updated: Phase 1 slice 1 (commits `857f09a`, `1112182`, `9b0d20e`), branch 
 | A21 | Report export matches UI snapshot | **verified** (JSON/CSV/Markdown/PDF; summary-scope redaction, PDF included) | `tests/test_assurance_reports.py::test_exports_render_the_stored_snapshot`, `::test_shares_are_scoped_expiring_and_revocable`; browser check |
 | A22 | Keyboard/mobile navigation | not started | 2 |
 
+## Phase gate evidence (04_RELEASE_PLAN Phase 3)
+
+| ID | Item | Status | Evidence |
+|---|---|---|---|
+| P3-BENCH | Benchmark and measured costs | **measured, gate NOT MET** | `apps/api/scripts/benchmark.py`; results in `benchmark/phase3-2026-12-11.md` (+ `.json`). Engine: 32/32 on the author-labelled set with Wilson 95% intervals (verified precision CI 0.72 to 1.0; false approvals 0/22, CI up to 0.15). The proposed engine gate needs at least 100 independently labelled cases and a held-out set: **not met**. Journey (synthetic repo, local Postgres, in-process): verify p50 54 ms; one journey about $0.0001 at configured unit rates, no model tokens. Not measured: model (repo chat), runtime probes, sandboxed tests, browser minutes, concurrency/load |
+
 ## Security findings (baseline §4)
 
 | ID | Finding | Status | Test |
