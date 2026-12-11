@@ -27,7 +27,7 @@ sys.path.insert(0, str(ROOT))
 
 from sqlalchemy import text  # noqa: E402
 
-from app.auth.security import hash_password  # noqa: E402
+from app.auth.security import hash_api_token, hash_password  # noqa: E402
 from app.db import models as m  # noqa: E402
 from app.db.session import AsyncSessionLocal  # noqa: E402
 
@@ -98,6 +98,10 @@ async def seed(state: Path) -> None:
                         raw_diff_object_key="e2e"))
         await db.commit()
         out["delivery_sha"] = delivery_sha
+        agent_token = secrets.token_urlsafe(24)
+        ws_a.mcp_token_hash = hash_api_token(agent_token)
+        await db.commit()
+        out["agent_token"] = agent_token
         out.update({"workspaces": [str(ws_a.id), str(ws_b.id)], "project_a": str(proj_a.id),
                     "project_b": str(proj_b.id), "repo_a": repo_a.full_name})
     await _reset_login_limits()

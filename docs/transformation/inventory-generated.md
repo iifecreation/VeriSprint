@@ -3,9 +3,9 @@
 Produced by `apps/api/scripts/generate_inventory.py` from the live route table, worker registry,
 ORM metadata and Settings model. Dispositions come from `MODULE_DISPOSITION` in that script.
 
-- API routes: **210** across 52 modules
+- API routes: **212** across 52 modules
 - Worker jobs: **28**, cron jobs: **3**
-- Database tables: **51**
+- Database tables: **55**
 - Settings / environment variables: **62**
 
 ## API routes by module
@@ -17,7 +17,7 @@ ORM metadata and Settings model. Dispositions come from `MODULE_DISPOSITION` in 
 | `admin_auth` | keep | Separate operator auth. Needs MFA + one-time bootstrap audit (R07). | 8 |
 | `ai_cost` | hide | AI tool spend tracking; not core. | 5 |
 | `allocation` | hide | Investment mix; preserve exports. | 2 |
-| `assurance` | refactor | Core of 2.0. Verifier is keyword overlap: false approvals (A02 fails). | 24 |
+| `assurance` | refactor | Core of 2.0. Verifier is keyword overlap: false approvals (A02 fails). | 26 |
 | `audit` | keep | Append-only audit log (DB triggers). | 2 |
 | `auth` | keep | Customer auth. Needs email verification, MFA for owners (Phase 1). | 14 |
 | `billing` | keep | Stripe/Paystack. Live verification blocked on credentials. | 6 |
@@ -108,6 +108,7 @@ ORM metadata and Settings model. Dispositions come from `MODULE_DISPOSITION` in 
 | GET | `/allocation` | allocation | get_current_user, get_internal_user, get_workspace_for_user, require_active_access |
 | GET | `/allocation/profile` | allocation | get_current_user, get_internal_user, require_active_access |
 | POST | `/assurance/agent/check` | assurance | public by design |
+| GET | `/assurance/agent/checks` | assurance | **NO AUTH DEPENDENCY: investigate** |
 | GET | `/assurance/baselines/{baseline_id}` | assurance | get_current_user, get_internal_user, require_active_access |
 | POST | `/assurance/baselines/{baseline_id}/confirm` | assurance | get_current_user, get_internal_user, require_active_access |
 | DELETE | `/assurance/baselines/{baseline_id}/requirements/{key}` | assurance | get_current_user, get_internal_user, require_active_access |
@@ -129,6 +130,7 @@ ORM metadata and Settings model. Dispositions come from `MODULE_DISPOSITION` in 
 | GET | `/assurance/projects/{project_id}/runs` | assurance | get_current_user, get_internal_user, require_active_access |
 | POST | `/assurance/projects/{project_id}/runtime-audit` | assurance | get_current_user, get_internal_user, require_active_access |
 | POST | `/assurance/projects/{project_id}/verify` | assurance | get_current_user, get_internal_user, require_active_access |
+| GET | `/assurance/repos/{repo_id}/pr-checks` | assurance | get_current_user, get_internal_user, require_active_access |
 | DELETE | `/assurance/requirements/{requirement_id}` | assurance | get_current_user, get_internal_user, require_active_access |
 | PATCH | `/assurance/requirements/{requirement_id}` | assurance | get_current_user, get_internal_user, require_active_access |
 | GET | `/audit` | audit | get_current_user |
@@ -320,6 +322,7 @@ ORM metadata and Settings model. Dispositions come from `MODULE_DISPOSITION` in 
 |---|---|---|
 | `admin_accounts` | 13 | no |
 | `ai_tool_subscriptions` | 12 | yes |
+| `assurance_alerts` | 9 | no |
 | `assurance_audit_runs` | 19 | yes |
 | `assurance_findings` | 13 | yes |
 | `assurance_projects` | 20 | yes |
@@ -335,6 +338,7 @@ ORM metadata and Settings model. Dispositions come from `MODULE_DISPOSITION` in 
 | `error_events` | 8 | yes |
 | `evidence_items` | 12 | yes |
 | `feature_flags` | 8 | no |
+| `finding_history` | 14 | no |
 | `integrations` | 8 | yes |
 | `milestone_checks` | 8 | no |
 | `milestone_client_access` | 7 | no |
@@ -342,6 +346,7 @@ ORM metadata and Settings model. Dispositions come from `MODULE_DISPOSITION` in 
 | `milestone_submissions` | 7 | no |
 | `milestones` | 11 | yes |
 | `outbox_events` | 8 | no |
+| `pr_check_runs` | 16 | yes |
 | `pricing_plans` | 11 | no |
 | `project_requirements` | 16 | yes |
 | `pull_request_reviews` | 8 | yes |
@@ -364,6 +369,7 @@ ORM metadata and Settings model. Dispositions come from `MODULE_DISPOSITION` in 
 | `teams` | 5 | yes |
 | `ticket_status_changes` | 6 | yes |
 | `tickets` | 11 | yes |
+| `usage_ledger` | 9 | yes |
 | `users` | 15 | yes |
 | `webhook_events` | 10 | no |
 | `working_agreements` | 8 | yes |

@@ -1210,6 +1210,8 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
+  listRepoPrChecks: (repoId: string) => apiFetch<PrCheckRun[]>(`/assurance/repos/${repoId}/pr-checks`),
+
   // Phase 4 milestones (VS-07). Internal members.
   listMilestones: (projectId: string) => apiFetch<MilestoneSummary[]>(`/assurance/projects/${projectId}/milestones`),
   createMilestone: (projectId: string, payload: { name: string; due_date?: string | null; contract_ref?: string | null }) =>
@@ -1240,6 +1242,22 @@ export const api = {
     apiFetch<MilestoneDetail>(`/client/milestones/${id}/comments`, { method: "POST", body: JSON.stringify(payload) }),
   clientDisputeMilestone: (id: string, payload: { reason: string; request_recheck: boolean }) =>
     apiFetch<MilestoneDetail>(`/client/milestones/${id}/disputes`, { method: "POST", body: JSON.stringify(payload) }),
+};
+
+export type PrCheckRun = {
+  id: string;
+  repo_full_name: string;
+  pr_number: number | null;
+  head_sha: string;
+  passed: boolean;
+  requires_human_approval: boolean;
+  summary: string;
+  status: "current" | "stale";
+  superseded_by_sha: string | null;
+  stale_reason: string | null;
+  publish_status: string;
+  publish_detail: string | null;
+  created_at: string;
 };
 
 export type MilestoneStatus = "open" | "submitted" | "changes_requested" | "accepted" | "rejected" | "disputed";
@@ -1443,6 +1461,8 @@ export type AssuranceFinding = {
   method: string;
   recommendation: string;
   detected_at: string;
+  first_seen_at?: string | null;
+  reopened_count?: number;
 };
 
 export type AuditDimension = {

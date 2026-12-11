@@ -7,6 +7,7 @@ Phase 2 & 3a Software Delivery Assurance router:
   - Run deterministic Static Application Audits over stored commit diffs, EvidenceItems,
     and merged PR review history, persisting concrete findings with file paths and fixes.
 """
+import re
 import time
 from datetime import UTC, datetime
 from uuid import UUID
@@ -22,6 +23,8 @@ from app.assurance import (
 )
 from app.assurance_report import SCHEMA_VERSION, build_report_snapshot, input_hash, redact, render_markdown
 from app.audit import record_audit
+from app.continuous import claim_run, finding_key, reconcile_findings, record_alerts
+from app.pr_checks import find_run, mark_superseded, publish_state
 from app.report_shares import create_share, report_meta
 from app import requirements_baseline as baselines
 from app.auth import rbac_matrix
@@ -48,6 +51,8 @@ from app.db.models import (
     RequirementBaseline,
     PullRequest,
     PullRequestReview,
+    FindingHistory,
+    PrCheckRun,
     PullRequestSnapshot,
     Repo,
     ReportDocument,
@@ -63,6 +68,7 @@ from app.regression_diff import compute_regression_diff, finding_fingerprint
 from app.runtime_auditor import StagingUrlError, run_runtime_staging_audit
 from app.schemas import (
     AgentCheckOut,
+    PrCheckRunOut,
     BaselineConfirm,
     BaselineConfirmOut,
     BaselineCandidateUpdate,
@@ -229,7 +235,16 @@ async def _build_project_findings(
         has_been_audited=project.last_audited_at is not None,
         has_runtime_audit=project.last_runtime_audited_at is not None,
     )
-    return [AssuranceFindingOut.model_validate(r) for r in rows], counts, readiness
+    history = {h.fingerprint: h for h in (await db.execute(
+        select(FindingHistory).where(FindingHistory.project_id == project.id))).scalars()}
+    out = []
+    for r in rows:
+        h = history.get(finding_key(r.severity, r.category, r.file_path, r.title))
+        item = AssuranceFindingOut.model_validate(r)
+        if h is not None:
+            item = item.model_copy(update={"first_seen_at": h.first_seen_at, "reopened_count": h.reopened_count})
+        out.append(item)
+    return out, counts, readiness
 
 
 async def _build_project_cost_summary(
@@ -283,6 +298,18 @@ def _run_record(project: AssuranceProject, run_type: str, meter: BudgetMeter, *,
         stop_reason=reason, items_planned=planned, items_completed=meter.items_done,
         budget_remaining_usd=round(meter.remaining_usd, 6),
     )
+
+
+async def _sync_finding_history(db: AsyncSession, project: AssuranceProject) -> None:
+    """Keep finding lifecycle (open/resolved/reopened, A20) current after a
+    manual audit. Alert items are recorded as already shown in the app, so a
+    later push doesn't alert about something the team just saw."""
+    current = list((await db.execute(select(AssuranceFinding).where(
+        AssuranceFinding.project_id == project.id))).scalars().all())
+    changes = await reconcile_findings(db, project.id, current, None)
+    for alert in await record_alerts(db, project.id, changes.alert_items(None), None):
+        alert.delivered_via = ["in_app"]
+        alert.delivered_at = datetime.now(UTC)
 
 
 async def _record_project_snapshot(
@@ -1027,6 +1054,7 @@ async def audit_assurance_project(
     await db.flush()
 
     _, finding_counts, readiness = await _build_project_findings(db, project)
+    await _sync_finding_history(db, project)
     await _record_project_snapshot(db, project, trigger="static_audit")
     await record_audit(
         db,
@@ -1119,6 +1147,7 @@ async def runtime_audit_assurance_project(
     await db.flush()
 
     _, finding_counts, readiness = await _build_project_findings(db, project)
+    await _sync_finding_history(db, project)
     await _record_project_snapshot(db, project, trigger="runtime_probe")
     await record_audit(
         db,
@@ -1374,21 +1403,10 @@ async def record_milestone_decision(
     return await _build_project_detail(db, project)
 
 
-@agent_router.post("/check", response_model=AgentCheckOut)
-async def agent_assurance_check(
-    payload: AgentCheckRequest,
-    x_verisprint_token: str | None = Header(default=None, alias="X-VeriSprint-Token"),
-    db: AsyncSession = Depends(get_db),
-) -> AgentCheckOut:
-    """
-    Token-authenticated PR / CI / AI-agent verification check.
-    Verifies claims against indexed repository evidence and scans any submitted
-    unified PR diff for secrets, stubs, or placeholder code.
-    """
-    clean_token = (x_verisprint_token or "").strip()
+async def _agent_workspace(db: AsyncSession, raw_token: str | None) -> Workspace:
+    clean_token = (raw_token or "").strip()
     if not clean_token:
         raise HTTPException(status_code=401, detail="Missing X-VeriSprint-Token header.")
-
     workspace = (
         await db.execute(select(Workspace).where(Workspace.mcp_token_hash == hash_api_token(clean_token)))
     ).scalar_one_or_none()
@@ -1401,6 +1419,64 @@ async def agent_assurance_check(
             status_code=402,
             detail="This workspace's trial has ended. Subscribe from Settings -> Plan & Billing to keep using agent checks.",
         )
+    return workspace
+
+
+def _pr_run_out(run: PrCheckRun, repo_full_name: str) -> PrCheckRunOut:
+    return PrCheckRunOut(
+        id=run.id, repo_full_name=repo_full_name, pr_number=run.pr_number, head_sha=run.head_sha, passed=run.passed,
+        requires_human_approval=run.requires_human_approval, summary=run.summary, status=run.status,  # type: ignore[arg-type]
+        superseded_by_sha=run.superseded_by_sha, stale_reason=run.stale_reason, publish_status=run.publish_status,
+        publish_detail=run.publish_detail, created_at=run.created_at)
+
+
+def _stored_check(run: PrCheckRun, *, reused: bool) -> AgentCheckOut:
+    out = AgentCheckOut.model_validate(run.result_json)
+    return out.model_copy(update={"check_id": run.id, "pr_number": run.pr_number, "head_sha": run.head_sha,
+                                  "status": run.status, "reused": reused, "publish_status": run.publish_status,
+                                  "publish_detail": run.publish_detail})
+
+
+@agent_router.get("/checks", response_model=list[PrCheckRunOut])
+async def list_agent_pr_checks(
+    repo_full_name: str,
+    pr_number: int,
+    x_verisprint_token: str | None = Header(default=None, alias="X-VeriSprint-Token"),
+    db: AsyncSession = Depends(get_db),
+) -> list[PrCheckRunOut]:
+    """Every check for one PR, newest first, each marked current or stale."""
+    workspace = await _agent_workspace(db, x_verisprint_token)
+    repo = (await db.execute(select(Repo).where(Repo.workspace_id == workspace.id,
+                                                Repo.full_name == repo_full_name))).scalar_one_or_none()
+    if repo is None:
+        raise HTTPException(status_code=404, detail=f"Repository {repo_full_name!r} not found in workspace.")
+    runs = (await db.execute(select(PrCheckRun).where(PrCheckRun.repo_id == repo.id, PrCheckRun.pr_number == pr_number)
+                             .order_by(PrCheckRun.created_at.desc()).limit(50))).scalars().all()
+    return [_pr_run_out(r, repo.full_name) for r in runs]
+
+
+@router.get("/repos/{repo_id}/pr-checks", response_model=list[PrCheckRunOut])
+async def list_repo_pr_checks(repo_id: UUID, user: User = Depends(get_internal_user),
+                              db: AsyncSession = Depends(get_db)) -> list[PrCheckRunOut]:
+    """Recent PR checks for a repository, for the workspace UI."""
+    repo = await get_repo_for_user(repo_id, user, db)
+    runs = (await db.execute(select(PrCheckRun).where(PrCheckRun.repo_id == repo.id, PrCheckRun.pr_number.is_not(None))
+                             .order_by(PrCheckRun.created_at.desc()).limit(25))).scalars().all()
+    return [_pr_run_out(r, repo.full_name) for r in runs]
+
+
+@agent_router.post("/check", response_model=AgentCheckOut)
+async def agent_assurance_check(
+    payload: AgentCheckRequest,
+    x_verisprint_token: str | None = Header(default=None, alias="X-VeriSprint-Token"),
+    db: AsyncSession = Depends(get_db),
+) -> AgentCheckOut:
+    """
+    Token-authenticated PR / CI / AI-agent verification check.
+    Verifies claims against indexed repository evidence and scans any submitted
+    unified PR diff for secrets, stubs, or placeholder code.
+    """
+    workspace = await _agent_workspace(db, x_verisprint_token)
     await enforce_rate_limit(
         key=f"rl:agent_check:{workspace.id}", max_attempts=AGENT_CHECK_RATE_LIMIT, window_seconds=60
     )
@@ -1412,6 +1488,21 @@ async def agent_assurance_check(
     ).scalar_one_or_none()
     if repo is None:
         raise HTTPException(status_code=404, detail=f"Repository {payload.repo_full_name!r} not found in workspace.")
+
+    head_sha = payload.commit_sha.strip().lower()
+    ledger_key = check_hash = None
+    if payload.pr_number is not None:
+        if not re.fullmatch(r"[0-9a-f]{7,64}", head_sha):
+            raise HTTPException(status_code=422, detail="For a PR check, commit_sha must be the PR head commit SHA.")
+        check_hash = input_hash({"claims": [c.strip() for c in payload.claims], "diff": payload.diff_text or "",
+                                 "head": head_sha})
+        ledger_key = f"pr_check:{repo.id}:{payload.pr_number}:{head_sha}:{check_hash}"
+        # A11: the same check on the same head is one logical run and one charge.
+        if not await claim_run(db, workspace_id=workspace.id, key=ledger_key, kind="pr_check", revision=head_sha):
+            existing = await find_run(db, repo.id, payload.pr_number, head_sha, check_hash)
+            if existing is not None:
+                return _stored_check(existing, reused=True)
+            raise HTTPException(status_code=409, detail="This check is already running; try again shortly.")
 
     claim_results: list[AgentClaimCheckResult] = []
     if payload.claims:
@@ -1487,10 +1578,27 @@ async def agent_assurance_check(
         if passed
         else f"Blocked: {len(unverified_claims)} unverified claim(s) and {len(blocking_diff)} critical/high diff finding(s)."
     )
-    return AgentCheckOut(
+    result = AgentCheckOut(
         passed=passed,
         requires_human_approval=requires_human_approval,
         summary=summary,
         claim_results=claim_results,
         diff_findings=diff_findings,
     )
+    if payload.pr_number is None or check_hash is None:
+        return result
+    superseded = await mark_superseded(db, repo.id, payload.pr_number, head_sha,
+                                       f"Checked again at head {head_sha[:12]}")
+    pub_status, pub_detail = publish_state()
+    run = PrCheckRun(workspace_id=workspace.id, repo_id=repo.id, pr_number=payload.pr_number, head_sha=head_sha,
+                     input_hash=check_hash, passed=passed, requires_human_approval=requires_human_approval,
+                     summary=summary, result_json=result.model_dump(mode="json"), status="current",
+                     publish_status=pub_status, publish_detail=pub_detail)
+    db.add(run)
+    await db.flush()
+    await record_audit(db, actor="agent:token", action="assurance.pr_check_recorded", entity_type="pr_check_run",
+                       entity_id=str(run.id), workspace_id=workspace.id, repo_id=repo.id,
+                       after={"pr_number": payload.pr_number, "head_sha": head_sha, "passed": passed,
+                              "superseded_runs": superseded})
+    await db.commit()
+    return _stored_check(run, reused=False).model_copy(update={"superseded_runs": superseded})

@@ -1533,6 +1533,94 @@ class MilestoneClientAccess(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
+class FindingHistory(Base):
+    """Identity of a finding across audit runs (Phase 5, VS-06, A20).
+
+    `assurance_findings` holds only what the latest run found; this table keeps
+    each fingerprint's lifecycle: open, resolved when a run no longer finds it,
+    reopened (with the new evidence) when it comes back.
+    """
+
+    __tablename__ = "finding_history"
+    __table_args__ = (UniqueConstraint("project_id", "fingerprint", name="uq_finding_history_project_fp"),)
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("assurance_projects.id", ondelete="CASCADE"), index=True)
+    fingerprint: Mapped[str] = mapped_column(String(64))  # sha256 of severity:category:file:title
+    severity: Mapped[str] = mapped_column(String(16))
+    category: Mapped[str] = mapped_column(String(32))
+    title: Mapped[str] = mapped_column(String(255))
+    file_path: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    state: Mapped[str] = mapped_column(String(16), default="open")  # open | resolved
+    first_seen_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    last_seen_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    resolved_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    reopened_count: Mapped[int] = mapped_column(default=0, server_default="0")
+    last_evidence_ref: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    last_revision: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
+
+class AssuranceAlert(Base):
+    """One alert item, unique by `dedupe_key` so a repeated run never alerts
+    twice for the same finding episode or the same revision's regression."""
+
+    __tablename__ = "assurance_alerts"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("assurance_projects.id", ondelete="CASCADE"), index=True)
+    dedupe_key: Mapped[str] = mapped_column(String(160), unique=True)
+    kind: Mapped[str] = mapped_column(String(32))  # finding_opened | finding_reopened | requirement_regressed
+    detail: Mapped[str] = mapped_column(Text)
+    revision: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    delivered_via: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    delivered_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class UsageLedgerEntry(Base):
+    """One charge per logical run (A11). `idempotency_key` is unique, so a
+    duplicate webhook or a restarted worker can't charge or run twice."""
+
+    __tablename__ = "usage_ledger"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    idempotency_key: Mapped[str] = mapped_column(String(200), unique=True)
+    kind: Mapped[str] = mapped_column(String(32))  # push_reverify | pr_check
+    project_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("assurance_projects.id", ondelete="SET NULL"), nullable=True)
+    revision: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    units: Mapped[int] = mapped_column(default=1, server_default="1")
+    cost_usd: Mapped[float] = mapped_column(Float, default=0.0, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class PrCheckRun(Base):
+    """A claim/diff check tied to one pull request head SHA (A10). When the PR
+    gets a new head, earlier runs become stale and point at the newer SHA."""
+
+    __tablename__ = "pr_check_runs"
+    __table_args__ = (Index("ix_pr_check_runs_repo_pr", "repo_id", "pr_number"),)
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    repo_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("repos.id"))
+    pr_number: Mapped[int | None] = mapped_column(nullable=True)
+    head_sha: Mapped[str] = mapped_column(String(64))
+    input_hash: Mapped[str] = mapped_column(String(64))
+    passed: Mapped[bool]
+    requires_human_approval: Mapped[bool]
+    summary: Mapped[str] = mapped_column(Text)
+    result_json: Mapped[dict] = mapped_column(JSON)
+    status: Mapped[str] = mapped_column(String(16), default="current")  # current | stale
+    superseded_by_sha: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    stale_reason: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    # GitHub check publishing needs GitHub App credentials; without them this
+    # stays "not_published" with the reason, never "published".
+    publish_status: Mapped[str] = mapped_column(String(24), default="not_published")
+    publish_detail: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
 @event.listens_for(MilestoneEvent, "before_update")
 def _prevent_milestone_event_mutation(mapper, connection, target) -> None:
     raise ValueError("MilestoneEvent records are append-only and cannot be mutated")

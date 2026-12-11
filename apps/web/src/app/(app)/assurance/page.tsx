@@ -30,6 +30,7 @@ import {
   type ProjectRequirement,
 } from "@/lib/api";
 import { MilestonesPanel } from "@/components/MilestonesPanel";
+import { PrChecksPanel } from "@/components/PrChecksPanel";
 import { BaselineReview } from "@/components/BaselineReview";
 import { RepoPicker } from "@/components/RepoPicker";
 import { canRecordMilestoneDecision, useAccessTokenClaims } from "@/lib/auth";
@@ -853,6 +854,8 @@ export default function AssurancePage() {
 
               <MilestonesPanel projectId={detail.id} role={claims?.role} />
 
+              {repoId && <PrChecksPanel repoId={repoId} />}
+
               <Card className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="inline-flex flex-wrap items-center gap-1 rounded-full border border-[var(--line)] bg-[#fafbfd] p-1">
@@ -1289,6 +1292,16 @@ export default function AssurancePage() {
                                 {finding.evidence_ref && (
                                   <span className="font-mono text-[11px] text-[var(--text-dim)]">
                                     ref: {finding.evidence_ref}
+                                  </span>
+                                )}
+                                {(finding.reopened_count ?? 0) > 0 && (
+                                  <span className="rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
+                                    Reopened{finding.reopened_count! > 1 ? ` ${finding.reopened_count} times` : ""}
+                                  </span>
+                                )}
+                                {finding.first_seen_at && (
+                                  <span className="text-[11px] text-[var(--text-dim)]">
+                                    first seen {new Date(finding.first_seen_at).toLocaleDateString()}
                                   </span>
                                 )}
                               </div>

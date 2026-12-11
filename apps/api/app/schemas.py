@@ -1321,6 +1321,9 @@ class AssuranceFindingOut(BaseModel):
     method: str
     recommendation: str
     detected_at: datetime
+    # Lifecycle across runs (A20): when first seen, and how often it came back after being resolved.
+    first_seen_at: datetime | None = None
+    reopened_count: int = 0
 
 
 class RuntimeAuditRequest(BaseModel):
@@ -1415,6 +1418,9 @@ class AgentCheckRequest(BaseModel):
     # large real PRs; bigger diffs should go through a full audit run.
     diff_text: str | None = Field(default=None, max_length=2_000_000)
     commit_sha: str = "HEAD000"
+    # With a PR number, commit_sha must be the PR head SHA: the result is tied
+    # to that SHA and goes stale when the PR changes (A10).
+    pr_number: int | None = Field(default=None, ge=1)
 
 
 class AgentClaimCheckResult(BaseModel):
@@ -1433,6 +1439,31 @@ class AgentCheckOut(BaseModel):
     summary: str
     claim_results: list[AgentClaimCheckResult] = Field(default_factory=list)
     diff_findings: list[dict[str, str | None]] = Field(default_factory=list)
+    # Set for PR checks (pr_number given).
+    check_id: uuid.UUID | None = None
+    pr_number: int | None = None
+    head_sha: str | None = None
+    status: Literal["current", "stale"] | None = None
+    reused: bool = False
+    superseded_runs: int = 0
+    publish_status: str | None = None
+    publish_detail: str | None = None
+
+
+class PrCheckRunOut(BaseModel):
+    id: uuid.UUID
+    repo_full_name: str
+    pr_number: int | None
+    head_sha: str
+    passed: bool
+    requires_human_approval: bool
+    summary: str
+    status: Literal["current", "stale"]
+    superseded_by_sha: str | None
+    stale_reason: str | None
+    publish_status: str
+    publish_detail: str | None
+    created_at: datetime
 
 
 class AssuranceReportRequest(BaseModel):

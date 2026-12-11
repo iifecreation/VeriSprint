@@ -11,6 +11,8 @@ export type SeedState = {
   users: { owner: Creds; viewer: Creds; reviewer: Creds; developer: Creds; client: Creds; other_owner: Creds };
   project_a: string;
   delivery_sha: string;
+  agent_token: string;
+  repo_a: string;
   project_b: string;
 };
 

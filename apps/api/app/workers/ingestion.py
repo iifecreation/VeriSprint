@@ -30,6 +30,7 @@ from app.integrations.github_client import (
     list_recent_commits,
 )
 from app.integrations.object_storage import put_raw_diff
+from app.pr_checks import mark_superseded
 from app.queue.outbox import flush_outbox_events, queue_job
 
 TICKET_KEY_RE = re.compile(r"\b([A-Z][A-Z0-9]+-\d+)\b")
@@ -142,7 +143,8 @@ async def ingest_push(ctx, payload: dict) -> None:
                 await db.execute(select(AssuranceProject.id).where(AssuranceProject.repo_id == repo.id).limit(1))
             ).first() is not None
             if has_assurance:
-                outbox_events.append(queue_job(db, "reverify_repo_assurance_projects", str(repo.id)))
+                outbox_events.append(queue_job(db, "reverify_repo_assurance_projects", str(repo.id),
+                                               revision=payload.get("after")))
         await db.commit()
         await flush_outbox_events(db, outbox_events)
 
@@ -290,6 +292,11 @@ async def ingest_pull_request(ctx, payload: dict) -> None:
             else None
         )
         merge_commit_sha = pr_payload.get("merge_commit_sha") if pr_payload.get("merged") else None
+        head_sha = ((pr_payload.get("head") or {}).get("sha") or "").lower()
+        if head_sha and action in ("opened", "synchronize"):
+            # A10: new commits on the PR make earlier verification results stale.
+            await mark_superseded(db, repo.id, pr_payload["number"], head_sha,
+                                  f"New commits pushed to the PR (head {head_sha[:12]})")
 
         if pr is None:
             pr = PullRequest(

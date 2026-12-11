@@ -19,11 +19,14 @@ from sqlalchemy import delete, or_, select
 
 from app.assurance import count_unanalysed, verify_requirement_against_evidence
 from app.audit import record_audit
+from app.continuous import claim_run, reconcile_findings, record_alerts
 from app.cost_accounting import (
     open_audit_budget,
     estimate_audit_cost_usd,
 )
 from app.db.models import (
+    AssuranceAlert,
+    UsageLedgerEntry,
     AssuranceAuditRun,
     AssuranceFinding,
     AssuranceProject,
@@ -55,13 +58,17 @@ async def _dispatch_regression_alerts(
     project: AssuranceProject,
     diff: RegressionDiffReport,
     coverage_pct: float,
+    alert_details: list[str] | None = None,
 ) -> list[str]:
-    """Send Slack channel and/or SSRF-validated webhook alerts when a push introduces regressions."""
+    """Send Slack channel and/or SSRF-validated webhook alerts when a push introduces regressions.
+    `alert_details` are the alert items not sent before (see app/continuous.py)."""
     sent_via: list[str] = []
+    details = alert_details or []
     text = (
         f"🚨 *VeriSprint Assurance Regression* — `{repo.full_name}` ({project.name})\n"
         f"{diff.summary}\n"
-        f"Readiness: `{diff.previous_readiness}` → `{diff.current_readiness}` · "
+        + "".join(f"• {d}\n" for d in details[:10])
+        + f"Readiness: `{diff.previous_readiness}` → `{diff.current_readiness}` · "
         f"Coverage: `{coverage_pct}%` ({diff.coverage_delta_pct:+.1f}%)"
     )
 
@@ -100,6 +107,7 @@ async def _dispatch_regression_alerts(
             for r in diff.regressed_requirements
         ],
         "new_findings": diff.new_findings,
+        "alerts": details,
         "summary": diff.summary,
     }
     for integ in integrations:
@@ -122,8 +130,12 @@ async def _dispatch_regression_alerts(
     return sent_via
 
 
-async def reverify_repo_assurance_projects(ctx: object, repo_id: str) -> dict[str, int]:
-    """arq job: re-verify all AssuranceProjects for `repo_id` after a push webhook."""
+async def reverify_repo_assurance_projects(ctx: object, repo_id: str, revision: str | None = None) -> dict[str, int]:
+    """arq job: re-verify all AssuranceProjects for `repo_id` after a push webhook.
+
+    Idempotent per (project, revision) via the usage ledger (A11): a duplicate
+    delivery or a restarted job re-verifies nothing and charges nothing.
+    Alerts are deduplicated (A20) and sent only after the results commit."""
     started_all = time.monotonic()
     async with AsyncSessionLocal() as db:
         repo = await db.get(Repo, UUID(repo_id))
@@ -210,7 +222,10 @@ async def reverify_repo_assurance_projects(ctx: object, repo_id: str) -> dict[st
             reviewed_pr_ids,
         )
         diffs_scanned = sum(1 for c in commits[: limits.max_diffs_per_audit] if c.raw_diff_object_key)
+        revision = (revision or (commits[0].sha if commits else "") or "none")[:64]
 
+        skipped_duplicate = 0
+        pending_alerts: list[tuple[AssuranceProject, RegressionDiffReport, float, list[AssuranceAlert]]] = []
         projects_checked = 0
         regressions_detected = 0
         alerts_sent = 0
@@ -221,6 +236,11 @@ async def reverify_repo_assurance_projects(ctx: object, repo_id: str) -> dict[st
             # project half-updated; once the budget is spent the rest are skipped.
             if not meter.can_start_item():
                 skipped_budget += 1
+                continue
+            ledger_key = f"push_reverify:{project.id}:{revision}"
+            if not await claim_run(db, workspace_id=project.workspace_id, key=ledger_key, kind="push_reverify",
+                                   project_id=project.id, revision=revision):
+                skipped_duplicate += 1
                 continue
             proj_started = time.monotonic()
             prev_snap = (
@@ -337,11 +357,21 @@ async def reverify_repo_assurance_projects(ctx: object, repo_id: str) -> dict[st
             db.add(new_snap)
 
             diff = compute_regression_diff(prev_snap, new_snap)
-            sent_via: list[str] = []
+            changes = await reconcile_findings(db, project.id, all_findings, revision)
+            items = changes.alert_items(revision)
+            items += [(f"{project.id}:req:{r.key}:{r.current_status}:{revision}", "requirement_regressed",
+                       f"{r.key} went from {r.previous_status} to {r.current_status}") for r in diff.regressed_requirements]
+            if diff.readiness_regressed:
+                items.append((f"{project.id}:readiness:{diff.current_readiness}:{revision}", "readiness_regressed",
+                              f"Readiness dropped from {diff.previous_readiness} to {diff.current_readiness}"))
+            fresh = await record_alerts(db, project.id, items, revision)
             if diff.has_regression:
                 regressions_detected += 1
-                sent_via = await _dispatch_regression_alerts(db, repo, project, diff, coverage_pct)
-                alerts_sent += len(sent_via)
+            # The first run sets the baseline: its items are recorded (so they never
+            # alert later) but not sent.
+            if fresh and prev_snap is not None:
+                pending_alerts.append((project, diff, coverage_pct, fresh))
+            sent_via: list[str] = []
 
             duration_ms = max(1, int((time.monotonic() - proj_started) * 1000))
             db.add(
@@ -372,9 +402,17 @@ async def reverify_repo_assurance_projects(ctx: object, repo_id: str) -> dict[st
                     "has_regression": diff.has_regression,
                     "summary": diff.summary,
                     "sent_via": sent_via,
+                    "revision": revision,
+                    "findings_opened": len(changes.opened),
+                    "findings_reopened": len(changes.reopened),
+                    "findings_resolved": len(changes.resolved),
+                    "new_alert_items": len(fresh),
                     "total_elapsed_ms": int((time.monotonic() - started_all) * 1000),
                 },
             )
+            ledger = (await db.execute(select(UsageLedgerEntry).where(
+                UsageLedgerEntry.idempotency_key == ledger_key))).scalar_one()
+            ledger.cost_usd = estimate_audit_cost_usd(duration_ms=duration_ms)
             projects_checked += 1
             meter.item_done()
 
@@ -382,9 +420,22 @@ async def reverify_repo_assurance_projects(ctx: object, repo_id: str) -> dict[st
             logger.warning("push re-verify for repo %s stopped for budget: %s project(s) skipped: %s",
                            repo.id, skipped_budget, meter.stopped_reason)
         await db.commit()
+
+        # Side effects only after the results (and alert ledger) are committed.
+        for project, diff, coverage_pct, fresh in pending_alerts:
+            sent_via = await _dispatch_regression_alerts(db, repo, project, diff, coverage_pct,
+                                                         [a.detail for a in fresh])
+            alerts_sent += len(sent_via)
+            now = datetime.now(UTC)
+            for a in fresh:
+                a.delivered_via = sent_via
+                a.delivered_at = now if sent_via else None
+        if pending_alerts:
+            await db.commit()
         return {
             "projects_checked": projects_checked,
             "regressions_detected": regressions_detected,
             "alerts_sent": alerts_sent,
             "skipped_budget": skipped_budget,
+            "skipped_duplicate": skipped_duplicate,
         }

@@ -186,13 +186,14 @@ async def test_ingest_push_queues_continuous_assurance_reverification(db, worksp
 
     queued_jobs: list[tuple[str, tuple]] = []
 
-    def fake_queue_job(_db, job_name: str, *args):
-        queued_jobs.append((job_name, args))
+    def fake_queue_job(_db, job_name: str, *args, **kwargs):
+        queued_jobs.append((job_name, args, kwargs))
         return object()
 
     payload = {
         "repository": {"full_name": repo.full_name},
         "installation": {"id": workspace.github_installation_id},
+        "after": "e" * 40,
         "commits": [
             {
                 "id": "e" * 40,
@@ -217,8 +218,11 @@ async def test_ingest_push_queues_continuous_assurance_reverification(db, worksp
     ):
         await ingest_push(None, payload)
 
-    job_names = [name for name, _ in queued_jobs]
+    job_names = [name for name, *_ in queued_jobs]
     assert "reverify_repo_assurance_projects" in job_names
+    # The push head is passed on so the re-verify is idempotent per revision (A11).
+    reverify = next(j for j in queued_jobs if j[0] == "reverify_repo_assurance_projects")
+    assert reverify[2] == {"revision": "e" * 40}
 
 
 async def test_push_regression_dispatches_slack_and_ssrf_safe_webhook_alerts(db, workspace, repo):

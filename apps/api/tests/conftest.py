@@ -65,7 +65,7 @@ _CLEANUP_TABLES_BY_REPO = [
     "code_line_fingerprints",  # FK to commits.id — must clear before "commits" below
     "commits", "pull_request_snapshots", "pull_requests", "sprints",
 ]
-_CLEANUP_TABLES_BY_WORKSPACE = ["assurance_projects", "integrations", "team_goals", "teams", "services", "audit_log_entries", "subscriptions", "users"]
+_CLEANUP_TABLES_BY_WORKSPACE = ["pr_check_runs", "usage_ledger", "assurance_projects", "integrations", "team_goals", "teams", "services", "audit_log_entries", "subscriptions", "users"]
 # Tables one join away from repo_id — cleaned up before _CLEANUP_TABLES_BY_REPO
 # deletes their parent row.
 _CLEANUP_JOINED_DELETES = [
