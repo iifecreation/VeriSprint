@@ -105,13 +105,27 @@ class StandupDraftUpdate(BaseModel):
 
 class RepoChatQuery(BaseModel):
     repo_id: uuid.UUID
-    question: str
-    asked_by: str | None = None
+    question: str = Field(min_length=1, max_length=2000)
+    # The asker is always the authenticated user; a client-sent `asked_by` is ignored.
+
+
+class ChatCitation(BaseModel):
+    n: int  # the [n] marker used in the answer text
+    evidence_id: uuid.UUID
+    kind: str
+    description: str
+    ticket_key: str | None
+    file_path: str | None
+    line_range: str | None
+    ref: str | None  # "commit 1a2b3c4" or "PR #12"
+    created_at: datetime
 
 
 class RepoChatAnswer(BaseModel):
     answer: str
-    citations: list[EvidenceItemOut]
+    abstained: bool
+    abstain_reason: Literal["no_relevant_evidence", "not_supported"] | None
+    citations: list[ChatCitation]
 
 
 class ChatQueryOut(BaseModel):

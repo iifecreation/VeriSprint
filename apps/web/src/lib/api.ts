@@ -147,6 +147,25 @@ export type EvidenceItem = {
   created_at: string;
 };
 
+export type ChatCitation = {
+  n: number;
+  evidence_id: string;
+  kind: string;
+  description: string;
+  ticket_key: string | null;
+  file_path: string | null;
+  line_range: string | null;
+  ref: string | null;
+  created_at: string;
+};
+
+export type RepoChatAnswer = {
+  answer: string;
+  abstained: boolean;
+  abstain_reason: "no_relevant_evidence" | "not_supported" | null;
+  citations: ChatCitation[];
+};
+
 export type ChatQueryRecord = {
   id: string;
   repo_id: string;
@@ -902,11 +921,8 @@ export const api = {
       { method: "POST" },
     ),
 
-  repoChat: (repoId: string, question: string, askedBy?: string) =>
-    apiFetch<{ answer: string; citations: EvidenceItem[] }>("/chat", {
-      method: "POST",
-      body: JSON.stringify({ repo_id: repoId, question, asked_by: askedBy }),
-    }),
+  repoChat: (repoId: string, question: string) =>
+    apiFetch<RepoChatAnswer>("/chat", { method: "POST", body: JSON.stringify({ repo_id: repoId, question }) }),
   chatHistory: (repoId: string) => apiFetch<ChatQueryRecord[]>(`/chat/history?repo_id=${repoId}`),
 
   listFlags: (repoId: string) => apiFetch<ReconciliationFlag[]>(`/flags?repo_id=${repoId}`),

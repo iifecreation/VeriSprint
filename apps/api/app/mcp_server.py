@@ -45,7 +45,7 @@ from app.db.models import (
     WorkspaceStatus,
 )
 from app.db.session import AsyncSessionLocal
-from app.integrations.llm_client import answer_repo_chat_question
+from app.repo_chat import answer_question
 from app.static_auditor import compute_readiness_status
 
 _HIGH_RISK_CATEGORIES = frozenset({"auth", "billing", "security"})
@@ -203,10 +203,15 @@ async def ask_repo_chat(workspace_token: str, repo_full_name: str, question: str
         if repo is None:
             raise ValueError(f"No repo named {repo_full_name!r} connected to this workspace.")
 
-    answer = await answer_repo_chat_question(repo.id, question, asked_by="mcp")
+    answer = await answer_question(repo.id, question, asked_by="mcp")
     return {
         "answer": answer.answer,
-        "citations": [{"file_path": c.file_path, "description": c.description} for c in answer.citations],
+        "abstained": answer.abstained,
+        "citations": [
+            {"n": c.n, "ticket_key": c.ticket_key, "file_path": c.file_path, "line_range": c.line_range,
+             "ref": c.ref, "description": c.description}
+            for c in answer.citations
+        ],
     }
 
 

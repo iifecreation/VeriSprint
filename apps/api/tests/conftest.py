@@ -61,7 +61,7 @@ async def db() -> AsyncIterator[AsyncSession]:
 # one repo. New Phase tables get appended here, not inserted into the
 # per-test bodies — one place to keep current.
 _CLEANUP_TABLES_BY_REPO = [
-    "deployments", "audit_log_entries", "team_goals", "tickets", "report_documents",
+    "chat_queries", "deployments", "audit_log_entries", "team_goals", "tickets", "report_documents",
     "code_line_fingerprints",  # FK to commits.id — must clear before "commits" below
     "commits", "pull_request_snapshots", "pull_requests", "sprints",
 ]

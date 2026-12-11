@@ -27,6 +27,7 @@ from app.db.models import (
     UserRole,
 )
 from app.db.session import AsyncSessionLocal
+from app import repo_chat
 from app.integrations import llm_client
 from app.main import app
 from app.workers import confidence as confidence_worker
@@ -107,15 +108,15 @@ async def test_repo_chat_uses_pgvector_cosine_and_fts_fallback_scoped_to_repo(
     db.add_all([ev_older_match, ev_newer_other, ev_foreign])
     await db.commit()
 
-    # pgvector cosine branch: query vector [1, 0, ...] matches ev_older_match (dim 0) before ev_newer_other (dim 1).
+    # pgvector branch: [1, 0, ...] is ev_older_match (distance 0); ev_newer_other (distance 1) is past the
+    # relevance limit, and the other tenant's identical vector is out of scope.
     monkeypatch.setattr(llm_client, "embed_text", lambda q: _unit_vec(0))
-    vec_hits = await llm_client.retrieve_repo_chat_evidence(repo.id, "anything", limit=2)
-    assert [h.id for h in vec_hits] == [ev_older_match.id, ev_newer_other.id]
-    assert all(h.id != ev_foreign.id for h in vec_hits)
+    vec_hits = await repo_chat.retrieve_relevant_evidence(repo.id, "anything", limit=5)
+    assert [h.id for h in vec_hits] == [ev_older_match.id]
 
-    # FTS fallback branch (when no embedding provider is configured): lexical match still ranks first.
+    # Keyword branch (no embedding provider): any-word match ranks the lexical hit; nothing foreign.
     monkeypatch.setattr(llm_client, "embed_text", lambda q: None)
-    fts_hits = await llm_client.retrieve_repo_chat_evidence(repo.id, "PostgreSQL failover", limit=1)
+    fts_hits = await repo_chat.retrieve_relevant_evidence(repo.id, "How does PostgreSQL failover work?", limit=5)
     assert [h.id for h in fts_hits] == [ev_older_match.id]
 
 

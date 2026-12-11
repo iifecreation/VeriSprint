@@ -1,20 +1,23 @@
-"""
-AI Repo Chat ("Ask Your Codebase") — natural-language Q&A over a repo's
-EvidenceItems, answered by the configured LLM provider with citations. Every
-interaction is logged to ChatQuery for auditability (spec Section 8).
-"""
+"""Repo chat ("Ask your codebase", VS-08): questions over one repository's
+Evidence Ledger, answered with numbered, human-readable citations or not
+answered at all (see app/repo_chat.py). Every question is logged to ChatQuery
+under the authenticated user."""
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.dependencies import ensure_workspace_access, get_internal_user, get_repo_for_user
+from app.billing_access import require_active_access
 from app.db.models import ChatQuery, Repo, User
 from app.db.session import get_db
-from app.integrations.llm_client import answer_repo_chat_question
+from app.repo_chat import ChatProviderError, ChatUnavailable, answer_question
 from app.schemas import ChatQueryOut, RepoChatAnswer, RepoChatQuery
-from app.billing_access import require_active_access
 
 router = APIRouter(prefix="/chat", tags=["chat"], dependencies=[Depends(require_active_access)])
+
+
+def asker(user: User) -> str:
+    return user.email or user.github_login or str(user.id)
 
 
 @router.post("", response_model=RepoChatAnswer)
@@ -25,7 +28,12 @@ async def repo_chat(
     if repo is None:
         raise HTTPException(status_code=404, detail="Repo not found")
     ensure_workspace_access(user, repo.workspace_id)
-    return await answer_repo_chat_question(query.repo_id, query.question, asked_by=query.asked_by)
+    try:
+        return await answer_question(repo.id, query.question, asked_by=asker(user))
+    except ChatUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except ChatProviderError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
 @router.get("/history", response_model=list[ChatQueryOut])
