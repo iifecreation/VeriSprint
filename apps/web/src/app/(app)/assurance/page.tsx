@@ -161,6 +161,8 @@ export default function AssurancePage() {
   // Owners, admins and reviewers decide milestones; the API enforces this too.
   const claims = useAccessTokenClaims();
   const mayDecideMilestone = canRecordMilestoneDecision(claims?.role);
+  // Viewers are read-only; the API rejects their writes, so don't offer forms that will fail.
+  const readOnly = claims?.role === "viewer";
   const blockedByReadiness = detail?.readiness_status === "not_ready";
 
   // Verify, static audit, runtime probe, shareable report & filter state
@@ -844,7 +846,7 @@ export default function AssurancePage() {
                 projectId={detail.id}
                 baselines={detail.baselines ?? []}
                 canConfirm={canRecordMilestoneDecision(claims?.role)}
-                readOnly={claims?.role === "viewer"}
+                readOnly={readOnly}
                 onChanged={() => loadDetail(detail.id)}
               />
 
@@ -896,6 +898,11 @@ export default function AssurancePage() {
                   </div>
                 )}
 
+                {readOnly ? (
+                  <p role="note" className="rounded-xl border border-[var(--line)] bg-[#fafbfd] p-3 text-xs text-[var(--muted)]">
+                    You have read-only access. Ask a workspace admin to add or change requirements.
+                  </p>
+                ) : (
                 <div className="grid gap-2.5 rounded-xl border border-[var(--line)] bg-[#fafbfd] p-3.5 sm:grid-cols-[1.2fr_1.4fr_auto_auto]">
                   <Input
                     placeholder="Add requirement title…"
@@ -932,6 +939,7 @@ export default function AssurancePage() {
                     Add
                   </SecondaryButton>
                 </div>
+                )}
 
                 {filteredRequirements.length === 0 ? (
                   <EmptyState

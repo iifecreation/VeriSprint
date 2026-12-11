@@ -367,6 +367,17 @@ describe("AssurancePage", () => {
     );
   });
 
+  it("shows viewers a read-only note instead of the add-requirement form (A07)", async () => {
+    mockRole = "viewer";
+    mockListProjects.mockResolvedValue([SAMPLE_PROJECT]);
+    mockGetProject.mockResolvedValue(SAMPLE_PROJECT);
+    render(<AssurancePage />);
+    fireEvent.click(screen.getByRole("button", { name: "Select Repo" }));
+    expect(await screen.findByText(/You have read-only access/)).toBeInTheDocument();
+    expect(screen.queryByPlaceholderText("Add requirement title…")).toBeNull();
+    mockRole = "reviewer";
+  });
+
   it("tells the user when the last run stopped for budget (A18)", async () => {
     const project = {
       ...SAMPLE_PROJECT,
