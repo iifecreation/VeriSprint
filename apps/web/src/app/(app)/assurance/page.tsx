@@ -646,10 +646,13 @@ export default function AssurancePage() {
               )}
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <SecondaryButton onClick={handlePublishClientReport} disabled={publishingReport || !detail}>
-                <Share2 className="h-4 w-4" aria-hidden />
-                {publishingReport ? "Publishing…" : "Publish Client Report"}
-              </SecondaryButton>
+              {/* Sharing outside the workspace is a reviewer/admin decision; the API enforces the same roles. */}
+              {mayDecideMilestone && (
+                <SecondaryButton onClick={handlePublishClientReport} disabled={publishingReport || !detail}>
+                  <Share2 className="h-4 w-4" aria-hidden />
+                  {publishingReport ? "Publishing…" : "Publish Client Report"}
+                </SecondaryButton>
+              )}
               <SecondaryButton onClick={handleRunStaticAudit} disabled={auditing || !detail}>
                 <ShieldAlert className="h-4 w-4" aria-hidden />
                 {auditing ? "Scanning Repository…" : "Run Static Audit"}

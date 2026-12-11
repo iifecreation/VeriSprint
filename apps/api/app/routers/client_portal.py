@@ -15,6 +15,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.assurance_report import redact, render_markdown
+from app.report_shares import report_meta
 from app.db.models import ClientPortalLink, Repo, ReportDocument, Workspace
 from app.db.session import get_db
 from app.schemas import PortalBranding, PublicPortalReportOut
@@ -26,6 +28,16 @@ from app.schemas import PortalBranding, PublicPortalReportOut
 # customer Bearer token — defeating the entire point of an unguessable
 # share link a client with no VeriSprint account at all is meant to open.
 # The ClientPortalLink.token itself is the authorization check.
+def _portal_text(report: ReportDocument, link: ClientPortalLink) -> str | None:
+    """Assurance reports render from their stored snapshot, redacted to the
+    link's scope; older narrative reports show their stored text."""
+    if report.status != "ready":
+        return None
+    if report.snapshot_json is not None:
+        return render_markdown(redact(report.snapshot_json, link.scope), report_meta(report))
+    return report.summary_text
+
+
 router = APIRouter(prefix="/portal", tags=["client-portal"])
 
 
@@ -53,7 +65,9 @@ async def get_public_portal_report(token: str, db: AsyncSession = Depends(get_db
     return PublicPortalReportOut(
         title=report.title,
         status=report.status,
-        summary_text=report.summary_text if report.status == "ready" else None,
+        summary_text=_portal_text(report, link),
+        version=report.version,
+        input_hash=report.input_hash,
         period_start=report.period_start,
         period_end=report.period_end,
         branding=branding,

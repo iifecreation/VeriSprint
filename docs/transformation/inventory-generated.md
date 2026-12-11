@@ -3,7 +3,7 @@
 Produced by `apps/api/scripts/generate_inventory.py` from the live route table, worker registry,
 ORM metadata and Settings model. Dispositions come from `MODULE_DISPOSITION` in that script.
 
-- API routes: **181** across 51 modules
+- API routes: **187** across 51 modules
 - Worker jobs: **28**, cron jobs: **3**
 - Database tables: **45**
 - Settings / environment variables: **62**
@@ -17,7 +17,7 @@ ORM metadata and Settings model. Dispositions come from `MODULE_DISPOSITION` in 
 | `admin_auth` | keep | Separate operator auth. Needs MFA + one-time bootstrap audit (R07). | 8 |
 | `ai_cost` | hide | AI tool spend tracking; not core. | 5 |
 | `allocation` | hide | Investment mix; preserve exports. | 2 |
-| `assurance` | refactor | Core of 2.0. Verifier is keyword overlap: false approvals (A02 fails). | 16 |
+| `assurance` | refactor | Core of 2.0. Verifier is keyword overlap: false approvals (A02 fails). | 18 |
 | `audit` | keep | Append-only audit log (DB triggers). | 2 |
 | `auth` | keep | Customer auth. Needs email verification, MFA for owners (Phase 1). | 14 |
 | `billing` | keep | Stripe/Paystack. Live verification blocked on credentials. | 6 |
@@ -46,7 +46,7 @@ ORM metadata and Settings model. Dispositions come from `MODULE_DISPOSITION` in 
 | `pr_autoroute` | investigate | PR policy auto-approve conflicts with 'no auto approval' rule. | 2 |
 | `pricing` | keep | Plan catalogue. Zero/blank price rejected (R13). | 2 |
 | `pulse` | hide | Team health surveys; export + retention before retirement. | 3 |
-| `reports` | refactor | Versioned, hashed assurance reports with exports (VS-08). | 9 |
+| `reports` | refactor | Versioned, hashed assurance reports with exports (VS-08). | 13 |
 | `repos` | keep | Repo selection/listing. | 4 |
 | `risk` | investigate | Risk radar; may fold into delivery-risk overview. | 1 |
 | `roi` | hide | ROI estimates; risk of unsupported numbers. | 1 |
@@ -116,6 +116,8 @@ ORM metadata and Settings model. Dispositions come from `MODULE_DISPOSITION` in 
 | POST | `/assurance/projects/{project_id}/milestone-decision` | assurance | get_current_user, get_internal_user, require_active_access |
 | GET | `/assurance/projects/{project_id}/regressions` | assurance | get_current_user, get_internal_user, require_active_access |
 | POST | `/assurance/projects/{project_id}/report` | assurance | get_current_user, get_internal_user, require_active_access |
+| GET | `/assurance/projects/{project_id}/reports` | assurance | get_current_user, get_internal_user, require_active_access |
+| POST | `/assurance/projects/{project_id}/reports` | assurance | get_current_user, get_internal_user, require_active_access |
 | POST | `/assurance/projects/{project_id}/requirements` | assurance | get_current_user, get_internal_user, require_active_access |
 | GET | `/assurance/projects/{project_id}/runs` | assurance | get_current_user, get_internal_user, require_active_access |
 | POST | `/assurance/projects/{project_id}/runtime-audit` | assurance | get_current_user, get_internal_user, require_active_access |
@@ -201,6 +203,10 @@ ORM metadata and Settings model. Dispositions come from `MODULE_DISPOSITION` in 
 | POST | `/reports/onboarding-doc` | reports | get_current_user, get_internal_user, require_active_access |
 | POST | `/reports/sprint-rollup` | reports | get_current_user, get_internal_user, require_active_access |
 | GET | `/reports/{report_id}` | reports | get_current_user, get_internal_user, require_active_access |
+| GET | `/reports/{report_id}/export` | reports | get_current_user, get_internal_user, require_active_access |
+| GET | `/reports/{report_id}/shares` | reports | get_current_user, get_internal_user, require_active_access |
+| POST | `/reports/{report_id}/shares` | reports | get_current_user, get_internal_user, require_active_access |
+| DELETE | `/reports/{report_id}/shares/{share_id}` | reports | get_current_user, get_internal_user, require_active_access |
 | GET | `/repos` | repos | get_current_user, get_internal_user, require_active_access |
 | GET | `/repos/{repo_id}` | repos | get_current_user, get_internal_user, get_repo_for_user, require_active_access |
 | PATCH | `/repos/{repo_id}` | repos | get_current_user, get_internal_user, get_repo_for_user, require_active_access |
@@ -296,7 +302,7 @@ ORM metadata and Settings model. Dispositions come from `MODULE_DISPOSITION` in 
 | `assurance_snapshots` | 16 | yes |
 | `audit_log_entries` | 11 | yes |
 | `chat_queries` | 8 | yes |
-| `client_portal_links` | 7 | yes |
+| `client_portal_links` | 10 | yes |
 | `code_line_fingerprints` | 6 | yes |
 | `commits` | 19 | yes |
 | `confidence_scores` | 7 | yes |
@@ -316,7 +322,7 @@ ORM metadata and Settings model. Dispositions come from `MODULE_DISPOSITION` in 
 | `pulse_surveys` | 6 | yes |
 | `reconciliation_flags` | 11 | yes |
 | `refresh_tokens` | 10 | no |
-| `report_documents` | 12 | yes |
+| `report_documents` | 17 | yes |
 | `repos` | 13 | yes |
 | `requirement_verifications` | 12 | yes |
 | `services` | 4 | yes |

@@ -26,7 +26,10 @@ export const NAV_FLAGS: Record<string, string[]> = {
   "/roi": ["roi_report"],
 };
 
-const ALL_KEYS = [...new Set(Object.values(NAV_FLAGS).flat())];
+/** Flags a page checks itself, not tied to a nav link. */
+export const PAGE_FLAGS = ["legacy_reports"];
+
+const ALL_KEYS = [...new Set([...Object.values(NAV_FLAGS).flat(), ...PAGE_FLAGS])];
 
 let cache: { token: string; promise: Promise<Record<string, boolean>> } | null = null;
 

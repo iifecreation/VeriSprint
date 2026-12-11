@@ -176,7 +176,7 @@ export type BurndownPoint = {
 
 export type Burndown = { sprint: Sprint; points: BurndownPoint[] };
 
-export type ReportType = "client_portal" | "investor_update" | "sprint_rollup" | "onboarding_doc" | "custom";
+export type ReportType = "client_portal" | "investor_update" | "sprint_rollup" | "onboarding_doc" | "custom" | "assurance";
 
 export type ReportDocument = {
   id: string;
@@ -190,7 +190,93 @@ export type ReportDocument = {
   share_token: string | null;
   custom_sections: string[] | null;
   created_at: string;
+  project_id?: string | null;
+  version?: number | null;
+  input_hash?: string | null;
+  snapshot_json?: AssuranceReportSnapshot | null;
 };
+
+export type ReportSeverity = "critical" | "high" | "medium" | "low";
+export type SnapshotRequirement = {
+  key: string;
+  title: string;
+  priority: string;
+  category: string;
+  status: "verified" | "partial" | "missing" | "unverifiable" | "not_checked";
+  status_label: string;
+  confidence: string | null;
+  score: number | null;
+  rationale: string;
+  gaps: string[];
+  matched_files: string[];
+  checked_at: string | null;
+};
+export type SnapshotFinding = {
+  title: string;
+  category: string;
+  description: string;
+  file_path: string | null;
+  evidence_ref: string | null;
+  method: string;
+  recommendation: string;
+};
+/** A frozen assurance report version (VS-08). The UI and every export render this. */
+export type AssuranceReportSnapshot = {
+  schema_version: number;
+  executive_summary: {
+    readiness_status: string;
+    readiness_label: string;
+    coverage_pct: number;
+    requirements: { total: number; verified: number; partial: number; missing: number; unverifiable: number; not_checked: number };
+    findings: Record<ReportSeverity, number>;
+    text: string;
+  };
+  scope: {
+    project: string;
+    milestone: string | null;
+    contractor: string | null;
+    contract_value_usd: number | null;
+    milestone_amount_usd: number | null;
+    repository: string | null;
+    staging_url: string | null;
+    static_audit_at: string | null;
+    runtime_audit_at: string | null;
+  };
+  requirements: SnapshotRequirement[];
+  audit_dimensions: { label: string; status: string; findings: number; method: string; summary: string }[];
+  findings: Record<ReportSeverity, SnapshotFinding[]>;
+  unverified_areas: string[];
+  remediation: { priority: string; item: string; action: string }[];
+  sign_off: {
+    status: string;
+    notes: string | null;
+    approved_by: string | null;
+    approved_at: string | null;
+    history: { decision: string; by: string; at: string; notes: string | null }[];
+  };
+};
+export type ReportVersion = {
+  id: string;
+  project_id: string | null;
+  version: number;
+  title: string;
+  input_hash: string;
+  readiness_status: string;
+  readiness_label: string;
+  coverage_pct: number;
+  findings: Record<string, number>;
+  created_at: string;
+};
+export type ReportShare = {
+  id: string;
+  scope: "summary" | "full";
+  portal_path: string;
+  expires_at: string | null;
+  revoked: boolean;
+  revoked_at: string | null;
+  created_at: string;
+};
+export type ReportExportFormat = "json" | "csv" | "md";
 
 export type ReportSectionOption = {
   key: string;
@@ -209,6 +295,8 @@ export type PublicPortalReport = {
   title: string;
   status: string;
   summary_text: string | null;
+  version?: number | null;
+  input_hash?: string | null;
   period_start: string | null;
   period_end: string | null;
   branding: { name: string; logo_url: string | null; primary_color_hex: string };
@@ -728,6 +816,18 @@ async function apiFetchNoAuth<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+/** An authenticated file download (same refresh-on-401 as apiFetch). */
+async function apiDownload(path: string): Promise<{ blob: Blob; filename: string }> {
+  let res = await doFetch(path, undefined, getAccessToken());
+  if (res.status === 401) {
+    const newToken = await refreshAccessToken();
+    if (newToken) res = await doFetch(path, undefined, newToken);
+  }
+  if (!res.ok) throw new Error(`API ${path} failed: ${res.status} ${await res.text()}`);
+  const match = /filename="([^"]+)"/.exec(res.headers.get("content-disposition") ?? "");
+  return { blob: await res.blob(), filename: match?.[1] ?? "report" };
+}
+
 async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   let res = await doFetch(path, init, getAccessToken());
   if (res.status === 401) {
@@ -827,6 +927,18 @@ export const api = {
   listReports: (repoId: string, reportType?: ReportType) =>
     apiFetch<ReportDocument[]>(`/reports?repo_id=${repoId}${reportType ? `&report_type=${reportType}` : ""}`),
   getReport: (reportId: string) => apiFetch<ReportDocument>(`/reports/${reportId}`),
+  listReportVersions: (projectId: string) => apiFetch<ReportVersion[]>(`/assurance/projects/${projectId}/reports`),
+  createReportVersion: (projectId: string) =>
+    apiFetch<ReportVersion>(`/assurance/projects/${projectId}/reports`, { method: "POST" }),
+  exportReport: (reportId: string, format: ReportExportFormat) => apiDownload(`/reports/${reportId}/export?format=${format}`),
+  listReportShares: (reportId: string) => apiFetch<ReportShare[]>(`/reports/${reportId}/shares`),
+  createReportShare: (reportId: string, scope: ReportShare["scope"], expiresInDays: number) =>
+    apiFetch<ReportShare>(`/reports/${reportId}/shares`, {
+      method: "POST",
+      body: JSON.stringify({ scope, expires_in_days: expiresInDays }),
+    }),
+  revokeReportShare: (reportId: string, shareId: string) =>
+    apiFetch<ReportShare>(`/reports/${reportId}/shares/${shareId}`, { method: "DELETE" }),
   generateSprintRollup: (repoId: string, sprintId: string) =>
     apiFetch<ReportDocument>("/reports/sprint-rollup", { method: "POST", body: JSON.stringify({ repo_id: repoId, sprint_id: sprintId }) }),
   generateInvestorUpdate: (repoId: string, periodStart: string, periodEnd: string) =>

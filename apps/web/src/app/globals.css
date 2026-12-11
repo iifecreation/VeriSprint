@@ -161,3 +161,20 @@ input[type="checkbox"][switch]:focus-visible {
   outline: 3px solid #014251;
   outline-offset: 4px;
 }
+
+/* Reports: "Print or save as PDF" prints only the selected report version. */
+@media print {
+  body[data-print="report"] * {
+    visibility: hidden;
+  }
+  body[data-print="report"] #report-print,
+  body[data-print="report"] #report-print * {
+    visibility: visible;
+  }
+  body[data-print="report"] #report-print {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+    padding: 24px;
+  }
+}

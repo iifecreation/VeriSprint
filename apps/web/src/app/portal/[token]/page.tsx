@@ -105,7 +105,7 @@ export default function PublicPortalPage({ params }: { params: Promise<{ token: 
         </FadeIn>
 
         <p className="mt-8 text-center text-xs text-[var(--text-dim)]">
-          Verified by {report.branding.name} — proof of work, not a claim. Powered by VeriSprint.
+          Prepared by {report.branding.name} with VeriSprint. The status above is the report&apos;s verdict; it isn&apos;t an endorsement.
         </p>
       </main>
     </div>

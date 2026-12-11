@@ -180,6 +180,11 @@ class ReportDocumentOut(BaseModel):
     share_token: str | None
     custom_sections: list[str] | None = None
     created_at: datetime
+    # Assurance reports (report_type "assurance") only.
+    project_id: uuid.UUID | None = None
+    version: int | None = None
+    input_hash: str | None = None
+    snapshot_json: dict | None = None
 
 
 class GenerateReportRequest(BaseModel):
@@ -295,6 +300,8 @@ class PublicPortalReportOut(BaseModel):
     title: str
     status: str
     summary_text: str | None
+    version: int | None = None
+    input_hash: str | None = None
     period_start: datetime | None
     period_end: datetime | None
     branding: PortalBranding
@@ -1512,3 +1519,42 @@ class OnboardingOut(BaseModel):
     completed: int
     total: int
     complete: bool
+
+
+class ReportVersionOut(BaseModel):
+    """One assurance report version, without its full snapshot."""
+    id: uuid.UUID
+    project_id: uuid.UUID | None
+    version: int
+    title: str
+    input_hash: str
+    readiness_status: str
+    readiness_label: str
+    coverage_pct: float
+    findings: dict[str, int]
+    created_at: datetime
+
+    @classmethod
+    def from_report(cls, r: Any) -> "ReportVersionOut":
+        es = (r.snapshot_json or {}).get("executive_summary", {})
+        return cls(
+            id=r.id, project_id=r.project_id, version=r.version or 0, title=r.title, input_hash=r.input_hash or "",
+            readiness_status=es.get("readiness_status", ""), readiness_label=es.get("readiness_label", ""),
+            coverage_pct=es.get("coverage_pct", 0.0), findings=es.get("findings", {}), created_at=r.created_at,
+        )
+
+
+class ReportShareIn(BaseModel):
+    scope: Literal["summary", "full"] = "summary"
+    expires_in_days: int = Field(ge=1, le=90)
+
+
+class ReportShareOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    scope: str
+    portal_path: str
+    expires_at: datetime | None
+    revoked: bool
+    revoked_at: datetime | None = None
+    created_at: datetime

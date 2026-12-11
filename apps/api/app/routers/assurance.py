@@ -7,23 +7,23 @@ Phase 2 & 3a Software Delivery Assurance router:
   - Run deterministic Static Application Audits over stored commit diffs, EvidenceItems,
     and merged PR review history, persisting concrete findings with file paths and fixes.
 """
-import secrets
 import time
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, HTTPException
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.assurance import (
     extract_requirements_from_spec,
     infer_requirement_category,
     infer_requirement_priority,
-    render_assurance_report_markdown,
     verify_requirement_against_evidence,
 )
+from app.assurance_report import SCHEMA_VERSION, build_report_snapshot, input_hash, redact, render_markdown
 from app.audit import record_audit
+from app.report_shares import create_share, report_meta
 from app.auth import rbac_matrix
 from app.auth.dependencies import ensure_workspace_access, get_internal_user, get_repo_for_user, require_role
 from app.auth.rate_limit import enforce_rate_limit
@@ -40,7 +40,6 @@ from app.db.models import (
     AssuranceFinding,
     AssuranceProject,
     AssuranceSnapshot,
-    ClientPortalLink,
     Commit,
     EvidenceItem,
     ProjectRequirement,
@@ -73,6 +72,7 @@ from app.schemas import (
     AssuranceProjectOut,
     AssuranceRegressionDiffOut,
     AssuranceReportOut,
+    ReportVersionOut,
     AssuranceReportRequest,
     AuditDimensionOut,
     ExtractSpecRequest,
@@ -1052,97 +1052,93 @@ async def get_assurance_project_regressions(
     return await _build_latest_regression(db, project.id)
 
 
+async def create_report_version(db: AsyncSession, project: AssuranceProject, user: User) -> ReportDocument:
+    """Freeze the project's current state as the next report version (VS-08).
+
+    The project row is locked so concurrent requests get consecutive version
+    numbers; the (project_id, version) unique constraint backs that up."""
+    await db.execute(select(AssuranceProject.id).where(AssuranceProject.id == project.id).with_for_update())
+    detail = await _build_project_detail(db, project)
+    snapshot = await build_report_snapshot(db, project, detail)
+    last = (await db.execute(
+        select(func.max(ReportDocument.version)).where(ReportDocument.project_id == project.id)
+    )).scalar()
+    version = (last or 0) + 1
+    now = datetime.now(UTC)
+    title = f"{project.name}: Delivery Assurance Report"
+    digest = input_hash(snapshot)
+    meta = {"title": title, "version": version, "generated_at": now.isoformat(), "input_hash": digest,
+            "schema_version": SCHEMA_VERSION}
+    report = ReportDocument(
+        repo_id=project.repo_id, project_id=project.id, report_type=ReportType.ASSURANCE, title=title,
+        period_start=project.created_at, period_end=now, status="ready", version=version,
+        snapshot_json=snapshot, input_hash=digest, created_by_user_id=user.id,
+        summary_text=render_markdown(snapshot, meta),
+    )
+    db.add(report)
+    await db.flush()
+    await record_audit(
+        db, actor=user.email or user.github_login or str(user.id), action="assurance.report_version_created",
+        entity_type="report_document", entity_id=str(report.id), workspace_id=project.workspace_id,
+        repo_id=project.repo_id,
+        after={"project": project.name, "version": version, "input_hash": digest,
+               "readiness_status": snapshot["executive_summary"]["readiness_status"]},
+    )
+    return report
+
+
+@router.post("/projects/{project_id}/reports", response_model=ReportVersionOut, status_code=201)
+async def create_assurance_report_version(
+    project_id: UUID, user: User = Depends(get_internal_user), db: AsyncSession = Depends(get_db)
+) -> ReportVersionOut:
+    """Create the next immutable report version. Viewers can't (non-GET)."""
+    project = await _load_project_for_user(db, project_id, user)
+    report = await create_report_version(db, project, user)
+    await db.commit()
+    await db.refresh(report)
+    return ReportVersionOut.from_report(report)
+
+
+@router.get("/projects/{project_id}/reports", response_model=list[ReportVersionOut])
+async def list_assurance_report_versions(
+    project_id: UUID, user: User = Depends(get_internal_user), db: AsyncSession = Depends(get_db)
+) -> list[ReportVersionOut]:
+    project = await _load_project_for_user(db, project_id, user)
+    rows = (await db.execute(
+        select(ReportDocument).where(ReportDocument.project_id == project.id, ReportDocument.report_type == ReportType.ASSURANCE)
+        .order_by(ReportDocument.version.desc())
+    )).scalars().all()
+    return [ReportVersionOut.from_report(r) for r in rows]
+
+
 @router.post("/projects/{project_id}/report", response_model=AssuranceReportOut, status_code=201)
 async def publish_assurance_client_report(
     project_id: UUID,
     payload: AssuranceReportRequest | None = None,
-    user: User = Depends(get_internal_user),
+    user: User = Depends(require_role(*rbac_matrix.write_roles("milestone_decisions"))),
     db: AsyncSession = Depends(get_db),
 ) -> AssuranceReportOut:
-    """Publish a white-labeled, shareable Client Assurance Report backed by a revocable portal link."""
+    """Create a report version and share it in one step (the Requirements &
+    Audits page's "Publish" button). The share is a summary-scope, expiring
+    link: it leaves out file paths and evidence references, and it always
+    expires (30 days when no expiry is given). Sharing outside the workspace
+    is a reviewer or admin decision, so other roles can't publish."""
     project = await _load_project_for_user(db, project_id, user)
-    repo = await db.get(Repo, project.repo_id)
-    repo_full_name = repo.full_name if repo else str(project.repo_id)
-
-    detail = await _build_project_detail(db, project)
-    summary_markdown = render_assurance_report_markdown(
-        project_name=project.name,
-        repo_full_name=repo_full_name,
-        staging_url=project.staging_url,
-        readiness_status=detail.readiness_status,
-        has_static_audit=project.last_audited_at is not None,
-        has_runtime_audit=project.last_runtime_audited_at is not None,
-        coverage=detail.coverage,
-        requirements=detail.requirements,
-        findings=detail.findings,
-        finding_counts=detail.finding_counts,
-        latest_regression=detail.latest_regression,
-        audit_dimensions=detail.audit_dimensions,
-        verification_history=detail.verification_history,
-        contractor_name=project.contractor_name,
-        milestone_name=project.milestone_name,
-        contract_value_usd=project.contract_value_usd,
-        milestone_amount_usd=project.milestone_amount_usd,
-        approval_status=project.approval_status,
-        approval_notes=project.approval_notes,
-        approved_by_email=project.approved_by_email,
-    )
-
-    now = datetime.now(UTC)
-    expires_days = payload.expires_in_days if payload is not None else 30
-    expires_at = now + timedelta(days=expires_days) if expires_days is not None else None
-    share_token = secrets.token_urlsafe(24)
-    title = f"{project.name} — Software Delivery Assurance Report"
-
-    report = ReportDocument(
-        repo_id=project.repo_id,
-        report_type=ReportType.CLIENT_PORTAL,
-        title=title,
-        period_start=project.created_at,
-        period_end=now,
-        status="ready",
-        summary_text=summary_markdown,
-        share_token=share_token,
-    )
-    db.add(report)
-    await db.flush()
-
-    link = ClientPortalLink(
-        workspace_id=project.workspace_id,
-        report_id=report.id,
-        token=share_token,
-        expires_at=expires_at,
-        revoked=False,
-    )
-    db.add(link)
-
-    await record_audit(
-        db,
-        actor=user.email or user.github_login or str(user.id),
-        action="assurance.client_report_published",
-        entity_type="report_document",
-        entity_id=str(report.id),
-        workspace_id=project.workspace_id,
-        repo_id=project.repo_id,
-        after={
-            "project_id": str(project.id),
-            "readiness_status": detail.readiness_status,
-            "coverage_pct": detail.coverage.coverage_pct,
-            "expires_at": expires_at.isoformat() if expires_at else None,
-        },
-    )
+    report = await create_report_version(db, project, user)
+    days = payload.expires_in_days if payload is not None and payload.expires_in_days is not None else 30
+    link = await create_share(db, report, user, scope="summary", expires_in_days=days)
     await db.commit()
     await db.refresh(report)
-
+    snapshot = report.snapshot_json or {}
     return AssuranceReportOut(
         report_id=report.id,
-        share_token=share_token,
-        portal_path=f"/portal/{share_token}",
-        title=title,
-        summary_markdown=summary_markdown,
-        readiness_status=detail.readiness_status,
-        coverage_pct=detail.coverage.coverage_pct,
-        expires_at=expires_at,
+        share_token=link.token,
+        portal_path=f"/portal/{link.token}",
+        title=report.title,
+        summary_markdown=render_markdown(redact(snapshot, "summary"), report_meta(report)),
+        readiness_status=snapshot["executive_summary"]["readiness_status"],
+        coverage_pct=snapshot["executive_summary"]["coverage_pct"],
+        expires_at=link.expires_at,
         created_at=report.created_at,
     )
 

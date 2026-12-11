@@ -171,16 +171,16 @@ async def test_publish_assurance_client_report_serves_public_portal_and_isolates
         db=db,
     )
     assert published.portal_path == f"/portal/{published.share_token}"
-    assert "Executive Assurance Summary" in published.summary_markdown
+    assert "## Executive summary" in published.summary_markdown
     assert "Client Milestone 3" in published.summary_markdown
-    assert "Runtime staging probes have not been executed" in published.summary_markdown
+    assert "No runtime check against a running build has run" in published.summary_markdown
 
     # Public portal serves the report with workspace branding and no login
     public = await get_public_portal_report(token=published.share_token, db=db)
     assert public.status == "ready"
     assert public.branding.name == workspace.name
     assert public.summary_text is not None
-    assert "Requirement Verification Breakdown" in public.summary_text
+    assert "## Requirements" in public.summary_text
 
     # Cross-tenant outsider cannot publish a report for another workspace's project
     with pytest.raises(HTTPException) as exc:

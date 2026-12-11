@@ -675,6 +675,9 @@ class ReportType(str, enum.Enum):
     # app/workers/reports.py's `generate_custom_report`. Deterministically
     # assembled from real rows, no LLM narrative step, unlike the other types.
     CUSTOM = "custom"
+    # VS-08: an immutable, versioned snapshot of an assurance project
+    # (app/assurance_report.py). Exports and the UI both render snapshot_json.
+    ASSURANCE = "assurance"
 
 
 class ReportDocument(Base):
@@ -686,6 +689,7 @@ class ReportDocument(Base):
     """
 
     __tablename__ = "report_documents"
+    __table_args__ = (UniqueConstraint("project_id", "version", name="uq_report_documents_project_version"),)
 
     id: Mapped[uuid.UUID] = _uuid_pk()
     # Filled by a DB trigger from the parent row (migration d7e1f4b9a3c6, M3);
@@ -701,6 +705,14 @@ class ReportDocument(Base):
     # Set only for CLIENT_PORTAL reports — the unauthenticated, unguessable
     # token a client uses to view their portal without any login sharing.
     share_token: Mapped[str | None] = mapped_column(String(64), unique=True, index=True)
+    # Assurance reports only (report_type ASSURANCE); null for the narrative types.
+    project_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("assurance_projects.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    version: Mapped[int | None]
+    snapshot_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    input_hash: Mapped[str | None] = mapped_column(String(64))
+    created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     # Report Builder only (ReportType.CUSTOM): the ordered list of section
     # keys the workspace picked (e.g. ["shipped_activity", "cost_capitalization"]).
     # Null for every other report type.
@@ -844,6 +856,10 @@ class ClientPortalLink(Base):
     token: Mapped[str] = mapped_column(String(64), unique=True, index=True)
     expires_at: Mapped[datetime | None]
     revoked: Mapped[bool] = mapped_column(default=False)
+    # summary: no file paths or evidence references; full: everything in the snapshot.
+    scope: Mapped[str] = mapped_column(String(16), default="summary", server_default="summary")
+    revoked_at: Mapped[datetime | None]
+    created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 

@@ -41,7 +41,7 @@ Dispositions follow `docs/VeriSprint_2/01_PRODUCT_REQUIREMENTS.md` §2: **keep**
 | `/onboarding` | new (**done**, Phase 2) | VS-01 setup checklist: use case, repo selection within the plan, import confirmation, import progress and retry, then project, requirements or claim, first verification. Linked from the Overview while setup is incomplete |
 | `/assurance` | refactor | Core 2.0 surface: projects, requirements, audits, findings (Phase 3) |
 | `/chat` | keep | Repo chat with citations |
-| `/reports` | refactor | Versioned assurance reports + exports |
+| `/reports` | refactor (**done**, Phase 2) | Versioned assurance reports per project: frozen snapshot, JSON/CSV/Markdown export, print view, scoped expiring revocable shares. Narrative reports (investor update, sprint rollup, onboarding doc, report builder) behind `legacy_reports`, existing documents kept |
 | `/audit` | keep | Audit log |
 | `/billing`, `/subscribe` | keep | Real provider state only |
 | `/settings` | keep | Integrations, MCP token, members |
