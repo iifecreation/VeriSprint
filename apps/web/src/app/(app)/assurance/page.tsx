@@ -49,7 +49,7 @@ import {
   Select,
 } from "@/components/ui";
 
-type StatusFilter = "all" | "verified" | "partial" | "missing" | "pending";
+type StatusFilter = "all" | "verified" | "partial" | "contradicted" | "missing" | "inconclusive" | "pending";
 type SeverityFilter = "all" | "critical" | "high" | "medium" | "low";
 type MethodFilter = "all" | "static_scan" | "runtime_probe";
 
@@ -60,6 +60,8 @@ const STATUS_BADGE: Record<
   verified: { label: "Verified", tone: "success" },
   partial: { label: "Partial", tone: "warning" },
   missing: { label: "Missing", tone: "danger" },
+  contradicted: { label: "Contradicted", tone: "danger" },
+  inconclusive: { label: "Inconclusive", tone: "default" },
   unverifiable: { label: "Unverifiable", tone: "default" },
   pending: { label: "Not verified", tone: "default" },
   not_assessed: { label: "Changed, recheck", tone: "warning" },
@@ -843,7 +845,13 @@ export default function AssurancePage() {
                         { id: "all", label: `All (${detail.coverage.total})` },
                         { id: "verified", label: `Verified (${detail.coverage.verified})` },
                         { id: "partial", label: `Partial (${detail.coverage.partial})` },
+                        ...(detail.coverage.contradicted
+                          ? [{ id: "contradicted", label: `Contradicted (${detail.coverage.contradicted})` }]
+                          : []),
                         { id: "missing", label: `Missing (${detail.coverage.missing})` },
+                        ...(detail.coverage.inconclusive
+                          ? [{ id: "inconclusive", label: `Inconclusive (${detail.coverage.inconclusive})` }]
+                          : []),
                         { id: "pending", label: `Pending (${detail.coverage.pending})` },
                       ] as { id: StatusFilter; label: string }[]
                     ).map((tab) => (

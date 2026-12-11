@@ -243,8 +243,10 @@ async def reverify_repo_assurance_projects(ctx: object, repo_id: str) -> dict[st
             verified_count = 0
             partial_count = 0
             missing_count = 0
+            prior_findings = list((await db.execute(
+                select(AssuranceFinding).where(AssuranceFinding.project_id == project.id))).scalars().all())
             for req in reqs:
-                outcome = verify_requirement_against_evidence(req, commits, evidence_items, tickets)
+                outcome = verify_requirement_against_evidence(req, commits, evidence_items, tickets, prior_findings)
                 db.add(
                     RequirementVerification(
                         requirement_id=req.id,

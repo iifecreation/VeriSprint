@@ -43,6 +43,8 @@ REQUIREMENT_STATUS_LABEL = {
     "verified": "Verified",
     "partial": "Partly implemented",
     "missing": "Not found",
+    "contradicted": "Contradicted by the code",
+    "inconclusive": "Inconclusive",
     "unverifiable": "Can't be verified from the code",
     "not_checked": "Not checked",
 }
@@ -121,7 +123,10 @@ async def build_report_snapshot(db: AsyncSession, project: AssuranceProject, det
     readiness = detail.readiness_status
     summary = (
         f"{cov.verified} of {cov.total} requirements verified ({cov.coverage_pct}%), {cov.partial} partly implemented, "
-        f"{cov.missing} not found, {not_checked} not checked. "
+        f"{cov.missing} not found, "
+        + (f"{cov.contradicted} contradicted by the code, " if cov.contradicted else "")
+        + (f"{cov.inconclusive} inconclusive, " if cov.inconclusive else "")
+        + f"{not_checked} not checked. "
         f"{counts['critical']} critical and {counts['high']} high findings open. Status: {READINESS_LABEL.get(readiness, readiness)}."
     )
     if project.last_runtime_audited_at is None:
@@ -134,7 +139,8 @@ async def build_report_snapshot(db: AsyncSession, project: AssuranceProject, det
             "readiness_label": READINESS_LABEL.get(readiness, readiness),
             "coverage_pct": cov.coverage_pct,
             "requirements": {"total": cov.total, "verified": cov.verified, "partial": cov.partial, "missing": cov.missing,
-                             "unverifiable": cov.unverifiable, "not_checked": not_checked},
+                             "unverifiable": cov.unverifiable, "not_checked": not_checked,
+                             "contradicted": cov.contradicted, "inconclusive": cov.inconclusive},
             "findings": counts,
             "text": summary,
         },
@@ -208,7 +214,8 @@ def render_markdown(snapshot: dict, meta: dict) -> str:
             lines.append(f"- {label}: ${sc[key]:,.2f}")
     r = es["requirements"]
     lines += ["", "## Coverage", "",
-              f"{r['verified']} verified, {r['partial']} partly implemented, {r['missing']} not found, "
+              f"{r['verified']} verified, {r['partial']} partly implemented, {r.get('contradicted', 0)} contradicted, "
+        f"{r['missing']} not found, {r.get('inconclusive', 0)} inconclusive, "
               f"{r['unverifiable']} can't be verified, {r['not_checked']} not checked, of {r['total']} ({es['coverage_pct']}%).",
               "", "## Requirements", ""]
     for q in snapshot["requirements"]:

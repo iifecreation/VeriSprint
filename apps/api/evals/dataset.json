@@ -634,9 +634,9 @@
       "description": "Issue Stripe refunds and update local invoice status records.",
       "category": "billing"
     },
-    "expected_status": "partial",
-    "expected_score_min": 20,
-    "expected_score_max": 70,
+    "expected_status": "contradicted",
+    "expected_score_min": 0,
+    "expected_score_max": 10,
     "commits": [
       {
         "sha": "3000000000000000000000000000000000000001",
@@ -657,7 +657,9 @@
     "diff_text": "diff --git a/app/billing/refunds.py b/app/billing/refunds.py\n--- a/app/billing/refunds.py\n+++ b/app/billing/refunds.py\n@@ -1,1 +1,3 @@\n+def refund_invoice(invoice_id: str) -> None:\n+    raise NotImplementedError\n",
     "expected_static_categories": [
       "placeholder_mock"
-    ]
+    ],
+    "previous_expected_status": "partial",
+    "label_basis": "Relabelled for ADR-0002 (Phase 3): the only analysed evidence is a stub/placeholder, which disproves the 'implemented' claim."
   },
   {
     "id": "CASE-20",
@@ -667,9 +669,9 @@
       "description": "Configure Stripe payment gateway securely from environment secrets.",
       "category": "billing"
     },
-    "expected_status": "partial",
-    "expected_score_min": 20,
-    "expected_score_max": 70,
+    "expected_status": "inconclusive",
+    "expected_score_min": 0,
+    "expected_score_max": 10,
     "commits": [
       {
         "sha": "3000000000000000000000000000000000000002",
@@ -695,7 +697,9 @@
     "diff_text": "diff --git a/app/billing/stripe_client.py b/app/billing/stripe_client.py\n--- a/app/billing/stripe_client.py\n+++ b/app/billing/stripe_client.py\n@@ -1,1 +1,2 @@\n+STRIPE_SECRET = \"sk_live_1234567890abcdef123456\"\n",
     "expected_static_categories": [
       "security_secret"
-    ]
+    ],
+    "previous_expected_status": "partial",
+    "label_basis": "Relabelled for ADR-0002 (Phase 3): no analysed evidence proves the behaviour (claims, risk or missing-test notes only), so the result is inconclusive rather than partial."
   },
   {
     "id": "CASE-21",
@@ -705,9 +709,9 @@
       "description": "Query live subscription revenue from Postgres and render monthly chart.",
       "category": "ui"
     },
-    "expected_status": "partial",
-    "expected_score_min": 20,
-    "expected_score_max": 70,
+    "expected_status": "contradicted",
+    "expected_score_min": 0,
+    "expected_score_max": 10,
     "commits": [
       {
         "sha": "3000000000000000000000000000000000000003",
@@ -728,7 +732,9 @@
     "diff_text": "diff --git a/apps/web/src/app/analytics/page.tsx b/apps/web/src/app/analytics/page.tsx\n--- a/apps/web/src/app/analytics/page.tsx\n+++ b/apps/web/src/app/analytics/page.tsx\n@@ -1,1 +1,2 @@\n+const revenueSeries = dummy_data;\n",
     "expected_static_categories": [
       "placeholder_mock"
-    ]
+    ],
+    "previous_expected_status": "partial",
+    "label_basis": "Relabelled for ADR-0002 (Phase 3): the only analysed evidence is a stub/placeholder, which disproves the 'implemented' claim."
   },
   {
     "id": "CASE-22",
@@ -738,9 +744,9 @@
       "description": "Exchange GitHub OAuth code for access token using encrypted app credentials.",
       "category": "auth"
     },
-    "expected_status": "partial",
-    "expected_score_min": 20,
-    "expected_score_max": 70,
+    "expected_status": "contradicted",
+    "expected_score_min": 0,
+    "expected_score_max": 10,
     "commits": [
       {
         "sha": "3000000000000000000000000000000000000004",
@@ -767,7 +773,9 @@
     "expected_static_categories": [
       "security_secret",
       "placeholder_mock"
-    ]
+    ],
+    "previous_expected_status": "partial",
+    "label_basis": "Relabelled for ADR-0002 (Phase 3): the only analysed evidence is a stub/placeholder, which disproves the 'implemented' claim."
   },
   {
     "id": "CASE-23",
@@ -777,9 +785,9 @@
       "description": "Send workspace invitation emails via Resend API with signed invite links.",
       "category": "ui"
     },
-    "expected_status": "partial",
-    "expected_score_min": 20,
-    "expected_score_max": 70,
+    "expected_status": "contradicted",
+    "expected_score_min": 0,
+    "expected_score_max": 10,
     "commits": [
       {
         "sha": "3000000000000000000000000000000000000005",
@@ -800,7 +808,9 @@
     "diff_text": "diff --git a/app/email/invites.py b/app/email/invites.py\n--- a/app/email/invites.py\n+++ b/app/email/invites.py\n@@ -1,1 +1,3 @@\n+def send_invite_email(email: str) -> None:\n+    # TODO: implement Resend API delivery\n+    raise NotImplementedError\n",
     "expected_static_categories": [
       "placeholder_mock"
-    ]
+    ],
+    "previous_expected_status": "partial",
+    "label_basis": "Relabelled for ADR-0002 (Phase 3): the only analysed evidence is a stub/placeholder, which disproves the 'implemented' claim."
   },
   {
     "id": "CASE-24",
@@ -810,9 +820,9 @@
       "description": "Store raw unified diffs in AWS S3 using IAM roles without hardcoded credentials.",
       "category": "security"
     },
-    "expected_status": "partial",
-    "expected_score_min": 20,
-    "expected_score_max": 70,
+    "expected_status": "inconclusive",
+    "expected_score_min": 0,
+    "expected_score_max": 10,
     "commits": [
       {
         "sha": "3000000000000000000000000000000000000006",
@@ -838,7 +848,9 @@
     "diff_text": "diff --git a/app/integrations/s3_diffs.py b/app/integrations/s3_diffs.py\n--- a/app/integrations/s3_diffs.py\n+++ b/app/integrations/s3_diffs.py\n@@ -1,1 +1,2 @@\n+AWS_KEY = \"AKIAIOSFODNN7EXAMPLE\"\n",
     "expected_static_categories": [
       "security_secret"
-    ]
+    ],
+    "previous_expected_status": "partial",
+    "label_basis": "Relabelled for ADR-0002 (Phase 3): no analysed evidence proves the behaviour (claims, risk or missing-test notes only), so the result is inconclusive rather than partial."
   },
   {
     "id": "CASE-25",
@@ -998,9 +1010,9 @@
       "description": "Customers pay for subscriptions with Stripe checkout and webhook confirmation",
       "category": "billing"
     },
-    "expected_status": "partial",
+    "expected_status": "inconclusive",
     "expected_score_min": 0,
-    "expected_score_max": 74,
+    "expected_score_max": 10,
     "commits": [
       {
         "sha": "3100000000000000000000000000000000000031",
@@ -1012,7 +1024,9 @@
       }
     ],
     "evidence_items": [],
-    "note": "A02 / baseline E1: claim-only commit (matching message and file names, no analysed code). Must never be verified."
+    "note": "A02 / baseline E1: claim-only commit (matching message and file names, no analysed code). Must never be verified.",
+    "previous_expected_status": "partial",
+    "label_basis": "Relabelled for ADR-0002 (Phase 3): no analysed evidence proves the behaviour (claims, risk or missing-test notes only), so the result is inconclusive rather than partial."
   },
   {
     "id": "CASE-32",
@@ -1022,9 +1036,9 @@
       "description": "Users request a password reset email with an expiring single-use token",
       "category": "auth"
     },
-    "expected_status": "partial",
+    "expected_status": "inconclusive",
     "expected_score_min": 0,
-    "expected_score_max": 74,
+    "expected_score_max": 10,
     "commits": [
       {
         "sha": "3200000000000000000000000000000000000032",
@@ -1042,6 +1056,8 @@
         "file_path": "app/auth/password_reset.py"
       }
     ],
-    "note": "Claim-only commit whose only analysed evidence is a gap (test_missing). Must never be verified."
+    "note": "Claim-only commit whose only analysed evidence is a gap (test_missing). Must never be verified.",
+    "previous_expected_status": "partial",
+    "label_basis": "Relabelled for ADR-0002 (Phase 3): no analysed evidence proves the behaviour (claims, risk or missing-test notes only), so the result is inconclusive rather than partial."
   }
 ]

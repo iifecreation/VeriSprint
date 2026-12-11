@@ -59,3 +59,69 @@ def test_analysed_implementation_and_test_evidence_can_verify():
 
     assert result.status == "verified"
     assert result.evidence_item_ids == ["1", "2"]
+
+
+def test_claim_only_match_is_inconclusive_with_zero_score():
+    result = verify_requirement_against_evidence(REQ, [CLAIM_COMMIT], [], [])
+    assert result.status == "inconclusive" and result.score == 0
+
+
+def test_stub_only_implementation_is_contradicted():
+    stub = _ev(1, EvidenceKind.TODO_FOUND, "Stripe checkout webhook handler raises NotImplementedError",
+               "app/payments/stripe_checkout.py")
+    result = verify_requirement_against_evidence(REQ, [CLAIM_COMMIT], [stub], [])
+    assert result.status == "contradicted" and result.confidence_band == "high"
+
+
+def test_real_work_plus_todo_is_partial_never_verified():
+    evidence = [
+        _ev(1, EvidenceKind.SUMMARY, "Adds Stripe checkout session creation", "app/payments/stripe_checkout.py"),
+        _ev(2, EvidenceKind.TEST_ADDED, "Tests Stripe checkout session", "tests/test_stripe_checkout.py"),
+        _ev(3, EvidenceKind.TODO_FOUND, "TODO: Stripe webhook confirmation", "app/payments/stripe_checkout.py"),
+    ]
+    assert verify_requirement_against_evidence(REQ, [CLAIM_COMMIT], evidence, []).status == "partial"
+
+
+def test_open_placeholder_finding_on_the_only_matched_file_contradicts():
+    gap = _ev(1, EvidenceKind.TEST_MISSING, "Stripe checkout webhook handler has no tests", "app/payments/stripe_checkout.py")
+    finding = SimpleNamespace(category="placeholder_mock", severity="high", file_path="app/payments/stripe_checkout.py")
+    assert verify_requirement_against_evidence(REQ, [CLAIM_COMMIT], [gap], [], [finding]).status == "contradicted"
+    low = SimpleNamespace(category="placeholder_mock", severity="low", file_path="app/payments/stripe_checkout.py")
+    assert verify_requirement_against_evidence(REQ, [CLAIM_COMMIT], [gap], [], [low]).status == "inconclusive"
+
+
+def test_every_acceptance_criterion_needs_proof_and_the_score_shows_its_formula():
+    req = SimpleNamespace(title=REQ.title, description=REQ.description, category="billing", acceptance_criteria=[
+        "Checkout session is created for the selected plan",
+        "Webhook confirmation activates the subscription",
+        "Refunds reverse the charge",
+    ])
+    evidence = [
+        _ev(1, EvidenceKind.SUMMARY, "Creates Stripe checkout session for the selected plan", "app/payments/stripe_checkout.py"),
+        _ev(2, EvidenceKind.SUMMARY, "Stripe webhook confirmation activates the subscription", "app/payments/stripe_checkout.py"),
+        _ev(3, EvidenceKind.TEST_ADDED, "Tests Stripe checkout session and webhook confirmation", "tests/test_stripe_checkout.py"),
+    ]
+    result = verify_requirement_against_evidence(req, [CLAIM_COMMIT], evidence, [])
+    assert result.status == "partial" and result.score == 75
+    assert "3/4" in result.rationale and "2 of 3 criteria" in result.rationale
+    assert any("Refunds reverse the charge" in g for g in result.gaps)
+
+    evidence.append(_ev(4, EvidenceKind.SUMMARY, "Stripe refunds reverse the charge", "app/payments/refunds.py"))
+    done = verify_requirement_against_evidence(req, [CLAIM_COMMIT], evidence, [])
+    assert done.status == "verified" and done.score == 100
+
+
+def test_no_history_is_inconclusive_not_missing():
+    assert verify_requirement_against_evidence(REQ, [], [], []).status == "inconclusive"
+    other = SimpleNamespace(id=9, sha="b" * 40, committed_at=None, linked_ticket_key=None,
+                            message="Tweak footer colours", touched_file_paths=["web/footer.css"])
+    assert verify_requirement_against_evidence(REQ, [other], [], []).status == "missing"
+
+
+def test_documentation_is_a_claim_not_proof():
+    stub = _ev(1, EvidenceKind.TODO_FOUND, "Stripe checkout webhook handler is a stub", "app/payments/stripe_checkout.py")
+    readme = _ev(2, EvidenceKind.SUMMARY, "Docs: Stripe checkout payments with webhook confirmation are done", "README.md")
+    guide = _ev(3, EvidenceKind.SUMMARY, "Stripe checkout webhook confirmation guide", "docs/payments/stripe.md")
+    result = verify_requirement_against_evidence(REQ, [CLAIM_COMMIT], [stub, readme, guide], [])
+    assert result.status == "contradicted"
+    assert verify_requirement_against_evidence(REQ, [CLAIM_COMMIT], [readme, guide], []).status == "inconclusive"

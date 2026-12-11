@@ -164,7 +164,8 @@ async def test_agent_assurance_check_endpoint_validates_token_claims_and_diff(db
     assert blocked.passed is False
     assert blocked.requires_human_approval is True
     assert len(blocked.diff_findings) == 2
-    assert blocked.claim_results[0].status == "missing"
+    # No indexed history: absence can't be established (ADR-0002), so not "missing".
+    assert blocked.claim_results[0].status == "inconclusive"
 
     clean = await agent_assurance_check(
         payload=AgentCheckRequest(

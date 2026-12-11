@@ -116,7 +116,8 @@ export type OverviewProject = {
   id: string;
   name: string;
   readiness_status: "not_ready" | "needs_review" | "ready_static_only" | "ready_verified" | "not_audited";
-  requirements: Record<"total" | "verified" | "partial" | "missing" | "unverifiable" | "pending", number>;
+  requirements: Record<"total" | "verified" | "partial" | "missing" | "unverifiable" | "pending", number> &
+    Partial<Record<"contradicted" | "inconclusive", number>>;
   coverage_pct: number | null;
   critical_findings: number;
   high_findings: number;
@@ -127,7 +128,8 @@ export type OverviewProject = {
 export type DeliveryOverview = {
   generated_at: string;
   claims: Record<"claimed" | "supported" | "partial" | "not_supported" | "not_scored", number>;
-  requirements: Record<"total" | "verified" | "partial" | "missing" | "unverifiable" | "pending", number>;
+  requirements: Record<"total" | "verified" | "partial" | "missing" | "unverifiable" | "pending", number> &
+    Partial<Record<"contradicted" | "inconclusive", number>>;
   projects: OverviewProject[];
   risks: OverviewRisk[];
   risk_total: number;
@@ -221,7 +223,7 @@ export type SnapshotRequirement = {
   title: string;
   priority: string;
   category: string;
-  status: "verified" | "partial" | "missing" | "unverifiable" | "not_checked";
+  status: "verified" | "partial" | "contradicted" | "missing" | "inconclusive" | "unverifiable" | "not_checked";
   status_label: string;
   confidence: string | null;
   score: number | null;
@@ -246,7 +248,10 @@ export type AssuranceReportSnapshot = {
     readiness_status: string;
     readiness_label: string;
     coverage_pct: number;
-    requirements: { total: number; verified: number; partial: number; missing: number; unverifiable: number; not_checked: number };
+    requirements: {
+      total: number; verified: number; partial: number; missing: number; unverifiable: number; not_checked: number;
+      contradicted?: number; inconclusive?: number;
+    };
     findings: Record<ReportSeverity, number>;
     text: string;
   };
@@ -1214,13 +1219,15 @@ export type AssuranceCoverageSummary = {
   unverifiable: number;
   pending: number;
   coverage_pct: number;
+  contradicted?: number;
+  inconclusive?: number;
 };
 
 export type RequirementVerification = {
   id: string;
   requirement_id: string;
   // not_assessed: the requirement changed in a newer baseline; earlier results no longer apply.
-  status: "verified" | "partial" | "missing" | "unverifiable" | "pending" | "not_assessed";
+  status: "verified" | "partial" | "contradicted" | "missing" | "inconclusive" | "unverifiable" | "pending" | "not_assessed";
   confidence_band: "high" | "medium" | "low";
   score: number;
   method: string;

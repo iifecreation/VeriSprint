@@ -77,7 +77,8 @@ def render_pdf(snapshot: dict, meta: dict) -> bytes:
 
     r = es["requirements"]
     story += [_p("Coverage", H2), _p(
-        f"{r['verified']} verified, {r['partial']} partly implemented, {r['missing']} not found, "
+        f"{r['verified']} verified, {r['partial']} partly implemented, {r.get('contradicted', 0)} contradicted, "
+        f"{r['missing']} not found, {r.get('inconclusive', 0)} inconclusive, "
         f"{r['unverifiable']} can't be verified, {r['not_checked']} not checked, of {r['total']} ({es['coverage_pct']}%).")]
 
     story += [_p("Requirements", H2), _table(

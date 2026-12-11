@@ -1192,6 +1192,8 @@ class AssuranceCoverageSummary(BaseModel):
     unverifiable: int
     pending: int
     coverage_pct: float
+    contradicted: int = 0  # ADR-0002: the claimed implementation is a stub/placeholder
+    inconclusive: int = 0  # ADR-0002: claims only, or no history to establish absence
 
 
 class RequirementVerificationOut(BaseModel):
@@ -1200,7 +1202,8 @@ class RequirementVerificationOut(BaseModel):
     id: uuid.UUID
     requirement_id: uuid.UUID
     # not_assessed: the requirement changed in a newer baseline, so earlier results no longer apply.
-    status: Literal["verified", "partial", "missing", "unverifiable", "pending", "not_assessed"]
+    status: Literal["verified", "partial", "contradicted", "missing", "inconclusive", "unverifiable", "pending",
+                    "not_assessed"]
     confidence_band: Literal["high", "medium", "low"]
     score: int
     method: str
@@ -1412,7 +1415,7 @@ class AgentCheckRequest(BaseModel):
 
 class AgentClaimCheckResult(BaseModel):
     claim: str
-    status: Literal["verified", "partial", "missing", "unverifiable"]
+    status: Literal["verified", "partial", "contradicted", "missing", "inconclusive", "unverifiable"]
     confidence_band: Literal["high", "medium", "low"]
     score: int
     method: str

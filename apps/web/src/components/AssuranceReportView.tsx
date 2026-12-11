@@ -6,6 +6,8 @@ const STATUS_TONE: Record<string, "success" | "warning" | "danger" | "default"> 
   verified: "success",
   partial: "warning",
   missing: "danger",
+  contradicted: "danger",
+  inconclusive: "default",
   unverifiable: "default",
   not_checked: "default",
 };

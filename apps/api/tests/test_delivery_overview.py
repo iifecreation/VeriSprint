@@ -83,7 +83,8 @@ async def test_overview_counts_only_what_the_evidence_says(db, workspace, repo):
     o = await build_overview(db, repo.id)
 
     assert o.claims == {"claimed": 4, "supported": 1, "partial": 1, "not_supported": 1, "not_scored": 1}
-    assert o.requirements == {"total": 3, "verified": 1, "partial": 0, "missing": 1, "unverifiable": 0, "pending": 1}
+    assert o.requirements == {"total": 3, "verified": 1, "partial": 0, "contradicted": 0, "missing": 1, "inconclusive": 0,
+                             "unverifiable": 0, "pending": 1}
     by_name = {p["name"]: p for p in o.projects}
     assert by_name["Checkout"]["readiness_status"] == "not_ready"
     assert by_name["Checkout"]["coverage_pct"] == 33.3

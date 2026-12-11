@@ -156,7 +156,8 @@ async def _build_project_requirements(
         if v.requirement_id not in latest_by_req:
             latest_by_req[v.requirement_id] = v
 
-    counts = {"verified": 0, "partial": 0, "missing": 0, "unverifiable": 0, "pending": 0}
+    counts = {"verified": 0, "partial": 0, "contradicted": 0, "missing": 0, "inconclusive": 0, "unverifiable": 0,
+              "pending": 0}
     out_reqs: list[RequirementOut] = []
     for r in req_rows:
         latest = latest_by_req.get(r.id)
@@ -191,6 +192,8 @@ async def _build_project_requirements(
         unverifiable=counts["unverifiable"],
         pending=counts["pending"],
         coverage_pct=coverage_pct,
+        contradicted=counts["contradicted"],
+        inconclusive=counts["inconclusive"],
     )
 
 
@@ -822,8 +825,10 @@ async def verify_assurance_project(
         .all()
     )
 
+    open_findings = list((await db.execute(
+        select(AssuranceFinding).where(AssuranceFinding.project_id == project.id))).scalars().all())
     for req in req_rows:
-        outcome = verify_requirement_against_evidence(req, commits, evidence_items, tickets)
+        outcome = verify_requirement_against_evidence(req, commits, evidence_items, tickets, open_findings)
         db.add(
             RequirementVerification(
                 requirement_id=req.id,

@@ -367,6 +367,29 @@ describe("AssurancePage", () => {
     );
   });
 
+  it("shows contradicted requirements with their own badge and filter (ADR-0002)", async () => {
+    const [verified, missing] = SAMPLE_PROJECT.requirements;
+    const project = {
+      ...SAMPLE_PROJECT,
+      coverage: { ...SAMPLE_PROJECT.coverage, missing: 0, contradicted: 1 },
+      requirements: [
+        verified,
+        { ...missing, latest_verification: { ...missing.latest_verification, status: "contradicted",
+          gaps: ["Placeholder, TODO, or dead-code signal detected in matched evidence."] } },
+      ],
+    };
+    mockListProjects.mockResolvedValue([project]);
+    mockGetProject.mockResolvedValue(project);
+    render(<AssurancePage />);
+    fireEvent.click(screen.getByRole("button", { name: "Select Repo" }));
+    const tab = await screen.findByRole("button", { name: "Contradicted (1)" });
+    expect(screen.getByText("Contradicted")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Inconclusive \(/ })).not.toBeInTheDocument();
+    fireEvent.click(tab);
+    expect(screen.getByText("Automated Stripe refunds")).toBeInTheDocument();
+    expect(screen.queryByText("User registration")).not.toBeInTheDocument();
+  });
+
   it("requires an explicit override and a reason to approve a not-ready delivery (A16)", async () => {
     const project = { ...SAMPLE_PROJECT, contractor_name: "Acme Dev Studio", approval_status: "pending_review" };
     mockListProjects.mockResolvedValue([project]);

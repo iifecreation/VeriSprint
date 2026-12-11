@@ -19,6 +19,8 @@ _READINESS_RANK: dict[str, int] = {
 
 _REQ_STATUS_RANK: dict[str, int] = {
     "missing": 0,
+    "contradicted": 0,
+    "inconclusive": 0,
     "unverifiable": 0,
     "pending": 0,
     "not_assessed": 0,

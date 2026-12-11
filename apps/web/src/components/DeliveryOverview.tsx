@@ -144,7 +144,10 @@ export function DeliveryOverviewPanel({
           </h2>
           {requirements.total > 0 && (
             <p className="text-xs text-[var(--text-muted)]">
-              {requirements.verified} verified · {requirements.partial} partial · {requirements.missing} missing ·{" "}
+              {requirements.verified} verified · {requirements.partial} partial ·{" "}
+              {requirements.contradicted ? `${requirements.contradicted} contradicted · ` : ""}
+              {requirements.missing} missing ·{" "}
+              {requirements.inconclusive ? `${requirements.inconclusive} inconclusive · ` : ""}
               {requirements.unverifiable} can&apos;t verify · {requirements.pending} not checked, of {requirements.total}
             </p>
           )}

@@ -151,7 +151,7 @@ async def build_overview(db: AsyncSession, repo_id: UUID) -> Overview:
                               f.question, "/dashboard?filter=flagged"))
 
     # --- Requirements and audits ---------------------------------------------
-    requirements = {"total": 0, "verified": 0, "partial": 0, "missing": 0, "unverifiable": 0, "pending": 0}
+    requirements = {"total": 0, "verified": 0, "partial": 0, "contradicted": 0, "missing": 0, "inconclusive": 0, "unverifiable": 0, "pending": 0}
     projects_out: list[dict] = []
     projects = (
         await db.execute(select(AssuranceProject).where(AssuranceProject.repo_id == repo_id).order_by(AssuranceProject.name))
@@ -159,7 +159,7 @@ async def build_overview(db: AsyncSession, repo_id: UUID) -> Overview:
     last_check: datetime | None = None
     for p in projects:
         req_ids = (await db.execute(select(ProjectRequirement.id).where(ProjectRequirement.project_id == p.id, ProjectRequirement.retired_at.is_(None)))).scalars().all()
-        p_counts = {"total": len(req_ids), "verified": 0, "partial": 0, "missing": 0, "unverifiable": 0, "pending": 0}
+        p_counts = {"total": len(req_ids), "verified": 0, "partial": 0, "contradicted": 0, "missing": 0, "inconclusive": 0, "unverifiable": 0, "pending": 0}
         if req_ids:
             latest_v = (
                 select(RequirementVerification.requirement_id, func.max(RequirementVerification.verified_at).label("at"))
@@ -203,6 +203,9 @@ async def build_overview(db: AsyncSession, repo_id: UUID) -> Overview:
             risks.append(RiskItem("audit", "medium", f"{p.name}: needs review", "Open findings need a person to review them.", href))
         elif readiness == "not_audited":
             risks.append(RiskItem("audit", "low", f"{p.name}: never audited", "No audit has run on this project yet.", href))
+        if p_counts["contradicted"]:
+            risks.append(RiskItem("requirement", "high", f"{p.name}: {p_counts['contradicted']} requirement(s) contradicted",
+                                  "The only implementing code found is a stub or placeholder.", href))
         if p_counts["missing"]:
             risks.append(RiskItem("requirement", "high", f"{p.name}: {p_counts['missing']} requirement(s) missing",
                                   "No implementing evidence was found for these requirements.", href))
