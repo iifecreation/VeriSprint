@@ -346,16 +346,52 @@ async def test_user_refresh_replay_revokes_entire_family(db, workspace):
     pair1 = await auth_router.login(LoginRequest(email=email, password="strong-password-123"), _fake_request(), Response(), db)
     pair2 = await auth_router.refresh(RefreshRequest(refresh_token=pair1.refresh_token), Response(), db)
     assert pair2.refresh_token != pair1.refresh_token
+    pair3 = await auth_router.refresh(RefreshRequest(refresh_token=pair2.refresh_token), Response(), db)
 
-    # Replay old token -> 401
+    # Replay of pair1 after its replacement was used: theft, not a retry -> 401
     with pytest.raises(HTTPException) as exc1:
         await auth_router.refresh(RefreshRequest(refresh_token=pair1.refresh_token), Response(), db)
     assert exc1.value.status_code == 401
 
-    # New token in the same family must ALSO now be revoked -> 401
+    # The newest token in the same family must ALSO now be revoked -> 401
     with pytest.raises(HTTPException) as exc2:
-        await auth_router.refresh(RefreshRequest(refresh_token=pair2.refresh_token), Response(), db)
+        await auth_router.refresh(RefreshRequest(refresh_token=pair3.refresh_token), Response(), db)
     assert exc2.value.status_code == 401
+
+
+async def test_user_refresh_replay_after_grace_window_revokes_family(db, workspace):
+    email = f"refresh-late-{unique_int()}@example.com"
+    user = User(email=email, password_hash=hash_password("strong-password-123"), role=UserRole.DEVELOPER,
+                workspace_id=workspace.id)
+    db.add(user)
+    await db.commit()
+    pair1 = await auth_router.login(LoginRequest(email=email, password="strong-password-123"), _fake_request(), Response(), db)
+    pair2 = await auth_router.refresh(RefreshRequest(refresh_token=pair1.refresh_token), Response(), db)
+    await db.execute(text("UPDATE refresh_tokens SET used_at = used_at - interval '21 seconds' "
+                          "WHERE subject_id = :id AND used_at IS NOT NULL"), {"id": user.id})
+    await db.commit()
+    with pytest.raises(HTTPException):
+        await auth_router.refresh(RefreshRequest(refresh_token=pair1.refresh_token), Response(), db)
+    with pytest.raises(HTTPException):
+        await auth_router.refresh(RefreshRequest(refresh_token=pair2.refresh_token), Response(), db)
+
+
+async def test_user_refresh_retry_within_grace_keeps_one_live_token(db, workspace):
+    """A page reload that drops a refresh response must not sign the user out:
+    the previous token works once more, and the dropped replacement is revoked."""
+    email = f"refresh-retry-{unique_int()}@example.com"
+    user = User(email=email, password_hash=hash_password("strong-password-123"), role=UserRole.DEVELOPER,
+                workspace_id=workspace.id)
+    db.add(user)
+    await db.commit()
+    pair1 = await auth_router.login(LoginRequest(email=email, password="strong-password-123"), _fake_request(), Response(), db)
+    dropped = await auth_router.refresh(RefreshRequest(refresh_token=pair1.refresh_token), Response(), db)
+    retried = await auth_router.refresh(RefreshRequest(refresh_token=pair1.refresh_token), Response(), db)
+    assert retried.refresh_token not in (pair1.refresh_token, dropped.refresh_token)
+    with pytest.raises(HTTPException):  # the dropped replacement no longer works
+        await auth_router.refresh(RefreshRequest(refresh_token=dropped.refresh_token), Response(), db)
+    nxt = await auth_router.refresh(RefreshRequest(refresh_token=retried.refresh_token), Response(), db)
+    assert nxt.access_token
 
 
 async def test_admin_refresh_replay_revokes_entire_family(db):
