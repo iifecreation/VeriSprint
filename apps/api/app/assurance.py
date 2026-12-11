@@ -10,6 +10,7 @@ never presenting static repository checks as runtime verification.
 """
 import re
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
 
 from app.db.models import Commit, EvidenceItem, EvidenceKind, ProjectRequirement, Ticket
 
@@ -175,14 +176,34 @@ def _min_overlap(tokens: set[str]) -> int:
     return 1 if len(tokens) <= 2 else 2
 
 
+UNANALYSED_AFTER = timedelta(minutes=30)
+
+
+def count_unanalysed(commits: list) -> int:
+    """Commits whose analysis failed, or that have waited over 30 minutes for it (A06)."""
+    cutoff = datetime.now(timezone.utc) - UNANALYSED_AFTER
+    n = 0
+    for c in commits:
+        status = getattr(c, "status", "analyzed")
+        created = getattr(c, "created_at", None)
+        if status == "failed" or (status == "ingested" and created is not None and created < cutoff):
+            n += 1
+    return n
+
+
 def verify_requirement_against_evidence(
     requirement: ProjectRequirement,
     commits: list[Commit],
     evidence_items: list[EvidenceItem],
     tickets: list[Ticket],
     findings: list | None = None,
+    unanalysed_commits: int = 0,
 ) -> VerificationResult:
     """Rule-based verdict over cited evidence (ADR-0002).
+
+    unanalysed_commits (A06): commits whose analysis failed or never ran, for
+    example because no AI provider is configured. Absence can't be established
+    while they exist, so "missing" becomes "inconclusive".
 
     Commit messages, file names, ticket text and documentation are claims and
     never count as proof. Proof is an analysed evidence item tied to a code
@@ -240,6 +261,14 @@ def verify_requirement_against_evidence(
                 rationale="The repository has no indexed history, so absence can't be established.",
                 gaps=["Repository has no ingested commits yet — connect GitHub or trigger history backfill."],
             )
+        if unanalysed_commits:
+            return VerificationResult(
+                status="inconclusive", confidence_band="low", score=0,
+                rationale=(f"No analysed evidence matches, but {unanalysed_commits} of {len(commits)} commit(s) haven't "
+                           "been analysed, so absence can't be established."),
+                gaps=[f"{unanalysed_commits} commit(s) weren't analysed (analysis failed or never ran; check that the "
+                      "AI analysis provider is configured), then re-run verification."],
+            )
         return VerificationResult(
             status="missing", confidence_band="high", score=0,
             rationale=(f"None of the {len(commits)} indexed commit(s) or {len(evidence_items)} evidence item(s) "
@@ -296,10 +325,17 @@ def verify_requirement_against_evidence(
                          for f in (c.touched_file_paths if isinstance(c.touched_file_paths, list) else []))
         gaps.append("Test files were touched, but no analysed test change matched this requirement."
                     if test_named else "No automated test evidence matched this requirement.")
-    if contradicting or contra_findings:
-        gaps.append("Placeholder, TODO, or dead-code signal detected in matched evidence.")
+    # A04: name each contradicting signal, with where it was found.
+    for f in contra_findings[:5]:
+        ref = getattr(f, "evidence_ref", None)
+        gaps.append(f"Static finding ({getattr(f, 'severity', '')} {getattr(f, 'category', '')}) on {getattr(f, 'file_path', '')}"
+                    f"{f' at {ref}' if ref else ''}: {getattr(f, 'title', '')}.")
+    for e in contradicting[:5]:
+        gaps.append(f"Evidence {e.kind.value} on {e.file_path or 'an unnamed file'}: {e.description}")
     if risks:
         gaps.append("Risk signal flagged on matched implementation evidence.")
+    if unanalysed_commits:
+        gaps.append(f"{unanalysed_commits} commit(s) weren't analysed (analysis failed or never ran), so evidence may be incomplete.")
 
     if (contradicting or contra_findings) and not proof:
         # The claimed implementation is itself a stub/placeholder.

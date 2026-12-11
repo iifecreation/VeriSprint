@@ -17,6 +17,7 @@ from sqlalchemy import false as sa_false
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.assurance import (
+    count_unanalysed,
     verify_requirement_against_evidence,
 )
 from app.assurance_report import SCHEMA_VERSION, build_report_snapshot, input_hash, redact, render_markdown
@@ -855,6 +856,7 @@ async def verify_assurance_project(
         .all()
     )
 
+    unanalysed = count_unanalysed(commits)
     open_findings = list((await db.execute(
         select(AssuranceFinding).where(AssuranceFinding.project_id == project.id))).scalars().all())
     skipped: list[str] = []
@@ -862,7 +864,8 @@ async def verify_assurance_project(
         if not meter.can_start_item():
             skipped.append(req.key)
             continue
-        outcome = verify_requirement_against_evidence(req, commits, evidence_items, tickets, open_findings)
+        outcome = verify_requirement_against_evidence(req, commits, evidence_items, tickets, open_findings,
+                                                      unanalysed_commits=unanalysed)
         meter.item_done()
         db.add(
             RequirementVerification(
@@ -1447,7 +1450,8 @@ async def agent_assurance_check(
                 category="general",
                 priority="must",
             )
-            outcome = verify_requirement_against_evidence(temp_req, commits, evidence_items, tickets)
+            outcome = verify_requirement_against_evidence(temp_req, commits, evidence_items, tickets,
+                                                          unanalysed_commits=count_unanalysed(commits))
             claim_results.append(
                 AgentClaimCheckResult(
                     claim=text,

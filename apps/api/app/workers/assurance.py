@@ -17,7 +17,7 @@ import httpx
 from fastapi import HTTPException
 from sqlalchemy import delete, or_, select
 
-from app.assurance import verify_requirement_against_evidence
+from app.assurance import count_unanalysed, verify_requirement_against_evidence
 from app.audit import record_audit
 from app.cost_accounting import (
     open_audit_budget,
@@ -251,7 +251,8 @@ async def reverify_repo_assurance_projects(ctx: object, repo_id: str) -> dict[st
             prior_findings = list((await db.execute(
                 select(AssuranceFinding).where(AssuranceFinding.project_id == project.id))).scalars().all())
             for req in reqs:
-                outcome = verify_requirement_against_evidence(req, commits, evidence_items, tickets, prior_findings)
+                outcome = verify_requirement_against_evidence(req, commits, evidence_items, tickets, prior_findings,
+                                                              unanalysed_commits=count_unanalysed(commits))
                 db.add(
                     RequirementVerification(
                         requirement_id=req.id,

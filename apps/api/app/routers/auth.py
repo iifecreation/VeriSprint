@@ -500,6 +500,12 @@ async def request_password_reset(payload: RequestPasswordResetRequest, request: 
     await enforce_rate_limit(key=f"ratelimit:pwreset:ip:{client_ip(request)}", max_attempts=5, window_seconds=3600)
     await enforce_rate_limit(key=f"ratelimit:pwreset:email:{payload.email.lower()}", max_attempts=3, window_seconds=3600)
 
+    # A06: with no email provider configured nothing can be sent to anyone, so
+    # say so instead of claiming a link went out. This is a server-wide fact and
+    # reveals nothing about whether the address has an account.
+    if not settings.resend_api_key:
+        raise HTTPException(status_code=503, detail="Password reset by email isn't available on this server yet. "
+                                                    "Ask your workspace admin to reset your access.")
     result = await db.execute(select(User).where(User.email == payload.email))
     user = result.scalar_one_or_none()
     if user is not None:
