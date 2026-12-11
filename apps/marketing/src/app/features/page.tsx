@@ -10,7 +10,7 @@ import { PRODUCTS } from "@/lib/products";
 
 export const metadata: Metadata = {
   title: "Features — VeriSprint",
-  description: "Six product areas, thirty-nine features, every one traced back to a real commit — Evidence Ledger, Team Intelligence, Risk & Automation, Reporting, Team Health, and Enterprise.",
+  description: "Four product areas, every feature traced back to a real commit — Verification Engine, Risk & Automation, Reporting, and Enterprise.",
 };
 
 const SPOTLIGHT = [
@@ -55,19 +55,19 @@ export default function FeaturesPage() {
   return (
     <>
       <EditorialPageHero
-        eyebrow="39 Capabilities • Six Products"
-        title="Six products."
+        eyebrow="25 Capabilities • Four Products"
+        title="Four products."
         accentText="One evidence source."
-        subtitle="Nothing here is a self-reported field. If VeriSprint shows you a number, it can show you the evidence behind it — five signature features below in depth, then all six product areas."
+        subtitle="Nothing here is a self-reported field. If VeriSprint shows you a number, it can show you the evidence behind it — five signature features below in depth, then all four product areas."
         media={{
           src: "/images/platform-ecosystem.jpg",
-          alt: "Six interlocking modular VeriSprint product tiles powered by one evidence ledger",
-          caption: "Six Modular Products",
+          alt: "Modular VeriSprint product tiles powered by one evidence ledger",
+          caption: "Four Modular Products",
         }}
         stat={{
           eyebrow: "Complete Platform",
-          value: "6 Pillars",
-          note: "Verification, Team Intelligence, Risk & Automation, Reporting & MCP, Team Health, and Enterprise Security.",
+          value: "4 Products",
+          note: "Verification, Risk & Automation, Reporting & MCP, and Enterprise Security.",
         }}
         primaryCta={{ label: "Connect a GitHub repo", href: INSTALL_URL }}
         secondaryCta={{ label: "View Platform Hub ↓", href: "#spotlight" }}
@@ -132,12 +132,12 @@ export default function FeaturesPage() {
         <InteractivePlatformExplorer />
       </Section>
 
-      {/* Six products */}
+      {/* Products */}
       <div>
         <Section variant="default" className="pb-0 bg-[var(--background)] border-y border-[var(--line)]">
           <Reveal className="mx-auto max-w-3xl text-center">
             <p className="text-sm font-semibold uppercase tracking-wider font-mono text-brand mb-3">The full lineup</p>
-            <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">Six products, framed around who needs them</h2>
+            <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">Four products, framed around who needs them</h2>
             <p className="mt-4 text-[var(--text-muted)] text-lg leading-relaxed">
               Every feature below lives in exactly one of these — not because they&apos;re technically related, but
               because they answer the same buyer&apos;s question.

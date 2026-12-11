@@ -32,6 +32,8 @@ Last updated: Phase 1 slice 1 (commits `857f09a`, `1112182`, `9b0d20e`), branch 
 | R06 | Bounded history import with progress/resume | implemented (partial) | backfill job | no progress/resume |
 | R07 | Operator bootstrap | **implemented, verified end to end locally** | `tests/test_operator_mfa.py` (RFC 6238 vectors, drift, replay, recovery codes once, login 401 `mfa_required`/`mfa_invalid`, 403 when enforced and not enrolled, CLI create enrolls + audits, wrong codes create nothing); `mfa.test.tsx`; browser run on a production build against a real API: enroll, sign out, password alone refused, wrong code refused, valid code signs in; audit rows for every step | TOTP secret Fernet-encrypted; required by default in production-like envs. No WebAuthn/passkeys yet. Operators existing before this must run `enroll-mfa` before their next production sign-in. |
 | M3 | Tenant key on every tenant table | **implemented, rehearsed** | `test_tenant_workspace_id.py` (inherit two levels deep; mismatched tenant rejected on insert and update); full suite 224 green with triggers active; rehearsal 42/42 | NOT NULL and query migration pending |
+| P2-HIDE | Legacy modules hidden by server-side flags, no dead navigation | **implemented, verified** | `test_hidden_modules.py` (standups, ROI, cross-repo 403 until enabled per workspace; 17 hidden modules seeded off; retired auto-approve can't resolve or be enabled); web `module-flags.test.ts` + palette test (hidden modules never offered); old URLs show an "off for your workspace" state | Retiring any module needs owner approval |
+| C2 | No automated PR approval | **implemented, verified** | approve code path deleted; `test_hidden_modules.py` | |
 | R08 | Trial on 300 repos, atomic cap | **implemented, partially verified** | `tests/test_trial_repo_cap.py` (5-repo install: FREE queues exactly TRIAL_MAX_REPOS backfills, TEAM all; redelivery queues nothing outside plan). Fails on old code (2 backfills for cap 1). | Cap is a deterministic ranking (created_at, id), so concurrent workers agree; the bug was deciding per-repo mid-insert. Not load-tested at 300 repos or with two installs racing; that needs the staging host. |
 | R09 | Trial duration consistent | verified | config + copy grep (baseline §2 F12/F22) | |
 | R10 | Empty deletion rejected, typed confirmation | implemented | `test_operator_erase_requires_typed_account_name` | no reauth |
@@ -40,7 +42,7 @@ Last updated: Phase 1 slice 1 (commits `857f09a`, `1112182`, `9b0d20e`), branch 
 | R13 | Blank/zero price rejected | verified | schema `gt=0` + pricing 422 path | |
 | R14 | Missing provider product → checkout unavailable | verified | `billing.test.tsx` | |
 | R15 | Real gateway status | implemented | revenue page | |
-| R16 | No unsupported competitor claims | **failing** | baseline F21 | Phase 2 |
+| R16 | No unsupported competitor claims | **implemented, verified** | `marketing.test.tsx` (no competitor names in source; hidden pages redirect); production build checked in a browser: 307 to `/platform`, no links to hidden pages, no banned names on 5 pages | Other unsourced marketing stats still need an owner review |
 | R17 | Marketing samples labelled | implemented (partial) | team-health label | full sweep in Phase 2 |
 | R18 | Safe Markdown, XSS blocked | implemented | RichText has no raw HTML | needs XSS payload test |
 | R19 | Actionable customer errors, no internals | implemented (partial) | — | sweep in Phase 1 |

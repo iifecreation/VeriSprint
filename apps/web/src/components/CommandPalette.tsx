@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Command, CreditCard, Search, X } from "lucide-react";
 import { NAV_GROUPS, OPTIONAL_NAV_GROUP } from "./Sidebar";
+import { isNavLinkVisible, useModuleFlags } from "@/lib/moduleFlags";
 import { decodeAccessTokenClaims, isWorkspaceAdminRole } from "@/lib/auth";
 
 const ROUTE_KEYWORDS: Record<string, string> = {
@@ -34,6 +35,7 @@ export function CommandPalette() {
   const [query, setQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [role, setRole] = useState<string | null>(null);
+  const flags = useModuleFlags();
 
   function openPalette() {
     setRole(decodeAccessTokenClaims()?.role ?? null);
@@ -66,6 +68,7 @@ export function CommandPalette() {
     const all = [...NAV_GROUPS, OPTIONAL_NAV_GROUP].flatMap((group) =>
       group.links
         .filter((link) => !link.roles || (role && link.roles.includes(role)))
+        .filter((link) => isNavLinkVisible(link.href, flags))
         .map((link) => ({
           ...link,
           group: group.label,
@@ -84,7 +87,7 @@ export function CommandPalette() {
         item.href.toLowerCase().includes(q) ||
         (ROUTE_KEYWORDS[item.href] ?? "").includes(q),
     );
-  }, [query, role]);
+  }, [query, role, flags]);
 
   function navigateTo(href: string) {
     closePalette();

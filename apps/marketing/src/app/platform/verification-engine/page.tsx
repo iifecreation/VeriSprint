@@ -55,7 +55,7 @@ export default function VerificationEnginePage() {
       <PlatformSubNav />
 
       <EditorialPageHero
-        eyebrow="Product 1 of 6 — The Core Foundation"
+        eyebrow="Product 1 of 4 — The Core Foundation"
         title="The Verification"
         accentText="Engine"
         subtitle="The judgment layer every other product is built on — turns raw git commits into a defensible, evidence-backed account of what is actually done."

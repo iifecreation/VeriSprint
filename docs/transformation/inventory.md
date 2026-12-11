@@ -71,7 +71,7 @@ Dispositions follow `docs/VeriSprint_2/01_PRODUCT_REQUIREMENTS.md` §2: **keep**
 |---|---|---|
 | `/`, `/how-it-works`, `/features`, `/features/claimed-vs-shipped`, `/pricing`, `/demo`, `/docs`, `/security`, `/status`, `/contact`, `/about`, `/changelog` | refactor | Reposition to delivery assurance; remove competitor claims (C1) and unsourced stats |
 | `/platform`, `/platform/verification-engine`, `/platform/reporting`, `/platform/risk-automation`, `/platform/enterprise` | refactor | Remove competitor table on `/platform` |
-| `/platform/team-health`, `/platform/team-intelligence` | hide | Promote legacy analytics; conflict with "not employee surveillance" |
+| `/platform/team-health`, `/platform/team-intelligence` | hide (**done**: unlisted, 307 to `/platform`) | Promote legacy analytics; conflict with "not employee surveillance" |
 | `/privacy`, `/terms`, `/dpa` | keep | Needs counsel review (spec §Privacy) |
 | missing | add | Application audit, PR verification, AI builders, agencies, founders pages (§5) |
 
@@ -99,8 +99,7 @@ Dispositions follow `docs/VeriSprint_2/01_PRODUCT_REQUIREMENTS.md` §2: **keep**
 `pr_autoroute`, `pulse_surveys`, `risk_radar`, `team_goals`, `value_stream_view`, `visual_changelog`,
 `workspace_sso`. Plus PR-policy keys `pr_policy_auto_approve`, `pr_policy_labeling`, `pr_policy_reviewer_assignment`.
 
-No migration seeds these rows on `main`, so on a fresh database every flagged module is off. That is the
-safe default, but it means hidden modules have no explicit "hidden" record (PR #5 had a seed migration).
+Migration `e5a9c3d1f702` (Phase 2) seeds every hidden module as an explicit **disabled** row without touching rows that already exist, and adds `standups`, `roi_report`, `multi_repo_view` gates for the three routers that had none. `pr_policy_auto_approve` is retired: `RETIRED_FLAGS` makes it always off, and the operator console refuses to enable it. The web nav (`src/lib/moduleFlags.ts`) shows a flagged page only when the server says it is on.
 
 ## Existing tests
 

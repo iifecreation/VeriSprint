@@ -81,18 +81,16 @@ describe("marketing product & security claim accuracy", () => {
 });
 
 describe("reusable studio blocks, visual assets & GSAP interactive explorer", () => {
-  it("filters all 39 capabilities accurately in InteractivePlatformExplorer", () => {
+  it("filters the 25 listed capabilities and never lists hidden products", () => {
     render(<InteractivePlatformExplorer />);
-    expect(screen.getByText("Showing 39 capabilities")).toBeInTheDocument();
+    expect(screen.getByText("Showing 25 capabilities")).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: /Team Health|Team Intelligence/i })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("tab", { name: /The Verification Engine \(5\)/i }));
     expect(screen.getByText("Showing 5 capabilities")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("tab", { name: /Team Health \(2\)/i }));
-    expect(screen.getByText("Showing 2 capabilities")).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("tab", { name: /All \(39\)/i }));
-    expect(screen.getByText("Showing 39 capabilities")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: /All \(25\)/i }));
+    expect(screen.getByText("Showing 25 capabilities")).toBeInTheDocument();
   });
 
   it("renders EditorialPageHero and VisualShowcaseBand studio artwork assets", () => {
@@ -167,5 +165,33 @@ describe("reusable studio blocks, visual assets & GSAP interactive explorer", ()
     fireEvent.click(screen.getByRole("tab", { name: /Developers/i }));
     expect(screen.getByRole("tabpanel", { name: /Developers/i })).toBeInTheDocument();
     expect(screen.getByText(/Pre-Drafted Morning Update/i)).toBeInTheDocument();
+  });
+});
+
+describe("VeriSprint 2.0 positioning (finding C1)", () => {
+  it("names no competitor anywhere in the marketing source", async () => {
+    const { readdirSync, readFileSync, statSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const files: string[] = [];
+    const walk = (dir: string) => {
+      for (const name of readdirSync(dir)) {
+        const p = join(dir, name);
+        if (name === "__tests__") continue;
+        if (statSync(p).isDirectory()) walk(p);
+        else if (/\.(tsx?|mdx?)$/.test(name)) files.push(p);
+      }
+    };
+    walk(join(process.cwd(), "src"));
+    const banned = /jellyfish|linearb|gitclear|swarmia|allstacks|pluralsight flow|waydev|haystack/i;
+    const hits = files.filter((f) => banned.test(readFileSync(f, "utf8")));
+    expect(hits).toEqual([]);
+  });
+
+  it("redirects the hidden product pages to the platform overview", async () => {
+    const config = (await import("../../../next.config")).default;
+    const redirects = await config.redirects!();
+    for (const source of ["/platform/team-intelligence", "/platform/team-health"]) {
+      expect(redirects).toContainEqual({ source, destination: "/platform", permanent: false });
+    }
   });
 });

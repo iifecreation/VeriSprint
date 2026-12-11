@@ -3,11 +3,11 @@ PR Workflow Automation (Phase 4 competitor-parity — VeriSprint's equivalent
 of gitStream's "PR-policy-as-code" + auto-approve): runs on every opened/
 synchronized PR webhook, classifies it via the fixed rule set in
 app/pr_policy.py, and takes real, auditable GitHub writes — labeling,
-reviewer auto-assignment, and (most conservatively gated) auto-approval of
-narrowly-safe changes. Each of the three capabilities is behind its own
-FeatureFlag, default off: pr_policy_labeling, pr_policy_reviewer_assignment,
-pr_policy_auto_approve. Every write actually made is recorded in the audit
-trail — this never silently touches a customer's repo.
+and reviewer auto-assignment, each behind its own FeatureFlag, default off:
+pr_policy_labeling, pr_policy_reviewer_assignment. Auto-approval was removed
+for VeriSprint 2.0 (no automated approval; finding C2): narrowly-safe PRs
+get the `safe-changes` label so a person can approve them quickly. Every
+write actually made is recorded in the audit trail — this never silently touches a customer's repo.
 """
 import asyncio
 from datetime import datetime, timedelta, timezone
@@ -20,7 +20,6 @@ from app.db.session import AsyncSessionLocal
 from app.feature_flags import is_feature_enabled
 from app.integrations.github_client import (
     add_labels,
-    approve_pull_request,
     fetch_pull_request_files,
     request_reviewers,
 )
@@ -39,7 +38,6 @@ async def apply_pr_policy(ctx, payload: dict) -> None:
     installation_id = payload["installation"]["id"]
     pr_payload = payload["pull_request"]
     pr_number = pr_payload["number"]
-    head_sha = pr_payload["head"]["sha"]
     author = pr_payload["user"]["login"]
 
     async with AsyncSessionLocal() as db:
@@ -53,8 +51,7 @@ async def apply_pr_policy(ctx, payload: dict) -> None:
 
         labeling_on = await is_feature_enabled(db, key="pr_policy_labeling", workspace=workspace)
         reviewer_on = await is_feature_enabled(db, key="pr_policy_reviewer_assignment", workspace=workspace)
-        approve_on = await is_feature_enabled(db, key="pr_policy_auto_approve", workspace=workspace)
-        if not (labeling_on or reviewer_on or approve_on):
+        if not (labeling_on or reviewer_on):
             return  # nothing enabled for this workspace — don't even fetch PR files
 
         pr_result = await db.execute(
@@ -104,19 +101,6 @@ async def apply_pr_policy(ctx, payload: dict) -> None:
                 await asyncio.to_thread(request_reviewers, installation_id, repo_full_name, pr_number, new_reviewers)
                 pr.policy_reviewers_requested = already + new_reviewers
                 actions_taken["reviewers_requested"] = new_reviewers
-
-        if approve_on and decision.is_safe_to_auto_approve and pr.policy_auto_approved_sha != head_sha:
-            await asyncio.to_thread(
-                approve_pull_request,
-                installation_id,
-                repo_full_name,
-                pr_number,
-                "Auto-approved by VeriSprint: this PR only touches non-functional files "
-                f"within {total_changed_lines} changed lines. This adds one approving review — "
-                "it doesn't bypass this repo's required-review count or branch protection rules.",
-            )
-            pr.policy_auto_approved_sha = head_sha
-            actions_taken["auto_approved_sha"] = head_sha
 
         if actions_taken:
             await record_audit(

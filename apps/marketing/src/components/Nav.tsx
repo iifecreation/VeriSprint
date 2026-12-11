@@ -253,7 +253,7 @@ export function Nav() {
                             </div>
                             <p className="mt-3 text-sm font-bold">Platform Overview</p>
                             <p className="mt-1.5 text-xs leading-relaxed text-white/80">
-                              Six verification &amp; intelligence workflows powered by one commit-level Evidence Ledger.
+                              Four verification workflows powered by one commit-level Evidence Ledger.
                             </p>
                           </div>
                           <Link

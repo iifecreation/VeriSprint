@@ -11,13 +11,17 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth.dependencies import get_workspace_for_user
+from app.auth.dependencies import get_workspace_for_user, require_feature_flag
 from app.db.models import Commit, Repo, Workspace
 from app.db.session import get_db
 from app.schemas import LogicalWorkUnit
 from app.billing_access import require_active_access
 
-router = APIRouter(prefix="/work-units", tags=["multi-repo"], dependencies=[Depends(require_active_access)])
+# General analytics: hidden by default in VeriSprint 2.0.
+router = APIRouter(
+    prefix="/work-units", tags=["multi-repo"],
+    dependencies=[Depends(require_active_access), Depends(require_feature_flag("multi_repo_view"))],
+)
 
 
 @router.get("", response_model=list[LogicalWorkUnit])

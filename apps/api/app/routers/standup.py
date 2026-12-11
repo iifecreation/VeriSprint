@@ -13,14 +13,20 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.auth.dependencies import ensure_workspace_access, get_internal_user, get_repo_for_user, is_workspace_admin
+from app.auth.dependencies import (
+    ensure_workspace_access, get_internal_user, get_repo_for_user, is_workspace_admin, require_feature_flag,
+)
 from app.db.models import Repo, StandupUpdate, User
 from app.db.session import get_db
 from app.queue.client import enqueue
 from app.schemas import StandupDraftUpdate, StandupUpdateOut
 from app.billing_access import require_active_access
 
-router = APIRouter(prefix="/standup", tags=["standup"], dependencies=[Depends(require_active_access)])
+# Standups are an optional legacy module in VeriSprint 2.0 (hidden by default).
+router = APIRouter(
+    prefix="/standup", tags=["standup"],
+    dependencies=[Depends(require_active_access), Depends(require_feature_flag("standups"))],
+)
 
 
 async def _draft_for_user(

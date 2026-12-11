@@ -21,7 +21,7 @@ from collections.abc import AsyncIterator
 from datetime import datetime, timedelta, timezone
 
 import pytest_asyncio
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.rate_limit import _client as _rate_limit_redis
@@ -172,3 +172,30 @@ def make_pr(repo_id, number, author, *, additions=10, deletions=0, changed_files
 
 def make_ticket(repo_id, key, *, title="Test ticket", status="in_progress"):
     return Ticket(repo_id=repo_id, key=key, title=title, status=status)
+
+
+@pytest_asyncio.fixture
+async def enable_flag():
+    """Turn a feature flag on for one workspace for the length of a test.
+
+    The hidden-module flags are seeded (disabled) by migration e5a9c3d1f702,
+    so tests add the workspace to the row's allowlist and take it out again
+    afterwards rather than creating rows."""
+    from app.db.models import FeatureFlag
+
+    touched: list[tuple[str, str]] = []
+
+    async def _enable(key: str, workspace_id) -> None:
+        async with AsyncSessionLocal() as s:
+            flag = (await s.execute(select(FeatureFlag).where(FeatureFlag.key == key))).scalar_one()
+            flag.enabled_workspace_ids = [*flag.enabled_workspace_ids, str(workspace_id)]
+            await s.commit()
+        touched.append((key, str(workspace_id)))
+
+    yield _enable
+
+    async with AsyncSessionLocal() as s:
+        for key, ws in touched:
+            flag = (await s.execute(select(FeatureFlag).where(FeatureFlag.key == key))).scalar_one()
+            flag.enabled_workspace_ids = [w for w in flag.enabled_workspace_ids if w != ws]
+        await s.commit()

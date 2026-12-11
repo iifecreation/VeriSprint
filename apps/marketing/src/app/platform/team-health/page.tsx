@@ -67,7 +67,7 @@ export default function TeamHealthPage() {
       <PlatformSubNav />
 
       <EditorialPageHero
-        eyebrow="Product 5 of 6 — Culture & Developer Experience"
+        eyebrow="Culture & Developer Experience"
         title="Team"
         accentText="Health"
         subtitle="Developer experience signals correlated with real delivery data, and team norms that track themselves instead of living in a dusty wiki nobody reads."

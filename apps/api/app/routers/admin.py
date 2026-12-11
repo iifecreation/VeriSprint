@@ -38,6 +38,7 @@ from app.db.models import (
     WorkspaceStatus,
 )
 from app.db.session import get_db
+from app.feature_flags import RETIRED_FLAGS
 from app.schemas import (
     AdminOverview,
     AdminSubscriptionOut,
@@ -479,6 +480,8 @@ async def list_feature_flags(
 async def create_feature_flag(
     payload: FeatureFlagCreate, admin: AdminAccount = Depends(get_current_admin), db: AsyncSession = Depends(get_db)
 ) -> FeatureFlag:
+    if payload.key in RETIRED_FLAGS and (payload.enabled_globally or payload.min_plan_tier):
+        raise HTTPException(status_code=409, detail=RETIRED_FLAGS[payload.key])
     existing = await db.execute(select(FeatureFlag).where(FeatureFlag.key == payload.key))
     if existing.scalar_one_or_none() is not None:
         raise HTTPException(status_code=409, detail=f"Feature flag '{payload.key}' already exists")
@@ -515,6 +518,9 @@ async def update_feature_flag(
         "min_plan_tier": flag.min_plan_tier.value if flag.min_plan_tier else None,
     }
     updates = payload.model_dump(exclude_unset=True)
+    turns_on = updates.get("enabled_globally") or updates.get("enabled_workspace_ids") or updates.get("min_plan_tier")
+    if flag.key in RETIRED_FLAGS and turns_on:
+        raise HTTPException(status_code=409, detail=RETIRED_FLAGS[flag.key])
     if "min_plan_tier" in updates:
         updates["min_plan_tier"] = WorkspacePlanTier(updates["min_plan_tier"]) if updates["min_plan_tier"] else None
     for field, value in updates.items():

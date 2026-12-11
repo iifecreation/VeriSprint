@@ -76,10 +76,10 @@ export default function TeamIntelligencePage() {
       <PlatformSubNav />
 
       <EditorialPageHero
-        eyebrow="Product 2 of 6 — Competitor Parity & Beyond"
+        eyebrow="Team Intelligence"
         title="Team"
         accentText="Intelligence"
-        subtitle="The engineering metrics Jellyfish, LinearB, and Allstacks sell — DORA, git efficiency, investment allocation, and delivery forecasting — computed from your real Evidence Ledger instead of a secondary data pipeline."
+        subtitle="Engineering metrics — DORA, git efficiency, investment allocation, and delivery forecasting — computed from your real Evidence Ledger instead of a secondary data pipeline."
         media={{
           src: "/images/team-intelligence-visual.jpg",
           alt: "Stepped frosted glass telemetry columns and smooth velocity trend curve",

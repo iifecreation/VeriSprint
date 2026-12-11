@@ -36,6 +36,16 @@ const nextConfig: NextConfig = {
     dangerouslyAllowSVG: true,
     unoptimized: true,
   },
+  // VeriSprint 2.0 §2 hides legacy analytics and team-health products. Old
+  // links land on the platform overview instead of a dead page; temporary
+  // (307) so the URLs stay reusable if the owner restores them.
+  async redirects() {
+    return ["/platform/team-intelligence", "/platform/team-health"].map((source) => ({
+      source,
+      destination: "/platform",
+      permanent: false,
+    }));
+  },
   async headers() {
     return [
       {

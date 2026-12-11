@@ -22,10 +22,8 @@ const COLUMNS: { index: string; title: string; links: { href: string; label: str
     title: "Capabilities",
     links: [
       { href: "/platform/verification-engine", label: "Verification Engine" },
-      { href: "/platform/team-intelligence", label: "Team Intelligence" },
       { href: "/platform/risk-automation", label: "Risk & Automation" },
       { href: "/platform/reporting", label: "Reporting & Chat" },
-      { href: "/platform/team-health", label: "Team Health" },
       { href: "/platform/enterprise", label: "Enterprise" },
     ],
   },

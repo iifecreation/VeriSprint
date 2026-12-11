@@ -54,7 +54,7 @@ export default function CommunicationReportingPage() {
       <PlatformSubNav />
 
       <EditorialPageHero
-        eyebrow="Product 4 of 6 — Multi-Audience Translation"
+        eyebrow="Product 3 of 4 — Multi-Audience Translation"
         title="Communication &"
         accentText="Reporting"
         subtitle="The same verification engine translated for every audience that needs to hear it: developers who hate typing standups, PMs tracking sprint progress, investors needing one summary paragraph, and AI agents querying codebase context."

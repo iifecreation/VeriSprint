@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { ModuleGate } from "@/components/ModuleGate";
 import { GitBranch, GitCommitHorizontal, GitFork } from "lucide-react";
 import { api, type LogicalWorkUnit } from "@/lib/api";
 import { useAccessTokenClaims } from "@/lib/auth";
@@ -12,7 +13,7 @@ import { Badge, Card, EmptyState, ErrorState, PageContainer, PageHeader, StatCar
  * Multi-Repo / Monorepo Intelligence (spec Section 5.10): commits sharing
  * a ticket key across more than one repo stitched into a logical unit.
  */
-export default function MultiRepoPage() {
+function MultiRepoPageContent() {
   const workspaceId = useAccessTokenClaims()?.workspace_id ?? null;
   const [units, setUnits] = useState<LogicalWorkUnit[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -131,5 +132,13 @@ export default function MultiRepoPage() {
         );
       })()}
     </PageContainer>
+  );
+}
+
+export default function MultiRepoPage() {
+  return (
+    <ModuleGate href="/multi-repo" feature="Cross-Repo Work">
+      <MultiRepoPageContent />
+    </ModuleGate>
   );
 }

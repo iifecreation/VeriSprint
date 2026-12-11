@@ -25,7 +25,7 @@ function prefersReducedMotion(): boolean {
 
 /**
  * Interactive capability matrix powered by GSAP's Flip plugin — filters
- * all 39 VeriSprint capabilities across the 6 product suites with smooth
+ * every listed VeriSprint capability across the product suites with smooth
  * GPU-accelerated layout reflow transitions.
  */
 export function InteractivePlatformExplorer({
