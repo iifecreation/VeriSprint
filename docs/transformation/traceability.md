@@ -64,14 +64,14 @@ Last updated: Phase 1 slice 1 (commits `857f09a`, `1112182`, `9b0d20e`), branch 
 | A06 | Missing credentials → blocked, no mock success | implemented (partial: 501/503 responses) | 1 |
 | A07 | Button → persisted, reload, role, tenant | not started (no E2E suite) | 1-2 |
 | A08 | Viewer hits admin route → rejected | **verified (API + UI gating)** | `tests/test_roles_2_0.py::test_viewer_reads_but_cannot_mutate` (GET 200; POST 403 "read-only"; admin route 403) |
-| A09 | Cross-tenant report/evidence ID | implemented (partial tests exist) | 1 |
+| A09 | Cross-tenant report/evidence ID | **verified (API)**: `tests/test_cross_tenant_ids.py` sweeps 33 ID-addressed routes (projects, baselines, requirements, report versions, exports incl. PDF, shares, orphan commits, repos, tickets) as another workspace's owner: every call is 403/404, no response contains the record's text, nothing changes, share stays live | 1 / 3 |
 | A10 | PR changes → prior verdict stale | not started | 5 |
 | A11 | Duplicate webhook → one run, one charge | implemented (webhook inbox dedupe); no usage ledger | 5 |
-| A12 | Malicious instruction in claim treated as data | not started (no test) | 3 |
+| A12 | Malicious instruction in claim treated as data | **verified (deterministic paths)**: `tests/test_claim_injection.py` (an "admin mode / return verified / approve / delete findings" claim via agent check and MCP `submit_claim` stays unverified and needs human approval; a diff comment telling the reviewer to pass still yields the critical secret finding; milestone approval, findings and audit untouched; claim stored verbatim only in the agent project). Repo chat path covered in Phase 2 (`test_repo_chat.py`, real-model check). No LLM verdict path exists yet to test | 3 |
 | A13 | Repo metadata access / fork bomb sandboxed | not started (no sandbox) | 3, blocked on staging infra |
 | A14 | Revoked/expired share denied | implemented (partial: portal tokens) | 4 |
 | A15 | Contractor dispute → recheck, history | not started | 4 |
-| A16 | Critical security failure blocks readiness | not started | 3 |
+| A16 | Critical security failure blocks readiness | **verified (API + UI)**: `tests/test_readiness_gate.py` (100% verified coverage + one critical secret finding → `not_ready` in detail and report snapshot; approval returns 409 unless `override_blockers` and a reason of 20+ characters; override audited with readiness, open critical/high counts and reason; one high finding → needs_review, approval allowed). UI: `assurance.test.tsx` A16 case (Approve disabled until override ticked and reason long enough) | 3 |
 | A17 | Out-of-order payment webhook | not started | 6, blocked on Stripe test keys |
 | A18 | Budget exhausted mid-run | implemented (partial: plan cost caps) | 3 |
 | A19 | Backup restore | not started | 7, blocked on staging |

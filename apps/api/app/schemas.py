@@ -1262,6 +1262,9 @@ class AssuranceProjectCreate(BaseModel):
 class MilestoneDecisionRequest(BaseModel):
     decision: Literal["approved", "changes_requested", "disputed"]
     notes: str = Field(default="", max_length=2000)
+    # A16: approving while readiness is "not ready" needs an explicit override
+    # and a written reason; both are kept in the audit trail.
+    override_blockers: bool = False
 
 
 class AuditDimensionOut(BaseModel):

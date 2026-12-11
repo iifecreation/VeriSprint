@@ -154,10 +154,12 @@ export default function AssurancePage() {
 
   // Milestone human sign-off state
   const [decisionNotes, setDecisionNotes] = useState("");
+  const [overrideBlockers, setOverrideBlockers] = useState(false);
   const [savingDecision, setSavingDecision] = useState(false);
   // Owners, admins and reviewers decide milestones; the API enforces this too.
   const claims = useAccessTokenClaims();
   const mayDecideMilestone = canRecordMilestoneDecision(claims?.role);
+  const blockedByReadiness = detail?.readiness_status === "not_ready";
 
   // Verify, static audit, runtime probe, shareable report & filter state
   const [verifying, setVerifying] = useState(false);
@@ -387,7 +389,9 @@ export default function AssurancePage() {
       const updated = await api.recordMilestoneDecision(detail.id, {
         decision,
         notes: decisionNotes.trim(),
+        override_blockers: decision === "approved" && overrideBlockers,
       });
+      setOverrideBlockers(false);
       setDetail(updated);
       setProjects((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
     } catch (err) {
@@ -395,7 +399,7 @@ export default function AssurancePage() {
       setActionError(
         forbidden
           ? "Only reviewers, admins and owners can record a milestone decision."
-          : "Couldn't record milestone sign-off decision.",
+          : apiErrorDetail(err, "Couldn't record milestone sign-off decision."),
       );
     } finally {
       setSavingDecision(false);
@@ -1359,6 +1363,21 @@ export default function AssurancePage() {
                     Only reviewers, admins and owners can record a milestone decision. Ask one to review this delivery.
                   </p>
                 ) : (
+                <>
+                {blockedByReadiness && (
+                  <div role="note" className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-900">
+                    <p className="font-semibold">Readiness is Not Ready</p>
+                    <p className="mt-0.5">
+                      {detail.finding_counts.critical} critical and {detail.finding_counts.high} high findings are open.
+                      Critical failures block readiness whatever the requirement coverage.
+                    </p>
+                    <label className="mt-2 flex items-center gap-1.5 font-medium">
+                      <input type="checkbox" checked={overrideBlockers}
+                             onChange={(e) => setOverrideBlockers(e.target.checked)} />
+                      Approve anyway: I accept these risks (reason of at least 20 characters required in the notes)
+                    </label>
+                  </div>
+                )}
                 <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
                   <Input
                     aria-label="Milestone review notes"
@@ -1370,7 +1389,7 @@ export default function AssurancePage() {
                   <div className="flex flex-wrap items-center gap-2">
                     <PrimaryButton
                       onClick={() => handleMilestoneDecision("approved")}
-                      disabled={savingDecision}
+                      disabled={savingDecision || (blockedByReadiness && (!overrideBlockers || decisionNotes.trim().length < 20))}
                       className="px-3.5 py-2 text-xs"
                     >
                       Approve Milestone
@@ -1391,6 +1410,7 @@ export default function AssurancePage() {
                     </SecondaryButton>
                   </div>
                 </div>
+                </>
                 )}
               </Card>
             </>

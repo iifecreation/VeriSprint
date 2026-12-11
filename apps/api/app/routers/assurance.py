@@ -557,6 +557,7 @@ async def extract_project_requirements(
 
 # --- Requirement baselines (Phase 3, VS-02, A01) ------------------------------
 
+MIN_OVERRIDE_REASON = 20
 _confirm_roles = require_role(*rbac_matrix.write_roles("milestone_decisions"))
 
 
@@ -1345,6 +1346,17 @@ async def record_milestone_decision(
     """
     project = await _load_project_for_user(db, project_id, user)
     reviewer = user.email or user.github_login or str(user.id)
+    _, finding_counts, readiness = await _build_project_findings(db, project)
+    notes = payload.notes.strip()
+    overridden = False
+    if payload.decision == "approved" and readiness == "not_ready":
+        # A16: critical failures block readiness whatever the coverage. A person
+        # may still accept the risk, but only on purpose and with a reason.
+        if not payload.override_blockers or len(notes) < MIN_OVERRIDE_REASON:
+            raise HTTPException(status_code=409, detail=(
+                f"Readiness is Not Ready ({finding_counts.critical} critical, {finding_counts.high} high findings open). "
+                f"To approve anyway, confirm the override and give a reason of at least {MIN_OVERRIDE_REASON} characters."))
+        overridden = True
     project.approval_status = payload.decision
     project.approval_notes = payload.notes.strip() or None
     project.approved_by_email = reviewer
@@ -1364,6 +1376,10 @@ async def record_milestone_decision(
             "milestone_name": project.milestone_name,
             "milestone_amount_usd": project.milestone_amount_usd,
             "notes": project.approval_notes,
+            "readiness_at_decision": readiness,
+            "open_critical": finding_counts.critical,
+            "open_high": finding_counts.high,
+            "overrode_blockers": overridden,
         },
     )
     await db.commit()

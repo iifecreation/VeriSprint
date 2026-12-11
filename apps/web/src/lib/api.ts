@@ -1198,7 +1198,7 @@ export const api = {
     }),
   recordMilestoneDecision: (
     projectId: string,
-    payload: { decision: "approved" | "changes_requested" | "disputed"; notes?: string },
+    payload: { decision: "approved" | "changes_requested" | "disputed"; notes?: string; override_blockers?: boolean },
   ) =>
     apiFetch<AssuranceProjectDetail>(`/assurance/projects/${projectId}/milestone-decision`, {
       method: "POST",

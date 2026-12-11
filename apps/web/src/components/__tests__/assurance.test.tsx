@@ -30,7 +30,8 @@ vi.mock("@/components/RepoPicker", () => ({
   },
 }));
 
-vi.mock("@/lib/api", () => ({
+vi.mock("@/lib/api", async (orig) => ({
+  apiErrorDetail: (await orig<typeof import("@/lib/api")>()).apiErrorDetail,
   api: {
     listAssuranceProjects: (...args: unknown[]) => mockListProjects(...args),
     getAssuranceProject: (...args: unknown[]) => mockGetProject(...args),
@@ -361,7 +362,31 @@ describe("AssurancePage", () => {
       expect(mockMilestoneDecision).toHaveBeenCalledWith("proj-1", {
         decision: "changes_requested",
         notes: "Hold $1,500 until Stripe refunds pass tests.",
+        override_blockers: false,
       }),
+    );
+  });
+
+  it("requires an explicit override and a reason to approve a not-ready delivery (A16)", async () => {
+    const project = { ...SAMPLE_PROJECT, contractor_name: "Acme Dev Studio", approval_status: "pending_review" };
+    mockListProjects.mockResolvedValue([project]);
+    mockGetProject.mockResolvedValue(project);
+    mockMilestoneDecision.mockResolvedValue({ ...project, approval_status: "approved" });
+    render(<AssurancePage />);
+    fireEvent.click(screen.getByRole("button", { name: "Select Repo" }));
+    const approve = (await screen.findByRole("button", { name: "Approve Milestone" })) as HTMLButtonElement;
+    expect(screen.getByText("Readiness is Not Ready")).toBeInTheDocument();
+    expect(approve.disabled).toBe(true);
+
+    fireEvent.click(screen.getByLabelText(/Approve anyway/));
+    fireEvent.change(screen.getByLabelText("Milestone review notes"), { target: { value: "too short" } });
+    expect(approve.disabled).toBe(true);
+    const reason = "Key revoked; client accepted the residual risk in writing.";
+    fireEvent.change(screen.getByLabelText("Milestone review notes"), { target: { value: reason } });
+    expect(approve.disabled).toBe(false);
+    fireEvent.click(approve);
+    await waitFor(() =>
+      expect(mockMilestoneDecision).toHaveBeenCalledWith("proj-1", { decision: "approved", notes: reason, override_blockers: true }),
     );
   });
 
