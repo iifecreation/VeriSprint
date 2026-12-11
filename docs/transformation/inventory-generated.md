@@ -3,17 +3,17 @@
 Produced by `apps/api/scripts/generate_inventory.py` from the live route table, worker registry,
 ORM metadata and Settings model. Dispositions come from `MODULE_DISPOSITION` in that script.
 
-- API routes: **212** across 52 modules
+- API routes: **213** across 52 modules
 - Worker jobs: **28**, cron jobs: **3**
 - Database tables: **55**
-- Settings / environment variables: **62**
+- Settings / environment variables: **63**
 
 ## API routes by module
 
 | Module | Disposition | Note | Routes |
 |---|---|---|---|
 | `accuracy` | refactor | Delivery accuracy -> verification overview. | 1 |
-| `admin` | refactor | Operator console API. Add usage/cost, jobs, incidents, audited support access. | 22 |
+| `admin` | refactor | Operator console API. Add usage/cost, jobs, incidents, audited support access. | 23 |
 | `admin_auth` | keep | Separate operator auth. Needs MFA + one-time bootstrap audit (R07). | 8 |
 | `ai_cost` | hide | AI tool spend tracking; not core. | 5 |
 | `allocation` | hide | Investment mix; preserve exports. | 2 |
@@ -71,6 +71,7 @@ ORM metadata and Settings model. Dispositions come from `MODULE_DISPOSITION` in 
 |---|---|---|---|
 | GET | `/accuracy` | accuracy | get_current_user, get_internal_user, get_repo_for_user, require_active_access |
 | GET | `/admin/audit` | admin | get_current_admin |
+| GET | `/admin/billing/reconciliation` | admin | get_current_admin |
 | GET | `/admin/contact-messages` | admin | get_current_admin |
 | POST | `/admin/contact-messages/{message_id}/resolve` | admin | get_current_admin |
 | GET | `/admin/errors` | admin | get_current_admin |
@@ -363,7 +364,7 @@ ORM metadata and Settings model. Dispositions come from `MODULE_DISPOSITION` in 
 | `services` | 4 | yes |
 | `sprints` | 8 | yes |
 | `standup_updates` | 9 | yes |
-| `subscriptions` | 14 | yes |
+| `subscriptions` | 15 | yes |
 | `system_metrics` | 5 | yes |
 | `team_goals` | 12 | yes |
 | `teams` | 5 | yes |
@@ -374,7 +375,7 @@ ORM metadata and Settings model. Dispositions come from `MODULE_DISPOSITION` in 
 | `webhook_events` | 10 | no |
 | `working_agreements` | 8 | yes |
 | `workspace_sso_configs` | 9 | yes |
-| `workspaces` | 18 | no |
+| `workspaces` | 19 | no |
 
 ## Settings (environment variables)
 
@@ -408,6 +409,7 @@ ORM metadata and Settings model. Dispositions come from `MODULE_DISPOSITION` in 
 - `CONTACT_NOTIFY_EMAIL`
 - `OPERATOR_ALERT_EMAIL`
 - `TRIAL_DAYS`
+- `BILLING_GRACE_DAYS`
 - `BACKFILL_DAYS`
 - `BACKFILL_MAX_COMMITS`
 - `TRIAL_MAX_REPOS`

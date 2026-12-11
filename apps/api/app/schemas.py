@@ -604,6 +604,8 @@ class SubscriptionOut(BaseModel):
     # fields describe; this is just a read-friendly summary of it.
     trial_ends_at: datetime | None = None
     has_active_access: bool = True
+    # Set while a failed renewal is in its grace period (Phase 6).
+    billing_grace_ends_at: datetime | None = None
 
 
 class PricingPlanOut(BaseModel):

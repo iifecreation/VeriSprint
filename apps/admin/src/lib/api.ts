@@ -270,6 +270,13 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+export type BillingReconciliation = {
+  checked_at: string;
+  workspaces_checked: number;
+  provider_check: "done" | "partial" | "not_configured";
+  items: { kind: string; detail: string; workspace_id: string | null; workspace_name: string | null }[];
+};
+
 export const api = {
   checkServerHealth: async (): Promise<ServerHealth> => {
     try {
@@ -335,6 +342,7 @@ export const api = {
     apiFetch<AdminFeatureFlag>(`/admin/flags/${flagId}`, { method: "PATCH", body: JSON.stringify(payload) }),
   adminAuditLog: (limit = 100, workspaceId?: string) =>
     apiFetch<AuditLogEntry[]>(`/admin/audit?limit=${limit}${workspaceId ? `&workspace_id=${workspaceId}` : ""}`),
+  adminBillingReconciliation: () => apiFetch<BillingReconciliation>("/admin/billing/reconciliation"),
   adminListWebhooks: (status?: string) =>
     apiFetch<AdminWebhookEvent[]>(`/admin/webhooks${status ? `?status=${encodeURIComponent(status)}` : ""}`),
   adminReplayWebhook: (webhookEventId: string) =>

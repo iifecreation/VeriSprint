@@ -13,6 +13,8 @@ export type SeedState = {
   delivery_sha: string;
   agent_token: string;
   repo_a: string;
+  stripe_subscription_id: string;
+  stripe_customer_id: string;
   project_b: string;
 };
 

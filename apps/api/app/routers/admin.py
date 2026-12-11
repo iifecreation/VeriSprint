@@ -560,6 +560,21 @@ async def list_all_audit_entries(
     return list(result.scalars().all())
 
 
+@router.get("/billing/reconciliation")
+async def billing_reconciliation(
+    admin: AdminAccount = Depends(get_current_admin), db: AsyncSession = Depends(get_db)
+) -> dict:
+    """Where local billing state disagrees with itself or with the provider.
+    Read-only: nothing is changed; operators fix each item deliberately."""
+    from app.billing_reconcile import reconcile_billing
+
+    report = await reconcile_billing(db)
+    await record_audit(db, actor=admin.email, action="admin.billing_reconciliation_viewed", entity_type="billing",
+                       entity_id="reconciliation", after={"items": len(report["items"]), "provider_check": report["provider_check"]})
+    await db.commit()
+    return report
+
+
 @router.get("/webhooks", response_model=list[WebhookEventOut])
 async def list_webhook_events(
     provider: str | None = None,
@@ -595,7 +610,9 @@ async def replay_webhook_event(
     try:
         if event.provider == "stripe":
             event_object = (event.payload or {}).get("data", {}).get("object", {})
-            await dispatch_stripe_event(db, event_type=event.event_type, event_object=event_object)
+            created = (event.payload or {}).get("created")
+            await dispatch_stripe_event(db, event_type=event.event_type, event_object=event_object,
+                                        event_created=created if isinstance(created, int) else None)
         else:
             data = (event.payload or {}).get("data", {})
             await dispatch_paystack_event(db, event_type=event.event_type, data=data)

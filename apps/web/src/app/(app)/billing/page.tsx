@@ -170,6 +170,13 @@ export default function BillingPage() {
 
       {sub && (
         <div className="mt-8 space-y-8">
+          {sub.billing_grace_ends_at && (
+            <div role="alert" className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+              {sub.has_active_access
+                ? `Your last payment failed. Access continues until ${new Date(sub.billing_grace_ends_at).toLocaleString()} while the card is retried. Update your payment method to avoid interruption.`
+                : "Your last payment failed and the grace period has ended. Update your payment method to restore access."}
+            </div>
+          )}
           <StaggerGroup className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <StaggerItem>
               <StatCard
@@ -190,7 +197,7 @@ export default function BillingPage() {
                 value={sub.status.replace("_", " ")}
                 icon={<ShieldCheck className="h-4 w-4" aria-hidden />}
                 badge={<Badge tone={STATUS_TONE[sub.status] ?? "default"}>{sub.payment_provider ?? "stripe"}</Badge>}
-                hint="Live state synced with gateway"
+                hint="As last reported by the payment provider"
               />
             </StaggerItem>
             <StaggerItem>

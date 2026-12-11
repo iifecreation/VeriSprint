@@ -212,6 +212,8 @@ class Workspace(Base):
     # which also honors `plan_tier != FREE` (a real paid plan); this column
     # alone is just the trial clock.
     trial_ends_at: Mapped[datetime | None]
+    # Set when a renewal payment fails; paid access ends after it (Phase 6).
+    billing_grace_ends_at: Mapped[datetime | None]
     # Onboarding (VS-01). use_case is one of app.onboarding.USE_CASES. No
     # history is imported until an admin confirms the import budget.
     use_case: Mapped[str | None] = mapped_column(String(32))
@@ -820,6 +822,9 @@ class Subscription(Base):
     payment_provider: Mapped[str] = mapped_column(String(20), default="stripe")
     paystack_customer_code: Mapped[str | None] = mapped_column(String(255), index=True)
     paystack_subscription_code: Mapped[str | None] = mapped_column(String(255), unique=True, index=True)
+    # Time of the newest provider state applied (event `created`, or fetch time
+    # for an authoritative read). Older webhook events are ignored (A17).
+    provider_state_at: Mapped[datetime | None]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
 

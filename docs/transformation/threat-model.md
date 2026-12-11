@@ -29,7 +29,7 @@ the code on `claude/verisprint-2` at Phase 0.
 | T09 | Prompt injection in repo/claim/PR text changes verdict or triggers actions | 6 | Structured output schema | No test; model output must never create evidence IDs or grant permissions; verdict must be rule-based (ADR-0002) | 3 |
 | T10 | Customer code leaked to third parties | 4 | Sentry `data_collection` excludes bodies/AI I/O (PR #7) | Subprocessor disclosure; retention of prompts; no training use statement in terms | 1/6 |
 | T11 | Operator abuse | 7 | Separate `AdminAccount`, audit log triggers | No MFA, no time-limited support access, no per-tenant access reason | 1 |
-| T12 | Billing abuse (trial farming, quota race) | 1 | Trial repo cap by ordering | Not atomic under concurrency (R08); no usage ledger | 1/6 |
+| T12 | Billing abuse (trial farming, quota race, unpaid access) | 1/5/6 | Trial repo cap; usage ledger with idempotency keys (Phase 5); failed payment keeps access only for a grace period, and a late webhook can't revive a canceled subscription (Phase 6, ADR-0006) | Trial repo cap not atomic under concurrency (R08); provider sandbox unverified | 1/6 |
 | T13 | Irreversible data deletion by mistake | 1/7 | Typed account-name confirmation | No reauth, no grace period | 1 |
 | T14 | Supply chain (npm/pip) | build | `npm audit` + `pip check` in CI | No lockfile for Python; no SAST/secret scan in CI | 1 |
 | T15 | False verification result relied on for payment | product | Advisory language | E1: verifier approves claim-only commits. Highest product risk | 1/3 |

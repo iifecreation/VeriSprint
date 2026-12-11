@@ -102,6 +102,12 @@ async def seed(state: Path) -> None:
         ws_a.mcp_token_hash = hash_api_token(agent_token)
         await db.commit()
         out["agent_token"] = agent_token
+        stripe_sub, stripe_cus = "sub_e2e_" + secrets.token_hex(6), "cus_e2e_" + secrets.token_hex(6)
+        db.add(m.Subscription(workspace_id=ws_a.id, plan_tier=m.WorkspacePlanTier.GROWTH,
+                              status=m.SubscriptionStatus.TRIALING, stripe_subscription_id=stripe_sub,
+                              stripe_customer_id=stripe_cus))
+        await db.commit()
+        out["stripe_subscription_id"], out["stripe_customer_id"] = stripe_sub, stripe_cus
         out.update({"workspaces": [str(ws_a.id), str(ws_b.id)], "project_a": str(proj_a.id),
                     "project_b": str(proj_b.id), "repo_a": repo_a.full_name})
     await _reset_login_limits()
@@ -132,6 +138,8 @@ async def clean(state: Path) -> None:
                 await db.execute(text(f"DELETE FROM {table} WHERE workspace_id = :w"), w)  # noqa: S608 fixed list
             await db.execute(text("DELETE FROM repos WHERE workspace_id = :w"), w)
             await db.execute(text("DELETE FROM workspaces WHERE id = :w"), w)
+        # Payment webhooks the billing E2E sent (not workspace-scoped rows).
+        await db.execute(text("DELETE FROM webhook_events WHERE provider = 'stripe' AND event_id LIKE 'evt_e2e_%'"))
         await db.commit()
         left = (await db.execute(text("SELECT count(*) FROM workspaces WHERE id = ANY(CAST(:ids AS uuid[]))"),
                                  {"ids": data["workspaces"]})).scalar()

@@ -469,6 +469,7 @@ export type Subscription = {
   created_at: string;
   trial_ends_at: string | null;
   has_active_access: boolean;
+  billing_grace_ends_at?: string | null;
 };
 
 export type PricingPlan = {

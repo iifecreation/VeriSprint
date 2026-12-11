@@ -158,6 +158,9 @@ class Settings(BaseSettings):
     # paid plan — see app/billing_access.py. A config value rather than a
     # hardcoded constant so it can be tuned without a redeploy.
     trial_days: int = Field(default=30, alias="TRIAL_DAYS")
+    # Days a workspace keeps paid access after a renewal payment fails, while
+    # the provider retries the card. After that core features return 402.
+    billing_grace_days: int = Field(default=7, alias="BILLING_GRACE_DAYS")
     # History imported when a repo is first connected, so a new workspace
     # isn't empty until the next push. Each commit costs one AI analysis,
     # so both are capped.

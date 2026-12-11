@@ -33,6 +33,7 @@ vi.mock("@/lib/api", () => ({
 }));
 
 import BillingPage from "@/app/(app)/billing/page";
+import { api } from "@/lib/api";
 
 afterEach(() => {
   cleanup();
@@ -49,5 +50,21 @@ describe("BillingPage", () => {
     expect(screen.getByText("Team")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Upgrade to Team" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Upgrade to Agency" })).not.toBeInTheDocument();
+  });
+
+  it("warns about a failed payment with the grace deadline, then that access has ended", async () => {
+    const base = { id: "sub-2", workspace_id: "ws-1", plan_tier: "growth", status: "past_due", mrr: 49,
+      payment_provider: "stripe", renewed_at: null, created_at: "2026-12-01T00:00:00Z", trial_ends_at: null };
+    vi.mocked(api.getSubscription).mockResolvedValueOnce({ ...base, has_active_access: true,
+      billing_grace_ends_at: "2026-12-18T10:00:00Z" } as never);
+    render(<BillingPage />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/last payment failed\. Access continues until/);
+    cleanup();
+
+    vi.mocked(api.getSubscription).mockResolvedValueOnce({ ...base, has_active_access: false,
+      billing_grace_ends_at: "2026-12-01T10:00:00Z" } as never);
+    render(<BillingPage />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/grace period has ended/);
+    expect(screen.getByText("Access paused")).toBeInTheDocument();
   });
 });

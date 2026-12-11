@@ -7,6 +7,7 @@ import { api, type AdminWorkspaceSubscription } from "@/lib/api";
 import { AdminPageHeader, ServerConnectionAlert } from "@/components/AdminShell";
 import { EmptyState, ListSkeleton, StatGridSkeleton } from "@/components/Skeletons";
 import { Badge, Card, Input, PrimaryButton, Select, StatCard } from "@/components/ui";
+import { BillingReconciliationCard } from "@/components/BillingReconciliationCard";
 
 const STATUS_BADGE: Record<string, "success" | "accent" | "warning" | "danger" | "default"> = {
   active: "success",
@@ -94,6 +95,8 @@ export default function AdminSubscriptionsPage() {
           />
         </div>
       )}
+
+      <BillingReconciliationCard />
 
       <Card className="p-4">
         <div className="flex flex-wrap items-center gap-3">

@@ -111,6 +111,15 @@ def create_billing_portal_session(*, customer_id: str, return_url: str) -> strip
     return stripe.billing_portal.Session.create(customer=customer_id, return_url=return_url)
 
 
+def retrieve_subscription(subscription_id: str) -> dict | None:
+    """The provider's current state of a subscription, or None when the API key
+    isn't configured. Webhook handlers treat this as authoritative (A17): the
+    event only says "something changed", the provider says what is true now."""
+    if not settings.stripe_secret_key or not subscription_id:
+        return None
+    return stripe.Subscription.retrieve(subscription_id).to_dict()
+
+
 def construct_webhook_event(payload: bytes, sig_header: str) -> stripe.Event:
     """Raises stripe.SignatureVerificationError on a forged/mismatched payload
     — callers must 400/401, never process an unverified event."""
