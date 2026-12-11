@@ -24,6 +24,10 @@ describe("buildContentSecurityPolicy", () => {
     expect(prod).toHaveProperty("upgrade-insecure-requests");
   });
 
+  it("allows https images (agency logos) but never plain http", () => {
+    expect(prod["img-src"]).toEqual(["'self'", "data:", "blob:", "https:"]);
+  });
+
   it("lets the browser reach only this origin and the API", () => {
     expect(prod["connect-src"]).toEqual(["'self'", "https://api.verisprint.test"]);
   });

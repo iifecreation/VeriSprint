@@ -321,6 +321,18 @@ async def test_jira_and_linear_ticket_sync_upserts_logs_transitions_and_enforces
         assert sorted({job_name for job_name, _ in enqueued}) == ["compute_confidence", "reconcile_ticket"]
         assert sum(1 for job_name, _ in enqueued if job_name == "reconcile_ticket") == 3
         assert sum(1 for job_name, _ in enqueued if job_name == "compute_confidence") == 3
+        # R03: each job carries the ref of the ticket that changed, once per change.
+        changed_ids = {str(tickets[k].id) for k in ("ENG-101", "ENG-102", "LIN-1")}
+        for name in ("compute_confidence", "reconcile_ticket"):
+            assert sorted(args[0] for job_name, args in enqueued if job_name == name) == sorted(changed_ids)
+
+        # R03: syncing the same remote state again is a no-op: nothing updated, no job queued.
+        enqueued.clear()
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            again = await client.post("/tickets/sync", headers=_bearer(admin),
+                                      json={"repo_id": str(repo_id), "provider": "jira", "project_key": "ENG"})
+        assert again.json() == {"provider": "jira", "created": 0, "updated": 0, "total": 2}
+        assert enqueued == []
     finally:
         await db.execute(text("DELETE FROM integrations WHERE workspace_id = :w"), {"w": workspace.id})
         await db.execute(text("DELETE FROM outbox_events"))

@@ -21,6 +21,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.public_errors import provider_failed, unavailable
 from app.audit import record_audit, record_audit_for_user
 from app.billing_access import workspace_has_active_access
 from app.auth.dependencies import get_internal_user, require_role
@@ -96,6 +97,16 @@ async def _get_or_create_subscription(db: AsyncSession, workspace_id: UUID) -> S
     return result.scalar_one()
 
 
+
+
+def _stripe_failed(exc: "stripe.StripeError") -> HTTPException:
+    """Only card errors (declined, expired, wrong CVC) are written for the
+    payer. Every other Stripe message can name keys or request IDs, so it
+    stays in the server log."""
+    if isinstance(exc, stripe.CardError) and exc.user_message:
+        return HTTPException(status_code=502, detail=exc.user_message)
+    return provider_failed("The payment provider", exc)
+
 @router.post("/checkout", response_model=CheckoutResponse)
 async def checkout(
     payload: CheckoutRequest,
@@ -137,9 +148,9 @@ async def checkout(
                 callback_url=payload.success_url,
             )
         except PaystackNotConfigured as exc:
-            raise HTTPException(status_code=503, detail=str(exc)) from exc
+            raise unavailable("Billing", exc) from exc
         except PaystackError as exc:
-            raise HTTPException(status_code=502, detail=f"Paystack error: {exc}") from exc
+            raise provider_failed("The payment provider", exc) from exc
 
         sub.payment_provider = "paystack"
         await record_audit_for_user(
@@ -162,9 +173,9 @@ async def checkout(
             cancel_url=payload.cancel_url,
         )
     except (StripeNotConfigured, ValueError) as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+        raise unavailable("Billing", exc) from exc
     except stripe.StripeError as exc:
-        raise HTTPException(status_code=502, detail=f"Stripe error: {exc.user_message or str(exc)}") from exc
+        raise _stripe_failed(exc) from exc
 
     if not session.url:
         raise HTTPException(status_code=502, detail="Stripe did not return a checkout URL")
@@ -205,9 +216,9 @@ async def billing_portal(
             create_billing_portal_session, customer_id=sub.stripe_customer_id, return_url=payload.return_url
         )
     except StripeNotConfigured as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+        raise unavailable("Billing", exc) from exc
     except stripe.StripeError as exc:
-        raise HTTPException(status_code=502, detail=f"Stripe error: {exc.user_message or str(exc)}") from exc
+        raise _stripe_failed(exc) from exc
 
     return BillingPortalResponse(portal_url=session.url)
 
@@ -344,9 +355,9 @@ async def stripe_webhook(request: Request) -> dict:
     try:
         event = construct_webhook_event(payload, sig_header)
     except StripeNotConfigured as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+        raise unavailable("Billing webhooks", exc) from exc
     except stripe.SignatureVerificationError as exc:
-        raise HTTPException(status_code=400, detail=f"Invalid webhook signature: {exc}") from exc
+        raise HTTPException(status_code=400, detail="Invalid webhook signature") from exc
 
     raw_body = json.loads(payload)
     event_object = raw_body.get("data", {}).get("object", {}) if isinstance(raw_body, dict) else {}
@@ -569,9 +580,9 @@ async def paystack_webhook(request: Request) -> dict:
     try:
         paystack_client.verify_webhook_signature(payload, sig_header)
     except PaystackNotConfigured as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+        raise unavailable("Billing webhooks", exc) from exc
     except PaystackError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise HTTPException(status_code=400, detail="Invalid webhook signature") from exc
 
     body = json.loads(payload)
     event_type = body.get("event", "")

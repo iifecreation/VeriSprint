@@ -58,7 +58,7 @@ export default function PublicPortalPage({ params }: { params: Promise<{ token: 
       <header className="border-b border-[var(--line)] bg-[var(--surface)] px-6 py-5 print:border-b-0 print:py-3" style={{ borderTopColor: accent, borderTopWidth: 4 }}>
         <div className="mx-auto flex max-w-2xl items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            {report.branding.logo_url && (
+            {report.branding.logo_url?.startsWith("https://") && (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={report.branding.logo_url} alt={report.branding.name} className="h-8 w-8 rounded-lg object-cover" />
             )}

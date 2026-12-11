@@ -9,6 +9,7 @@ independently revocable and can expire without touching the report it
 points to. `report.share_token` is still populated at generation time for
 backward compatibility but is no longer read here.
 """
+import re
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Response
@@ -20,7 +21,7 @@ from app.report_pdf import render_pdf
 from app.report_shares import report_meta
 from app.db.models import ClientPortalLink, Repo, ReportDocument, Workspace
 from app.db.session import get_db
-from app.schemas import PortalBranding, PublicPortalReportOut
+from app.schemas import PortalBranding, PublicPortalReportOut, safe_logo_url
 
 # No require_active_access / auth dependency here, by design — see the
 # module docstring. A `require_active_access` router-level dependency was
@@ -75,7 +76,7 @@ async def get_public_portal_report(token: str, db: AsyncSession = Depends(get_db
     repo = await db.get(Repo, report.repo_id)
     workspace = await db.get(Workspace, repo.workspace_id) if repo else None
     branding = (
-        PortalBranding(name=workspace.name, logo_url=workspace.logo_url, primary_color_hex=workspace.primary_color_hex)
+        _branding(workspace)
         if workspace is not None
         else PortalBranding(name="VeriSprint", logo_url=None, primary_color_hex="#111827")
     )
@@ -91,3 +92,14 @@ async def get_public_portal_report(token: str, db: AsyncSession = Depends(get_db
         period_end=report.period_end,
         branding=branding,
     )
+
+
+def _branding(workspace: Workspace) -> PortalBranding:
+    """Branding for a public page. Values saved before validation existed are
+    re-checked here: an unsafe logo is dropped and a malformed color replaced."""
+    try:
+        logo = safe_logo_url(workspace.logo_url)
+    except ValueError:
+        logo = None
+    color = workspace.primary_color_hex if re.fullmatch(r"#[0-9a-fA-F]{6}", workspace.primary_color_hex or "") else "#111827"
+    return PortalBranding(name=workspace.name, logo_url=logo, primary_color_hex=color)

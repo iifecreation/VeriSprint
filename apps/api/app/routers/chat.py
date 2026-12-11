@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.public_errors import provider_failed, unavailable
 from app.auth.dependencies import ensure_workspace_access, get_internal_user, get_repo_for_user
 from app.billing_access import require_active_access
 from app.db.models import ChatQuery, Repo, User
@@ -31,9 +32,9 @@ async def repo_chat(
     try:
         return await answer_question(repo.id, query.question, asked_by=asker(user))
     except ChatUnavailable as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+        raise unavailable("Repo chat", exc) from exc
     except ChatProviderError as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
+        raise provider_failed("The AI provider", exc) from exc
 
 
 @router.get("/history", response_model=list[ChatQueryOut])

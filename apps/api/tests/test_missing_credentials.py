@@ -5,6 +5,8 @@ from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
+
+from app.integrations.llm_client import LLMIncompleteResponse
 from httpx import ASGITransport, AsyncClient
 
 from app.assurance import count_unanalysed, verify_requirement_against_evidence
@@ -47,13 +49,15 @@ async def test_integrations_without_credentials_answer_503_or_501(db, workspace,
         for provider in ("jira", "linear"):
             r = await c.post("/tickets/sync", json={"repo_id": str(repo.id), "provider": provider, "project_key": "ENG"})
             assert r.status_code == 503, (provider, r.text)
-            assert "not configured" in r.json()["detail"]
+            assert "isn't available" in r.json()["detail"] and "_KEY" not in r.json()["detail"], r.text
         r = await c.post("/billing/checkout", json={"plan_tier": "team", "success_url": "http://localhost/ok",
                                                     "cancel_url": "http://localhost/no", "provider": "stripe"})
         # Either no Stripe price or no Stripe key: blocked either way, never a checkout link.
-        assert r.status_code == 503 and "configured" in r.json()["detail"] and "url" not in r.json()
+        assert r.status_code == 503 and "isn't available" in r.json()["detail"] and "url" not in r.json()
+        assert "STRIPE" not in r.json()["detail"]
         r = await c.post("/slack/events", json={"type": "url_verification", "challenge": "x"})
-        assert r.status_code == 501 and "Slack is not configured" in r.json()["detail"]
+        assert r.status_code == 501 and r.json()["detail"].startswith("Slack isn't available")
+        assert "SLACK_" not in r.json()["detail"]
 
 
 async def test_password_reset_without_email_provider_says_so(db, workspace, no_credentials, monkeypatch):
@@ -85,9 +89,15 @@ def test_unanalysed_commits_turn_missing_into_inconclusive():
     assert count_unanalysed(rows) == 2  # failed + stuck; a fresh commit is still in the queue
 
 
-async def test_analysis_without_ai_provider_leaves_requirements_inconclusive(db, workspace, repo, monkeypatch):
+@pytest.mark.parametrize("failure", [
+    RuntimeError("ANTHROPIC_API_KEY is not configured"),
+    # R01: a truncated or refused answer fails the commit the same way: no
+    # partial evidence is stored and nothing is reported as done.
+    LLMIncompleteResponse("Claude hit max_tokens before finishing the response"),
+])
+async def test_analysis_without_ai_provider_leaves_requirements_inconclusive(db, workspace, repo, monkeypatch, failure):
     def no_provider(message, diff):
-        raise RuntimeError("ANTHROPIC_API_KEY is not configured")
+        raise failure
 
     monkeypatch.setattr(analysis_worker, "analyze_commit_diff", no_provider)
     owner = User(workspace_id=workspace.id, email=f"a06b-{unique_int()}@example.com", role=UserRole.OWNER)

@@ -15,7 +15,9 @@ export function buildContentSecurityPolicy(opts: { nonce: string; apiOrigin: str
     // Inline style attributes (React, animation libraries) can't carry a
     // nonce; styles can't execute code, so this is the standard trade-off.
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob: https://avatars.githubusercontent.com https://*.githubusercontent.com",
+    // Any https image: client portals show the agency's own logo from its own
+    // host (the API only accepts https logo URLs). Images can't run script.
+    "img-src 'self' data: blob: https:",
     "font-src 'self' data:",
     `connect-src 'self' ${apiOrigin}${isDev ? " ws://localhost:53000 ws://127.0.0.1:53000" : ""}`,
     "object-src 'none'",

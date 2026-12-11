@@ -54,6 +54,7 @@ from app.auth.security import (
 from app.config import get_settings, is_production_like
 from app.db.models import User, UserRole, Workspace
 from app.db.session import get_db
+from app.public_errors import unavailable
 from app.integrations.email_client import send_email
 from app.schemas import (
     ChangeRoleRequest,
@@ -388,7 +389,7 @@ async def invite_user(
             text=f"{inviter.name or inviter.github_login or inviter.email} invited you to their VeriSprint workspace.\n\nAccept: {invite_url}\n\nThis link expires in 7 days.",
         )
     except RuntimeError as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+        raise unavailable("Invitation email", exc) from exc
     await record_audit_for_user(
         db, user=inviter, action="user.invited", entity_type="user", entity_id=str(invitee.id),
         after={"email": payload.email, "role": role.value},

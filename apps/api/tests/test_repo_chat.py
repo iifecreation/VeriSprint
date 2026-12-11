@@ -143,4 +143,6 @@ async def test_missing_llm_provider_is_reported_not_faked(chat_env, monkeypatch)
     monkeypatch.setattr(llm_client, "_complete_text", unconfigured)
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
         r = await _ask(c, chat_env["users"]["dev"], chat_env["repo"].id, "Which ticket added refunds?")
-    assert r.status_code == 503 and "ON_PREM_LLM_BASE_URL" in r.json()["detail"]
+    # Reported, not faked, and without setting names (those go to the server log).
+    assert r.status_code == 503 and r.json()["detail"].startswith("Repo chat isn't available")
+    assert "ON_PREM" not in r.json()["detail"]

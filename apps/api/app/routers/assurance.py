@@ -887,6 +887,14 @@ async def verify_assurance_project(
     open_findings = list((await db.execute(
         select(AssuranceFinding).where(AssuranceFinding.project_id == project.id))).scalars().all())
     skipped: list[str] = []
+    previous: dict[UUID, str] = {}
+    if req_rows:
+        for rid, st in (await db.execute(
+                select(RequirementVerification.requirement_id, RequirementVerification.status)
+                .where(RequirementVerification.requirement_id.in_([r.id for r in req_rows]))
+                .order_by(RequirementVerification.verified_at.asc()))).all():
+            previous[rid] = st  # ascending, so the last write is the latest verdict
+    verdict_changes: list[dict] = []
     for req in req_rows:
         if not meter.can_start_item():
             skipped.append(req.key)
@@ -894,6 +902,9 @@ async def verify_assurance_project(
         outcome = verify_requirement_against_evidence(req, commits, evidence_items, tickets, open_findings,
                                                       unanalysed_commits=unanalysed)
         meter.item_done()
+        if previous.get(req.id) != outcome.status:
+            verdict_changes.append({"key": req.key, "from": previous.get(req.id, "pending"), "to": outcome.status,
+                                    "score": outcome.score})
         db.add(
             RequirementVerification(
                 requirement_id=req.id,
@@ -929,6 +940,8 @@ async def verify_assurance_project(
             "coverage_pct": coverage.coverage_pct,
             "stopped_for_budget": bool(skipped),
             "not_checked_this_run": skipped,
+            # R12: which verdicts this run changed (unchanged ones are omitted).
+            "verdict_changes": verdict_changes,
         },
     )
     await db.commit()

@@ -78,6 +78,21 @@ def _anthropic_text(response) -> str:
     return text
 
 
+def _openai_compatible_text(body: dict) -> str:
+    """Same rule as `_anthropic_text` for OpenAI-compatible servers: a cut-off
+    or filtered answer is an error, never a result (R01)."""
+    choice = (body.get("choices") or [{}])[0]
+    reason = choice.get("finish_reason")
+    if reason == "length":
+        raise LLMIncompleteResponse("The on-prem model hit max_tokens before finishing the response")
+    if reason == "content_filter":
+        raise LLMIncompleteResponse("The on-prem model's content filter stopped the response")
+    content = (choice.get("message") or {}).get("content")
+    if not content:
+        raise LLMIncompleteResponse("The on-prem model returned no text content")
+    return content
+
+
 def _complete_json(system: str, user: str, schema: dict, max_tokens: int = 16000) -> dict:
     """Ask the configured LLM provider for a response matching `schema`, and return the parsed dict."""
     if settings.llm_provider == "openai_compatible":
@@ -103,8 +118,11 @@ def _complete_json(system: str, user: str, schema: dict, max_tokens: int = 16000
             timeout=120,
         )
         resp.raise_for_status()
-        content = resp.json()["choices"][0]["message"]["content"]
-        return json.loads(content)
+        content = _openai_compatible_text(resp.json())
+        try:
+            return json.loads(content)
+        except json.JSONDecodeError as exc:
+            raise LLMIncompleteResponse("The on-prem model returned malformed JSON") from exc
 
     response = _anthropic_client().messages.create(
         model=settings.anthropic_model,
@@ -134,7 +152,7 @@ def _complete_text(system: str, user: str, max_tokens: int = 16000) -> str:
             timeout=120,
         )
         resp.raise_for_status()
-        return resp.json()["choices"][0]["message"]["content"]
+        return _openai_compatible_text(resp.json())
 
     response = _anthropic_client().messages.create(
         model=settings.anthropic_model,

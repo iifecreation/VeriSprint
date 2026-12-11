@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.public_errors import unavailable
 from app.audit import record_audit_for_user
 from app.auth import rbac_matrix
 from app.auth.dependencies import ensure_workspace_access, get_internal_user, get_repo_for_user, require_role
@@ -107,7 +108,7 @@ async def sync_tickets(
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except RuntimeError as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+        raise unavailable(f"Ticket sync with {payload.provider.title()}", exc) from exc
     return TicketSyncResult(provider=payload.provider, **counts)
 
 

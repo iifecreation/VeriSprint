@@ -152,14 +152,14 @@ def validate_staging_url(
     try:
         resolved_ips = resolver(host, port)
     except OSError as exc:
-        raise StagingUrlError(f"Could not resolve staging hostname '{host}': {exc}") from exc
+        raise StagingUrlError(f"Could not resolve staging hostname '{host}'.") from exc
 
     if not resolved_ips:
         raise StagingUrlError(f"Staging hostname '{host}' did not resolve to any IP address.")
 
     for ip_str in resolved_ips:
         if _is_disallowed_ip(ip_str):
-            raise StagingUrlError(f"Staging hostname '{host}' resolves to blocked IP '{ip_str}'.")
+            raise StagingUrlError(f"Staging hostname '{host}' resolves to a private or reserved address.")
 
     return cleaned.rstrip("/")
 

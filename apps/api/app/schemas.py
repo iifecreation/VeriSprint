@@ -1,9 +1,11 @@
 """Pydantic (API) schemas — request/response shapes, kept separate from ORM models."""
+import re
 import uuid
 from datetime import date, datetime
 from typing import Annotated, Any, Literal
+from urllib.parse import urlparse
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 
 class RepoOut(BaseModel):
@@ -322,11 +324,47 @@ class PublicPortalReportOut(BaseModel):
     branding: PortalBranding
 
 
+_HEX_COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+
+def safe_logo_url(value: str | None) -> str | None:
+    """A logo shown on public client portals: absolute https only, no
+    credentials, bounded length. Anything else is refused (R18)."""
+    if value is None or not value.strip():
+        return None
+    value = value.strip()
+    parsed = urlparse(value)
+    if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password or len(value) > 2048:
+        raise ValueError("Logo URL must be an https:// address (up to 2048 characters).")
+    return value
+
+
 class WorkspaceSettingsUpdate(BaseModel):
-    name: str | None = None
+    name: str | None = Field(default=None, min_length=1, max_length=120)
     logo_url: str | None = None
     primary_color_hex: str | None = None
-    avg_standup_minutes: int | None = None
+    avg_standup_minutes: int | None = Field(default=None, ge=1, le=240)
+    # Was missing: the settings page sent it and it was silently dropped.
+    hourly_rate_usd: float | None = Field(default=None, gt=0, le=10_000)
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, v: str | None) -> str | None:
+        if v is not None and not v.strip():
+            raise ValueError("Name can't be blank.")
+        return v.strip() if v else v
+
+    @field_validator("logo_url")
+    @classmethod
+    def _logo(cls, v: str | None) -> str | None:
+        return safe_logo_url(v)
+
+    @field_validator("primary_color_hex")
+    @classmethod
+    def _color(cls, v: str | None) -> str | None:
+        if v is not None and not _HEX_COLOR.match(v):
+            raise ValueError("Primary color must be a hex color like #1a2b3c.")
+        return v
 
 
 # --- Auth (spec Section 6) ---------------------------------------------------
