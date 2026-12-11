@@ -84,7 +84,8 @@ def _case_inputs(case: dict):
                                 ticket_key=e.get("ticket_key")) for e in case.get("evidence_items", [])]
     tickets = [SimpleNamespace(key=t["key"], title=t["title"], acceptance_criteria=t.get("acceptance_criteria"))
                for t in case.get("tickets", [])]
-    return req, commits, evidence, tickets
+    findings = [SimpleNamespace(**f) for f in case.get("findings", [])]
+    return req, commits, evidence, tickets, findings
 
 
 def engine_evaluation(dataset_path: Path, repeats: int) -> dict:
@@ -94,7 +95,7 @@ def engine_evaluation(dataset_path: Path, repeats: int) -> dict:
     cited = valid = 0
     rows = []
     for case in cases:
-        req, commits, evidence, tickets = _case_inputs(case)
+        req, commits, evidence, tickets, _ = _case_inputs(case)
         known = {str(e.id) for e in evidence}
         times = []
         result = None
@@ -347,6 +348,31 @@ def render_markdown(res: dict) -> str:
                 f"- Journey cost per verified requirement: ${j['journey_cost_per_verified_requirement_usd']}",
                 f"- PDF size p50: {j['pdf_bytes_p50']} bytes; model tokens: {j['llm_tokens']}",
                 f"- Cleanup: {j['cleanup_workspaces_left']} benchmark workspaces left", ""]
+    ind = res.get("independent")
+    if ind is not None:
+        c = ind["labels"]
+        out += ["## C. Independent set (human labels)", "",
+                f"Labelled {c['final']}/{c['cases']} ({c['two_reviewer']} by two reviewers); {c['disputed']} disputed "
+                f"without a resolution; {len(ind['errors'])} label errors.", ""]
+        for name in ("heldout", "tuning", "all"):
+            sc = ind.get(name)
+            if not sc or not sc["n"]:
+                continue
+            fa, fac = sc["false_approvals"], sc["false_approvals_critical"]
+            out += [f"### {name} (n={sc['n']})", "",
+                    f"- Agreement with labels: {sc['exact']}/{sc['n']} (95% CI {sc['exact_ci95']})",
+                    f"- False approvals: {fa['count']}/{fa['of']} (CI {fa['rate_ci95']}); on critical cases "
+                    f"{fac['count']}/{fac['of']} (CI {fac['rate_ci95']})",
+                    f"- False rejections: {sc['false_rejections']['count']}/{sc['false_rejections']['of']}; "
+                    f"abstention {sc['abstention']['count']}/{sc['abstention']['of']}", "",
+                    "| Class | Support | Predicted | Precision (95% CI) | Recall (95% CI) |", "|---|---|---|---|---|"]
+            for k, v in sc["per_class"].items():
+                out.append(f"| {k} | {v['support']} | {v['predicted']} | {v['precision']} {v['precision_ci95']} | "
+                           f"{v['recall']} {v['recall_ci95']} |")
+            out.append("")
+        if ind.get("by_scenario"):
+            out += ["Agreement by drafting scenario: " + ", ".join(
+                f"{k} {v['agree']}/{v['of']}" for k, v in ind["by_scenario"].items()), ""]
     out += ["## What these costs are and are not", "",
             "- Costs use the configured unit rates in `app/cost_accounting.py` (compute $0.002/s, scan $0.05/GB, "
             "probe $0.0001, model $3/$15 per M tokens). They are not provider invoices.",
@@ -357,7 +383,80 @@ def render_markdown(res: dict) -> str:
     return "\n".join(out)
 
 
-def build_gate(engine: dict) -> list[dict]:
+def _score(rows: list[dict]) -> dict:
+    """Per-class precision/recall and error counts for rows of {expected, predicted}."""
+    confusion = Counter((r["expected"], r["predicted"]) for r in rows)
+    per_class = {}
+    for s in STATUSES:
+        tp = confusion[(s, s)]
+        pred = sum(v for (e, p), v in confusion.items() if p == s)
+        actual = sum(v for (e, p), v in confusion.items() if e == s)
+        if pred or actual:
+            per_class[s] = {"support": actual, "predicted": pred,
+                            "precision": round(tp / pred, 4) if pred else None, "precision_ci95": wilson(tp, pred),
+                            "recall": round(tp / actual, 4) if actual else None, "recall_ci95": wilson(tp, actual)}
+    nv = [r for r in rows if r["expected"] != "verified"]
+    v = [r for r in rows if r["expected"] == "verified"]
+    crit_nv = [r for r in nv if r.get("critical")]
+    fa = sum(1 for r in nv if r["predicted"] == "verified")
+    fa_crit = sum(1 for r in crit_nv if r["predicted"] == "verified")
+    fr = sum(1 for r in v if r["predicted"] != "verified")
+    ab = sum(1 for r in rows if r["predicted"] in ABSTAIN)
+    exact = sum(1 for r in rows if r["predicted"] == r["expected"])
+    return {"n": len(rows), "exact": exact, "exact_ci95": wilson(exact, len(rows)), "per_class": per_class,
+            "confusion": {f"{e}->{p}": n for (e, p), n in sorted(confusion.items())},
+            "false_approvals": {"count": fa, "of": len(nv), "rate_ci95": wilson(fa, len(nv))},
+            "false_approvals_critical": {"count": fa_crit, "of": len(crit_nv), "rate_ci95": wilson(fa_crit, len(crit_nv))},
+            "false_rejections": {"count": fr, "of": len(v), "rate_ci95": wilson(fr, len(v))},
+            "abstention": {"count": ab, "of": len(rows), "rate_ci95": wilson(ab, len(rows))}}
+
+
+def independent_evaluation(directory: Path) -> dict | None:
+    """Score the engine against human labels in evals/independent; None if no case is labelled."""
+    spec = importlib.util.spec_from_file_location("independent_eval", Path(__file__).resolve().parent / "independent_eval.py")
+    assert spec and spec.loader
+    ie = importlib.util.module_from_spec(spec)
+    sys.modules["independent_eval"] = ie  # dataclasses look the module up while it loads
+    spec.loader.exec_module(ie)
+    cases = ie.load_cases(directory)
+    labels = ie.load_labels(directory)
+    key_path = directory / "design-key.json"
+    key = json.loads(key_path.read_text()) if key_path.exists() else {}
+    rows, cited, valid = [], 0, 0
+    for case in cases:
+        lab = labels.final.get(case["id"])
+        if lab is None:
+            continue
+        req, commits, evidence, tickets, findings = _case_inputs(case)
+        result = verify_requirement_against_evidence(req, commits, evidence, tickets, findings)
+        known = {str(e.id) for e in evidence}
+        cited += len(result.evidence_item_ids)
+        valid += sum(1 for i in result.evidence_item_ids if i in known)
+        rows.append({"id": case["id"], "split": case["split"], "expected": lab["verdict"], "predicted": result.status,
+                     "critical": lab["critical"], "source": lab["source"],
+                     "scenario": key.get(case["id"], {}).get("scenario")})
+    if not rows:
+        return {"labels": labels.counts, "errors": labels.errors, "scored": 0}
+    by_scenario: dict[str, list[int]] = {}
+    for r in rows:
+        hit = by_scenario.setdefault(r["scenario"] or "unknown", [0, 0])
+        hit[0] += r["expected"] == r["predicted"]
+        hit[1] += 1
+    return {
+        "labels": labels.counts, "errors": labels.errors, "disputed": labels.disputed, "scored": len(rows),
+        "two_reviewer_scored": sum(1 for r in rows if r["source"] != "single"),
+        "all": _score(rows),
+        "tuning": _score([r for r in rows if r["split"] == "tuning"]),
+        "heldout": _score([r for r in rows if r["split"] == "heldout"]),
+        "citations": {"cited": cited, "valid": valid, "valid_rate": round(valid / cited, 4) if cited else None},
+        "by_scenario": {k: {"agree": a, "of": n} for k, (a, n) in sorted(by_scenario.items())},
+        "mismatches": [r for r in rows if r["expected"] != r["predicted"]],
+    }
+
+
+def build_gate(engine: dict, independent: dict | None = None) -> list[dict]:
+    if independent and independent.get("scored"):
+        return _independent_gate(independent)
     g = PROPOSED_GATE
     vp = engine["per_class"].get("verified", {})
     cit = engine["citations"]["valid_rate"]
@@ -376,9 +475,34 @@ def build_gate(engine: dict) -> list[dict]:
     ]
 
 
+def _independent_gate(ind: dict) -> list[dict]:
+    g = PROPOSED_GATE
+    h = ind["heldout"]
+    two = ind["two_reviewer_scored"]
+    vp = h["per_class"].get("verified", {})
+    fac = h["false_approvals_critical"]
+    cit = ind["citations"]["valid_rate"]
+    return [
+        {"check": "Independently labelled cases", "required": f">= {g['min_independent_cases']} (two reviewers)",
+         "measured": f"{two} two-reviewer, {ind['scored'] - two} single-reviewer",
+         "result": "MET" if two >= g["min_independent_cases"] else "NOT MET"},
+        {"check": "False approvals on critical held-out cases", "required": "0",
+         "measured": f"{fac['count']}/{fac['of']} (CI {fac['rate_ci95']})",
+         "result": ("NOT MET" if fac["count"] else "MET (zero observed)") if fac["of"] else "BLOCKED (no critical held-out labels)"},
+        {"check": "Valid citations", "required": f">= {g['min_valid_citation_rate']:.0%}",
+         "measured": f"{cit:.0%}" if cit is not None else "n/a",
+         "result": "MET" if cit is not None and cit >= g["min_valid_citation_rate"] else "NOT MET"},
+        {"check": "Precision of verified (held-out)", "required": f">= {g['min_verified_precision']:.0%}",
+         "measured": f"{vp.get('precision')} CI {vp.get('precision_ci95')} (n={vp.get('predicted', 0)})",
+         "result": "MET" if (vp.get("precision") or 0) >= g["min_verified_precision"] else "NOT MET"},
+    ]
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--dataset", type=Path, default=DEFAULT_DATASET_PATH)
+    ap.add_argument("--independent", type=Path, default=ROOT / "evals" / "independent",
+                    help="directory with cases.json and human labels (LABELLING_GUIDE.md)")
     ap.add_argument("--repeats", type=int, default=50, help="engine runs per case for latency")
     ap.add_argument("--iterations", type=int, default=5, help="journey iterations (0 skips part B)")
     ap.add_argument("--requirements", type=int, default=20)
@@ -387,7 +511,10 @@ def main() -> int:
     args = ap.parse_args()
 
     engine = engine_evaluation(args.dataset, args.repeats)
-    res: dict = {"engine": engine, "gate": build_gate(engine)}
+    independent = independent_evaluation(args.independent) if (args.independent / "cases.json").exists() else None
+    res: dict = {"engine": engine, "gate": build_gate(engine, independent)}
+    if independent is not None:
+        res["independent"] = independent
     if args.iterations > 0:
         if not os.environ.get("DATABASE_URL"):
             print("DATABASE_URL is not set: skipping part B (journey).", file=sys.stderr)

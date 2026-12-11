@@ -2,8 +2,10 @@
 import importlib.util
 from pathlib import Path
 
+import sys
 spec = importlib.util.spec_from_file_location("benchmark", Path(__file__).resolve().parent.parent / "scripts" / "benchmark.py")
 benchmark = importlib.util.module_from_spec(spec)
+sys.modules["benchmark"] = benchmark
 spec.loader.exec_module(benchmark)
 
 
