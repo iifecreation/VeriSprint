@@ -3,9 +3,10 @@
     python scripts/e2e_seed.py seed  <state.json>
     python scripts/e2e_seed.py clean <state.json>
 
-Creates two workspaces on the database in DATABASE_URL: A with an owner and a
-viewer, a repository and one project with one requirement; B with its own
-owner and project (the other tenant). Passwords are random per run and are
+Creates two workspaces on the database in DATABASE_URL: A with an owner,
+viewer, reviewer, developer and client, a repository with one ingested commit
+and one project with one requirement; B with its own owner and project (the
+other tenant). Passwords are random per run and are
 written only to <state.json>, which must live outside the repository. Refuses
 to run unless DATABASE_URL names a database containing "test", so it can
 never touch real customer data.
@@ -55,6 +56,20 @@ def _user(ws: m.Workspace, role: m.UserRole, label: str, pw: str) -> m.User:
                   role=role, workspace_id=ws.id, github_login=f"e2e-{label}")
 
 
+async def _reset_login_limits() -> None:
+    """The suite signs in many times from localhost; clear only the local login
+    limiter keys so back-to-back runs don't hit 429. Never touches other keys."""
+    import redis.asyncio as aioredis
+
+    client = aioredis.from_url(os.environ.get("REDIS_URL", "redis://localhost:6379/0"))
+    try:
+        for pattern in ("ratelimit:login:ip:127.0.0.1*", "ratelimit:login:ip:::1*", "ratelimit:login:email:e2e-*"):
+            async for key in client.scan_iter(match=pattern):
+                await client.delete(key)
+    finally:
+        await client.aclose()
+
+
 async def seed(state: Path) -> None:
     now = datetime.now(UTC)
     out: dict = {"users": {}}
@@ -62,12 +77,14 @@ async def seed(state: Path) -> None:
         ws_a, repo_a = await _workspace(db, "Alpha", now)
         ws_b, repo_b = await _workspace(db, "Beta", now)
         for key, ws, role in (("owner", ws_a, m.UserRole.OWNER), ("viewer", ws_a, m.UserRole.VIEWER),
-                              ("other_owner", ws_b, m.UserRole.OWNER)):
+                              ("reviewer", ws_a, m.UserRole.REVIEWER), ("developer", ws_a, m.UserRole.DEVELOPER),
+                              ("client", ws_a, m.UserRole.CLIENT), ("other_owner", ws_b, m.UserRole.OWNER)):
             pw = secrets.token_urlsafe(18)
             u = _user(ws, role, key.replace("_", "-"), pw)
             db.add(u)
             out["users"][key] = {"email": u.email, "password": pw}
-        proj_a = m.AssuranceProject(workspace_id=ws_a.id, repo_id=repo_a.id, name="Alpha checkout")
+        proj_a = m.AssuranceProject(workspace_id=ws_a.id, repo_id=repo_a.id, name="Alpha checkout",
+                                    last_audited_at=now - timedelta(minutes=10))
         proj_b = m.AssuranceProject(workspace_id=ws_b.id, repo_id=repo_b.id, name="Beta private project")
         db.add_all([proj_a, proj_b])
         await db.flush()
@@ -75,9 +92,15 @@ async def seed(state: Path) -> None:
                                     description="Shoppers pay by card"))
         db.add(m.ProjectRequirement(project_id=proj_b.id, key="REQ-1", title="Beta secret roadmap item",
                                     description="Only Beta may see this"))
+        delivery_sha = secrets.token_hex(20)
+        db.add(m.Commit(repo_id=repo_a.id, sha=delivery_sha, author_github_login="e2e-developer",
+                        message="Card payments at checkout", committed_at=now - timedelta(hours=1),
+                        raw_diff_object_key="e2e"))
         await db.commit()
+        out["delivery_sha"] = delivery_sha
         out.update({"workspaces": [str(ws_a.id), str(ws_b.id)], "project_a": str(proj_a.id),
                     "project_b": str(proj_b.id), "repo_a": repo_a.full_name})
+    await _reset_login_limits()
     state.write_text(json.dumps(out, indent=2))
     os.chmod(state, 0o600)
     print("seeded")

@@ -58,6 +58,11 @@ export function isLoggedIn(): boolean {
 /** Decodes the access token's payload for UI hints only (e.g. showing the
  * Admin nav link) — never trust this for anything security-sensitive, the
  * API enforces every real permission check server-side regardless. */
+/** Where a signed-in person lands: client accounts only have the client area. */
+export function homePathForRole(role: string | null | undefined): string {
+  return role === "client" ? "/client" : "/dashboard";
+}
+
 export function decodeAccessTokenClaims(): { role: string; workspace_id: string | null; sub: string } | null {
   if (!accessToken) return null;
   try {

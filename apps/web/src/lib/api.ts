@@ -1209,6 +1209,102 @@ export const api = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+
+  // Phase 4 milestones (VS-07). Internal members.
+  listMilestones: (projectId: string) => apiFetch<MilestoneSummary[]>(`/assurance/projects/${projectId}/milestones`),
+  createMilestone: (projectId: string, payload: { name: string; due_date?: string | null; contract_ref?: string | null }) =>
+    apiFetch<MilestoneDetail>(`/assurance/projects/${projectId}/milestones`, { method: "POST", body: JSON.stringify(payload) }),
+  getMilestone: (id: string) => apiFetch<MilestoneDetail>(`/milestones/${id}`),
+  submitMilestoneDelivery: (id: string, payload: { delivery_ref: string; notes?: string }) =>
+    apiFetch<MilestoneDetail>(`/milestones/${id}/submissions`, { method: "POST", body: JSON.stringify(payload) }),
+  decideMilestone: (
+    id: string,
+    payload: { decision: "accepted" | "rejected" | "changes_requested"; reason: string; override_blockers?: boolean },
+  ) => apiFetch<MilestoneDetail>(`/milestones/${id}/decisions`, { method: "POST", body: JSON.stringify(payload) }),
+  commentOnMilestone: (id: string, payload: { body: string }) =>
+    apiFetch<MilestoneDetail>(`/milestones/${id}/comments`, { method: "POST", body: JSON.stringify(payload) }),
+  disputeMilestone: (id: string, payload: { reason: string; request_recheck: boolean }) =>
+    apiFetch<MilestoneDetail>(`/milestones/${id}/disputes`, { method: "POST", body: JSON.stringify(payload) }),
+  recheckMilestone: (id: string, payload: { reason: string }) =>
+    apiFetch<MilestoneDetail>(`/milestones/${id}/recheck`, { method: "POST", body: JSON.stringify(payload) }),
+  grantMilestoneClient: (id: string, payload: { email: string; expires_in_days?: number | null }) =>
+    apiFetch<MilestoneDetail>(`/milestones/${id}/clients`, { method: "POST", body: JSON.stringify(payload) }),
+  revokeMilestoneClient: (id: string, accessId: string) =>
+    apiFetch<MilestoneDetail>(`/milestones/${id}/clients/${accessId}`, { method: "DELETE" }),
+
+  // Client accounts: only milestones shared with them, code locations removed.
+  clientListMilestones: () => apiFetch<MilestoneSummary[]>("/client/milestones"),
+  clientGetMilestone: (id: string) => apiFetch<MilestoneDetail>(`/client/milestones/${id}`),
+  clientDownloadCheckPdf: (id: string, checkId: string) => apiDownload(`/client/milestones/${id}/checks/${checkId}/pdf`),
+  clientCommentOnMilestone: (id: string, payload: { body: string }) =>
+    apiFetch<MilestoneDetail>(`/client/milestones/${id}/comments`, { method: "POST", body: JSON.stringify(payload) }),
+  clientDisputeMilestone: (id: string, payload: { reason: string; request_recheck: boolean }) =>
+    apiFetch<MilestoneDetail>(`/client/milestones/${id}/disputes`, { method: "POST", body: JSON.stringify(payload) }),
+};
+
+export type MilestoneStatus = "open" | "submitted" | "changes_requested" | "accepted" | "rejected" | "disputed";
+
+export type MilestoneSummary = {
+  id: string;
+  project_id: string;
+  project_name: string;
+  name: string;
+  due_date: string | null;
+  contract_ref: string | null;
+  baseline_version: number | null;
+  status: MilestoneStatus;
+  created_at: string;
+  latest_readiness: string | null;
+  open_recheck_request: boolean;
+};
+
+export type MilestoneCheck = {
+  id: string;
+  attempt: number;
+  report_id: string;
+  report_version: number;
+  input_hash: string;
+  readiness: string;
+  coverage_percent: number | null;
+  reason: string | null;
+  created_at: string;
+};
+
+export type MilestoneSubmission = {
+  id: string;
+  version: number;
+  delivery_ref: string;
+  notes: string | null;
+  submitted_by: string | null;
+  created_at: string;
+  checks: MilestoneCheck[];
+};
+
+export type MilestoneEvent = {
+  id: string;
+  kind: string;
+  decision: string | null;
+  body: string | null;
+  actor_label: string;
+  actor_role: string;
+  submission_id: string | null;
+  check_id: string | null;
+  created_at: string;
+};
+
+export type MilestoneClientAccess = {
+  id: string;
+  email: string;
+  expires_at: string | null;
+  revoked_at: string | null;
+  active: boolean;
+  created_at: string;
+};
+
+export type MilestoneDetail = MilestoneSummary & {
+  submissions: MilestoneSubmission[];
+  events: MilestoneEvent[];
+  client_access: MilestoneClientAccess[];
 };
 
 export type AssuranceCoverageSummary = {

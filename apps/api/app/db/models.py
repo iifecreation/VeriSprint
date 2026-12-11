@@ -26,6 +26,7 @@ from sqlalchemy import (
     Date,
     Enum,
     Float,
+    Identity,
     ForeignKey,
     Index,
     String,
@@ -1437,6 +1438,104 @@ class AssuranceSnapshot(Base):
 @event.listens_for(EvidenceItem, "before_update")
 def _prevent_evidence_item_mutation(mapper, connection, target) -> None:
     raise ValueError("EvidenceItem records are append-only and cannot be mutated")
+
+
+class Milestone(Base):
+    """A delivery milestone on an assurance project (Phase 4, VS-07).
+
+    Holds the agreed scope (the confirmed requirements baseline version at
+    creation), due date and optional contract reference. Status moves only
+    through the milestone endpoints; every change is also a MilestoneEvent.
+    """
+
+    __tablename__ = "milestones"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("assurance_projects.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(255))
+    due_date: Mapped[date | None] = mapped_column(nullable=True)
+    contract_ref: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    baseline_version: Mapped[int | None] = mapped_column(nullable=True)
+    # open | submitted | changes_requested | accepted | rejected | disputed
+    status: Mapped[str] = mapped_column(String(24), default="open", server_default="open")
+    created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
+
+
+class MilestoneSubmission(Base):
+    """An immutable delivery claim: a resolved commit SHA, never a branch name."""
+
+    __tablename__ = "milestone_submissions"
+    __table_args__ = (UniqueConstraint("milestone_id", "version", name="uq_milestone_submissions_version"),)
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    milestone_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("milestones.id", ondelete="CASCADE"), index=True)
+    version: Mapped[int]
+    delivery_ref: Mapped[str] = mapped_column(String(64))
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    submitted_by_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class MilestoneCheck(Base):
+    """One verification of a submission, frozen as a report version. A recheck
+    adds a new attempt; earlier attempts are never changed."""
+
+    __tablename__ = "milestone_checks"
+    __table_args__ = (UniqueConstraint("submission_id", "attempt", name="uq_milestone_checks_attempt"),)
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    submission_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("milestone_submissions.id", ondelete="CASCADE"), index=True)
+    attempt: Mapped[int]
+    report_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("report_documents.id"))
+    readiness: Mapped[str] = mapped_column(String(24))
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    triggered_by_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class MilestoneEvent(Base):
+    """Append-only milestone history (submissions, checks, decisions, comments,
+    disputes, recheck requests). A database trigger rejects UPDATE and DELETE."""
+
+    __tablename__ = "milestone_events"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    # Insertion order: events in one transaction share created_at.
+    seq: Mapped[int] = mapped_column(BigInteger, Identity(always=True), unique=True)
+    milestone_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("milestones.id", ondelete="CASCADE"), index=True)
+    submission_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("milestone_submissions.id"), nullable=True)
+    check_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("milestone_checks.id"), nullable=True)
+    # created | submitted | checked | decision | comment | dispute | recheck_requested | client_access_granted | client_access_revoked
+    kind: Mapped[str] = mapped_column(String(32))
+    decision: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    body: Mapped[str | None] = mapped_column(Text, nullable=True)
+    actor_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    actor_label: Mapped[str] = mapped_column(String(255))
+    actor_role: Mapped[str] = mapped_column(String(32))
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class MilestoneClientAccess(Base):
+    """Grants one CLIENT user access to one milestone. Revoked or expired
+    grants deny everything, including report PDFs (A14)."""
+
+    __tablename__ = "milestone_client_access"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    milestone_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("milestones.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    granted_by_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    expires_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+@event.listens_for(MilestoneEvent, "before_update")
+def _prevent_milestone_event_mutation(mapper, connection, target) -> None:
+    raise ValueError("MilestoneEvent records are append-only and cannot be mutated")
 
 
 @event.listens_for(AuditLogEntry, "before_update")

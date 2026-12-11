@@ -1668,3 +1668,106 @@ class ReportShareOut(BaseModel):
     revoked: bool
     revoked_at: datetime | None = None
     created_at: datetime
+
+
+# --- Phase 4: milestones, submissions, decisions, disputes, client access (VS-07, A14, A15) ---
+
+MilestoneStatus = Literal["open", "submitted", "changes_requested", "accepted", "rejected", "disputed"]
+
+
+class MilestoneCreate(BaseModel):
+    name: str = Field(min_length=2, max_length=255)
+    due_date: date | None = None
+    contract_ref: str | None = Field(default=None, max_length=255)
+
+
+class MilestoneSubmissionCreate(BaseModel):
+    delivery_ref: str = Field(min_length=7, max_length=64, description="Commit SHA (7+ hex characters) of the delivery")
+    notes: str = Field(default="", max_length=4000)
+
+
+class MilestoneDecisionCreate(BaseModel):
+    decision: Literal["accepted", "rejected", "changes_requested"]
+    reason: str = Field(min_length=10, max_length=4000)
+    override_blockers: bool = False
+
+
+class MilestoneCommentCreate(BaseModel):
+    body: str = Field(min_length=1, max_length=4000)
+
+
+class MilestoneDisputeCreate(BaseModel):
+    reason: str = Field(min_length=10, max_length=4000)
+    request_recheck: bool = True
+
+
+class MilestoneRecheckCreate(BaseModel):
+    reason: str = Field(min_length=10, max_length=4000)
+
+
+class MilestoneClientGrant(BaseModel):
+    email: str = Field(min_length=3, max_length=320)
+    expires_in_days: int | None = Field(default=None, ge=1, le=365)
+
+
+class MilestoneCheckOut(BaseModel):
+    id: uuid.UUID
+    attempt: int
+    report_id: uuid.UUID
+    report_version: int
+    input_hash: str
+    readiness: str
+    coverage_percent: float | None = None
+    reason: str | None
+    created_at: datetime
+
+
+class MilestoneSubmissionOut(BaseModel):
+    id: uuid.UUID
+    version: int
+    delivery_ref: str
+    notes: str | None
+    submitted_by: str | None
+    created_at: datetime
+    checks: list[MilestoneCheckOut]
+
+
+class MilestoneEventOut(BaseModel):
+    id: uuid.UUID
+    kind: str
+    decision: str | None
+    body: str | None
+    actor_label: str
+    actor_role: str
+    submission_id: uuid.UUID | None
+    check_id: uuid.UUID | None
+    created_at: datetime
+
+
+class MilestoneClientAccessOut(BaseModel):
+    id: uuid.UUID
+    email: str
+    expires_at: datetime | None
+    revoked_at: datetime | None
+    active: bool
+    created_at: datetime
+
+
+class MilestoneOut(BaseModel):
+    id: uuid.UUID
+    project_id: uuid.UUID
+    project_name: str
+    name: str
+    due_date: date | None
+    contract_ref: str | None
+    baseline_version: int | None
+    status: MilestoneStatus
+    created_at: datetime
+    latest_readiness: str | None = None
+    open_recheck_request: bool = False
+
+
+class MilestoneDetailOut(MilestoneOut):
+    submissions: list[MilestoneSubmissionOut]
+    events: list[MilestoneEventOut]
+    client_access: list[MilestoneClientAccessOut] = []

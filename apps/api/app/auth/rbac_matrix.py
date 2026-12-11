@@ -193,6 +193,16 @@ RBAC_MATRIX: dict[str, CapabilityRule] = {
             "approve their own delivery. Never authorizes payment."
         ),
     ),
+    "milestones": CapabilityRule(
+        read=ALL_INTERNAL,
+        write=(UserRole.WORKSPACE_ADMIN, UserRole.MANAGER, UserRole.REVIEWER),  # + OWNER implicitly
+        notes=(
+            "Creating a milestone (scope, due date, contract reference). Submitting a delivery, commenting and "
+            "disputing are open to every internal writer; deciding and rechecking use 'milestone_decisions'; "
+            "sharing with a client uses 'client_portal'. CLIENT accounts use /client/milestones only, scoped "
+            "to active grants."
+        ),
+    ),
     "audit_trail": CapabilityRule(
         read=ADMIN_AND_MANAGER,
         write=ADMIN_ONLY,

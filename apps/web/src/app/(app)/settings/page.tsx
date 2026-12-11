@@ -33,7 +33,7 @@ import {
 } from "@/components/ui";
 
 const KNOWN_PROVIDERS = ["linear", "jira", "pagerduty", "datadog", "opsgenie"] as const;
-const INVITABLE_ROLES = ["viewer", "developer", "reviewer", "manager", "workspace_admin"] as const;
+const INVITABLE_ROLES = ["client", "viewer", "developer", "reviewer", "manager", "workspace_admin"] as const;
 const ROLE_LABEL: Record<string, string> = {
   super_admin: "Super Admin",
   owner: "Owner",

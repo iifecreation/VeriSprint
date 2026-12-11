@@ -22,6 +22,7 @@ from app.routers import (
     ai_cost,
     allocation,
     assurance,
+    milestones,
     audit,
     auth,
     billing,
@@ -137,6 +138,9 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    # Downloads (report exports, milestone PDFs) read their filename from this
+    # header; browsers hide it from cross-origin scripts unless it's exposed.
+    expose_headers=["Content-Disposition"],
 )
 
 # Only compresses responses already >500 bytes (its own default) — cheap win
@@ -223,6 +227,8 @@ app.include_router(ai_cost.router)
 app.include_router(pricing.router)
 app.include_router(assurance.router)
 app.include_router(assurance.agent_router)
+app.include_router(milestones.router)
+app.include_router(milestones.client_router)
 app.include_router(onboarding.router)
 
 # The MCP server (app/mcp_server.py) is a separate Starlette ASGI app, not a

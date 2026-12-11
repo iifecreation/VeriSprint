@@ -1,5 +1,6 @@
-import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
-import { API_URL, loadState, type Creds } from "./state";
+import { expect, test, type APIRequestContext } from "@playwright/test";
+import { apiToken, signIn } from "./helpers";
+import { API_URL, loadState } from "./state";
 
 /**
  * Acceptance A07: a button that submits a form persists the record, the record
@@ -10,22 +11,6 @@ test.describe.configure({ mode: "serial" });
 
 const state = loadState();
 const TITLE = `Refunds within 14 days ${Date.now()}`;
-
-async function signIn(page: Page, who: Creds) {
-  await page.goto("/login");
-  await page.getByPlaceholder("you@company.com").fill(who.email);
-  await page.getByPlaceholder("Enter your password").fill(who.password);
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await page.waitForURL((url) => !url.pathname.startsWith("/login"));
-  const reject = page.getByRole("button", { name: "Reject non-essential" });
-  if (await reject.isVisible().catch(() => false)) await reject.click();
-}
-
-async function apiToken(request: APIRequestContext, who: Creds): Promise<string> {
-  const res = await request.post(`${API_URL}/auth/login`, { data: { email: who.email, password: who.password } });
-  expect(res.status()).toBe(200);
-  return (await res.json()).access_token as string;
-}
 
 async function requirementTitles(request: APIRequestContext, token: string, projectId: string) {
   const res = await request.get(`${API_URL}/assurance/projects/${projectId}`, { headers: { Authorization: `Bearer ${token}` } });

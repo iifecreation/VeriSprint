@@ -3,9 +3,9 @@
 Produced by `apps/api/scripts/generate_inventory.py` from the live route table, worker registry,
 ORM metadata and Settings model. Dispositions come from `MODULE_DISPOSITION` in that script.
 
-- API routes: **194** across 51 modules
+- API routes: **210** across 52 modules
 - Worker jobs: **28**, cron jobs: **3**
-- Database tables: **46**
+- Database tables: **51**
 - Settings / environment variables: **62**
 
 ## API routes by module
@@ -40,6 +40,7 @@ ORM metadata and Settings model. Dispositions come from `MODULE_DISPOSITION` in 
 | `integrations` | keep | Jira/Linear connection status (VS-02). | 3 |
 | `main` | framework |  | 2 |
 | `mcp_config` | refactor | MCP token stored in plaintext: hash it (Phase 1). | 2 |
+| `milestones` | investigate |  | 16 |
 | `mount` | framework |  | 1 |
 | `onboarding` | investigate |  | 5 |
 | `orphans` | keep | Orphan commits = unclaimed work evidence. | 3 |
@@ -185,6 +186,22 @@ ORM metadata and Settings model. Dispositions come from `MODULE_DISPOSITION` in 
 | GET | `/health/ready` | main | public by design |
 | GET | `/mcp-config` | mcp_config | get_current_user |
 | POST | `/mcp-config/rotate-token` | mcp_config | get_current_user |
+| GET | `/assurance/projects/{project_id}/milestones` | milestones | get_current_user, get_internal_user, require_active_access |
+| POST | `/assurance/projects/{project_id}/milestones` | milestones | get_current_user, get_internal_user, require_active_access |
+| GET | `/client/milestones` | milestones | get_current_user |
+| GET | `/client/milestones/{milestone_id}` | milestones | get_current_user |
+| GET | `/client/milestones/{milestone_id}/checks/{check_id}/pdf` | milestones | get_current_user |
+| POST | `/client/milestones/{milestone_id}/comments` | milestones | get_current_user |
+| POST | `/client/milestones/{milestone_id}/disputes` | milestones | get_current_user |
+| GET | `/milestones/{milestone_id}` | milestones | get_current_user, get_internal_user, require_active_access |
+| POST | `/milestones/{milestone_id}/clients` | milestones | get_current_user, get_internal_user, require_active_access |
+| DELETE | `/milestones/{milestone_id}/clients/{access_id}` | milestones | get_current_user, get_internal_user, require_active_access |
+| POST | `/milestones/{milestone_id}/comments` | milestones | get_current_user, get_internal_user, require_active_access |
+| POST | `/milestones/{milestone_id}/decisions` | milestones | get_current_user, get_internal_user, require_active_access |
+| POST | `/milestones/{milestone_id}/disputes` | milestones | get_current_user, get_internal_user, require_active_access |
+| GET | `/milestones/{milestone_id}/export` | milestones | get_current_user, get_internal_user, require_active_access |
+| POST | `/milestones/{milestone_id}/recheck` | milestones | get_current_user, get_internal_user, require_active_access |
+| POST | `/milestones/{milestone_id}/submissions` | milestones | get_current_user, get_internal_user, require_active_access |
 | * | `/mcp` | mount | public by design |
 | GET | `/onboarding` | onboarding | get_current_user, get_internal_user, require_active_access |
 | POST | `/onboarding/import` | onboarding | get_current_user, get_internal_user, require_active_access |
@@ -319,6 +336,11 @@ ORM metadata and Settings model. Dispositions come from `MODULE_DISPOSITION` in 
 | `evidence_items` | 12 | yes |
 | `feature_flags` | 8 | no |
 | `integrations` | 8 | yes |
+| `milestone_checks` | 8 | no |
+| `milestone_client_access` | 7 | no |
+| `milestone_events` | 12 | no |
+| `milestone_submissions` | 7 | no |
+| `milestones` | 11 | yes |
 | `outbox_events` | 8 | no |
 | `pricing_plans` | 11 | no |
 | `project_requirements` | 16 | yes |

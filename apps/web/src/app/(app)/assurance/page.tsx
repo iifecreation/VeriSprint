@@ -29,6 +29,7 @@ import {
   type AssuranceReport,
   type ProjectRequirement,
 } from "@/lib/api";
+import { MilestonesPanel } from "@/components/MilestonesPanel";
 import { BaselineReview } from "@/components/BaselineReview";
 import { RepoPicker } from "@/components/RepoPicker";
 import { canRecordMilestoneDecision, useAccessTokenClaims } from "@/lib/auth";
@@ -849,6 +850,8 @@ export default function AssurancePage() {
                 readOnly={readOnly}
                 onChanged={() => loadDetail(detail.id)}
               />
+
+              <MilestonesPanel projectId={detail.id} role={claims?.role} />
 
               <Card className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { API_BASE_URL, api } from "@/lib/api";
-import { setAccessToken } from "@/lib/auth";
+import { decodeAccessTokenClaims, homePathForRole, setAccessToken } from "@/lib/auth";
 import { Input, PrimaryButton } from "@/components/ui";
 
 /** Email/password login (spec Section 6's fallback path). GitHub OAuth is the
@@ -35,7 +35,7 @@ export default function LoginPage() {
     try {
       const pair = await api.login(email, password);
       setAccessToken(pair.access_token);
-      router.push("/dashboard");
+      router.push(homePathForRole(decodeAccessTokenClaims()?.role));
     } catch {
       setError("Invalid email or password.");
     } finally {

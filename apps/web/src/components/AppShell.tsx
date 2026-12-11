@@ -9,7 +9,7 @@ import { NetworkBanner } from "./NetworkBanner";
 import { CookieConsent } from "./CookieConsent";
 import { CommandPalette } from "./CommandPalette";
 
-const HIDDEN_PREFIXES = ["/portal/", "/login", "/auth/callback", "/accept-invite", "/reset-password", "/forgot-password", "/subscribe"];
+const HIDDEN_PREFIXES = ["/portal/", "/login", "/auth/callback", "/accept-invite", "/reset-password", "/forgot-password", "/subscribe", "/client"];
 
 function resolveBreadcrumb(pathname: string | null): { group: string; label: string } | null {
   if (!pathname) return null;

@@ -8,8 +8,9 @@ export const API_URL = process.env.E2E_API_URL ?? "http://localhost:58100";
 
 export type Creds = { email: string; password: string };
 export type SeedState = {
-  users: { owner: Creds; viewer: Creds; other_owner: Creds };
+  users: { owner: Creds; viewer: Creds; reviewer: Creds; developer: Creds; client: Creds; other_owner: Creds };
   project_a: string;
+  delivery_sha: string;
   project_b: string;
 };
 

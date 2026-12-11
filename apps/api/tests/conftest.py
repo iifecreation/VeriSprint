@@ -69,6 +69,8 @@ _CLEANUP_TABLES_BY_WORKSPACE = ["assurance_projects", "integrations", "team_goal
 # Tables one join away from repo_id — cleaned up before _CLEANUP_TABLES_BY_REPO
 # deletes their parent row.
 _CLEANUP_JOINED_DELETES = [
+    # Milestones reference report versions, so they go before report_documents.
+    "DELETE FROM milestones WHERE workspace_id = :w",
     "DELETE FROM confidence_scores WHERE ticket_id IN ("
     "SELECT id FROM tickets WHERE repo_id IN (SELECT id FROM repos WHERE workspace_id = :w))",
     "DELETE FROM reconciliation_flags WHERE repo_id IN (SELECT id FROM repos WHERE workspace_id = :w) "
