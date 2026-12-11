@@ -74,10 +74,10 @@ Last updated: Phase 1 slice 1 (commits `857f09a`, `1112182`, `9b0d20e`), branch 
 | A16 | Critical security failure blocks readiness | **verified (API + UI)**: `tests/test_readiness_gate.py` (100% verified coverage + one critical secret finding → `not_ready` in detail and report snapshot; approval returns 409 unless `override_blockers` and a reason of 20+ characters; override audited with readiness, open critical/high counts and reason; one high finding → needs_review, approval allowed). UI: `assurance.test.tsx` A16 case (Approve disabled until override ticked and reason long enough) | 3 |
 | A17 | Out-of-order payment webhook | **verified (API + UI + browser, locally signed events)**: older event ignored and audited, duplicate acknowledged once, late event can't revive a canceled subscription, provider read wins when configured, forged signature 400 (`test_billing_reconcile.py`, `e2e/phase6-billing.e2e.ts`). **Stripe sandbox not run** (no test keys) | 6 |
 | A18 | Budget exhausted mid-run | **verified (API + UI + browser)**: `tests/test_budget_stop.py` (verify stops between requirements: finished result kept, the rest keep their earlier results, run recorded `stopped_budget` with planned/completed counts, skipped keys and the cost actually incurred; monthly usage reconciles to that cost; next run 429. Runtime probes stop between requests and only re-probed routes' findings are replaced. A per-workspace advisory lock serializes runs so two can't spend the same budget). Push re-verify stops between projects, never mid-project. Checked in the production build on 2026-12-11 (stopped notice, then 429 with the cap message). Static audit is checked before it starts only: its scan is one in-memory pass with nothing to stop between | 3 |
-| A19 | Backup restore | not started | 7, blocked on staging |
+| A19 | Backup restore | **rehearsed locally, not on staging**: dump and restore into a fresh database, all 56 tables' row counts identical, app signs in and enforces tenancy on the restored copy; found and fixed a runbook gap (pgvector must be created before restore). RPO/RTO not measured (`release-candidate.md`, `runbooks/backup-restore.md`) | 7, blocked on staging |
 | A20 | Continuous regression reopens finding | **verified (API)**: finding opens and alerts once; same revision rerun and later pushes with the finding still present send nothing; removal resolves it; its return reopens it (count 1, new evidence ref) and alerts once more; first run is a silent baseline (`test_continuous_ledgers.py`). UI shows Reopened badge | 5 |
 | A21 | Report export matches UI snapshot | **verified** (JSON/CSV/Markdown/PDF; summary-scope redaction, PDF included) | `tests/test_assurance_reports.py::test_exports_render_the_stored_snapshot`, `::test_shares_are_scoped_expiring_and_revocable`; browser check |
-| A22 | Keyboard/mobile navigation | not started | 2 |
+| A22 | Keyboard/mobile navigation | **verified (automated)**: axe-core WCAG 2.2 A/AA on sign-in, dashboard, assurance, reports, billing, settings, team, client area; keyboard-only sign-in; phone-width layout (`e2e/a22-accessibility.e2e.ts`). Fixed contrast token, 30 unlabelled fields, quick-jump name. Manual screen-reader pass and operator/marketing pages not done | 7 |
 
 ## Phase gate evidence (04_RELEASE_PLAN Phase 3)
 
@@ -107,6 +107,15 @@ Last updated: Phase 1 slice 1 (commits `857f09a`, `1112182`, `9b0d20e`), branch 
 | P6-SUPPORT | Support and incident process | **written, not rehearsed** | `docs/transformation/runbooks/billing-and-support.md`; needs on-call contacts, status page, email sender (A06) |
 | P6-PILOTS | 5 paid pilots and contribution margin | **NOT STARTED** | Needs a live payment path and email; no customer evidence yet |
 | P6-LAUNCH | Paid launch | **NOT READY** | Payments and email unverified |
+| P7-GATES | Full suite on exact release SHA | **pass** | `d245c88`: API 307, web 107, admin 18, marketing 17, E2E 15/15 ×3, eval, inventory 213 (`release-candidate.md`) |
+| P7-SECURITY | Security review on release SHA | **pass (local scans)** | gitleaks tree + history, ruff bandit rules, pip-audit, npm audit; DAST on staging not run; prior attack suite not found |
+| P7-MIGRATION | Migration and rollback rehearsal | **pass (local)** | empty→head, rollback to main's head over seeded data, re-upgrade; no pre-existing rows lost |
+| P7-RESTORE | Backup restore | **local rehearsal only** | see A19; staging restore with RPO/RTO blocked |
+| P7-LOAD | Load test | **local, indicative only** | ApacheBench numbers in `release-candidate.md`; staging load test blocked |
+| P7-MONITORING | Monitoring | **partial** | health/readiness and error recording tested; Sentry, uptime monitor and alerting not configured |
+| P7-A11Y | Accessibility | **verified (automated)** | see A22 |
+| P7-CANARY | Canary release | **NOT STARTED** | requires your explicit approval and the blocked gates |
+| P7-RELEASE | Release status | **NOT READY** | blocked gates listed in `release-candidate.md` |
 
 ## Security findings (baseline §4)
 

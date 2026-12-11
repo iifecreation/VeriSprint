@@ -21,6 +21,12 @@ limited by role and tenant.
    It uses installed Google Chrome (`E2E_BROWSER_CHANNEL=chrome`); set it to `chromium` after
    `npx playwright install chromium` on machines without Chrome.
 
+   The billing test (`phase6-billing.e2e.ts`) signs Stripe webhooks itself: start the API with
+   `STRIPE_WEBHOOK_SECRET` set to a throwaway value and pass the same value as
+   `E2E_STRIPE_WEBHOOK_SECRET`. Without it the test is skipped. No Stripe account is used.
+   The accessibility test (`a22-accessibility.e2e.ts`) runs axe-core WCAG 2.2 A/AA checks; each
+   page's findings are written to `test-results/a11y/`.
+
 `global-setup.ts` seeds two workspaces with random per-run passwords via `apps/api/scripts/e2e_seed.py`
 and writes them to a state file in the OS temp directory (`E2E_STATE` to override; never inside the
 repository). `global-teardown.ts` deletes everything it created.
