@@ -211,13 +211,15 @@ class ReportTemplateOption(BaseModel):
     sections: list[str]
 
 
-class AccuracyPoint(BaseModel):
+class CalibrationMonth(BaseModel):
+    """One month of claim calibration for a whole repository. Deliberately
+    carries no person: VeriSprint 2.0 doesn't rank individuals."""
     month: str  # YYYY-MM
-    person_github_login: str
-    tickets_completed: int
-    tickets_with_unresolved_flags: int
-    avg_confidence_score: float | None
-    accuracy_pct: float  # % of completed tickets with no unresolved flags and confidence >= 70
+    tickets_checked: int  # tickets with an evidence score computed that month
+    tickets_supported: int  # latest score >= SUPPORTED_MIN and no open delivery flag
+    tickets_with_open_flags: int
+    avg_confidence_score: float
+    supported_pct: float
 
 
 class ROISummary(BaseModel):

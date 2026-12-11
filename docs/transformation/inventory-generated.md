@@ -3,7 +3,7 @@
 Produced by `apps/api/scripts/generate_inventory.py` from the live route table, worker registry,
 ORM metadata and Settings model. Dispositions come from `MODULE_DISPOSITION` in that script.
 
-- API routes: **175** across 50 modules
+- API routes: **176** across 50 modules
 - Worker jobs: **28**, cron jobs: **3**
 - Database tables: **45**
 - Settings / environment variables: **62**
@@ -29,7 +29,7 @@ ORM metadata and Settings model. Dispositions come from `MODULE_DISPOSITION` in 
 | `code_provenance` | investigate | AI-provenance; keep only if evidence-backed. | 1 |
 | `contact` | keep | Public contact form. | 1 |
 | `contributions` | retire | Per-person productivity ranking: retire from default product. | 1 |
-| `dashboard` | refactor | Consolidate into delivery-risk + verification overview (Phase 2). | 1 |
+| `dashboard` | refactor | Consolidate into delivery-risk + verification overview (Phase 2). | 2 |
 | `dora` | keep | Optional; show only measured metrics. | 1 |
 | `efficiency` | hide | General productivity analytics; consolidate or hide. | 1 |
 | `flags` | keep | Server-side feature flags (fail closed). | 2 |
@@ -152,6 +152,7 @@ ORM metadata and Settings model. Dispositions come from `MODULE_DISPOSITION` in 
 | GET | `/code-provenance` | code_provenance | get_current_user, get_internal_user, get_repo_for_user, require_active_access |
 | POST | `/contact` | contact | public by design |
 | GET | `/contributions` | contributions | get_current_user, get_internal_user, get_repo_for_user, require_active_access |
+| GET | `/dashboard/overview` | dashboard | get_current_user, get_internal_user, get_repo_for_user, require_active_access |
 | GET | `/dashboard/summary` | dashboard | get_current_user, get_internal_user, get_repo_for_user, require_active_access |
 | GET | `/dora` | dora | get_current_user, get_internal_user, get_repo_for_user, require_active_access |
 | GET | `/efficiency` | efficiency | get_current_user, get_internal_user, require_active_access |

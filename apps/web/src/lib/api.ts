@@ -214,13 +214,14 @@ export type PublicPortalReport = {
   branding: { name: string; logo_url: string | null; primary_color_hex: string };
 };
 
-export type AccuracyPoint = {
+/** One month of claim calibration for a whole repository; never per person. */
+export type CalibrationMonth = {
   month: string;
-  person_github_login: string;
-  tickets_completed: number;
-  tickets_with_unresolved_flags: number;
-  avg_confidence_score: number | null;
-  accuracy_pct: number;
+  tickets_checked: number;
+  tickets_supported: number;
+  tickets_with_open_flags: number;
+  avg_confidence_score: number;
+  supported_pct: number;
 };
 
 export type ROISummary = {
@@ -797,7 +798,7 @@ export const api = {
     }),
   getPublicPortalReport: (shareToken: string) => apiFetch<PublicPortalReport>(`/portal/${shareToken}`),
 
-  getAccuracy: (repoId: string) => apiFetch<AccuracyPoint[]>(`/accuracy?repo_id=${repoId}`),
+  getCalibration: (repoId: string) => apiFetch<CalibrationMonth[]>(`/accuracy?repo_id=${repoId}`),
   getRoi: (repoId: string, periodStart: string, periodEnd: string) =>
     apiFetch<ROISummary>(`/roi?repo_id=${repoId}&period_start=${periodStart}&period_end=${periodEnd}`),
 

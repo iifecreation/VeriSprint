@@ -45,7 +45,7 @@ Dispositions follow `docs/VeriSprint_2/01_PRODUCT_REQUIREMENTS.md` §2: **keep**
 | `/billing`, `/subscribe` | keep | Real provider state only |
 | `/settings` | keep | Integrations, MCP token, members |
 | `/orphan-commits` | keep | Unclaimed work |
-| `/accuracy` | refactor (**pending**) | Still a per-person, per-month view: needs a decision (workspace-level calibration vs. retire) before folding in, since 2.0 rules out ranking people |
+| `/accuracy` | refactor (**done**, Phase 2) | Workspace-level monthly claim calibration (no person in any row, field or filter), same supported rule as the Overview |
 | `/dev` | investigate | Per-developer view; must not become a ranking |
 | `/team` | refactor | Membership + roles only |
 | `/sprints` | investigate | Keep only if tied to verification |
