@@ -34,7 +34,7 @@ describe("CommandPalette", () => {
     moduleFlags = { cost_capitalization: true, dora_panel: true };
     render(<CommandPalette />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Open quick navigation (⌘K)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Quick jump…" }));
     const searchInput = screen.getByPlaceholderText("Jump to a dashboard page, tool, or report…");
 
     fireEvent.change(searchInput, { target: { value: "capex" } });
@@ -51,7 +51,7 @@ describe("CommandPalette", () => {
   it("never offers a hidden module, even by keyword", () => {
     moduleFlags = { dora_panel: false, cost_capitalization: false };
     render(<CommandPalette />);
-    fireEvent.click(screen.getByRole("button", { name: "Open quick navigation (⌘K)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Quick jump…" }));
     const searchInput = screen.getByPlaceholderText("Jump to a dashboard page, tool, or report…");
 
     fireEvent.change(searchInput, { target: { value: "capex" } });

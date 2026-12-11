@@ -535,7 +535,7 @@ export default function AssurancePage() {
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label className="block text-xs font-semibold text-[var(--text-dim)]">Audit / Milestone Name</label>
-                <Input
+                <Input aria-label="Audit / Milestone Name"
                   className="mt-1.5 w-full"
                   placeholder="e.g. Milestone 2 — Checkout & Auth"
                   value={projName}
@@ -544,7 +544,7 @@ export default function AssurancePage() {
               </div>
               <div>
                 <label className="block text-xs font-semibold text-[var(--text-dim)]">Staging URL (optional)</label>
-                <Input
+                <Input aria-label="Staging URL (optional)"
                   className="mt-1.5 w-full"
                   placeholder="https://staging.example.com"
                   value={stagingUrl}
@@ -555,7 +555,7 @@ export default function AssurancePage() {
                 <label className="block text-xs font-semibold text-[var(--text-dim)]">
                   Contractor / Agency (optional)
                 </label>
-                <Input
+                <Input aria-label="Contractor / Agency (optional)"
                   className="mt-1.5 w-full"
                   placeholder="e.g. Acme Dev Studio"
                   value={contractorName}
@@ -565,7 +565,7 @@ export default function AssurancePage() {
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
                   <label className="block text-xs font-semibold text-[var(--text-dim)]">Milestone ($)</label>
-                  <Input
+                  <Input aria-label="Milestone ($)"
                     type="number"
                     min="0"
                     className="mt-1.5 w-full"
@@ -576,7 +576,7 @@ export default function AssurancePage() {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-[var(--text-dim)]">Contract ($)</label>
-                  <Input
+                  <Input aria-label="Contract ($)"
                     type="number"
                     min="0"
                     className="mt-1.5 w-full"
@@ -591,7 +591,7 @@ export default function AssurancePage() {
               <label className="block text-xs font-semibold text-[var(--text-dim)]">
                 Requirements Spec (Markdown bullets, checklists, or numbered list)
               </label>
-              <textarea
+              <textarea aria-label="Requirements Spec (Markdown bullets, checklists, or numbered list)"
                 rows={6}
                 className="mt-1.5 w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2.5 font-mono text-xs text-[var(--foreground)] focus:border-[var(--accent-neon-hover)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-neon)]/25"
                 placeholder="- [ ] User registration: Email and password validation&#10;- [ ] Stripe billing: Checkout and webhook persistence"

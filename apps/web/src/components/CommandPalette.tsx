@@ -114,11 +114,11 @@ export function CommandPalette() {
         type="button"
         onClick={openPalette}
         className="inline-flex h-8 items-center gap-2 rounded-xl border border-[var(--line-strong)] bg-white px-3 text-xs font-medium text-[var(--text-muted)] shadow-2xs transition-colors hover:border-[#cde0e4] hover:text-[var(--foreground)] cursor-pointer"
-        aria-label="Open quick navigation (⌘K)"
+        aria-keyshortcuts="Meta+K Control+K"
       >
         <Search className="h-3.5 w-3.5 text-[var(--text-dim)]" aria-hidden />
         <span>Quick jump…</span>
-        <kbd className="hidden items-center gap-0.5 rounded-md border border-[var(--line)] bg-[#fafbfd] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--text-dim)] sm:inline-flex">
+        <kbd aria-hidden className="hidden items-center gap-0.5 rounded-md border border-[var(--line)] bg-[#fafbfd] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--text-dim)] sm:inline-flex">
           <Command className="h-2.5 w-2.5" aria-hidden />K
         </kbd>
       </button>

@@ -12,7 +12,7 @@
   --surface: #ffffff;
   --surface-raised: #f2f4f8;
   --text-muted: #52576b;
-  --text-dim: #6f7589;
+  --text-dim: #666c80; /* 4.5:1+ on every light surface (WCAG AA, Phase 7) */
   --line: #e7e9f0;
   --line-strong: #d5d9e6;
 

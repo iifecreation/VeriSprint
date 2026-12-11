@@ -290,16 +290,16 @@ export default function DashboardPage() {
                 <div className="flex flex-wrap items-end gap-4">
                   <div>
                     <label className="block text-xs font-semibold text-[var(--text-dim)]">Key</label>
-                    <Input className="mt-1.5" value={key} onChange={(e) => setKey(e.target.value)} placeholder="ENG-101" />
+                    <Input aria-label="Key" className="mt-1.5" value={key} onChange={(e) => setKey(e.target.value)} placeholder="ENG-101" />
                   </div>
                   <div className="min-w-[220px] flex-1">
                     <label className="block text-xs font-semibold text-[var(--text-dim)]">Title</label>
-                    <Input className="mt-1.5 w-full" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Add OAuth session recovery" />
+                    <Input aria-label="Title" className="mt-1.5 w-full" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Add OAuth session recovery" />
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-[var(--text-dim)]">Status</label>
                     <div className="mt-1.5">
-                      <Select value={status} onChange={(e) => setStatus(e.target.value as (typeof STATUS_OPTIONS)[number])}>
+                      <Select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value as (typeof STATUS_OPTIONS)[number])}>
                         {STATUS_OPTIONS.map((s) => (
                           <option key={s} value={s}>{s.replace("_", " ")}</option>
                         ))}
@@ -308,7 +308,7 @@ export default function DashboardPage() {
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-[var(--text-dim)]">Assignee (optional)</label>
-                    <Input className="mt-1.5" value={assignee} onChange={(e) => setAssignee(e.target.value)} placeholder="octocat" />
+                    <Input aria-label="Assignee (optional)" className="mt-1.5" value={assignee} onChange={(e) => setAssignee(e.target.value)} placeholder="octocat" />
                   </div>
                   <div className="flex items-center gap-2">
                     <PrimaryButton onClick={handleCreate} disabled={!key.trim() || !title.trim() || creating}>

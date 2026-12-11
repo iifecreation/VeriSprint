@@ -96,7 +96,7 @@ function StandupPageContent() {
           </div>
           <div>
             <label className="block text-xs font-semibold text-[var(--text-dim)]">Date</label>
-            <Input type="date" className="mt-1.5" value={day} onChange={(e) => setDay(e.target.value)} />
+            <Input aria-label="Date" type="date" className="mt-1.5" value={day} onChange={(e) => setDay(e.target.value)} />
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <PrimaryButton onClick={handleGenerate} disabled={!repoId || !githubLogin || status === "generating"}>

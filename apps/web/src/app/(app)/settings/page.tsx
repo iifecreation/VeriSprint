@@ -467,11 +467,11 @@ function TeamSection() {
       <div className="flex flex-wrap items-end gap-3">
         <div className="min-w-[180px] flex-1">
           <label className="block text-xs font-semibold text-[var(--text-dim)]">Email</label>
-          <Input className="mt-1.5 w-full" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="teammate@company.com" />
+          <Input aria-label="Email" className="mt-1.5 w-full" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="teammate@company.com" />
         </div>
         <div className="min-w-[140px]">
           <label className="block text-xs font-semibold text-[var(--text-dim)]">Name (optional)</label>
-          <Input className="mt-1.5 w-full" value={name} onChange={(e) => setName(e.target.value)} />
+          <Input aria-label="Name (optional)" className="mt-1.5 w-full" value={name} onChange={(e) => setName(e.target.value)} />
         </div>
         <div>
           <label className="block text-xs font-semibold text-[var(--text-dim)]">Role</label>
@@ -627,11 +627,11 @@ function SegmentationSection() {
         <div className="mt-3 flex flex-wrap items-end gap-3">
           <div>
             <label className="block text-xs font-semibold text-[var(--text-dim)]">Team name</label>
-            <Input className="mt-1.5" value={teamName} onChange={(e) => setTeamName(e.target.value)} placeholder="Platform Team" />
+            <Input aria-label="Team name" className="mt-1.5" value={teamName} onChange={(e) => setTeamName(e.target.value)} placeholder="Platform Team" />
           </div>
           <div className="min-w-[220px] flex-1">
             <label className="block text-xs font-semibold text-[var(--text-dim)]">GitHub logins (comma-separated)</label>
-            <Input className="mt-1.5 w-full" value={teamLogins} onChange={(e) => setTeamLogins(e.target.value)} placeholder="alice, bob" />
+            <Input aria-label="GitHub logins (comma-separated)" className="mt-1.5 w-full" value={teamLogins} onChange={(e) => setTeamLogins(e.target.value)} placeholder="alice, bob" />
           </div>
           <PrimaryButton onClick={handleCreateTeam}>Create team</PrimaryButton>
         </div>
@@ -656,7 +656,7 @@ function SegmentationSection() {
         <div className="mt-3 flex items-end gap-3">
           <div>
             <label className="block text-xs font-semibold text-[var(--text-dim)]">Service name</label>
-            <Input className="mt-1.5" value={serviceName} onChange={(e) => setServiceName(e.target.value)} placeholder="Checkout Service" />
+            <Input aria-label="Service name" className="mt-1.5" value={serviceName} onChange={(e) => setServiceName(e.target.value)} placeholder="Checkout Service" />
           </div>
           <PrimaryButton onClick={handleCreateService}>Create service</PrimaryButton>
         </div>
@@ -809,13 +809,13 @@ function IntegrationsSection({ workspaceId, isWorkspaceAdmin }: { workspaceId: s
               </div>
               <div>
                 <label className="block text-xs font-semibold text-[var(--text-dim)]">API key / token (optional)</label>
-                <Input className="mt-1.5" value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder="••••••" />
+                <Input aria-label="API key / token (optional)" className="mt-1.5" value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder="••••••" />
               </div>
               {provider === "jira" && (
                 <>
                   <div>
                     <label className="block text-xs font-semibold text-[var(--text-dim)]">Jira Base URL</label>
-                    <Input
+                    <Input aria-label="Jira Base URL"
                       className="mt-1.5"
                       value={jiraBaseUrl}
                       onChange={(e) => setJiraBaseUrl(e.target.value)}
@@ -824,7 +824,7 @@ function IntegrationsSection({ workspaceId, isWorkspaceAdmin }: { workspaceId: s
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-[var(--text-dim)]">Atlassian Email (optional)</label>
-                    <Input
+                    <Input aria-label="Atlassian Email (optional)"
                       className="mt-1.5"
                       value={jiraEmail}
                       onChange={(e) => setJiraEmail(e.target.value)}
@@ -873,7 +873,7 @@ function IntegrationsSection({ workspaceId, isWorkspaceAdmin }: { workspaceId: s
                 </div>
                 <div>
                   <label className="block text-xs text-[var(--text-dim)]">Project / Team key (optional)</label>
-                  <Input
+                  <Input aria-label="Project / Team key (optional)"
                     className="mt-1"
                     value={syncProjectKey}
                     onChange={(e) => setSyncProjectKey(e.target.value)}
@@ -966,11 +966,11 @@ function SSOConfigSection() {
           <div className="space-y-4">
             <div>
               <label className="block text-xs font-semibold text-[var(--text-dim)]">Issuer URL</label>
-              <Input className="mt-1.5 w-full" value={issuer} onChange={(e) => setIssuer(e.target.value)} placeholder="https://your-idp.example.com" />
+              <Input aria-label="Issuer URL" className="mt-1.5 w-full" value={issuer} onChange={(e) => setIssuer(e.target.value)} placeholder="https://your-idp.example.com" />
             </div>
             <div>
               <label className="block text-xs font-semibold text-[var(--text-dim)]">Client ID</label>
-              <Input className="mt-1.5 w-full" value={clientId} onChange={(e) => setClientId(e.target.value)} />
+              <Input aria-label="Client ID" className="mt-1.5 w-full" value={clientId} onChange={(e) => setClientId(e.target.value)} />
             </div>
             <div>
               <label className="block text-xs font-semibold text-[var(--text-dim)]">Client secret {config && "(leave blank to keep current)"}</label>
@@ -1045,7 +1045,7 @@ function MCPConfigSection() {
         <>
           <div>
             <label className="block text-xs font-semibold text-[var(--text-dim)]">Server URL</label>
-            <Input readOnly className="mt-1.5 w-full font-mono text-xs" value={`${API_BASE_URL}/mcp/mcp`} />
+            <Input aria-label="Server URL" readOnly className="mt-1.5 w-full font-mono text-xs" value={`${API_BASE_URL}/mcp/mcp`} />
           </div>
 
           <div className="border-t border-[var(--line)] pt-4">
@@ -1125,9 +1125,11 @@ function DangerZoneSection() {
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div>
-      <label className="block text-xs font-semibold text-[var(--text-dim)]">{label}</label>
+    // Wrapping the control in the label ties them together for screen readers
+    // (it was a sibling before, so fields had no accessible name; A22).
+    <label className="block">
+      <span className="block text-xs font-semibold text-[var(--text-dim)]">{label}</span>
       <div className="mt-1.5">{children}</div>
-    </div>
+    </label>
   );
 }

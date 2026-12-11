@@ -68,7 +68,7 @@ def validate_public_urls(settings: "Settings") -> None:
     errors = []
     for name in ("api_base_url", "web_base_url", "admin_base_url", "marketing_base_url"):
         parsed = urlparse(getattr(settings, name))
-        if parsed.scheme != "https" or parsed.hostname in (None, "localhost", "127.0.0.1", "0.0.0.0"):
+        if parsed.scheme != "https" or parsed.hostname in (None, "localhost", "127.0.0.1", "0.0.0.0"):  # noqa: S104
             errors.append(f"{name.upper()} must be a public https:// URL")
     if errors:
         raise ValueError("Invalid production configuration: " + "; ".join(errors))

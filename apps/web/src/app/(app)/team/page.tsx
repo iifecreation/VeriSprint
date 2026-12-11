@@ -155,7 +155,7 @@ function PulseSurveysSection({ workspaceId, canManage }: { workspaceId: string; 
         <Card className="mt-4 flex flex-wrap items-end gap-3">
           <div className="min-w-[280px] flex-1">
             <label className="block text-xs font-semibold text-[var(--text-dim)]">New pulse question</label>
-            <Input className="mt-1.5 w-full" value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="How sustainable does this sprint's pace feel?" />
+            <Input aria-label="New pulse question" className="mt-1.5 w-full" value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="How sustainable does this sprint's pace feel?" />
           </div>
           <PrimaryButton onClick={handleCreate} disabled={!question.trim()}>
             <Send className="h-3.5 w-3.5" aria-hidden />
@@ -291,11 +291,11 @@ function WorkingAgreementsSection({ workspaceId, canManage }: { workspaceId: str
         <Card className="mt-4 space-y-3">
           <div>
             <label className="block text-xs font-semibold text-[var(--text-dim)]">Title</label>
-            <Input className="mt-1.5 w-full" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Code review SLA" disabled={editingTitle !== null} />
+            <Input aria-label="Title" className="mt-1.5 w-full" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Code review SLA" disabled={editingTitle !== null} />
           </div>
           <div>
             <label className="block text-xs font-semibold text-[var(--text-dim)]">Agreement text (Markdown)</label>
-            <textarea
+            <textarea aria-label="Agreement text (Markdown)"
               className="mt-1.5 w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2 text-sm text-[var(--foreground)] focus:border-[var(--accent-neon-hover)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-neon)]/25"
               rows={4}
               value={body}
