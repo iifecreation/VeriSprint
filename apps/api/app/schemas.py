@@ -1470,6 +1470,8 @@ class BaselineRequirementOut(BaseModel):
     accepted_ambiguity: bool
     accepted_by: str | None
     content_hash: str
+    # True when an import draft carried a live requirement over unchanged.
+    carried_over: bool = False
 
 
 class RequirementBaselineSummaryOut(BaseModel):
@@ -1547,6 +1549,8 @@ class AssuranceProjectDetailOut(AssuranceProjectOut):
 class ImportTicketsResponse(BaseModel):
     imported_count: int
     skipped_count: int
+    # The draft the tickets were added to; reviewers confirm it like any baseline.
+    baseline_id: uuid.UUID | None = None
     project: AssuranceProjectDetailOut
 
 

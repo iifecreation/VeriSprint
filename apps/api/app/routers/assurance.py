@@ -17,8 +17,6 @@ from sqlalchemy import false as sa_false
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.assurance import (
-    infer_requirement_category,
-    infer_requirement_priority,
     verify_requirement_against_evidence,
 )
 from app.assurance_report import SCHEMA_VERSION, build_report_snapshot, input_hash, redact, render_markdown
@@ -709,6 +707,7 @@ async def add_requirement(
         priority=payload.priority,
         source_ref=payload.source_ref,
     )
+    req.content_hash = baselines.content_hash(req.title, req.description, [])
     db.add(req)
     await db.commit()
     await db.refresh(req)
@@ -1273,7 +1272,8 @@ async def import_project_tickets(
     user: User = Depends(get_internal_user),
     db: AsyncSession = Depends(get_db),
 ) -> ImportTicketsResponse:
-    """Import synced Jira/Linear tickets from the repository as editable project requirements."""
+    """Import synced Jira/Linear tickets as a draft requirements version.
+    Nothing becomes a live requirement until a reviewer confirms the draft (A01)."""
     project = await _load_project_for_user(db, project_id, user)
     workspace = await db.get(Workspace, project.workspace_id)
     limits = get_plan_audit_limits(workspace.plan_tier if workspace else None)
@@ -1286,46 +1286,11 @@ async def import_project_tickets(
         stmt = stmt.where(Ticket.key.in_(req_body.ticket_keys))
     tickets = list((await db.execute(stmt)).scalars().all())
 
-    existing_rows = list(
-        (await db.execute(select(ProjectRequirement).where(ProjectRequirement.project_id == project.id, ProjectRequirement.retired_at.is_(None))))
-        .scalars()
-        .all()
-    )
-    existing_refs = {r.source_ref for r in existing_rows if r.source_ref}
-    remaining_slots = max(0, limits.max_requirements_per_project - len(existing_rows))
-
-    next_idx = await _next_req_index(db, project.id)
-    imported_count = 0
-    skipped_count = 0
-
-    for ticket in tickets:
-        source_ref = f"TICKET:{ticket.key}"
-        if req_body.skip_existing and source_ref in existing_refs:
-            skipped_count += 1
-            continue
-        if imported_count >= remaining_slots:
-            skipped_count += 1
-            continue
-
-        desc_parts = [p.strip() for p in (ticket.description, ticket.acceptance_criteria) if p and p.strip()]
-        description = "\n".join(desc_parts) if desc_parts else ticket.title.strip()
-        combined = f"{ticket.title} {description}"
-
-        db.add(
-            ProjectRequirement(
-                project_id=project.id,
-                key=f"REQ-{next_idx}",
-                title=ticket.title.strip()[:255],
-                description=description,
-                category=infer_requirement_category(combined),
-                priority=infer_requirement_priority(combined),
-                source_ref=source_ref,
-            )
-        )
-        existing_refs.add(source_ref)
-        next_idx += 1
-        imported_count += 1
-
+    draft, imported, skipped = await baselines.create_draft_from_tickets(
+        db, project, user, tickets, max_requirements=limits.max_requirements_per_project)
+    if draft is not None:
+        await _audit_baseline(db, user, project, "assurance.baseline_created", draft,
+                              {"source": "tickets", "ticket_keys": imported})
     await record_audit(
         db,
         actor=user.email or user.github_login or str(user.id),
@@ -1334,15 +1299,17 @@ async def import_project_tickets(
         entity_id=str(project.id),
         workspace_id=project.workspace_id,
         repo_id=project.repo_id,
-        after={"imported_count": imported_count, "skipped_count": skipped_count},
+        after={"imported_count": len(imported), "skipped_count": len(skipped),
+               "baseline_id": str(draft.id) if draft else None},
     )
     await db.commit()
     await db.refresh(project)
 
     detail = await _build_project_detail(db, project)
     return ImportTicketsResponse(
-        imported_count=imported_count,
-        skipped_count=skipped_count,
+        imported_count=len(imported),
+        skipped_count=len(skipped),
+        baseline_id=draft.id if draft else None,
         project=detail,
     )
 

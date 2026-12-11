@@ -367,12 +367,12 @@ export default function AssurancePage() {
       setProjects((prev) => prev.map((p) => (p.id === res.project.id ? res.project : p)));
       if (res.imported_count > 0) {
         setImportNotice(
-          `Imported ${res.imported_count} Jira/Linear ticket(s) as requirements${
-            res.skipped_count > 0 ? ` (${res.skipped_count} already imported skipped)` : ""
+          `Added ${res.imported_count} Jira/Linear ticket(s) to a draft requirements version. Review and confirm it below before they count${
+            res.skipped_count > 0 ? ` (${res.skipped_count} already imported or awaiting review skipped)` : ""
           }.`,
         );
       } else if (res.skipped_count > 0) {
-        setImportNotice(`All ${res.skipped_count} synced Jira/Linear ticket(s) are already in this audit.`);
+        setImportNotice(`All ${res.skipped_count} synced Jira/Linear ticket(s) are already in this audit or awaiting review.`);
       } else {
         setImportNotice("No synced Jira or Linear tickets found for this repository yet.");
       }

@@ -1282,6 +1282,7 @@ export type BaselineRequirement = {
   accepted_ambiguity: boolean;
   accepted_by: string | null;
   content_hash: string;
+  carried_over?: boolean;
 };
 
 export type RequirementBaselineSummary = {
@@ -1435,6 +1436,7 @@ export type AssuranceReport = {
 
 export type ImportTicketsResponse = {
   imported_count: number;
+  baseline_id?: string | null;
   skipped_count: number;
   project: AssuranceProjectDetail;
 };

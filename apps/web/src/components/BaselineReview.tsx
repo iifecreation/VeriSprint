@@ -190,6 +190,11 @@ export function BaselineReview({ projectId, baselines, canConfirm, readOnly, onC
                         <span className="font-mono text-xs text-[var(--muted)]">{r.key}</span>{" "}
                         <span className="font-semibold text-[var(--ink)]">{r.title}</span>
                         {r.source_ref && <span className="ml-2 text-xs text-[var(--muted)]">{r.source_ref}</span>}
+                        {r.carried_over ? (
+                          <span className="ml-2"><Badge>Unchanged, already live</Badge></span>
+                        ) : draft.source_kind === "tickets" ? (
+                          <span className="ml-2"><Badge tone="brand">New from ticket</Badge></span>
+                        ) : null}
                       </div>
                       {!readOnly && (
                         <div className="flex gap-1">

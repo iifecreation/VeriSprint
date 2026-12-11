@@ -65,6 +65,20 @@ describe("BaselineReview", () => {
     expect(onChanged).toHaveBeenCalled();
   });
 
+  it("marks ticket-import drafts: new tickets vs requirements already live", async () => {
+    const ticketDraft = {
+      ...DRAFT, source_kind: "tickets", source_name: "Jira/Linear import (1 ticket(s))",
+      requirements: [{ ...req("REQ-1", "Card payments"), carried_over: true },
+                     { ...req("REQ-4", "Payout report"), source_ref: "TICKET:PAY-7" }],
+    };
+    mocks.getBaseline.mockResolvedValue(ticketDraft);
+    renderReview({ baselines: [ticketDraft] });
+    expect(await screen.findByText("Payout report")).toBeTruthy();
+    expect(screen.getAllByText("Jira/Linear import (1 ticket(s))").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Unchanged, already live")).toHaveLength(1);
+    expect(screen.getAllByText("New from ticket")).toHaveLength(1);
+  });
+
   it("edits a candidate with the current lock version and shows conflicts", async () => {
     renderReview();
     await screen.findByText("Checkout should be fast");

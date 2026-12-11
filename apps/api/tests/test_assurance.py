@@ -251,14 +251,27 @@ async def test_import_project_tickets_imports_jira_linear_dedupes_and_isolates(
     )
     assert first.imported_count == 2
     assert first.skipped_count == 0
-    assert len(first.project.requirements) == 2
-    refs = {r.source_ref: r for r in first.project.requirements}
+    # A01: imported tickets wait in a draft; nothing is live until a reviewer confirms.
+    assert first.baseline_id is not None
+    assert first.project.requirements == []
+    draft = next(b for b in first.project.baselines if b.id == first.baseline_id)
+    assert draft.status == "draft" and draft.source_kind == "tickets"
+
+    # Importing again while the draft is open adds nothing new.
+    pending = await import_project_tickets(project_id=created.id, payload=ImportTicketsRequest(), user=owner, db=db)
+    assert (pending.imported_count, pending.skipped_count, pending.baseline_id) == (0, 2, None)
+
+    project_id = created.id
+    await confirm_draft_baseline(db, project_id, owner)
+    detail = await get_assurance_project(project_id=project_id, user=owner, db=db)
+    refs = {r.source_ref: r for r in detail.requirements}
     assert refs["TICKET:ENG-101"].category == "auth"
     assert refs["TICKET:LIN-42"].category == "billing"
+    assert refs["TICKET:LIN-42"].acceptance_criteria == ["Verify Stripe webhook signature."]
 
     # Re-importing skips already-imported tickets cleanly
     second = await import_project_tickets(
-        project_id=created.id,
+        project_id=project_id,
         payload=ImportTicketsRequest(),
         user=owner,
         db=db,

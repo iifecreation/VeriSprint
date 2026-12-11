@@ -302,7 +302,7 @@ describe("AssurancePage", () => {
     expect(screen.getByRole("link", { name: "Open / Print PDF" })).toHaveAttribute("href", "/portal/tok-abc123");
   });
 
-  it("imports synced Jira/Linear tickets as project requirements", async () => {
+  it("imports synced Jira/Linear tickets into a draft for review (A01)", async () => {
     mockListProjects.mockResolvedValue([SAMPLE_PROJECT]);
     mockGetProject.mockResolvedValue(SAMPLE_PROJECT);
     mockImportTickets.mockResolvedValue({
@@ -318,7 +318,7 @@ describe("AssurancePage", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Import Jira / Linear Tickets" }));
     await waitFor(() => expect(mockImportTickets).toHaveBeenCalledWith("proj-1"));
-    expect(screen.getByText(/Imported 2 Jira\/Linear ticket\(s\) as requirements/)).toBeInTheDocument();
+    expect(screen.getByText(/Added 2 Jira\/Linear ticket\(s\) to a draft requirements version\. Review and confirm it/)).toBeInTheDocument();
   });
 
   it("renders 12-dimension scorecard and records human contractor milestone sign-off", async () => {

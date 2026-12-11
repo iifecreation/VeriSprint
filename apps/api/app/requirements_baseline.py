@@ -235,6 +235,88 @@ async def create_draft(
     return baseline
 
 
+def _criteria_lines(text: str | None) -> list[str]:
+    out = []
+    for line in (text or "").splitlines():
+        line = re.sub(r"^\s*(?:[-*+]|\d+[.)]|\[[ xX]\])\s*", "", line).strip()
+        if line:
+            out.append(line)
+    return out
+
+
+def _live_json(row: ProjectRequirement) -> dict:
+    """A live requirement carried into a new draft unchanged, so confirming
+    the draft leaves it as it is (same key, same content hash)."""
+    criteria = list(row.acceptance_criteria or [])
+    return {"key": row.key, "title": row.title, "description": row.description or "", "category": row.category,
+            "priority": row.priority, "acceptance_criteria": criteria, "source_excerpt": row.source_excerpt or "",
+            "source_ref": row.source_ref, "ambiguities": [], "accepted_ambiguity": False, "accepted_by": None,
+            "content_hash": row.content_hash or content_hash(row.title, row.description or "", criteria),
+            "carried_over": True}
+
+
+async def create_draft_from_tickets(
+    db: AsyncSession, project: AssuranceProject, user: User | None, tickets: list, *, max_requirements: int,
+) -> tuple[RequirementBaseline | None, list[str], list[str]]:
+    """A draft that keeps every live requirement and adds one candidate per new
+    ticket, for a reviewer to confirm like any other source (A01).
+
+    Returns (draft or None, imported ticket keys, skipped ticket keys). Tickets
+    already live, already waiting in an open draft, or over the plan limit are
+    skipped."""
+    await db.execute(select(AssuranceProject.id).where(AssuranceProject.id == project.id).with_for_update())
+    rows = (await db.execute(select(ProjectRequirement).where(ProjectRequirement.project_id == project.id))).scalars().all()
+    live = [r for r in rows if r.retired_at is None]
+    for r in live:  # rows added by hand before content hashes existed
+        if not r.content_hash:
+            r.content_hash = content_hash(r.title, r.description or "", list(r.acceptance_criteria or []))
+    drafts = (await db.execute(select(RequirementBaseline).where(
+        RequirementBaseline.project_id == project.id, RequirementBaseline.status == "draft"))).scalars().all()
+    known = {r.source_ref for r in live if r.source_ref} | {
+        c.get("source_ref") for d in drafts for c in d.requirements_json if c.get("source_ref")}
+    next_idx = max([_key_index(r.key) for r in rows] or [0]) + 1
+    for d in drafts:
+        next_idx = max([next_idx] + [_key_index(c["key"]) + 1 for c in d.requirements_json])
+
+    reqs = [_live_json(r) for r in live]
+    imported: list[str] = []
+    skipped: list[str] = []
+    source_parts = []
+    for t in tickets:
+        ref = f"TICKET:{t.key}"
+        if ref in known or len(reqs) >= max_requirements:
+            skipped.append(t.key)
+            continue
+        criteria = _criteria_lines(t.acceptance_criteria)
+        description = _clean(t.description or "") or t.title.strip()
+        excerpt = "\n".join(p for p in (f"{t.key}: {t.title}", t.description or "", t.acceptance_criteria or "") if p.strip())
+        combined = f"{t.title} {description} {' '.join(criteria)}"
+        c = Candidate(title=_clean(t.title)[:255], description=description, acceptance_criteria=criteria,
+                      source_excerpt=excerpt[:2000], source_ref=ref, category=infer_requirement_category(combined),
+                      priority=infer_requirement_priority(combined),
+                      ambiguities=find_ambiguities(t.title, description, criteria))
+        reqs.append(_candidate_json(c, f"REQ-{next_idx}"))
+        next_idx += 1
+        known.add(ref)
+        imported.append(t.key)
+        source_parts.append(f"## {t.key}: {t.title}\n\n{t.description or ''}\n\nAcceptance criteria:\n{t.acceptance_criteria or '(none)'}\n")
+    if not imported:
+        return None, imported, skipped
+
+    source_text = "\n".join(source_parts)
+    version = ((await db.execute(select(func.max(RequirementBaseline.version))
+                                 .where(RequirementBaseline.project_id == project.id))).scalar() or 0) + 1
+    baseline = RequirementBaseline(
+        project_id=project.id, workspace_id=project.workspace_id, version=version, status="draft",
+        source_kind="tickets", source_name=f"Jira/Linear import ({len(imported)} ticket(s))", source_text=source_text,
+        source_sha256=hashlib.sha256(source_text.encode()).hexdigest(), requirements_json=reqs,
+        created_by_user_id=user.id if user else None,
+    )
+    db.add(baseline)
+    await db.flush()
+    return baseline, imported, skipped
+
+
 def edit_candidate(baseline: RequirementBaseline, key: str, changes: dict, lock_version: int) -> dict:
     """Edit one draft candidate; its ambiguity flags are recomputed from the new text."""
     _check_draft(baseline, lock_version)
