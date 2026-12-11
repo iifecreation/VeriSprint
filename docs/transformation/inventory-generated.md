@@ -3,9 +3,9 @@
 Produced by `apps/api/scripts/generate_inventory.py` from the live route table, worker registry,
 ORM metadata and Settings model. Dispositions come from `MODULE_DISPOSITION` in that script.
 
-- API routes: **188** across 51 modules
+- API routes: **194** across 51 modules
 - Worker jobs: **28**, cron jobs: **3**
-- Database tables: **45**
+- Database tables: **46**
 - Settings / environment variables: **62**
 
 ## API routes by module
@@ -17,7 +17,7 @@ ORM metadata and Settings model. Dispositions come from `MODULE_DISPOSITION` in 
 | `admin_auth` | keep | Separate operator auth. Needs MFA + one-time bootstrap audit (R07). | 8 |
 | `ai_cost` | hide | AI tool spend tracking; not core. | 5 |
 | `allocation` | hide | Investment mix; preserve exports. | 2 |
-| `assurance` | refactor | Core of 2.0. Verifier is keyword overlap: false approvals (A02 fails). | 18 |
+| `assurance` | refactor | Core of 2.0. Verifier is keyword overlap: false approvals (A02 fails). | 24 |
 | `audit` | keep | Append-only audit log (DB triggers). | 2 |
 | `auth` | keep | Customer auth. Needs email verification, MFA for owners (Phase 1). | 14 |
 | `billing` | keep | Stripe/Paystack. Live verification blocked on credentials. | 6 |
@@ -107,10 +107,16 @@ ORM metadata and Settings model. Dispositions come from `MODULE_DISPOSITION` in 
 | GET | `/allocation` | allocation | get_current_user, get_internal_user, get_workspace_for_user, require_active_access |
 | GET | `/allocation/profile` | allocation | get_current_user, get_internal_user, require_active_access |
 | POST | `/assurance/agent/check` | assurance | public by design |
+| GET | `/assurance/baselines/{baseline_id}` | assurance | get_current_user, get_internal_user, require_active_access |
+| POST | `/assurance/baselines/{baseline_id}/confirm` | assurance | get_current_user, get_internal_user, require_active_access |
+| DELETE | `/assurance/baselines/{baseline_id}/requirements/{key}` | assurance | get_current_user, get_internal_user, require_active_access |
+| PATCH | `/assurance/baselines/{baseline_id}/requirements/{key}` | assurance | get_current_user, get_internal_user, require_active_access |
 | GET | `/assurance/projects` | assurance | get_current_user, get_internal_user, get_repo_for_user, require_active_access |
 | POST | `/assurance/projects` | assurance | get_current_user, get_internal_user, require_active_access |
 | GET | `/assurance/projects/{project_id}` | assurance | get_current_user, get_internal_user, require_active_access |
 | POST | `/assurance/projects/{project_id}/audit` | assurance | get_current_user, get_internal_user, require_active_access |
+| GET | `/assurance/projects/{project_id}/baselines` | assurance | get_current_user, get_internal_user, require_active_access |
+| POST | `/assurance/projects/{project_id}/baselines` | assurance | get_current_user, get_internal_user, require_active_access |
 | POST | `/assurance/projects/{project_id}/extract` | assurance | get_current_user, get_internal_user, require_active_access |
 | POST | `/assurance/projects/{project_id}/import-tickets` | assurance | get_current_user, get_internal_user, require_active_access |
 | POST | `/assurance/projects/{project_id}/milestone-decision` | assurance | get_current_user, get_internal_user, require_active_access |
@@ -315,7 +321,7 @@ ORM metadata and Settings model. Dispositions come from `MODULE_DISPOSITION` in 
 | `integrations` | 8 | yes |
 | `outbox_events` | 8 | no |
 | `pricing_plans` | 11 | no |
-| `project_requirements` | 11 | yes |
+| `project_requirements` | 16 | yes |
 | `pull_request_reviews` | 8 | yes |
 | `pull_request_snapshots` | 12 | yes |
 | `pull_requests` | 21 | yes |
@@ -325,6 +331,7 @@ ORM metadata and Settings model. Dispositions come from `MODULE_DISPOSITION` in 
 | `refresh_tokens` | 10 | no |
 | `report_documents` | 17 | yes |
 | `repos` | 13 | yes |
+| `requirement_baselines` | 15 | yes |
 | `requirement_verifications` | 12 | yes |
 | `services` | 4 | yes |
 | `sprints` | 8 | yes |

@@ -232,7 +232,7 @@ async def reverify_repo_assurance_projects(ctx: object, repo_id: str) -> dict[st
                 (
                     await db.execute(
                         select(ProjectRequirement)
-                        .where(ProjectRequirement.project_id == project.id)
+                        .where(ProjectRequirement.project_id == project.id, ProjectRequirement.retired_at.is_(None))
                         .order_by(ProjectRequirement.created_at.asc(), ProjectRequirement.key.asc())
                     )
                 )

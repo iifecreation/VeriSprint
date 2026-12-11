@@ -61,7 +61,7 @@ async def build_report_snapshot(db: AsyncSession, project: AssuranceProject, det
     requirements = []
     for r in sorted(detail.requirements, key=lambda r: r.key):
         v = r.latest_verification
-        status = v.status if v and v.status != "pending" else "not_checked"
+        status = v.status if v and v.status not in ("pending", "not_assessed") else "not_checked"
         requirements.append({
             "key": r.key, "title": r.title, "priority": r.priority, "category": r.category,
             "status": status, "status_label": REQUIREMENT_STATUS_LABEL[status],

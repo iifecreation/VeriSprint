@@ -175,7 +175,7 @@ async def build_onboarding(db: AsyncSession, workspace: Workspace) -> Onboarding
                       "A project groups a delivery's requirements, audits and reports." if not has_project else "Created.",
                       "/assurance"))
 
-    has_reqs = await _exists(db, select(ProjectRequirement.id).where(ProjectRequirement.project_id.in_(project_q)))
+    has_reqs = await _exists(db, select(ProjectRequirement.id).where(ProjectRequirement.project_id.in_(project_q), ProjectRequirement.retired_at.is_(None)))
     workspace_tickets = select(Ticket.id).join(Repo, Ticket.repo_id == Repo.id).where(Repo.workspace_id == workspace.id)
     has_claim = await _exists(db, workspace_tickets.where(Ticket.status.in_(CLAIMED_STATUSES)))
     req_href = "/assurance" if workspace.use_case in ("audit_requirements", "client_assurance") else "/dashboard"

@@ -158,7 +158,7 @@ async def build_overview(db: AsyncSession, repo_id: UUID) -> Overview:
     ).scalars().all()
     last_check: datetime | None = None
     for p in projects:
-        req_ids = (await db.execute(select(ProjectRequirement.id).where(ProjectRequirement.project_id == p.id))).scalars().all()
+        req_ids = (await db.execute(select(ProjectRequirement.id).where(ProjectRequirement.project_id == p.id, ProjectRequirement.retired_at.is_(None)))).scalars().all()
         p_counts = {"total": len(req_ids), "verified": 0, "partial": 0, "missing": 0, "unverifiable": 0, "pending": 0}
         if req_ids:
             latest_v = (

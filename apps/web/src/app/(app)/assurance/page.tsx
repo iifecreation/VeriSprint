@@ -23,11 +23,13 @@ import {
 } from "lucide-react";
 import {
   api,
+  apiErrorDetail,
   type AssuranceProject,
   type AssuranceProjectDetail,
   type AssuranceReport,
   type ProjectRequirement,
 } from "@/lib/api";
+import { BaselineReview } from "@/components/BaselineReview";
 import { RepoPicker } from "@/components/RepoPicker";
 import { canRecordMilestoneDecision, useAccessTokenClaims } from "@/lib/auth";
 import { FadeIn, StaggerGroup, StaggerItem } from "@/components/Reveal";
@@ -60,6 +62,7 @@ const STATUS_BADGE: Record<
   missing: { label: "Missing", tone: "danger" },
   unverifiable: { label: "Unverifiable", tone: "default" },
   pending: { label: "Not verified", tone: "default" },
+  not_assessed: { label: "Changed, recheck", tone: "warning" },
 };
 
 const READINESS_BADGE: Record<
@@ -153,7 +156,8 @@ export default function AssurancePage() {
   const [decisionNotes, setDecisionNotes] = useState("");
   const [savingDecision, setSavingDecision] = useState(false);
   // Owners, admins and reviewers decide milestones; the API enforces this too.
-  const mayDecideMilestone = canRecordMilestoneDecision(useAccessTokenClaims()?.role);
+  const claims = useAccessTokenClaims();
+  const mayDecideMilestone = canRecordMilestoneDecision(claims?.role);
 
   // Verify, static audit, runtime probe, shareable report & filter state
   const [verifying, setVerifying] = useState(false);
@@ -278,8 +282,8 @@ export default function AssurancePage() {
       const updated = await api.verifyAssuranceProject(detail.id);
       setDetail(updated);
       setProjects((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
-    } catch {
-      setActionError("Verification run failed — try again in a moment.");
+    } catch (e) {
+      setActionError(apiErrorDetail(e, "Verification run failed — try again in a moment."));
     } finally {
       setVerifying(false);
     }
@@ -447,7 +451,10 @@ export default function AssurancePage() {
   const filteredRequirements = useMemo(() => {
     if (!detail) return [];
     if (statusFilter === "all") return detail.requirements;
-    return detail.requirements.filter((r) => (r.latest_verification?.status ?? "pending") === statusFilter);
+    return detail.requirements.filter((r) => {
+      const st = r.latest_verification?.status ?? "pending";
+      return (st === "not_assessed" ? "pending" : st) === statusFilter;
+    });
   }, [detail, statusFilter]);
 
   const filteredFindings = useMemo(() => {
@@ -816,6 +823,14 @@ export default function AssurancePage() {
                 </div>
               )}
 
+              <BaselineReview
+                projectId={detail.id}
+                baselines={detail.baselines ?? []}
+                canConfirm={canRecordMilestoneDecision(claims?.role)}
+                readOnly={claims?.role === "viewer"}
+                onChanged={() => loadDetail(detail.id)}
+              />
+
               <Card className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="inline-flex flex-wrap items-center gap-1 rounded-full border border-[var(--line)] bg-[#fafbfd] p-1">
@@ -949,7 +964,7 @@ export default function AssurancePage() {
                                           {req.source_ref.slice(7)}
                                         </span>
                                       )}
-                                      {ver && (
+                                      {ver && ver.status !== "not_assessed" && (
                                         <span className="font-mono text-xs font-semibold text-[var(--text-muted)]">
                                           {ver.score}/100 · {ver.confidence_band} confidence
                                         </span>

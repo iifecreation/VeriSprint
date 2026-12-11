@@ -199,3 +199,20 @@ async def enable_flag():
             flag = (await s.execute(select(FeatureFlag).where(FeatureFlag.key == key))).scalar_one()
             flag.enabled_workspace_ids = [w for w in flag.enabled_workspace_ids if w != ws]
         await s.commit()
+
+
+async def confirm_draft_baseline(db, project_id, user):
+    """Confirm a project's newest draft baseline, accepting every candidate as
+    written. Projects created from a spec start with a draft (Phase 3, A01)."""
+    from sqlalchemy import select
+
+    from app import requirements_baseline
+    from app.db.models import AssuranceProject, RequirementBaseline
+
+    draft = (await db.execute(select(RequirementBaseline).where(
+        RequirementBaseline.project_id == project_id, RequirementBaseline.status == "draft")
+        .order_by(RequirementBaseline.version.desc()).limit(1))).scalar_one()
+    project = await db.get(AssuranceProject, project_id)
+    await requirements_baseline.confirm(db, draft, project, user, lock_version=draft.lock_version,
+                                        accept_as_written=[r["key"] for r in draft.requirements_json])
+    await db.commit()

@@ -1273,8 +1273,50 @@ class ProjectRequirement(Base):
     category: Mapped[str] = mapped_column(String(64), default="general")  # auth | billing | api | ui | data | security | general
     priority: Mapped[str] = mapped_column(String(32), default="must")  # must | should | could
     source_ref: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    # Requirement baselines (Phase 3, VS-02): the confirmed baseline that last set
+    # this row, its acceptance criteria and exact source excerpt, a hash of its
+    # content (unchanged across versions = results carried over), and when a
+    # newer baseline dropped it (retired rows keep their verification history).
+    baseline_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("requirement_baselines.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    acceptance_criteria: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    source_excerpt: Mapped[str | None] = mapped_column(Text, nullable=True)
+    content_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    retired_at: Mapped[datetime | None] = mapped_column(nullable=True)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
+
+
+class RequirementBaseline(Base):
+    """One version of a project's requirements source (Phase 3, VS-02, A01).
+
+    Holds the exact source text and its SHA-256 plus the candidate
+    requirements extracted from it. Drafts are reviewed (ambiguous candidates
+    edited or explicitly accepted) and confirmed by a reviewer or admin with an
+    optimistic `lock_version`; confirming makes them the project's live
+    requirements and supersedes the previous confirmed version, which stays
+    as history.
+    """
+
+    __tablename__ = "requirement_baselines"
+    __table_args__ = (UniqueConstraint("project_id", "version", name="uq_requirement_baselines_project_version"),)
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    workspace_id: Mapped[uuid.UUID | None] = _tenant_workspace_id()
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("assurance_projects.id", ondelete="CASCADE"), index=True)
+    version: Mapped[int]
+    status: Mapped[str] = mapped_column(String(16))  # draft | confirmed | superseded
+    source_kind: Mapped[str] = mapped_column(String(16))  # markdown | text | migrated
+    source_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    source_text: Mapped[str] = mapped_column(Text)
+    source_sha256: Mapped[str] = mapped_column(String(64))
+    requirements_json: Mapped[list] = mapped_column(JSON, default=list)
+    lock_version: Mapped[int] = mapped_column(default=1, server_default="1")
+    created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    confirmed_by_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    confirmed_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
 class RequirementVerification(Base):

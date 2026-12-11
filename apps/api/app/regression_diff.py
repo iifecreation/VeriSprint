@@ -21,6 +21,7 @@ _REQ_STATUS_RANK: dict[str, int] = {
     "missing": 0,
     "unverifiable": 0,
     "pending": 0,
+    "not_assessed": 0,
     "partial": 1,
     "verified": 2,
 }

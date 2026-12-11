@@ -16,7 +16,6 @@ from sqlalchemy import delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.assurance import (
-    extract_requirements_from_spec,
     infer_requirement_category,
     infer_requirement_priority,
     verify_requirement_against_evidence,
@@ -24,6 +23,7 @@ from app.assurance import (
 from app.assurance_report import SCHEMA_VERSION, build_report_snapshot, input_hash, redact, render_markdown
 from app.audit import record_audit
 from app.report_shares import create_share, report_meta
+from app import requirements_baseline as baselines
 from app.auth import rbac_matrix
 from app.auth.dependencies import ensure_workspace_access, get_internal_user, get_repo_for_user, require_role
 from app.auth.rate_limit import enforce_rate_limit
@@ -43,6 +43,7 @@ from app.db.models import (
     Commit,
     EvidenceItem,
     ProjectRequirement,
+    RequirementBaseline,
     PullRequest,
     PullRequestReview,
     PullRequestSnapshot,
@@ -60,6 +61,12 @@ from app.regression_diff import compute_regression_diff, finding_fingerprint
 from app.runtime_auditor import StagingUrlError, run_runtime_staging_audit
 from app.schemas import (
     AgentCheckOut,
+    BaselineConfirm,
+    BaselineConfirmOut,
+    BaselineCandidateUpdate,
+    BaselineCreate,
+    RequirementBaselineOut,
+    RequirementBaselineSummaryOut,
     AgentCheckRequest,
     AgentClaimCheckResult,
     AssuranceAuditRunOut,
@@ -120,7 +127,7 @@ async def _build_project_requirements(
         (
             await db.execute(
                 select(ProjectRequirement)
-                .where(ProjectRequirement.project_id == project_id)
+                .where(ProjectRequirement.project_id == project_id, ProjectRequirement.retired_at.is_(None))
                 .order_by(ProjectRequirement.created_at.asc(), ProjectRequirement.key.asc())
             )
         )
@@ -165,6 +172,9 @@ async def _build_project_requirements(
                 category=r.category,
                 priority=r.priority,
                 source_ref=r.source_ref,
+                acceptance_criteria=r.acceptance_criteria,
+                source_excerpt=r.source_excerpt,
+                baseline_id=r.baseline_id,
                 created_at=r.created_at,
                 updated_at=r.updated_at,
                 latest_verification=RequirementVerificationOut.model_validate(latest) if latest else None,
@@ -343,7 +353,12 @@ async def _build_project_detail(db: AsyncSession, project: AssuranceProject) -> 
         .scalars()
         .all()
     )
+    baseline_rows = (await db.execute(
+        select(RequirementBaseline).where(RequirementBaseline.project_id == project.id)
+        .order_by(RequirementBaseline.version.desc()).limit(20)
+    )).scalars().all()
     return AssuranceProjectDetailOut(
+        baselines=[RequirementBaselineSummaryOut.from_row(b) for b in baseline_rows],
         id=project.id,
         workspace_id=project.workspace_id,
         repo_id=project.repo_id,
@@ -487,21 +502,15 @@ async def create_assurance_project(
     await db.flush()
 
     extracted_count = 0
-    if payload.auto_extract and payload.spec_markdown:
-        extracted = extract_requirements_from_spec(payload.spec_markdown, start_index=1)
-        for item in extracted:
-            db.add(
-                ProjectRequirement(
-                    project_id=project.id,
-                    key=item.key,
-                    title=item.title,
-                    description=item.description,
-                    category=item.category,
-                    priority=item.priority,
-                    source_ref=item.source_ref,
-                )
-            )
-        extracted_count = len(extracted)
+    if payload.auto_extract and payload.spec_markdown and payload.spec_markdown.strip():
+        # Phase 3 (A01): extracted requirements are a draft baseline until a reviewer confirms them.
+        try:
+            draft = await baselines.create_draft(db, project, user, source_text=payload.spec_markdown,
+                                                 source_name="Project spec")
+            extracted_count = len(draft.requirements_json)
+        except HTTPException as exc:
+            if exc.status_code != 422:  # "no requirements found" leaves the project without a draft
+                raise
 
     await record_audit(
         db,
@@ -536,39 +545,116 @@ async def extract_project_requirements(
     user: User = Depends(get_internal_user),
     db: AsyncSession = Depends(get_db),
 ) -> AssuranceProjectDetailOut:
+    """Kept for existing clients: creates a new draft baseline from the spec.
+    Live requirements change only when a reviewer confirms it."""
     project = await _load_project_for_user(db, project_id, user)
-    project.spec_markdown = payload.spec_markdown
-
-    if payload.replace_existing:
-        existing = list(
-            (await db.execute(select(ProjectRequirement).where(ProjectRequirement.project_id == project.id)))
-            .scalars()
-            .all()
-        )
-        for row in existing:
-            await db.delete(row)
-        await db.flush()
-        start_idx = 1
-    else:
-        start_idx = await _next_req_index(db, project.id)
-
-    extracted = extract_requirements_from_spec(payload.spec_markdown, start_index=start_idx)
-    for item in extracted:
-        db.add(
-            ProjectRequirement(
-                project_id=project.id,
-                key=item.key,
-                title=item.title,
-                description=item.description,
-                category=item.category,
-                priority=item.priority,
-                source_ref=item.source_ref,
-            )
-        )
-
+    draft = await baselines.create_draft(db, project, user, source_text=payload.spec_markdown, source_name="Project spec")
+    await _audit_baseline(db, user, project, "assurance.baseline_created", draft)
     await db.commit()
     await db.refresh(project)
     return await _build_project_detail(db, project)
+
+
+# --- Requirement baselines (Phase 3, VS-02, A01) ------------------------------
+
+_confirm_roles = require_role(*rbac_matrix.write_roles("milestone_decisions"))
+
+
+async def _audit_baseline(db: AsyncSession, user: User, project: AssuranceProject, action: str,
+                          baseline: RequirementBaseline, extra: dict | None = None) -> None:
+    await record_audit(
+        db, actor=user.email or user.github_login or str(user.id), action=action,
+        entity_type="requirement_baseline", entity_id=str(baseline.id), workspace_id=project.workspace_id,
+        repo_id=project.repo_id,
+        after={"version": baseline.version, "status": baseline.status, "source_sha256": baseline.source_sha256,
+               "requirements": len(baseline.requirements_json), **(extra or {})},
+    )
+
+
+async def _load_baseline_for_user(db: AsyncSession, baseline_id: UUID, user: User) -> tuple[RequirementBaseline, AssuranceProject]:
+    baseline = await db.get(RequirementBaseline, baseline_id)
+    if baseline is None:
+        raise HTTPException(status_code=404, detail="Baseline not found")
+    project = await _load_project_for_user(db, baseline.project_id, user)
+    return baseline, project
+
+
+@router.post("/projects/{project_id}/baselines", response_model=RequirementBaselineOut, status_code=201)
+async def create_baseline(
+    project_id: UUID, payload: BaselineCreate, user: User = Depends(get_internal_user), db: AsyncSession = Depends(get_db),
+) -> RequirementBaselineOut:
+    """Upload a requirements source as a new draft version. The exact text and
+    its SHA-256 are kept; candidates need review before confirmation."""
+    project = await _load_project_for_user(db, project_id, user)
+    draft = await baselines.create_draft(db, project, user, source_text=payload.source_text,
+                                         source_kind=payload.source_kind, source_name=payload.source_name)
+    await _audit_baseline(db, user, project, "assurance.baseline_created", draft)
+    await db.commit()
+    await db.refresh(draft)
+    return RequirementBaselineOut.from_baseline(draft)
+
+
+@router.get("/projects/{project_id}/baselines", response_model=list[RequirementBaselineSummaryOut])
+async def list_baselines(
+    project_id: UUID, user: User = Depends(get_internal_user), db: AsyncSession = Depends(get_db),
+) -> list[RequirementBaselineSummaryOut]:
+    project = await _load_project_for_user(db, project_id, user)
+    rows = (await db.execute(select(RequirementBaseline).where(RequirementBaseline.project_id == project.id)
+                             .order_by(RequirementBaseline.version.desc()))).scalars().all()
+    return [RequirementBaselineSummaryOut.from_row(b) for b in rows]
+
+
+@router.get("/baselines/{baseline_id}", response_model=RequirementBaselineOut)
+async def get_baseline(
+    baseline_id: UUID, user: User = Depends(get_internal_user), db: AsyncSession = Depends(get_db),
+) -> RequirementBaselineOut:
+    baseline, _ = await _load_baseline_for_user(db, baseline_id, user)
+    return RequirementBaselineOut.from_baseline(baseline)
+
+
+@router.patch("/baselines/{baseline_id}/requirements/{key}", response_model=RequirementBaselineOut)
+async def edit_baseline_requirement(
+    baseline_id: UUID, key: str, payload: BaselineCandidateUpdate,
+    user: User = Depends(get_internal_user), db: AsyncSession = Depends(get_db),
+) -> RequirementBaselineOut:
+    baseline, _ = await _load_baseline_for_user(db, baseline_id, user)
+    await db.execute(select(RequirementBaseline.id).where(RequirementBaseline.id == baseline.id).with_for_update())
+    await db.refresh(baseline)
+    baselines.edit_candidate(baseline, key, payload.model_dump(exclude={"lock_version"}), payload.lock_version)
+    await db.commit()
+    await db.refresh(baseline)
+    return RequirementBaselineOut.from_baseline(baseline)
+
+
+@router.delete("/baselines/{baseline_id}/requirements/{key}", response_model=RequirementBaselineOut)
+async def remove_baseline_requirement(
+    baseline_id: UUID, key: str, lock_version: int,
+    user: User = Depends(get_internal_user), db: AsyncSession = Depends(get_db),
+) -> RequirementBaselineOut:
+    baseline, _ = await _load_baseline_for_user(db, baseline_id, user)
+    await db.execute(select(RequirementBaseline.id).where(RequirementBaseline.id == baseline.id).with_for_update())
+    await db.refresh(baseline)
+    baselines.remove_candidate(baseline, key, lock_version)
+    await db.commit()
+    await db.refresh(baseline)
+    return RequirementBaselineOut.from_baseline(baseline)
+
+
+@router.post("/baselines/{baseline_id}/confirm", response_model=BaselineConfirmOut)
+async def confirm_baseline(
+    baseline_id: UUID, payload: BaselineConfirm, user: User = Depends(_confirm_roles), db: AsyncSession = Depends(get_db),
+) -> BaselineConfirmOut:
+    """Make a draft the project's live requirements (reviewers and admins only).
+    Ambiguous candidates must be edited or listed in accept_as_written."""
+    baseline, project = await _load_baseline_for_user(db, baseline_id, user)
+    changes = await baselines.confirm(db, baseline, project, user, lock_version=payload.lock_version,
+                                      accept_as_written=payload.accept_as_written)
+    await _audit_baseline(db, user, project, "assurance.baseline_confirmed", baseline, {
+        "accepted_as_written": sorted(r["key"] for r in baseline.requirements_json if r.get("accepted_ambiguity")),
+        **{k: v for k, v in changes.items()}})
+    await db.commit()
+    await db.refresh(baseline)
+    return BaselineConfirmOut(baseline=RequirementBaselineOut.from_baseline(baseline), **changes)
 
 
 @router.post("/projects/{project_id}/requirements", response_model=RequirementOut, status_code=201)
@@ -619,9 +705,22 @@ async def update_requirement(
         raise HTTPException(status_code=404, detail="Requirement not found")
     await _load_project_for_user(db, req.project_id, user)
 
+    before = baselines.content_hash(req.title, req.description, req.acceptance_criteria or [])
     for field, value in payload.model_dump(exclude_unset=True).items():
         if value is not None:
             setattr(req, field, value.strip() if isinstance(value, str) else value)
+    after = baselines.content_hash(req.title, req.description, req.acceptance_criteria or [])
+    if after != before:
+        req.content_hash = after
+        had_results = (await db.execute(select(RequirementVerification.id).where(
+            RequirementVerification.requirement_id == req.id).limit(1))).first()
+        if had_results:
+            db.add(RequirementVerification(
+                requirement_id=req.id, status="not_assessed", confidence_band="low", score=0, method="requirement_edit",
+                rationale="The requirement was edited; earlier results no longer apply."))
+        await record_audit(db, actor=user.email or user.github_login or str(user.id), action="assurance.requirement_edited",
+                           entity_type="project_requirement", entity_id=str(req.id), workspace_id=req.workspace_id,
+                           after={"key": req.key, "content_hash": after})
 
     await db.commit()
     await db.refresh(req)
@@ -677,13 +776,19 @@ async def verify_assurance_project(
         (
             await db.execute(
                 select(ProjectRequirement)
-                .where(ProjectRequirement.project_id == project.id)
+                .where(ProjectRequirement.project_id == project.id, ProjectRequirement.retired_at.is_(None))
                 .order_by(ProjectRequirement.created_at.asc())
             )
         )
         .scalars()
         .all()
     )
+    if not req_rows:
+        draft = (await db.execute(select(RequirementBaseline.version).where(
+            RequirementBaseline.project_id == project.id, RequirementBaseline.status == "draft")
+            .order_by(RequirementBaseline.version.desc()).limit(1))).scalar()
+        if draft is not None:
+            raise HTTPException(status_code=409, detail=f"Confirm requirements baseline version {draft} before verifying.")
 
     commits = list(
         (
@@ -1164,7 +1269,7 @@ async def import_project_tickets(
     tickets = list((await db.execute(stmt)).scalars().all())
 
     existing_rows = list(
-        (await db.execute(select(ProjectRequirement).where(ProjectRequirement.project_id == project.id)))
+        (await db.execute(select(ProjectRequirement).where(ProjectRequirement.project_id == project.id, ProjectRequirement.retired_at.is_(None))))
         .scalars()
         .all()
     )

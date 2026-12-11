@@ -426,7 +426,7 @@ async def get_verification(
                 raise ValueError(f"No assurance projects found for {repo_full_name!r}.")
 
         reqs = list(
-            (await db.execute(select(ProjectRequirement).where(ProjectRequirement.project_id == project.id)))
+            (await db.execute(select(ProjectRequirement).where(ProjectRequirement.project_id == project.id, ProjectRequirement.retired_at.is_(None))))
             .scalars()
             .all()
         )
@@ -490,7 +490,7 @@ async def list_gaps(
             (
                 await db.execute(
                     select(ProjectRequirement)
-                    .where(ProjectRequirement.project_id == project.id)
+                    .where(ProjectRequirement.project_id == project.id, ProjectRequirement.retired_at.is_(None))
                     .order_by(ProjectRequirement.key.asc())
                 )
             )

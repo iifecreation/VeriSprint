@@ -16,6 +16,8 @@ from app.routers.assurance import (
 )
 from app.schemas import AssuranceProjectCreate
 
+from conftest import confirm_draft_baseline
+
 
 def test_compute_regression_diff_detects_readiness_drop_requirement_regression_and_new_findings():
     prev = SimpleNamespace(
@@ -129,6 +131,7 @@ async def test_continuous_snapshots_detect_newly_introduced_todo_regression(db, 
         db=db,
     )
 
+    await confirm_draft_baseline(db, created.id, owner)
     # First verification: clean baseline (verified)
     first = await verify_assurance_project(project_id=created.id, user=owner, db=db)
     assert first.latest_regression is not None

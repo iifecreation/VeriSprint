@@ -1135,6 +1135,27 @@ export const api = {
   }) => apiFetch<AssuranceProjectDetail>("/assurance/projects", { method: "POST", body: JSON.stringify(payload) }),
   getAssuranceProject: (projectId: string) =>
     apiFetch<AssuranceProjectDetail>(`/assurance/projects/${projectId}`),
+  createBaseline: (projectId: string, sourceText: string, sourceName?: string | null) =>
+    apiFetch<RequirementBaseline>(`/assurance/projects/${projectId}/baselines`, {
+      method: "POST",
+      body: JSON.stringify({ source_text: sourceText, source_name: sourceName ?? null }),
+    }),
+  getBaseline: (baselineId: string) => apiFetch<RequirementBaseline>(`/assurance/baselines/${baselineId}`),
+  updateBaselineRequirement: (baselineId: string, key: string, lockVersion: number, patch: BaselineCandidatePatch) =>
+    apiFetch<RequirementBaseline>(`/assurance/baselines/${baselineId}/requirements/${encodeURIComponent(key)}`, {
+      method: "PATCH",
+      body: JSON.stringify({ lock_version: lockVersion, ...patch }),
+    }),
+  removeBaselineRequirement: (baselineId: string, key: string, lockVersion: number) =>
+    apiFetch<RequirementBaseline>(
+      `/assurance/baselines/${baselineId}/requirements/${encodeURIComponent(key)}?lock_version=${lockVersion}`,
+      { method: "DELETE" },
+    ),
+  confirmBaseline: (baselineId: string, lockVersion: number, acceptAsWritten: string[]) =>
+    apiFetch<BaselineConfirmResult>(`/assurance/baselines/${baselineId}/confirm`, {
+      method: "POST",
+      body: JSON.stringify({ lock_version: lockVersion, accept_as_written: acceptAsWritten }),
+    }),
   extractProjectRequirements: (projectId: string, specMarkdown: string, replaceExisting = false) =>
     apiFetch<AssuranceProjectDetail>(`/assurance/projects/${projectId}/extract`, {
       method: "POST",
@@ -1198,7 +1219,8 @@ export type AssuranceCoverageSummary = {
 export type RequirementVerification = {
   id: string;
   requirement_id: string;
-  status: "verified" | "partial" | "missing" | "unverifiable" | "pending";
+  // not_assessed: the requirement changed in a newer baseline; earlier results no longer apply.
+  status: "verified" | "partial" | "missing" | "unverifiable" | "pending" | "not_assessed";
   confidence_band: "high" | "medium" | "low";
   score: number;
   method: string;
@@ -1218,9 +1240,61 @@ export type ProjectRequirement = {
   category: string;
   priority: string;
   source_ref: string | null;
+  acceptance_criteria?: string[] | null;
+  source_excerpt?: string | null;
+  baseline_id?: string | null;
   created_at: string;
   updated_at: string;
   latest_verification: RequirementVerification | null;
+};
+
+export type BaselineRequirement = {
+  key: string;
+  title: string;
+  description: string;
+  category: string;
+  priority: string;
+  acceptance_criteria: string[];
+  source_excerpt: string | null;
+  source_ref: string | null;
+  ambiguities: string[];
+  accepted_ambiguity: boolean;
+  accepted_by: string | null;
+  content_hash: string;
+};
+
+export type RequirementBaselineSummary = {
+  id: string;
+  version: number;
+  status: "draft" | "confirmed" | "superseded";
+  source_kind: string;
+  source_name: string | null;
+  source_sha256: string;
+  requirement_count: number;
+  unresolved_count: number;
+  lock_version: number;
+  created_at: string;
+  confirmed_at: string | null;
+};
+
+export type RequirementBaseline = RequirementBaselineSummary & {
+  source_text: string;
+  requirements: BaselineRequirement[];
+};
+
+export type BaselineConfirmResult = {
+  baseline: RequirementBaseline;
+  added: string[];
+  changed: string[];
+  unchanged: string[];
+  retired: string[];
+};
+
+export type BaselineCandidatePatch = {
+  title?: string;
+  description?: string;
+  acceptance_criteria?: string[];
+  priority?: "must" | "should" | "could";
 };
 
 export type AssuranceReadinessStatus =
@@ -1346,6 +1420,7 @@ export type ImportTicketsResponse = {
 
 export type AssuranceProjectDetail = AssuranceProject & {
   spec_markdown: string | null;
+  baselines?: RequirementBaselineSummary[];
   requirements: ProjectRequirement[];
   findings: AssuranceFinding[];
   cost_summary?: AssuranceCostSummary;

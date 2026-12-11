@@ -17,6 +17,8 @@ from app.routers.assurance import (
 from app.routers.client_portal import get_public_portal_report
 from app.schemas import AssuranceProjectCreate, AssuranceReportRequest, ImportTicketsRequest
 
+from conftest import confirm_draft_baseline
+
 
 def test_extract_requirements_from_spec_parses_headings_and_checklists():
     spec = """
@@ -105,6 +107,13 @@ async def test_assurance_project_verification_distinguishes_verified_partial_and
         user=user,
         db=db,
     )
+    # Extraction makes a draft baseline; nothing is live until a reviewer confirms it.
+    assert created.coverage.total == 0 and created.baselines[0].status == "draft"
+    with pytest.raises(HTTPException) as blocked:
+        await verify_assurance_project(project_id=created.id, user=user, db=db)
+    assert blocked.value.status_code == 409
+    await confirm_draft_baseline(db, created.id, user)
+    created = await get_assurance_project(project_id=created.id, user=user, db=db)
     assert created.coverage.total == 3
     assert created.coverage.pending == 3
 
@@ -162,6 +171,7 @@ async def test_publish_assurance_client_report_serves_public_portal_and_isolates
         user=owner,
         db=db,
     )
+    await confirm_draft_baseline(db, created.id, owner)
     await verify_assurance_project(project_id=created.id, user=owner, db=db)
 
     published = await publish_assurance_client_report(

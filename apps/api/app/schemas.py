@@ -1199,7 +1199,8 @@ class RequirementVerificationOut(BaseModel):
 
     id: uuid.UUID
     requirement_id: uuid.UUID
-    status: Literal["verified", "partial", "missing", "unverifiable", "pending"]
+    # not_assessed: the requirement changed in a newer baseline, so earlier results no longer apply.
+    status: Literal["verified", "partial", "missing", "unverifiable", "pending", "not_assessed"]
     confidence_band: Literal["high", "medium", "low"]
     score: int
     method: str
@@ -1221,6 +1222,9 @@ class RequirementOut(BaseModel):
     category: str
     priority: str
     source_ref: str | None
+    acceptance_criteria: list[str] | None = None
+    source_excerpt: str | None = None
+    baseline_id: uuid.UUID | None = None
     created_at: datetime
     updated_at: datetime
     latest_verification: RequirementVerificationOut | None = None
@@ -1443,8 +1447,84 @@ class ImportTicketsRequest(BaseModel):
     skip_existing: bool = True
 
 
+class BaselineRequirementOut(BaseModel):
+    key: str
+    title: str
+    description: str
+    category: str
+    priority: str
+    acceptance_criteria: list[str]
+    source_excerpt: str | None
+    source_ref: str | None
+    ambiguities: list[str]
+    accepted_ambiguity: bool
+    accepted_by: str | None
+    content_hash: str
+
+
+class RequirementBaselineSummaryOut(BaseModel):
+    id: uuid.UUID
+    version: int
+    status: Literal["draft", "confirmed", "superseded"]
+    source_kind: str
+    source_name: str | None
+    source_sha256: str
+    requirement_count: int
+    unresolved_count: int  # ambiguous and not yet accepted
+    lock_version: int
+    created_at: datetime
+    confirmed_at: datetime | None
+
+    @classmethod
+    def from_row(cls, b: Any) -> "RequirementBaselineSummaryOut":
+        reqs = b.requirements_json or []
+        return cls(id=b.id, version=b.version, status=b.status, source_kind=b.source_kind, source_name=b.source_name,
+                   source_sha256=b.source_sha256, requirement_count=len(reqs),
+                   unresolved_count=sum(1 for r in reqs if r.get("ambiguities") and not r.get("accepted_ambiguity")),
+                   lock_version=b.lock_version, created_at=b.created_at, confirmed_at=b.confirmed_at)
+
+
+class RequirementBaselineOut(RequirementBaselineSummaryOut):
+    source_text: str
+    requirements: list[BaselineRequirementOut]
+
+    @classmethod
+    def from_baseline(cls, b: Any) -> "RequirementBaselineOut":
+        return cls(**RequirementBaselineSummaryOut.from_row(b).model_dump(), source_text=b.source_text,
+                   requirements=[BaselineRequirementOut(**r) for r in b.requirements_json or []])
+
+
+class BaselineCreate(BaseModel):
+    source_text: str = Field(min_length=1, max_length=200_000)
+    source_name: str | None = Field(default=None, max_length=255)
+    source_kind: Literal["markdown", "text"] = "markdown"
+
+
+class BaselineCandidateUpdate(BaseModel):
+    lock_version: int
+    title: str | None = Field(default=None, min_length=2, max_length=255)
+    description: str | None = None
+    category: str | None = Field(default=None, max_length=64)
+    priority: Literal["must", "should", "could"] | None = None
+    acceptance_criteria: list[Annotated[str, Field(max_length=1000)]] | None = Field(default=None, max_length=50)
+
+
+class BaselineConfirm(BaseModel):
+    lock_version: int
+    accept_as_written: list[str] = Field(default_factory=list, max_length=300)
+
+
+class BaselineConfirmOut(BaseModel):
+    baseline: RequirementBaselineOut
+    added: list[str]
+    changed: list[str]
+    unchanged: list[str]
+    retired: list[str]
+
+
 class AssuranceProjectDetailOut(AssuranceProjectOut):
     spec_markdown: str | None
+    baselines: list[RequirementBaselineSummaryOut] = Field(default_factory=list)
     requirements: list[RequirementOut] = Field(default_factory=list)
     findings: list[AssuranceFindingOut] = Field(default_factory=list)
     cost_summary: AssuranceCostSummary = Field(default_factory=AssuranceCostSummary)
