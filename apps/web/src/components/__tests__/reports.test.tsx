@@ -105,6 +105,8 @@ describe("Reports page", () => {
     fireEvent.click(screen.getByRole("button", { name: "CSV" }));
     await waitFor(() => expect(mocks.exportReport).toHaveBeenCalledWith("rep-2", "csv"));
     await waitFor(() => expect(click).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("button", { name: "PDF" }));
+    await waitFor(() => expect(mocks.exportReport).toHaveBeenCalledWith("rep-2", "pdf"));
 
     mocks.createReportVersion.mockResolvedValue({ ...version, id: "rep-3", version: 3 });
     mocks.listReportVersions.mockResolvedValue([{ ...version, id: "rep-3", version: 3 }, version]);

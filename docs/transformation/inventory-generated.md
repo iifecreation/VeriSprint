@@ -3,7 +3,7 @@
 Produced by `apps/api/scripts/generate_inventory.py` from the live route table, worker registry,
 ORM metadata and Settings model. Dispositions come from `MODULE_DISPOSITION` in that script.
 
-- API routes: **187** across 51 modules
+- API routes: **188** across 51 modules
 - Worker jobs: **28**, cron jobs: **3**
 - Database tables: **45**
 - Settings / environment variables: **62**
@@ -24,7 +24,7 @@ ORM metadata and Settings model. Dispositions come from `MODULE_DISPOSITION` in 
 | `capitalization` | hide | Preserve exports; no new development. | 1 |
 | `changelog` | hide | Visual changelog; not core. | 1 |
 | `chat` | keep | Repo chat with citations; needs abstention + permission-aware retrieval. | 2 |
-| `client_portal` | refactor | Token portal -> milestones, decisions, disputes, expiring grants (VS-07). | 1 |
+| `client_portal` | refactor | Token portal -> milestones, decisions, disputes, expiring grants (VS-07). | 2 |
 | `code_health` | investigate | May feed deterministic checks. | 1 |
 | `code_provenance` | investigate | AI-provenance; keep only if evidence-backed. | 1 |
 | `contact` | keep | Public contact form. | 1 |
@@ -151,6 +151,7 @@ ORM metadata and Settings model. Dispositions come from `MODULE_DISPOSITION` in 
 | POST | `/chat` | chat | get_current_user, get_internal_user, require_active_access |
 | GET | `/chat/history` | chat | get_current_user, get_internal_user, get_repo_for_user, require_active_access |
 | GET | `/portal/{token}` | client_portal | public by design |
+| GET | `/portal/{token}/pdf` | client_portal | **NO AUTH DEPENDENCY: investigate** |
 | GET | `/code-health` | code_health | get_current_user, get_internal_user, get_repo_for_user, require_active_access |
 | GET | `/code-provenance` | code_provenance | get_current_user, get_internal_user, get_repo_for_user, require_active_access |
 | POST | `/contact` | contact | public by design |

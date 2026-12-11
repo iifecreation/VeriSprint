@@ -23,6 +23,8 @@ dependencies = [
     "sentry-sdk[fastapi]>=3.1,<4",  # 3.x replaced send_default_pii with data_collection
     "stripe>=11.1",
     "anthropic>=0.39",
+    # Server-side PDF export of assurance reports (pure Python; no system libraries).
+    "reportlab>=5.1,<6",
     "slack-bolt>=1.21",
     "aiohttp>=3.10",
     "python-dotenv>=1.0",

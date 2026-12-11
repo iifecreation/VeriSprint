@@ -1,7 +1,7 @@
 "use client";
 
 import { use, useCallback, useEffect, useState } from "react";
-import { Printer } from "lucide-react";
+import { Download, Printer } from "lucide-react";
 import { api, type PublicPortalReport } from "@/lib/api";
 import { PanelGridSkeleton } from "@/components/Skeletons";
 import { RichText } from "@/components/RichText";
@@ -65,14 +65,18 @@ export default function PublicPortalPage({ params }: { params: Promise<{ token: 
             <span className="font-bold text-[var(--foreground)]">{report.branding.name}</span>
           </div>
           {report.status === "ready" && (
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--line-strong)] bg-white px-3.5 py-1.5 text-xs font-semibold text-[var(--foreground)] shadow-xs transition-colors hover:bg-[var(--surface-raised)] cursor-pointer print:hidden"
-            >
-              <Printer className="h-3.5 w-3.5" aria-hidden />
-              Download / Print PDF
-            </button>
+            <div className="flex gap-2 print:hidden">
+              {report.pdf_available && (
+                <a href={api.publicPortalPdfUrl(token)} className="inline-flex items-center gap-1.5 rounded-full border border-[var(--line-strong)] bg-white px-3.5 py-1.5 text-xs font-semibold text-[var(--foreground)] shadow-xs transition-colors hover:bg-[var(--surface-raised)] cursor-pointer print:hidden">
+                  <Download className="h-3.5 w-3.5" aria-hidden />
+                  Download PDF
+                </a>
+              )}
+              <button type="button" onClick={() => window.print()} className="inline-flex items-center gap-1.5 rounded-full border border-[var(--line-strong)] bg-white px-3.5 py-1.5 text-xs font-semibold text-[var(--foreground)] shadow-xs transition-colors hover:bg-[var(--surface-raised)] cursor-pointer print:hidden">
+                <Printer className="h-3.5 w-3.5" aria-hidden />
+                Print
+              </button>
+            </div>
           )}
         </div>
       </header>

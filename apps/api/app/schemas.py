@@ -302,6 +302,7 @@ class PublicPortalReportOut(BaseModel):
     summary_text: str | None
     version: int | None = None
     input_hash: str | None = None
+    pdf_available: bool = False  # GET /portal/{token}/pdf
     period_start: datetime | None
     period_end: datetime | None
     branding: PortalBranding

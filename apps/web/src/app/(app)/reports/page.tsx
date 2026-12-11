@@ -24,6 +24,7 @@ const EXPORTS: { format: ReportExportFormat; label: string }[] = [
   { format: "json", label: "JSON" },
   { format: "csv", label: "CSV" },
   { format: "md", label: "Markdown" },
+  { format: "pdf", label: "PDF" },
 ];
 
 function shareState(s: ReportShare): string {
@@ -292,7 +293,7 @@ export default function ReportsPage() {
                         </SecondaryButton>
                       ))}
                       <SecondaryButton className="text-xs" onClick={print}>
-                        <Printer className="h-3.5 w-3.5" aria-hidden /> Print or save as PDF
+                        <Printer className="h-3.5 w-3.5" aria-hidden /> Print
                       </SecondaryButton>
                     </div>
                   </div>

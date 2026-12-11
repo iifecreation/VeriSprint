@@ -11,11 +11,12 @@ backward compatibility but is no longer read here.
 """
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.assurance_report import redact, render_markdown
+from app.report_pdf import render_pdf
 from app.report_shares import report_meta
 from app.db.models import ClientPortalLink, Repo, ReportDocument, Workspace
 from app.db.session import get_db
@@ -41,14 +42,31 @@ def _portal_text(report: ReportDocument, link: ClientPortalLink) -> str | None:
 router = APIRouter(prefix="/portal", tags=["client-portal"])
 
 
-@router.get("/{token}", response_model=PublicPortalReportOut)
-async def get_public_portal_report(token: str, db: AsyncSession = Depends(get_db)) -> PublicPortalReportOut:
-    result = await db.execute(select(ClientPortalLink).where(ClientPortalLink.token == token))
-    link = result.scalar_one_or_none()
+async def _live_link(db: AsyncSession, token: str) -> ClientPortalLink:
+    link = (await db.execute(select(ClientPortalLink).where(ClientPortalLink.token == token))).scalar_one_or_none()
     if link is None or link.revoked:
         raise HTTPException(status_code=404, detail="This portal link is invalid or has been revoked.")
     if link.expires_at is not None and link.expires_at < datetime.now(timezone.utc):
         raise HTTPException(status_code=404, detail="This portal link has expired.")
+    return link
+
+
+@router.get("/{token}/pdf")
+async def get_public_portal_pdf(token: str, db: AsyncSession = Depends(get_db)) -> Response:
+    """The shared report version as a PDF, redacted to the link's scope.
+    Only versioned assurance reports have one."""
+    link = await _live_link(db, token)
+    report = await db.get(ReportDocument, link.report_id)
+    if report is None or report.snapshot_json is None or report.status != "ready":
+        raise HTTPException(status_code=404, detail="No PDF is available for this link.")
+    body = render_pdf(redact(report.snapshot_json, link.scope), report_meta(report))
+    return Response(content=body, media_type="application/pdf",
+                    headers={"Content-Disposition": f'attachment; filename="report-v{report.version}.pdf"'})
+
+
+@router.get("/{token}", response_model=PublicPortalReportOut)
+async def get_public_portal_report(token: str, db: AsyncSession = Depends(get_db)) -> PublicPortalReportOut:
+    link = await _live_link(db, token)
 
     report = await db.get(ReportDocument, link.report_id)
     if report is None:
@@ -68,6 +86,7 @@ async def get_public_portal_report(token: str, db: AsyncSession = Depends(get_db
         summary_text=_portal_text(report, link),
         version=report.version,
         input_hash=report.input_hash,
+        pdf_available=report.snapshot_json is not None and report.status == "ready",
         period_start=report.period_start,
         period_end=report.period_end,
         branding=branding,

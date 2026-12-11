@@ -276,7 +276,7 @@ export type ReportShare = {
   revoked_at: string | null;
   created_at: string;
 };
-export type ReportExportFormat = "json" | "csv" | "md";
+export type ReportExportFormat = "json" | "csv" | "md" | "pdf";
 
 export type ReportSectionOption = {
   key: string;
@@ -297,6 +297,7 @@ export type PublicPortalReport = {
   summary_text: string | null;
   version?: number | null;
   input_hash?: string | null;
+  pdf_available?: boolean;
   period_start: string | null;
   period_end: string | null;
   branding: { name: string; logo_url: string | null; primary_color_hex: string };
@@ -961,6 +962,7 @@ export const api = {
       body: JSON.stringify({ repo_id: repoId, period_start: periodStart, period_end: periodEnd, sections }),
     }),
   getPublicPortalReport: (shareToken: string) => apiFetch<PublicPortalReport>(`/portal/${shareToken}`),
+  publicPortalPdfUrl: (shareToken: string) => `${API_BASE_URL}/portal/${encodeURIComponent(shareToken)}/pdf`,
 
   getCalibration: (repoId: string) => apiFetch<CalibrationMonth[]>(`/accuracy?repo_id=${repoId}`),
   getRoi: (repoId: string, periodStart: string, periodEnd: string) =>

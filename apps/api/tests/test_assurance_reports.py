@@ -20,6 +20,21 @@ from app.main import app
 
 from conftest import unique_int
 
+def _pdf_text(data: bytes) -> str:
+    """Text drawn in a reportlab PDF: page streams are ASCII85 + Flate encoded."""
+    import base64
+    import zlib
+    out = []
+    for m in re.finditer(rb"stream\r?\n(.*?)endstream", data, re.S):
+        raw = m.group(1).strip()
+        try:
+            raw = zlib.decompress(base64.a85decode(raw.removesuffix(b"~>"), adobe=False))
+        except Exception:  # noqa: S112 - fonts and images aren't text streams
+            continue
+        out += [t.decode("latin-1") for t in re.findall(rb"\(((?:\\.|[^\\)])*)\)\s*Tj", raw)]
+    return " ".join(out).replace("\\(", "(").replace("\\)", ")")
+
+
 UUID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 
 
@@ -133,7 +148,15 @@ async def test_exports_render_the_stored_snapshot(seeded):
             assert heading in md
         assert "$1,500.00" in md
 
-        assert (await c.get(f"/reports/{v['id']}/export?format=pdf", headers=_bearer(u["viewer"]))).status_code == 422
+        pdf = await c.get(f"/reports/{v['id']}/export?format=pdf", headers=_bearer(u["viewer"]))
+        assert pdf.status_code == 200 and pdf.headers["content-type"] == "application/pdf"
+        assert pdf.content.startswith(b"%PDF-") and 'v1.pdf"' in pdf.headers["content-disposition"]
+        again = await c.get(f"/reports/{v['id']}/export?format=pdf", headers=_bearer(u["viewer"]))
+        assert again.content == pdf.content  # one version, one PDF
+        text = _pdf_text(pdf.content)
+        for needle in ("Executive summary", "Card payments", "Hard-coded API key", "app/pay/keys.py", "Sign-off", v["input_hash"]):
+            assert needle in text, needle
+        assert (await c.get(f"/reports/{v['id']}/export?format=docx", headers=_bearer(u["viewer"]))).status_code == 422
         assert (await c.get(f"/reports/{v['id']}/export", headers=_bearer(u["outsider"]))).status_code in (403, 404)
 
 
@@ -156,6 +179,11 @@ async def test_shares_are_scoped_expiring_and_revocable(seeded):
         assert s_text["version"] == 1 and s_text["input_hash"] == v["input_hash"]
         assert "app/pay/keys.py" not in s_text["summary_text"] and "Hard-coded API key" in s_text["summary_text"]
         assert "app/pay/keys.py" in f_text["summary_text"]
+        assert s_text["pdf_available"] is True
+        s_pdf = await c.get(f"/portal/{summary['portal_path'].rsplit('/', 1)[1]}/pdf")
+        assert s_pdf.status_code == 200 and s_pdf.content.startswith(b"%PDF-")
+        assert "app/pay/keys.py" not in _pdf_text(s_pdf.content) and "Hard-coded API key" in _pdf_text(s_pdf.content)
+        assert "app/pay/keys.py" in _pdf_text((await c.get(f"/portal/{full['portal_path'].rsplit('/', 1)[1]}/pdf")).content)
 
         listed = (await c.get(url, headers=_bearer(u["viewer"]))).json()
         assert {s["id"] for s in listed} == {summary["id"], full["id"]}
@@ -163,6 +191,7 @@ async def test_shares_are_scoped_expiring_and_revocable(seeded):
         revoked = await c.delete(f"{url}/{summary['id']}", headers=_bearer(u["reviewer"]))
         assert revoked.status_code == 200 and revoked.json()["revoked"] and revoked.json()["revoked_at"]
         assert (await c.get(f"/portal/{summary['portal_path'].rsplit('/', 1)[1]}")).status_code == 404
+        assert (await c.get(f"/portal/{summary['portal_path'].rsplit('/', 1)[1]}/pdf")).status_code == 404
         assert (await c.get(f"/portal/{full['portal_path'].rsplit('/', 1)[1]}")).status_code == 200
 
 

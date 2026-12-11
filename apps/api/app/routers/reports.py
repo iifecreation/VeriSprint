@@ -23,6 +23,7 @@ from app.db.models import ClientPortalLink, Repo, ReportDocument, ReportType, Sp
 from app.db.session import get_db
 from app.assurance_report import export_document, render_csv, render_markdown
 from app.queue.client import enqueue
+from app.report_pdf import render_pdf
 from app.report_shares import create_share, report_meta
 from app.schemas import (
     ReportShareIn,
@@ -289,7 +290,10 @@ async def generate_onboarding_doc(
 
 # --- Versioned assurance reports (VS-08): exports and shares ---------------
 
-EXPORT_TYPES = {"json": "application/json", "csv": "text/csv; charset=utf-8", "md": "text/markdown; charset=utf-8"}
+EXPORT_TYPES = {
+    "json": "application/json", "csv": "text/csv; charset=utf-8", "md": "text/markdown; charset=utf-8",
+    "pdf": "application/pdf",
+}
 
 
 async def _report_for_user(db: AsyncSession, report_id: UUID, user: User) -> ReportDocument:
@@ -322,8 +326,11 @@ async def export_report(
         raise HTTPException(status_code=422, detail=f"format must be one of: {', '.join(EXPORT_TYPES)}")
     report = await _assurance_report_for_user(db, report_id, user)
     snapshot, meta = report.snapshot_json or {}, report_meta(report)
+    body: str | bytes
     if format == "json":
         body = json.dumps(export_document(snapshot, meta), indent=2, sort_keys=True)
+    elif format == "pdf":
+        body = render_pdf(snapshot, meta)
     elif format == "csv":
         body = render_csv(snapshot)
     else:

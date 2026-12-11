@@ -162,7 +162,7 @@ input[type="checkbox"][switch]:focus-visible {
   outline-offset: 4px;
 }
 
-/* Reports: "Print or save as PDF" prints only the selected report version. */
+/* Reports: "Print" prints only the selected report version. */
 @media print {
   body[data-print="report"] * {
     visibility: hidden;
