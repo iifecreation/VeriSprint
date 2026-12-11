@@ -14,14 +14,14 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 import httpx
+from fastapi import HTTPException
 from sqlalchemy import delete, or_, select
 
 from app.assurance import verify_requirement_against_evidence
 from app.audit import record_audit
 from app.cost_accounting import (
+    open_audit_budget,
     estimate_audit_cost_usd,
-    get_monthly_workspace_usage,
-    get_plan_audit_limits,
 )
 from app.db.models import (
     AssuranceAuditRun,
@@ -145,11 +145,10 @@ async def reverify_repo_assurance_projects(ctx: object, repo_id: str) -> dict[st
             return {"projects_checked": 0, "regressions_detected": 0, "skipped_budget": 0}
 
         workspace = await db.get(Workspace, repo.workspace_id)
-        limits = get_plan_audit_limits(workspace.plan_tier if workspace else None)
-        if workspace is not None:
-            runs_used, cost_used = await get_monthly_workspace_usage(db, workspace.id)
-            if runs_used >= limits.max_monthly_audit_runs or cost_used >= limits.monthly_cost_cap_usd:
-                return {"projects_checked": 0, "regressions_detected": 0, "skipped_budget": 1}
+        try:
+            limits, meter = await open_audit_budget(db, workspace)
+        except HTTPException:
+            return {"projects_checked": 0, "regressions_detected": 0, "skipped_budget": len(projects)}
 
         commits = list(
             (
@@ -216,7 +215,13 @@ async def reverify_repo_assurance_projects(ctx: object, repo_id: str) -> dict[st
         regressions_detected = 0
         alerts_sent = 0
 
+        skipped_budget = 0
         for project in projects:
+            # A18: a project is the unit of work, so a re-verify never leaves a
+            # project half-updated; once the budget is spent the rest are skipped.
+            if not meter.can_start_item():
+                skipped_budget += 1
+                continue
             proj_started = time.monotonic()
             prev_snap = (
                 await db.execute(
@@ -370,11 +375,15 @@ async def reverify_repo_assurance_projects(ctx: object, repo_id: str) -> dict[st
                 },
             )
             projects_checked += 1
+            meter.item_done()
 
+        if skipped_budget:
+            logger.warning("push re-verify for repo %s stopped for budget: %s project(s) skipped: %s",
+                           repo.id, skipped_budget, meter.stopped_reason)
         await db.commit()
         return {
             "projects_checked": projects_checked,
             "regressions_detected": regressions_detected,
             "alerts_sent": alerts_sent,
-            "skipped_budget": 0,
+            "skipped_budget": skipped_budget,
         }

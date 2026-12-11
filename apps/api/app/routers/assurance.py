@@ -13,6 +13,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, HTTPException
 from sqlalchemy import delete, func, or_, select
+from sqlalchemy import false as sa_false
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.assurance import (
@@ -30,7 +31,9 @@ from app.auth.rate_limit import enforce_rate_limit
 from app.auth.security import hash_api_token
 from app.billing_access import require_active_access, workspace_has_active_access
 from app.cost_accounting import (
+    BudgetMeter,
     enforce_workspace_audit_budget,
+    open_audit_budget,
     estimate_audit_cost_usd,
     get_monthly_workspace_usage,
     get_plan_audit_limits,
@@ -260,6 +263,29 @@ async def _build_project_cost_summary(
     )
 
 
+def _audit_clock() -> float:
+    """Clock for run budget metering; a seam for tests."""
+    return time.monotonic()
+
+
+def _run_record(project: AssuranceProject, run_type: str, meter: BudgetMeter, *, planned: int,
+                commits_scanned: int = 0, diffs_scanned: int = 0, skipped: list[str] | None = None) -> AssuranceAuditRun:
+    """Reconciled usage for one run: what actually ran, not what was planned (A18)."""
+    stopped = meter.stopped_reason is not None
+    reason = meter.stopped_reason
+    elapsed = meter.elapsed_ms()
+    if stopped and skipped:
+        reason = f"{reason} Not checked: {', '.join(skipped[:50])}."
+    return AssuranceAuditRun(
+        project_id=project.id, workspace_id=project.workspace_id, repo_id=project.repo_id, run_type=run_type,
+        duration_ms=elapsed, commits_scanned=commits_scanned, diffs_scanned=diffs_scanned,
+        bytes_scanned=meter.bytes_scanned, probes_executed=meter.probes, llm_input_tokens=0, llm_output_tokens=0,
+        estimated_cost_usd=meter.spent_usd(elapsed), status="stopped_budget" if stopped else "completed",
+        stop_reason=reason, items_planned=planned, items_completed=meter.items_done,
+        budget_remaining_usd=round(meter.remaining_usd, 6),
+    )
+
+
 async def _record_project_snapshot(
     db: AsyncSession, project: AssuranceProject, trigger: str
 ) -> AssuranceSnapshot:
@@ -356,12 +382,16 @@ async def _build_project_detail(db: AsyncSession, project: AssuranceProject) -> 
         .scalars()
         .all()
     )
+    latest_run = (await db.execute(
+        select(AssuranceAuditRun).where(AssuranceAuditRun.project_id == project.id)
+        .order_by(AssuranceAuditRun.created_at.desc()).limit(1))).scalar_one_or_none()
     baseline_rows = (await db.execute(
         select(RequirementBaseline).where(RequirementBaseline.project_id == project.id)
         .order_by(RequirementBaseline.version.desc()).limit(20)
     )).scalars().all()
     return AssuranceProjectDetailOut(
         baselines=[RequirementBaselineSummaryOut.from_row(b) for b in baseline_rows],
+        latest_run=AssuranceAuditRunOut.model_validate(latest_run) if latest_run else None,
         id=project.id,
         workspace_id=project.workspace_id,
         repo_id=project.repo_id,
@@ -771,11 +801,12 @@ async def verify_assurance_project(
     user: User = Depends(get_internal_user),
     db: AsyncSession = Depends(get_db),
 ) -> AssuranceProjectDetailOut:
-    """Run static-evidence verification across every requirement in the project."""
-    started = time.monotonic()
+    """Run static-evidence verification across every requirement in the project.
+    If the monthly budget runs out mid-run, finished results are kept and the
+    rest keep their previous result (A18)."""
     project = await _load_project_for_user(db, project_id, user)
     workspace = await db.get(Workspace, project.workspace_id)
-    limits = await enforce_workspace_audit_budget(db, workspace)
+    limits, meter = await open_audit_budget(db, workspace, clock=_audit_clock)
     req_rows = list(
         (
             await db.execute(
@@ -827,8 +858,13 @@ async def verify_assurance_project(
 
     open_findings = list((await db.execute(
         select(AssuranceFinding).where(AssuranceFinding.project_id == project.id))).scalars().all())
+    skipped: list[str] = []
     for req in req_rows:
+        if not meter.can_start_item():
+            skipped.append(req.key)
+            continue
         outcome = verify_requirement_against_evidence(req, commits, evidence_items, tickets, open_findings)
+        meter.item_done()
         db.add(
             RequirementVerification(
                 requirement_id=req.id,
@@ -844,23 +880,8 @@ async def verify_assurance_project(
         )
 
     await db.flush()
-    duration_ms = max(1, int((time.monotonic() - started) * 1000))
-    db.add(
-        AssuranceAuditRun(
-            project_id=project.id,
-            workspace_id=project.workspace_id,
-            repo_id=project.repo_id,
-            run_type="requirement_verify",
-            duration_ms=duration_ms,
-            commits_scanned=len(commits),
-            diffs_scanned=0,
-            bytes_scanned=0,
-            probes_executed=0,
-            llm_input_tokens=0,
-            llm_output_tokens=0,
-            estimated_cost_usd=estimate_audit_cost_usd(duration_ms=duration_ms),
-        )
-    )
+    db.add(_run_record(project, "requirement_verify", meter, planned=len(req_rows), commits_scanned=len(commits),
+                       skipped=skipped))
     _, coverage = await _build_project_requirements(db, project.id)
     await _record_project_snapshot(db, project, trigger="requirement_verify")
     await record_audit(
@@ -877,6 +898,8 @@ async def verify_assurance_project(
             "partial": coverage.partial,
             "missing": coverage.missing,
             "coverage_pct": coverage.coverage_pct,
+            "stopped_for_budget": bool(skipped),
+            "not_checked_this_run": skipped,
         },
     )
     await db.commit()
@@ -1033,11 +1056,12 @@ async def runtime_audit_assurance_project(
     user: User = Depends(get_internal_user),
     db: AsyncSession = Depends(get_db),
 ) -> AssuranceProjectDetailOut:
-    """Run opt-in, sandboxed read-only HTTP runtime probes against a confirmed staging URL."""
-    started = time.monotonic()
+    """Run opt-in, sandboxed read-only HTTP runtime probes against a confirmed staging URL.
+    Each probe is metered; if the budget runs out, routes already probed are
+    updated and earlier findings for unprobed routes are kept (A18)."""
     project = await _load_project_for_user(db, project_id, user)
     workspace = await db.get(Workspace, project.workspace_id)
-    await enforce_workspace_audit_budget(db, workspace)
+    _, meter = await open_audit_budget(db, workspace, clock=_audit_clock)
     if not payload.confirm_non_production:
         raise HTTPException(
             status_code=400,
@@ -1052,16 +1076,20 @@ async def runtime_audit_assurance_project(
         )
 
     try:
-        result = await run_runtime_staging_audit(raw_target, probe_paths=payload.probe_paths)
+        result = await run_runtime_staging_audit(raw_target, probe_paths=payload.probe_paths,
+                                                 before_probe=meter.can_start_item,
+                                                 after_probe=lambda: meter.item_done(probes=1))
     except StagingUrlError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    await db.execute(
-        delete(AssuranceFinding).where(
-            AssuranceFinding.project_id == project.id,
-            AssuranceFinding.method == "runtime_probe",
-        )
-    )
+    stale = delete(AssuranceFinding).where(
+        AssuranceFinding.project_id == project.id, AssuranceFinding.method == "runtime_probe")
+    if result.stopped:
+        # Only replace what this run actually re-probed.
+        probed = set(result.probed_paths)
+        stale = stale.where(or_(AssuranceFinding.file_path.in_(probed),
+                                AssuranceFinding.file_path.is_(None) if "/" in probed else sa_false()))
+    await db.execute(stale)
     await db.flush()
 
     for finding in result.findings:
@@ -1082,26 +1110,10 @@ async def runtime_audit_assurance_project(
 
     project.staging_url = result.base_url
     project.last_runtime_audited_at = datetime.now(UTC)
-    duration_ms = max(1, int((time.monotonic() - started) * 1000))
-    db.add(
-        AssuranceAuditRun(
-            project_id=project.id,
-            workspace_id=project.workspace_id,
-            repo_id=project.repo_id,
-            run_type="runtime_probe",
-            duration_ms=duration_ms,
-            commits_scanned=0,
-            diffs_scanned=0,
-            bytes_scanned=0,
-            probes_executed=result.probes_executed,
-            llm_input_tokens=0,
-            llm_output_tokens=0,
-            estimated_cost_usd=estimate_audit_cost_usd(
-                duration_ms=duration_ms,
-                probes_executed=result.probes_executed,
-            ),
-        )
-    )
+    run = _run_record(project, "runtime_probe", meter, planned=result.probes_planned)
+    if result.stopped:
+        run.stop_reason = f"{meter.stopped_reason} Probed: {', '.join(result.probed_paths) or 'none'}."
+    db.add(run)
     await db.flush()
 
     _, finding_counts, readiness = await _build_project_findings(db, project)

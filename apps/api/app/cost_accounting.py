@@ -6,11 +6,13 @@ and repository scan size limits to prevent negative-margin runs.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
 from fastapi import HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import AssuranceAuditRun, Workspace, WorkspacePlanTier
@@ -141,3 +143,72 @@ async def enforce_workspace_audit_budget(db: AsyncSession, workspace: Workspace 
             ),
         )
     return limits
+
+
+def _usd(amount: float) -> str:
+    """Dollars with enough precision that small run costs don't read as $0."""
+    return f"${amount:.2f}" if amount >= 1 else f"${amount:.6f}".rstrip("0").rstrip(".") if amount else "$0"
+
+
+@dataclass
+class BudgetMeter:
+    """Tracks what a run has cost so far against the workspace's remaining
+    monthly budget, so the run can stop between work items (A18).
+
+    A run may start an item only if the cost so far plus one more item at the
+    average cost per item so far still fits. The final cost is reconciled from
+    what actually ran, not from the plan."""
+
+    remaining_usd: float
+    clock: Callable[[], float] = time.monotonic
+    started: float = field(default=0.0)
+    probes: int = 0
+    bytes_scanned: int = 0
+    items_done: int = 0
+    stopped_reason: str | None = None
+
+    def __post_init__(self) -> None:
+        if not self.started:
+            self.started = self.clock()
+
+    def elapsed_ms(self) -> int:
+        return max(1, int((self.clock() - self.started) * 1000))
+
+    def spent_usd(self, elapsed_ms: int | None = None) -> float:
+        return estimate_audit_cost_usd(duration_ms=self.elapsed_ms() if elapsed_ms is None else elapsed_ms,
+                                       bytes_scanned=self.bytes_scanned, probes_executed=self.probes)
+
+    def can_start_item(self) -> bool:
+        if self.stopped_reason:
+            return False
+        spent = self.spent_usd()
+        next_item = spent / self.items_done if self.items_done else 0.0
+        if spent + next_item > self.remaining_usd:
+            self.stopped_reason = (
+                f"Monthly compute budget reached during the run ({_usd(spent)} used of {_usd(self.remaining_usd)} "
+                f"remaining) after {self.items_done} item(s). Finished items were kept; the rest were not checked.")
+            return False
+        return True
+
+    def item_done(self, *, probes: int = 0, bytes_scanned: int = 0) -> None:
+        self.items_done += 1
+        self.probes += probes
+        self.bytes_scanned += bytes_scanned
+
+
+async def open_audit_budget(
+    db: AsyncSession, workspace: Workspace | None, *, clock: Callable[[], float] = time.monotonic,
+) -> tuple[PlanAuditLimits, BudgetMeter]:
+    """Check and reserve the workspace's audit budget for one run.
+
+    A transaction-scoped advisory lock serializes audit runs per workspace, so
+    two concurrent runs can't both spend the same remaining budget. The lock is
+    released when the request's transaction ends."""
+    if workspace is not None:
+        await db.execute(text("SELECT pg_advisory_xact_lock(hashtext(:k))"), {"k": f"audit-budget:{workspace.id}"})
+    limits = await enforce_workspace_audit_budget(db, workspace)
+    remaining = limits.monthly_cost_cap_usd
+    if workspace is not None:
+        _, cost_used = await get_monthly_workspace_usage(db, workspace.id)
+        remaining = max(0.0, limits.monthly_cost_cap_usd - cost_used)
+    return limits, BudgetMeter(remaining_usd=remaining, clock=clock)

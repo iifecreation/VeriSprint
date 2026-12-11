@@ -17,7 +17,7 @@ import re
 import socket
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlparse
 
@@ -81,6 +81,10 @@ class _HtmlSurfaceParser(HTMLParser):
             self.buttons_total += 1
 
 
+class _ProbeBudgetStop(Exception):
+    """Raised inside the probe sequence when the run budget refuses the next probe."""
+
+
 @dataclass
 class RuntimeAuditResult:
     base_url: str
@@ -89,6 +93,10 @@ class RuntimeAuditResult:
     links_discovered: int = 0
     forms_discovered: int = 0
     buttons_discovered: int = 0
+    # A18: set when before_probe refused the next probe (budget exhausted).
+    stopped: bool = False
+    probed_paths: list[str] = field(default_factory=list)
+    probes_planned: int = 0
 
 
 def _is_disallowed_ip(ip_str: str) -> bool:
@@ -187,8 +195,13 @@ async def run_runtime_staging_audit(
     probe_paths: list[str] | None = None,
     client: httpx.AsyncClient | None = None,
     resolve_host: Callable[[str, int], list[str]] | None = None,
+    before_probe: Callable[[], bool] | None = None,
+    after_probe: Callable[[], None] | None = None,
 ) -> RuntimeAuditResult:
-    """Execute read-only staging HTTP smoke tests, header checks, and auth-boundary probes."""
+    """Execute read-only staging HTTP smoke tests, header checks, and auth-boundary probes.
+
+    before_probe is asked before every request; if it returns False the run
+    stops there and returns what it has so far with stopped=True."""
     base_url = validate_staging_url(staging_url, resolve_host=resolve_host)
     findings: list[StaticAuditFinding] = []
     probes_executed = 0
@@ -205,10 +218,23 @@ async def run_runtime_staging_audit(
         headers={"User-Agent": "VeriSprint-RuntimeAuditor/1.0 (read-only staging probe)"},
     )
 
+    probed_paths: list[str] = []
+    stopped = False
+
+    async def _probe(url: str, path: str) -> tuple[httpx.Response | None, int, str | None]:
+        if before_probe is not None and not before_probe():
+            raise _ProbeBudgetStop
+        probed_paths.append(path)
+        try:
+            return await _safe_get(http_client, url)
+        finally:
+            if after_probe is not None:
+                after_probe()
+
     try:
         # 1. Root availability, leaked stack traces, and security headers
         root_url = f"{base_url}/"
-        root_resp, root_ms, root_err = await _safe_get(http_client, root_url)
+        root_resp, root_ms, root_err = await _probe(root_url, "/")
         probes_executed += 1
 
         if root_err or root_resp is None:
@@ -346,7 +372,7 @@ async def run_runtime_staging_audit(
         # 2. Health endpoint smoke check
         for health_path in _HEALTH_PATHS:
             h_url = urljoin(f"{base_url}/", health_path.lstrip("/"))
-            h_resp, h_ms, _ = await _safe_get(http_client, h_url)
+            h_resp, h_ms, _ = await _probe(h_url, health_path)
             probes_executed += 1
             if h_resp is not None and h_resp.status_code >= 500:
                 findings.append(
@@ -368,7 +394,7 @@ async def run_runtime_staging_audit(
         # 3. Unauthenticated auth-boundary probes on sensitive endpoints
         for auth_path in _SENSITIVE_AUTH_PATHS:
             a_url = urljoin(f"{base_url}/", auth_path.lstrip("/"))
-            a_resp, a_ms, _ = await _safe_get(http_client, a_url)
+            a_resp, a_ms, _ = await _probe(a_url, auth_path)
             probes_executed += 1
             if a_resp is None:
                 continue
@@ -413,7 +439,7 @@ async def run_runtime_staging_audit(
 
         for custom_path in normalized_custom:
             c_url = urljoin(f"{base_url}/", custom_path.lstrip("/"))
-            c_resp, c_ms, c_err = await _safe_get(http_client, c_url)
+            c_resp, c_ms, c_err = await _probe(c_url, custom_path)
             probes_executed += 1
             if c_err or c_resp is None:
                 findings.append(
@@ -455,6 +481,8 @@ async def run_runtime_staging_audit(
                         method="runtime_probe",
                     )
                 )
+    except _ProbeBudgetStop:
+        stopped = True
     finally:
         if own_client:
             await http_client.aclose()
@@ -468,4 +496,7 @@ async def run_runtime_staging_audit(
         links_discovered=links_discovered,
         forms_discovered=forms_discovered,
         buttons_discovered=buttons_discovered,
+        stopped=stopped,
+        probed_paths=probed_paths,
+        probes_planned=max(probes_executed, 1 + len(_HEALTH_PATHS) + len(_SENSITIVE_AUTH_PATHS) + len(probe_paths or [])),
     )

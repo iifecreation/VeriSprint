@@ -367,6 +367,24 @@ describe("AssurancePage", () => {
     );
   });
 
+  it("tells the user when the last run stopped for budget (A18)", async () => {
+    const project = {
+      ...SAMPLE_PROJECT,
+      latest_run: {
+        id: "run-1", project_id: "proj-1", run_type: "requirement_verify", duration_ms: 3000, probes_executed: 0,
+        estimated_cost_usd: 0.006, status: "stopped_budget", items_planned: 4, items_completed: 1,
+        stop_reason: "Monthly compute budget reached during the run. Not checked: REQ-2, REQ-3, REQ-4.",
+        created_at: "2026-12-11T10:00:00Z",
+      },
+    };
+    mockListProjects.mockResolvedValue([project]);
+    mockGetProject.mockResolvedValue(project);
+    render(<AssurancePage />);
+    fireEvent.click(screen.getByRole("button", { name: "Select Repo" }));
+    expect(await screen.findByText(/Last run stopped early: monthly budget reached \(1 of 4 checks done\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Not checked: REQ-2, REQ-3, REQ-4/)).toBeInTheDocument();
+  });
+
   it("shows contradicted requirements with their own badge and filter (ADR-0002)", async () => {
     const [verified, missing] = SAMPLE_PROJECT.requirements;
     const project = {

@@ -799,6 +799,17 @@ export default function AssurancePage() {
                 </div>
               </FadeIn>
 
+              {detail.latest_run?.status === "stopped_budget" && (
+                <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                  <p className="font-semibold">
+                    Last run stopped early: monthly budget reached ({detail.latest_run.items_completed} of{" "}
+                    {detail.latest_run.items_planned} {detail.latest_run.run_type === "runtime_probe" ? "probes" : "checks"} done)
+                  </p>
+                  <p className="mt-0.5">{detail.latest_run.stop_reason}</p>
+                  <p className="mt-0.5">Results not reached keep their earlier values. Upgrade or wait for next month to finish.</p>
+                </div>
+              )}
+
               {detail.latest_regression?.has_previous_snapshot && (
                 <div
                   className={`flex flex-wrap items-start justify-between gap-3 rounded-2xl border px-4 py-3.5 text-xs ${

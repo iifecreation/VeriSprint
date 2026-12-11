@@ -1401,6 +1401,10 @@ class AssuranceAuditRunOut(BaseModel):
     llm_input_tokens: int
     llm_output_tokens: int
     estimated_cost_usd: float
+    status: Literal["completed", "stopped_budget"] = "completed"
+    stop_reason: str | None = None
+    items_planned: int = 0
+    items_completed: int = 0
     created_at: datetime
 
 
@@ -1531,6 +1535,7 @@ class BaselineConfirmOut(BaseModel):
 class AssuranceProjectDetailOut(AssuranceProjectOut):
     spec_markdown: str | None
     baselines: list[RequirementBaselineSummaryOut] = Field(default_factory=list)
+    latest_run: "AssuranceAuditRunOut | None" = None
     requirements: list[RequirementOut] = Field(default_factory=list)
     findings: list[AssuranceFindingOut] = Field(default_factory=list)
     cost_summary: AssuranceCostSummary = Field(default_factory=AssuranceCostSummary)

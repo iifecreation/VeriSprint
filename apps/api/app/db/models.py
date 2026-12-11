@@ -1395,6 +1395,13 @@ class AssuranceAuditRun(Base):
     llm_input_tokens: Mapped[int] = mapped_column(default=0)
     llm_output_tokens: Mapped[int] = mapped_column(default=0)
     estimated_cost_usd: Mapped[float] = mapped_column(default=0.0)
+    # A18: a run that hit the monthly cost cap stops between work items, keeps
+    # what it finished and records it here. status: completed | stopped_budget
+    status: Mapped[str] = mapped_column(String(24), default="completed", server_default="completed")
+    stop_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    items_planned: Mapped[int] = mapped_column(default=0, server_default="0")
+    items_completed: Mapped[int] = mapped_column(default=0, server_default="0")
+    budget_remaining_usd: Mapped[float | None] = mapped_column(nullable=True)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 

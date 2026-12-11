@@ -303,7 +303,7 @@ ORM metadata and Settings model. Dispositions come from `MODULE_DISPOSITION` in 
 |---|---|---|
 | `admin_accounts` | 13 | no |
 | `ai_tool_subscriptions` | 12 | yes |
-| `assurance_audit_runs` | 14 | yes |
+| `assurance_audit_runs` | 19 | yes |
 | `assurance_findings` | 13 | yes |
 | `assurance_projects` | 20 | yes |
 | `assurance_snapshots` | 16 | yes |

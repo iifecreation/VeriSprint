@@ -1255,6 +1255,20 @@ export type ProjectRequirement = {
   latest_verification: RequirementVerification | null;
 };
 
+export type AssuranceAuditRun = {
+  id: string;
+  project_id: string;
+  run_type: string;
+  duration_ms: number;
+  probes_executed: number;
+  estimated_cost_usd: number;
+  status: "completed" | "stopped_budget";
+  stop_reason: string | null;
+  items_planned: number;
+  items_completed: number;
+  created_at: string;
+};
+
 export type BaselineRequirement = {
   key: string;
   title: string;
@@ -1428,6 +1442,7 @@ export type ImportTicketsResponse = {
 export type AssuranceProjectDetail = AssuranceProject & {
   spec_markdown: string | null;
   baselines?: RequirementBaselineSummary[];
+  latest_run?: AssuranceAuditRun | null;
   requirements: ProjectRequirement[];
   findings: AssuranceFinding[];
   cost_summary?: AssuranceCostSummary;
