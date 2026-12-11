@@ -29,7 +29,7 @@ import {
   Users,
   X,
   type LucideIcon,
-} from "lucide-react";
+ Rocket } from "lucide-react";
 import { api, type CurrentUser } from "@/lib/api";
 import { bootstrapSession, decodeAccessTokenClaims, getAccessToken, logout } from "@/lib/auth";
 import { MARKETING_URL } from "@/lib/config";
@@ -44,6 +44,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Assurance",
     links: [
       { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
+      { href: "/onboarding", label: "Setup", icon: Rocket },
       { href: "/assurance", label: "Requirements & Audits", icon: FileCheck2 },
       { href: "/dev", label: "My Queue", icon: Terminal },
       { href: "/reports", label: "Assurance Reports", icon: FileText },

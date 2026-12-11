@@ -10,7 +10,7 @@ import {
   Search,
   Sparkles,
 } from "lucide-react";
-import { api, API_BASE_URL, type DeliveryOverview, type Ticket } from "@/lib/api";
+import { api, API_BASE_URL, type DeliveryOverview, type Onboarding, type Ticket } from "@/lib/api";
 import { RepoPicker } from "@/components/RepoPicker";
 import { DeliveryOverviewPanel } from "@/components/DeliveryOverview";
 import { TicketCard } from "@/components/TicketCard";
@@ -41,6 +41,7 @@ export default function DashboardPage() {
   const [repoId, setRepoId] = useState<string | null>(null);
   const [hasNoRepos, setHasNoRepos] = useState(false);
   const [overview, setOverview] = useState<DeliveryOverview | null>(null);
+  const [setup, setSetup] = useState<Onboarding | null>(null);
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -125,6 +126,11 @@ export default function DashboardPage() {
     setTickets((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
   }
 
+  useEffect(() => {
+    // Setup progress is a nudge, not a blocker: if it can't load, the Overview still works.
+    api.getOnboarding().then(setSetup).catch(() => setSetup(null));
+  }, []);
+
   const counts = useMemo(() => ({ flagged: tickets.filter((t) => t.flags.length > 0).length }), [tickets]);
 
   const filteredTickets = useMemo(() => {
@@ -157,6 +163,18 @@ export default function DashboardPage() {
           </div>
         }
       />
+
+      {setup && !setup.complete && (
+        <Card className="mt-6 flex flex-wrap items-center justify-between gap-3 !p-4">
+          <p className="text-sm text-[var(--text-muted)]">
+            <span className="font-semibold text-[var(--foreground)]">Finish setup</span> · {setup.completed} of {setup.total} steps
+            done. Next: {setup.steps.find((s) => s.status !== "done")?.label}.
+          </p>
+          <PrimaryButton href="/onboarding" className="text-xs">
+            Continue setup
+          </PrimaryButton>
+        </Card>
+      )}
 
       {((!reposLoaded && !repoId) || (loading && !overview && repoId)) && (
         <div className="mt-6">

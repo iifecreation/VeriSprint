@@ -38,6 +38,7 @@ Dispositions follow `docs/VeriSprint_2/01_PRODUCT_REQUIREMENTS.md` §2: **keep**
 | `/` | keep | Redirect/landing |
 | `/login`, `/forgot-password`, `/reset-password`, `/accept-invite`, `/auth/callback` | keep | Add email verification + MFA (Phase 1) |
 | `/dashboard` | refactor (**done**, Phase 2) | Delivery risk + verification overview from `GET /dashboard/overview`; productivity signals removed. `GET /dashboard/summary` kept for compatibility, no longer used by the UI |
+| `/onboarding` | new (**done**, Phase 2) | VS-01 setup checklist: use case, repo selection within the plan, import confirmation, import progress and retry, then project, requirements or claim, first verification. Linked from the Overview while setup is incomplete |
 | `/assurance` | refactor | Core 2.0 surface: projects, requirements, audits, findings (Phase 3) |
 | `/chat` | keep | Repo chat with citations |
 | `/reports` | refactor | Versioned assurance reports + exports |

@@ -211,6 +211,10 @@ class Workspace(Base):
     # which also honors `plan_tier != FREE` (a real paid plan); this column
     # alone is just the trial clock.
     trial_ends_at: Mapped[datetime | None]
+    # Onboarding (VS-01). use_case is one of app.onboarding.USE_CASES. No
+    # history is imported until an admin confirms the import budget.
+    use_case: Mapped[str | None] = mapped_column(String(32))
+    import_confirmed_at: Mapped[datetime | None]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
 
@@ -230,6 +234,13 @@ class Repo(Base):
     full_name: Mapped[str] = mapped_column(String(512))  # e.g. "org/repo"
     default_branch: Mapped[str] = mapped_column(String(255), default="main")
     is_active: Mapped[bool] = mapped_column(default=True)
+    # is_active tracks GitHub access; analysis_enabled is the admin's choice
+    # of which repos VeriSprint analyses. The plan cap ranks only repos with both.
+    analysis_enabled: Mapped[bool] = mapped_column(default=True, server_default="true")
+    # not_started | queued | running | done | failed | not_in_plan
+    import_status: Mapped[str] = mapped_column(String(16), default="not_started", server_default="not_started")
+    import_error: Mapped[str | None] = mapped_column(String(255))
+    import_finished_at: Mapped[datetime | None]
     # Set via PATCH /repos/{id} — when present, the daily digest cron job
     # posts here. Left unset, no Slack digest is sent for this repo (we never
     # guess a channel).

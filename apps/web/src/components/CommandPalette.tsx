@@ -20,6 +20,7 @@ const ROUTE_KEYWORDS: Record<string, string> = {
   "/standup": "async daily slack draft",
   "/orphan-commits": "unlinked commits ticket attribution",
   "/accuracy": "calibration estimation historical",
+  "/onboarding": "setup onboarding getting started connect import",
   "/team": "pulse survey working agreements devex",
   "/roi": "time saved dollars async standup",
   "/reports": "investor update client portal export",

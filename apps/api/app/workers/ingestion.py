@@ -41,11 +41,13 @@ def _extract_ticket_key(text: str) -> str | None:
 
 
 async def plan_allowed_repo_ids(db, workspace: Workspace) -> set[UUID] | None:
-    """Repo IDs a workspace's plan lets VeriSprint analyse; None = every repo.
+    """Repo IDs a workspace's plan lets VeriSprint analyse; None = every
+    selected repo.
 
-    Free-trial workspaces get their first TRIAL_MAX_REPOS active repos (by
-    connection order, ties broken by id) analyzed; paid plans get every repo.
-    Without this, an "All repositories" install on a large org would run
+    Free-trial workspaces get their first TRIAL_MAX_REPOS repos that are both
+    reachable (is_active) and selected by an admin (analysis_enabled), by
+    connection order with ties broken by id; paid plans get every selected
+    repo. Without this, an "All repositories" install on a large org would run
     thousands of paid AI analyses for a workspace that never subscribes.
 
     This is a ranking over the stored rows, not a counter, so concurrent
@@ -54,7 +56,7 @@ async def plan_allowed_repo_ids(db, workspace: Workspace) -> set[UUID] | None:
         return None
     rows = await db.execute(
         select(Repo.id)
-        .where(Repo.workspace_id == workspace.id, Repo.is_active.is_(True))
+        .where(Repo.workspace_id == workspace.id, Repo.is_active.is_(True), Repo.analysis_enabled.is_(True))
         .order_by(Repo.created_at, Repo.id)
         .limit(get_settings().trial_max_repos)
     )
@@ -62,6 +64,10 @@ async def plan_allowed_repo_ids(db, workspace: Workspace) -> set[UUID] | None:
 
 
 async def repo_within_plan(db, repo: Repo) -> bool:
+    """True when VeriSprint may analyse this repo: reachable, selected by an
+    admin, and inside the plan's repo entitlement."""
+    if not repo.is_active or not repo.analysis_enabled:
+        return False
     workspace = await db.get(Workspace, repo.workspace_id)
     if workspace is None:
         return False
@@ -170,43 +176,82 @@ async def sync_installation_repos(ctx, installation_id: int) -> dict[str, int]:
         # Decide the plan once, after every row exists. Deciding inside the
         # loop let each newly inserted repo briefly rank "first" (rows from one
         # transaction share created_at), queueing a backfill per repo.
-        allowed = await plan_allowed_repo_ids(db, workspace)
-        for repo in repos:
-            if allowed is not None and repo.id not in allowed:
-                continue
-            has_commits = (await db.execute(select(Commit.id).where(Commit.repo_id == repo.id).limit(1))).first()
-            if not has_commits:
-                outbox_events.append(queue_job(db, "backfill_repo_history", str(repo.id)))
+        # No history is imported until an admin confirms the import budget
+        # (VS-01); until then discovery only records what the install can see.
+        if workspace.import_confirmed_at is not None:
+            outbox_events = await queue_history_imports(db, workspace, repos)
         await db.commit()
         await flush_outbox_events(db, outbox_events)
         return {"created": created, "backfills": len(outbox_events)}
 
 
+async def queue_history_imports(db, workspace: Workspace, repos: list[Repo]) -> list:
+    """Queue a history import for each repo that is selected, inside the plan
+    and not yet imported; mark the rest so the onboarding screen can say why.
+    Returns the outbox events for the caller to flush after commit."""
+    allowed = await plan_allowed_repo_ids(db, workspace)
+    events = []
+    for repo in repos:
+        if not repo.is_active or not repo.analysis_enabled:
+            continue
+        if allowed is not None and repo.id not in allowed:
+            if repo.import_status in ("not_started", "not_in_plan"):
+                repo.import_status = "not_in_plan"
+            continue
+        if repo.import_status in ("queued", "running", "done"):
+            continue
+        has_commits = (await db.execute(select(Commit.id).where(Commit.repo_id == repo.id).limit(1))).first()
+        if has_commits:
+            repo.import_status = "done"
+            continue
+        repo.import_status = "queued"
+        repo.import_error = None
+        events.append(queue_job(db, "backfill_repo_history", str(repo.id)))
+    return events
+
+
 async def backfill_repo_history(ctx, repo_id: str) -> dict[str, int]:
     """arq job: import the last BACKFILL_DAYS of default-branch commits (up to
-    BACKFILL_MAX_COMMITS) so a newly connected repo has evidence on day one."""
+    BACKFILL_MAX_COMMITS) so a newly connected repo has evidence on day one.
+    Records progress on the repo (running, then done or failed) for the
+    onboarding screen."""
     settings = get_settings()
     async with AsyncSessionLocal() as db:
         repo = await db.get(Repo, UUID(repo_id))
-        if repo is None or not repo.is_active or not await repo_within_plan(db, repo):
+        if repo is None or not await repo_within_plan(db, repo):
             return {"imported": 0}
         workspace = await db.get(Workspace, repo.workspace_id)
-        if workspace is None or workspace.github_installation_id is None:
+        if workspace is None or workspace.github_installation_id is None or workspace.import_confirmed_at is None:
             return {"imported": 0}
-        since = datetime.now(timezone.utc) - timedelta(days=settings.backfill_days)
-        commits = await asyncio.to_thread(
-            list_recent_commits, workspace.github_installation_id, repo.full_name, since, settings.backfill_max_commits
-        )
-        if not commits:
-            # A quiet repo would otherwise stay empty — fall back to its most
-            # recent commits, however old.
-            commits = await asyncio.to_thread(
-                list_recent_commits, workspace.github_installation_id, repo.full_name, None,
-                min(20, settings.backfill_max_commits),
-            )
-        # Oldest first, so evidence accumulates in the order the work happened.
-        outbox_events = await _ingest_commits(db, repo, workspace.github_installation_id, list(reversed(commits)))
+        repo.import_status = "running"
+        repo.import_error = None
         await db.commit()
+        installation_id, full_name = workspace.github_installation_id, repo.full_name
+        try:
+            since = datetime.now(timezone.utc) - timedelta(days=settings.backfill_days)
+            commits = await asyncio.to_thread(
+                list_recent_commits, installation_id, full_name, since, settings.backfill_max_commits
+            )
+            if not commits:
+                # A quiet repo would otherwise stay empty — fall back to its most
+                # recent commits, however old.
+                commits = await asyncio.to_thread(
+                    list_recent_commits, installation_id, full_name, None, min(20, settings.backfill_max_commits),
+                )
+            # Oldest first, so evidence accumulates in the order the work happened.
+            outbox_events = await _ingest_commits(db, repo, installation_id, list(reversed(commits)))
+            repo.import_status = "done"
+            repo.import_finished_at = datetime.now(timezone.utc)
+            await db.commit()
+        except Exception as exc:
+            await db.rollback()
+            failed = await db.get(Repo, UUID(repo_id))
+            if failed is not None:
+                failed.import_status = "failed"
+                # The error class only: messages from HTTP clients can carry URLs or tokens.
+                failed.import_error = f"Import failed ({type(exc).__name__}). Retry, or check the GitHub App's access."
+                await db.commit()
+            raise
         await flush_outbox_events(db, outbox_events)
         return {"imported": len(outbox_events) // 2}
 

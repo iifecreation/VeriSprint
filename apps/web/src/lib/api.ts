@@ -214,6 +214,51 @@ export type PublicPortalReport = {
   branding: { name: string; logo_url: string | null; primary_color_hex: string };
 };
 
+/** Pull the API's `detail` out of an apiFetch error message, if there is one. */
+export function apiErrorDetail(e: unknown, fallback: string): string {
+  const msg = e instanceof Error ? e.message : "";
+  const start = msg.indexOf("{");
+  if (start < 0) return fallback;
+  try {
+    const detail = (JSON.parse(msg.slice(start)) as { detail?: unknown }).detail;
+    if (typeof detail === "string") return detail;
+  } catch {
+    /* not JSON */
+  }
+  return fallback;
+}
+
+export type OnboardingStepStatus = "done" | "todo" | "in_progress" | "failed" | "blocked";
+export type OnboardingStep = { key: string; label: string; status: OnboardingStepStatus; detail: string; href: string | null };
+export type OnboardingRepo = {
+  id: string;
+  full_name: string;
+  selected: boolean;
+  in_plan: boolean;
+  import_status: "not_started" | "queued" | "running" | "done" | "failed" | "not_in_plan";
+  import_error: string | null;
+  import_finished_at: string | null;
+  commit_count: number;
+};
+/** Onboarding checklist (VS-01), computed on the server from stored state. */
+export type Onboarding = {
+  use_case: string | null;
+  use_cases: Record<string, string>;
+  steps: OnboardingStep[];
+  repos: OnboardingRepo[];
+  budget: {
+    plan_tier: string;
+    max_repos: number | null;
+    selected_count: number;
+    history_days: number;
+    max_commits_per_repo: number;
+    confirmed_at: string | null;
+  };
+  completed: number;
+  total: number;
+  complete: boolean;
+};
+
 /** One month of claim calibration for a whole repository; never per person. */
 export type CalibrationMonth = {
   month: string;
@@ -740,6 +785,13 @@ export const api = {
 
   dashboardSummary: (repoId: string) => apiFetch<DashboardSummary>(`/dashboard/summary?repo_id=${repoId}`),
   deliveryOverview: (repoId: string) => apiFetch<DeliveryOverview>(`/dashboard/overview?repo_id=${repoId}`),
+  getOnboarding: () => apiFetch<Onboarding>("/onboarding"),
+  setOnboardingUseCase: (useCase: string) =>
+    apiFetch<Onboarding>("/onboarding/use-case", { method: "PUT", body: JSON.stringify({ use_case: useCase }) }),
+  selectOnboardingRepos: (repoIds: string[]) =>
+    apiFetch<Onboarding>("/onboarding/repos", { method: "PUT", body: JSON.stringify({ repo_ids: repoIds }) }),
+  confirmOnboardingImport: () => apiFetch<Onboarding>("/onboarding/import", { method: "POST" }),
+  retryOnboardingImport: (repoId: string) => apiFetch<Onboarding>(`/onboarding/repos/${repoId}/import`, { method: "POST" }),
 
   listStandups: (repoId: string, day: string) =>
     apiFetch<StandupUpdate[]>(`/standup?repo_id=${repoId}&day=${day}`),

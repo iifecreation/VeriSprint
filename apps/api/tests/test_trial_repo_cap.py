@@ -5,6 +5,8 @@ insert loop. Rows from one transaction share created_at, so each new repo
 briefly ranked "first" and every repo got a paid backfill. The cap must be
 decided once, over all rows, and agree with repo_within_plan.
 """
+from datetime import datetime, timezone
+
 import pytest
 from sqlalchemy import delete, select
 
@@ -20,7 +22,8 @@ from conftest import unique_int
 async def test_install_of_many_repos_backfills_only_plan_allowance(monkeypatch, plan):
     n = unique_int()
     async with AsyncSessionLocal() as db:
-        ws = Workspace(name=f"cap-{n}", account_login=f"cap-{n}", github_installation_id=n, plan_tier=plan)
+        ws = Workspace(name=f"cap-{n}", account_login=f"cap-{n}", github_installation_id=n, plan_tier=plan,
+                       import_confirmed_at=datetime.now(timezone.utc))  # imports need confirmation (VS-01)
         db.add(ws)
         await db.commit()
         ws_id = ws.id

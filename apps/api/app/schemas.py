@@ -1469,3 +1469,46 @@ class DeliveryOverviewOut(BaseModel):
     orphan_commits_30d: int
     open_flags: int
     freshness: dict[str, datetime | None]
+
+
+class OnboardingStepOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    key: str
+    label: str
+    status: str  # done | todo | in_progress | failed | blocked
+    detail: str
+    href: str | None = None
+
+
+class OnboardingRepoOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    full_name: str
+    selected: bool
+    in_plan: bool
+    import_status: str
+    import_error: str | None = None
+    import_finished_at: datetime | None = None
+    commit_count: int
+
+
+class OnboardingBudgetOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    plan_tier: str
+    max_repos: int | None
+    selected_count: int
+    history_days: int
+    max_commits_per_repo: int
+    confirmed_at: datetime | None = None
+
+
+class OnboardingOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    use_case: str | None
+    use_cases: dict[str, str]
+    steps: list[OnboardingStepOut]
+    repos: list[OnboardingRepoOut]
+    budget: OnboardingBudgetOut
+    completed: int
+    total: int
+    complete: bool

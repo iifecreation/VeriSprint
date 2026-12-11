@@ -3,7 +3,7 @@
 Produced by `apps/api/scripts/generate_inventory.py` from the live route table, worker registry,
 ORM metadata and Settings model. Dispositions come from `MODULE_DISPOSITION` in that script.
 
-- API routes: **176** across 50 modules
+- API routes: **181** across 51 modules
 - Worker jobs: **28**, cron jobs: **3**
 - Database tables: **45**
 - Settings / environment variables: **62**
@@ -41,6 +41,7 @@ ORM metadata and Settings model. Dispositions come from `MODULE_DISPOSITION` in 
 | `main` | framework |  | 2 |
 | `mcp_config` | refactor | MCP token stored in plaintext: hash it (Phase 1). | 2 |
 | `mount` | framework |  | 1 |
+| `onboarding` | investigate |  | 5 |
 | `orphans` | keep | Orphan commits = unclaimed work evidence. | 3 |
 | `pr_autoroute` | investigate | PR policy auto-approve conflicts with 'no auto approval' rule. | 2 |
 | `pricing` | keep | Plan catalogue. Zero/blank price rejected (R13). | 2 |
@@ -176,6 +177,11 @@ ORM metadata and Settings model. Dispositions come from `MODULE_DISPOSITION` in 
 | GET | `/mcp-config` | mcp_config | get_current_user |
 | POST | `/mcp-config/rotate-token` | mcp_config | get_current_user |
 | * | `/mcp` | mount | public by design |
+| GET | `/onboarding` | onboarding | get_current_user, get_internal_user, require_active_access |
+| POST | `/onboarding/import` | onboarding | get_current_user, get_internal_user, require_active_access |
+| PUT | `/onboarding/repos` | onboarding | get_current_user, get_internal_user, require_active_access |
+| POST | `/onboarding/repos/{repo_id}/import` | onboarding | get_current_user, get_internal_user, require_active_access |
+| PUT | `/onboarding/use-case` | onboarding | get_current_user, get_internal_user, require_active_access |
 | POST | `/orphan-commits/{commit_id}/link` | orphans | get_current_user, get_internal_user, require_active_access |
 | POST | `/repos/{repo_id}/detect-orphans` | orphans | get_current_user, get_internal_user, get_repo_for_user, require_active_access |
 | GET | `/repos/{repo_id}/orphan-commits` | orphans | get_current_user, get_internal_user, get_repo_for_user, require_active_access |
@@ -311,7 +317,7 @@ ORM metadata and Settings model. Dispositions come from `MODULE_DISPOSITION` in 
 | `reconciliation_flags` | 11 | yes |
 | `refresh_tokens` | 10 | no |
 | `report_documents` | 12 | yes |
-| `repos` | 9 | yes |
+| `repos` | 13 | yes |
 | `requirement_verifications` | 12 | yes |
 | `services` | 4 | yes |
 | `sprints` | 8 | yes |
@@ -326,7 +332,7 @@ ORM metadata and Settings model. Dispositions come from `MODULE_DISPOSITION` in 
 | `webhook_events` | 10 | no |
 | `working_agreements` | 8 | yes |
 | `workspace_sso_configs` | 9 | yes |
-| `workspaces` | 16 | no |
+| `workspaces` | 18 | no |
 
 ## Settings (environment variables)
 
