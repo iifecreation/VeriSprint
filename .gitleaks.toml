@@ -10,4 +10,7 @@ description = "Fake keys used as static-auditor test fixtures"
 condition = "AND"
 paths = ['''^apps/api/tests/''']
 regexTarget = "match"
-regexes = ['''sk_live_(1234567890abcdef123456|99998888777766665555)''']
+regexes = [
+  '''sk_live_(1234567890abcdef123456|99998888777766665555)(?:[^A-Za-z0-9]|$)''',
+  '''sk_test_1234567890abcdef(?:[^A-Za-z0-9]|$)''',  # only in history (commit 31e2295)
+]
