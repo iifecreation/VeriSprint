@@ -15,6 +15,7 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
+import { ExampleBadge } from "@/components/ui";
 
 type ShowcaseTabId = "ledger" | "reconcile" | "chat" | "portal";
 
@@ -58,6 +59,8 @@ export function LiveVerificationShowcase() {
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       className="group relative rounded-2xl border border-black/10 bg-white text-[#111111] shadow-[0_32px_90px_-16px_rgba(1,22,30,0.45)] overflow-hidden"
+      role="group"
+      aria-label="Example data: illustrative verification results"
     >
       {/* Clean Workspace Chrome + Mode Switcher */}
       <div className="flex flex-col gap-3 border-b border-[#e7e9f0] bg-[#f7f8fb] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
@@ -67,10 +70,7 @@ export function LiveVerificationShowcase() {
             <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
             <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-md border border-[#e2e5ef] bg-white px-2.5 py-0.5 font-mono text-[11px] text-[#52576b]">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            verisprint-engine ~ main
-          </span>
+          <ExampleBadge />
           {!prefersReduced && (
             <button
               type="button"
@@ -79,7 +79,7 @@ export function LiveVerificationShowcase() {
               className="hidden items-center gap-1 rounded-full border border-[#dce0ea] bg-white px-2.5 py-0.5 font-mono text-[10px] text-[#52576b] transition-colors hover:border-[#014251]/40 hover:text-[#111111] sm:inline-flex"
             >
               {autoCycle ? <Pause className="h-2.5 w-2.5" /> : <Play className="h-2.5 w-2.5" />}
-              <span>{autoCycle ? "Live" : "Manual"}</span>
+              <span>{autoCycle ? "Auto" : "Manual"}</span>
             </button>
           )}
         </div>
@@ -184,7 +184,7 @@ export function LiveVerificationShowcase() {
         </div>
 
         {/* Right Interactive Inspector */}
-        <div className="p-6 md:col-span-8 bg-white">
+        <div className="min-w-0 p-6 md:col-span-8 bg-white">
           <AnimatePresence mode="wait">
             {activeTab === "ledger" && (
               <motion.div

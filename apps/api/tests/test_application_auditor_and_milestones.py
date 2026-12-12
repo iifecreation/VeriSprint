@@ -135,10 +135,10 @@ async def test_contractor_milestone_signoff_and_enriched_client_report(db, works
         user=owner,
         db=db,
     )
-    assert "Contractor & Milestone Delivery Sign-Off" in report.summary_markdown
+    assert "## Sign-off" in report.summary_markdown
     assert "Acme Agency" in report.summary_markdown
     assert "$1,500.00" in report.summary_markdown
-    assert "12-Dimension Application Audit Scorecard" in report.summary_markdown
+    assert "## Audit scorecard" in report.summary_markdown
 
     with pytest.raises(HTTPException) as exc:
         await record_milestone_decision(

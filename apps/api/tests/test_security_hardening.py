@@ -346,16 +346,52 @@ async def test_user_refresh_replay_revokes_entire_family(db, workspace):
     pair1 = await auth_router.login(LoginRequest(email=email, password="strong-password-123"), _fake_request(), Response(), db)
     pair2 = await auth_router.refresh(RefreshRequest(refresh_token=pair1.refresh_token), Response(), db)
     assert pair2.refresh_token != pair1.refresh_token
+    pair3 = await auth_router.refresh(RefreshRequest(refresh_token=pair2.refresh_token), Response(), db)
 
-    # Replay old token -> 401
+    # Replay of pair1 after its replacement was used: theft, not a retry -> 401
     with pytest.raises(HTTPException) as exc1:
         await auth_router.refresh(RefreshRequest(refresh_token=pair1.refresh_token), Response(), db)
     assert exc1.value.status_code == 401
 
-    # New token in the same family must ALSO now be revoked -> 401
+    # The newest token in the same family must ALSO now be revoked -> 401
     with pytest.raises(HTTPException) as exc2:
-        await auth_router.refresh(RefreshRequest(refresh_token=pair2.refresh_token), Response(), db)
+        await auth_router.refresh(RefreshRequest(refresh_token=pair3.refresh_token), Response(), db)
     assert exc2.value.status_code == 401
+
+
+async def test_user_refresh_replay_after_grace_window_revokes_family(db, workspace):
+    email = f"refresh-late-{unique_int()}@example.com"
+    user = User(email=email, password_hash=hash_password("strong-password-123"), role=UserRole.DEVELOPER,
+                workspace_id=workspace.id)
+    db.add(user)
+    await db.commit()
+    pair1 = await auth_router.login(LoginRequest(email=email, password="strong-password-123"), _fake_request(), Response(), db)
+    pair2 = await auth_router.refresh(RefreshRequest(refresh_token=pair1.refresh_token), Response(), db)
+    await db.execute(text("UPDATE refresh_tokens SET used_at = used_at - interval '21 seconds' "
+                          "WHERE subject_id = :id AND used_at IS NOT NULL"), {"id": user.id})
+    await db.commit()
+    with pytest.raises(HTTPException):
+        await auth_router.refresh(RefreshRequest(refresh_token=pair1.refresh_token), Response(), db)
+    with pytest.raises(HTTPException):
+        await auth_router.refresh(RefreshRequest(refresh_token=pair2.refresh_token), Response(), db)
+
+
+async def test_user_refresh_retry_within_grace_keeps_one_live_token(db, workspace):
+    """A page reload that drops a refresh response must not sign the user out:
+    the previous token works once more, and the dropped replacement is revoked."""
+    email = f"refresh-retry-{unique_int()}@example.com"
+    user = User(email=email, password_hash=hash_password("strong-password-123"), role=UserRole.DEVELOPER,
+                workspace_id=workspace.id)
+    db.add(user)
+    await db.commit()
+    pair1 = await auth_router.login(LoginRequest(email=email, password="strong-password-123"), _fake_request(), Response(), db)
+    dropped = await auth_router.refresh(RefreshRequest(refresh_token=pair1.refresh_token), Response(), db)
+    retried = await auth_router.refresh(RefreshRequest(refresh_token=pair1.refresh_token), Response(), db)
+    assert retried.refresh_token not in (pair1.refresh_token, dropped.refresh_token)
+    with pytest.raises(HTTPException):  # the dropped replacement no longer works
+        await auth_router.refresh(RefreshRequest(refresh_token=dropped.refresh_token), Response(), db)
+    nxt = await auth_router.refresh(RefreshRequest(refresh_token=retried.refresh_token), Response(), db)
+    assert nxt.access_token
 
 
 async def test_admin_refresh_replay_revokes_entire_family(db):
@@ -392,11 +428,16 @@ async def test_admin_refresh_replay_revokes_entire_family(db):
 # ---------------------------------------------------------------------------
 
 
+# A non-default password: the production check refuses the dev default.
+_PROD_DB_URL = "postgresql+asyncpg://app:strong-password@db:5432/verisprint"
+
+
 def test_production_settings_rejects_default_or_empty_secrets():
     with pytest.raises(ValueError, match="JWT_SECRET"):
         Settings(
             _env_file=None,
             ENV="production",
+            DATABASE_URL=_PROD_DB_URL,
             JWT_SECRET="dev-jwt-secret-change-me",
             SESSION_SECRET="b" * 32,
             GITHUB_WEBHOOK_SECRET="gh-secret",
@@ -406,6 +447,7 @@ def test_production_settings_rejects_default_or_empty_secrets():
         Settings(
             _env_file=None,
             ENV="production",
+            DATABASE_URL=_PROD_DB_URL,
             JWT_SECRET="a" * 32,
             SESSION_SECRET="dev-secret-change-me",
             GITHUB_WEBHOOK_SECRET="gh-secret",
@@ -415,6 +457,7 @@ def test_production_settings_rejects_default_or_empty_secrets():
         Settings(
             _env_file=None,
             ENV="production",
+            DATABASE_URL=_PROD_DB_URL,
             JWT_SECRET="a" * 32,
             SESSION_SECRET="b" * 32,
             GITHUB_WEBHOOK_SECRET="",
@@ -423,6 +466,7 @@ def test_production_settings_rejects_default_or_empty_secrets():
     ok = Settings(
         _env_file=None,
         ENV="production",
+        DATABASE_URL=_PROD_DB_URL,
         JWT_SECRET="a" * 32,
         SESSION_SECRET="b" * 32,
         GITHUB_WEBHOOK_SECRET="gh-secret",
@@ -434,6 +478,7 @@ def test_github_webhook_verify_signature_fails_closed_in_production(monkeypatch)
     prod_settings = Settings(
         _env_file=None,
         ENV="production",
+        DATABASE_URL=_PROD_DB_URL,
         JWT_SECRET="a" * 32,
         SESSION_SECRET="b" * 32,
         GITHUB_WEBHOOK_SECRET="gh-secret",
@@ -558,6 +603,7 @@ async def test_ingest_push_commits_before_enqueue_and_pr_snapshot_does_not_colli
             "deletions": 2,
         },
     )
+    monkeypatch.setattr(ingestion_worker, "fetch_pull_request_files", lambda *a: ["app/feature.py"])
     monkeypatch.setattr(
         ingestion_worker,
         "fetch_pull_request_diff",
@@ -779,7 +825,9 @@ async def test_cookie_session_bootstrap_and_logout_for_user_and_admin(db, worksp
 # ---------------------------------------------------------------------------
 
 
-async def test_sso_and_integration_secrets_are_encrypted_at_rest(db, workspace):
+async def test_sso_and_integration_secrets_are_encrypted_at_rest(db, workspace, monkeypatch):
+    # Saving an issuer resolves its host (SSRF guard); keep the test offline.
+    monkeypatch.setattr("app.hardening._default_resolve", lambda host, port: ["93.184.216.34"])
     admin_user = User(
         email=f"crypto-admin-{unique_int()}@example.com",
         role=UserRole.WORKSPACE_ADMIN,

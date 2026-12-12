@@ -29,10 +29,11 @@ import {
   Users,
   X,
   type LucideIcon,
-} from "lucide-react";
+ Rocket } from "lucide-react";
 import { api, type CurrentUser } from "@/lib/api";
 import { bootstrapSession, decodeAccessTokenClaims, getAccessToken, logout } from "@/lib/auth";
 import { MARKETING_URL } from "@/lib/config";
+import { isNavLinkVisible, useModuleFlags } from "@/lib/moduleFlags";
 import { CookiePreferencesButton } from "./CookieConsent";
 
 type NavLink = { href: string; label: string; icon: LucideIcon; roles?: string[] };
@@ -42,7 +43,8 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Assurance",
     links: [
-      { href: "/dashboard", label: "Verification Hub", icon: LayoutDashboard },
+      { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
+      { href: "/onboarding", label: "Setup", icon: Rocket },
       { href: "/assurance", label: "Requirements & Audits", icon: FileCheck2 },
       { href: "/dev", label: "My Queue", icon: Terminal },
       { href: "/reports", label: "Assurance Reports", icon: FileText },
@@ -63,9 +65,9 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Governance",
     links: [
-      { href: "/audit", label: "Audit Trail", icon: ShieldCheck, roles: ["workspace_admin", "manager"] },
-      { href: "/billing", label: "Billing", icon: CreditCard, roles: ["workspace_admin"] },
-      { href: "/settings", label: "Settings", icon: Settings, roles: ["workspace_admin"] },
+      { href: "/audit", label: "Audit Trail", icon: ShieldCheck, roles: ["owner", "workspace_admin", "manager"] },
+      { href: "/billing", label: "Billing", icon: CreditCard, roles: ["owner", "workspace_admin"] },
+      { href: "/settings", label: "Settings", icon: Settings, roles: ["owner", "workspace_admin"] },
     ],
   },
 ];
@@ -100,7 +102,12 @@ function NavContent({
   pathname: string | null;
   onNavigate?: () => void;
 }) {
-  const isOptionalActive = OPTIONAL_NAV_GROUP.links.some(
+  const flags = useModuleFlags();
+  const groups = visibleGroups
+    .map((group) => ({ ...group, links: group.links.filter((link) => isNavLinkVisible(link.href, flags)) }))
+    .filter((group) => group.links.length > 0);
+  const optionalLinks = OPTIONAL_NAV_GROUP.links.filter((link) => isNavLinkVisible(link.href, flags));
+  const isOptionalActive = optionalLinks.some(
     (link) => pathname === link.href || (pathname?.startsWith(link.href + "/") ?? false),
   );
   const [showOptional, setShowOptional] = useState(isOptionalActive);
@@ -108,7 +115,7 @@ function NavContent({
 
   return (
     <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
-      {visibleGroups.map((group) => (
+      {groups.map((group) => (
         <div key={group.label}>
           <p className="px-3 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--text-dim)]">
             {group.label}
@@ -150,6 +157,7 @@ function NavContent({
         </div>
       ))}
 
+      {optionalLinks.length > 0 && (
       <div className="border-t border-[var(--line)] pt-3">
         <button
           type="button"
@@ -165,7 +173,7 @@ function NavContent({
         </button>
         {optionalExpanded && (
           <div className="mt-1.5 space-y-0.5">
-            {OPTIONAL_NAV_GROUP.links.map((link) => {
+            {optionalLinks.map((link) => {
               const active = pathname === link.href || (pathname?.startsWith(link.href + "/") ?? false);
               const Icon = link.icon;
               return (
@@ -200,6 +208,7 @@ function NavContent({
           </div>
         )}
       </div>
+      )}
     </nav>
   );
 }

@@ -20,8 +20,17 @@ _PLAN_TIER_RANK: dict[WorkspacePlanTier, int] = {
     WorkspacePlanTier.ENTERPRISE: 4,
 }
 
+# Capabilities VeriSprint 2.0 forbids outright (01_PRODUCT_REQUIREMENTS: no
+# automated approval). A row may still exist with this key, but it can never
+# resolve to on, and the operator console refuses to turn it on.
+RETIRED_FLAGS: dict[str, str] = {
+    "pr_policy_auto_approve": "Automatic PR approval is not permitted: approval must come from a person.",
+}
+
 
 async def is_feature_enabled(db: AsyncSession, *, key: str, workspace: Workspace | None) -> bool:
+    if key in RETIRED_FLAGS:
+        return False
     result = await db.execute(select(FeatureFlag).where(FeatureFlag.key == key))
     flag = result.scalar_one_or_none()
     if flag is None:

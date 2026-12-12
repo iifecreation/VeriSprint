@@ -1,9 +1,11 @@
 """Pydantic (API) schemas — request/response shapes, kept separate from ORM models."""
+import re
 import uuid
 from datetime import date, datetime
-from typing import Literal
+from typing import Annotated, Any, Literal
+from urllib.parse import urlparse
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 
 class RepoOut(BaseModel):
@@ -105,13 +107,27 @@ class StandupDraftUpdate(BaseModel):
 
 class RepoChatQuery(BaseModel):
     repo_id: uuid.UUID
-    question: str
-    asked_by: str | None = None
+    question: str = Field(min_length=1, max_length=2000)
+    # The asker is always the authenticated user; a client-sent `asked_by` is ignored.
+
+
+class ChatCitation(BaseModel):
+    n: int  # the [n] marker used in the answer text
+    evidence_id: uuid.UUID
+    kind: str
+    description: str
+    ticket_key: str | None
+    file_path: str | None
+    line_range: str | None
+    ref: str | None  # "commit 1a2b3c4" or "PR #12"
+    created_at: datetime
 
 
 class RepoChatAnswer(BaseModel):
     answer: str
-    citations: list[EvidenceItemOut]
+    abstained: bool
+    abstain_reason: Literal["no_relevant_evidence", "not_supported"] | None
+    citations: list[ChatCitation]
 
 
 class ChatQueryOut(BaseModel):
@@ -180,6 +196,11 @@ class ReportDocumentOut(BaseModel):
     share_token: str | None
     custom_sections: list[str] | None = None
     created_at: datetime
+    # Assurance reports (report_type "assurance") only.
+    project_id: uuid.UUID | None = None
+    version: int | None = None
+    input_hash: str | None = None
+    snapshot_json: dict | None = None
 
 
 class GenerateReportRequest(BaseModel):
@@ -211,13 +232,15 @@ class ReportTemplateOption(BaseModel):
     sections: list[str]
 
 
-class AccuracyPoint(BaseModel):
+class CalibrationMonth(BaseModel):
+    """One month of claim calibration for a whole repository. Deliberately
+    carries no person: VeriSprint 2.0 doesn't rank individuals."""
     month: str  # YYYY-MM
-    person_github_login: str
-    tickets_completed: int
-    tickets_with_unresolved_flags: int
-    avg_confidence_score: float | None
-    accuracy_pct: float  # % of completed tickets with no unresolved flags and confidence >= 70
+    tickets_checked: int  # tickets with an evidence score computed that month
+    tickets_supported: int  # latest score >= SUPPORTED_MIN and no open delivery flag
+    tickets_with_open_flags: int
+    avg_confidence_score: float
+    supported_pct: float
 
 
 class ROISummary(BaseModel):
@@ -293,16 +316,55 @@ class PublicPortalReportOut(BaseModel):
     title: str
     status: str
     summary_text: str | None
+    version: int | None = None
+    input_hash: str | None = None
+    pdf_available: bool = False  # GET /portal/{token}/pdf
     period_start: datetime | None
     period_end: datetime | None
     branding: PortalBranding
 
 
+_HEX_COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+
+def safe_logo_url(value: str | None) -> str | None:
+    """A logo shown on public client portals: absolute https only, no
+    credentials, bounded length. Anything else is refused (R18)."""
+    if value is None or not value.strip():
+        return None
+    value = value.strip()
+    parsed = urlparse(value)
+    if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password or len(value) > 2048:
+        raise ValueError("Logo URL must be an https:// address (up to 2048 characters).")
+    return value
+
+
 class WorkspaceSettingsUpdate(BaseModel):
-    name: str | None = None
+    name: str | None = Field(default=None, min_length=1, max_length=120)
     logo_url: str | None = None
     primary_color_hex: str | None = None
-    avg_standup_minutes: int | None = None
+    avg_standup_minutes: int | None = Field(default=None, ge=1, le=240)
+    # Was missing: the settings page sent it and it was silently dropped.
+    hourly_rate_usd: float | None = Field(default=None, gt=0, le=10_000)
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, v: str | None) -> str | None:
+        if v is not None and not v.strip():
+            raise ValueError("Name can't be blank.")
+        return v.strip() if v else v
+
+    @field_validator("logo_url")
+    @classmethod
+    def _logo(cls, v: str | None) -> str | None:
+        return safe_logo_url(v)
+
+    @field_validator("primary_color_hex")
+    @classmethod
+    def _color(cls, v: str | None) -> str | None:
+        if v is not None and not _HEX_COLOR.match(v):
+            raise ValueError("Primary color must be a hex color like #1a2b3c.")
+        return v
 
 
 # --- Auth (spec Section 6) ---------------------------------------------------
@@ -323,7 +385,7 @@ class UserOut(BaseModel):
 class TokenPair(BaseModel):
     access_token: str
     refresh_token: str
-    token_type: str = "bearer"
+    token_type: str = "bearer"  # noqa: S105
     expires_in: int
     user: UserOut
 
@@ -385,12 +447,42 @@ class AdminAccountOut(BaseModel):
     name: str | None
     last_login_at: datetime | None
     created_at: datetime
+    mfa_enabled: bool = False
+
+    @model_validator(mode="before")
+    @classmethod
+    def _mfa_flag(cls, data: Any) -> Any:
+        # Never expose the secret; derive the flag from the ORM row.
+        if hasattr(data, "mfa_enabled_at"):
+            return {
+                "id": data.id, "email": data.email, "name": data.name, "last_login_at": data.last_login_at,
+                "created_at": data.created_at, "mfa_enabled": data.mfa_enabled_at is not None,
+            }
+        return data
+
+
+class AdminLoginRequest(LoginRequest):
+    # 6-digit authenticator code, or a recovery code (xxxxxxxx-xxxxxxxx).
+    otp: str | None = Field(default=None, max_length=32)
+
+
+class AdminMfaSetupOut(BaseModel):
+    secret: str
+    otpauth_uri: str
+
+
+class AdminMfaCodeRequest(BaseModel):
+    code: str = Field(min_length=6, max_length=32)
+
+
+class AdminMfaConfirmOut(BaseModel):
+    recovery_codes: list[str]
 
 
 class AdminTokenPair(BaseModel):
     access_token: str
     refresh_token: str
-    token_type: str = "bearer"
+    token_type: str = "bearer"  # noqa: S105
     expires_in: int
     admin: AdminAccountOut
 
@@ -474,6 +566,12 @@ class RevenueSummary(BaseModel):
     # provider can create checkouts *and* verify its webhooks.
     stripe_configured: bool = False
     paystack_configured: bool = False
+    # Observed, not claimed (R15): when each provider last reached our
+    # webhook, and how many of its events failed in the past 24 hours.
+    stripe_last_webhook_at: datetime | None = None
+    paystack_last_webhook_at: datetime | None = None
+    stripe_failed_webhooks_24h: int = 0
+    paystack_failed_webhooks_24h: int = 0
 
 
 class FeatureFlagOut(BaseModel):
@@ -550,6 +648,8 @@ class SubscriptionOut(BaseModel):
     # fields describe; this is just a read-friendly summary of it.
     trial_ends_at: datetime | None = None
     has_active_access: bool = True
+    # Set while a failed renewal is in its grace period (Phase 6).
+    billing_grace_ends_at: datetime | None = None
 
 
 class PricingPlanOut(BaseModel):
@@ -1138,6 +1238,8 @@ class AssuranceCoverageSummary(BaseModel):
     unverifiable: int
     pending: int
     coverage_pct: float
+    contradicted: int = 0  # ADR-0002: the claimed implementation is a stub/placeholder
+    inconclusive: int = 0  # ADR-0002: claims only, or no history to establish absence
 
 
 class RequirementVerificationOut(BaseModel):
@@ -1145,7 +1247,9 @@ class RequirementVerificationOut(BaseModel):
 
     id: uuid.UUID
     requirement_id: uuid.UUID
-    status: Literal["verified", "partial", "missing", "unverifiable", "pending"]
+    # not_assessed: the requirement changed in a newer baseline, so earlier results no longer apply.
+    status: Literal["verified", "partial", "contradicted", "missing", "inconclusive", "unverifiable", "pending",
+                    "not_assessed"]
     confidence_band: Literal["high", "medium", "low"]
     score: int
     method: str
@@ -1167,6 +1271,9 @@ class RequirementOut(BaseModel):
     category: str
     priority: str
     source_ref: str | None
+    acceptance_criteria: list[str] | None = None
+    source_excerpt: str | None = None
+    baseline_id: uuid.UUID | None = None
     created_at: datetime
     updated_at: datetime
     latest_verification: RequirementVerificationOut | None = None
@@ -1204,6 +1311,9 @@ class AssuranceProjectCreate(BaseModel):
 class MilestoneDecisionRequest(BaseModel):
     decision: Literal["approved", "changes_requested", "disputed"]
     notes: str = Field(default="", max_length=2000)
+    # A16: approving while readiness is "not ready" needs an explicit override
+    # and a written reason; both are kept in the audit trail.
+    override_blockers: bool = False
 
 
 class AuditDimensionOut(BaseModel):
@@ -1257,6 +1367,9 @@ class AssuranceFindingOut(BaseModel):
     method: str
     recommendation: str
     detected_at: datetime
+    # Lifecycle across runs (A20): when first seen, and how often it came back after being resolved.
+    first_seen_at: datetime | None = None
+    reopened_count: int = 0
 
 
 class RuntimeAuditRequest(BaseModel):
@@ -1337,19 +1450,28 @@ class AssuranceAuditRunOut(BaseModel):
     llm_input_tokens: int
     llm_output_tokens: int
     estimated_cost_usd: float
+    status: Literal["completed", "stopped_budget"] = "completed"
+    stop_reason: str | None = None
+    items_planned: int = 0
+    items_completed: int = 0
     created_at: datetime
 
 
 class AgentCheckRequest(BaseModel):
     repo_full_name: str = Field(min_length=3, max_length=255)
-    claims: list[str] = Field(default_factory=list, max_length=25)
-    diff_text: str | None = None
+    claims: list[Annotated[str, Field(max_length=2000)]] = Field(default_factory=list, max_length=25)
+    # Bounded: the diff is regex-scanned in-process (finding S2). 2 MB covers
+    # large real PRs; bigger diffs should go through a full audit run.
+    diff_text: str | None = Field(default=None, max_length=2_000_000)
     commit_sha: str = "HEAD000"
+    # With a PR number, commit_sha must be the PR head SHA: the result is tied
+    # to that SHA and goes stale when the PR changes (A10).
+    pr_number: int | None = Field(default=None, ge=1)
 
 
 class AgentClaimCheckResult(BaseModel):
     claim: str
-    status: Literal["verified", "partial", "missing", "unverifiable"]
+    status: Literal["verified", "partial", "contradicted", "missing", "inconclusive", "unverifiable"]
     confidence_band: Literal["high", "medium", "low"]
     score: int
     method: str
@@ -1363,6 +1485,31 @@ class AgentCheckOut(BaseModel):
     summary: str
     claim_results: list[AgentClaimCheckResult] = Field(default_factory=list)
     diff_findings: list[dict[str, str | None]] = Field(default_factory=list)
+    # Set for PR checks (pr_number given).
+    check_id: uuid.UUID | None = None
+    pr_number: int | None = None
+    head_sha: str | None = None
+    status: Literal["current", "stale"] | None = None
+    reused: bool = False
+    superseded_runs: int = 0
+    publish_status: str | None = None
+    publish_detail: str | None = None
+
+
+class PrCheckRunOut(BaseModel):
+    id: uuid.UUID
+    repo_full_name: str
+    pr_number: int | None
+    head_sha: str
+    passed: bool
+    requires_human_approval: bool
+    summary: str
+    status: Literal["current", "stale"]
+    superseded_by_sha: str | None
+    stale_reason: str | None
+    publish_status: str
+    publish_detail: str | None
+    created_at: datetime
 
 
 class AssuranceReportRequest(BaseModel):
@@ -1387,8 +1534,87 @@ class ImportTicketsRequest(BaseModel):
     skip_existing: bool = True
 
 
+class BaselineRequirementOut(BaseModel):
+    key: str
+    title: str
+    description: str
+    category: str
+    priority: str
+    acceptance_criteria: list[str]
+    source_excerpt: str | None
+    source_ref: str | None
+    ambiguities: list[str]
+    accepted_ambiguity: bool
+    accepted_by: str | None
+    content_hash: str
+    # True when an import draft carried a live requirement over unchanged.
+    carried_over: bool = False
+
+
+class RequirementBaselineSummaryOut(BaseModel):
+    id: uuid.UUID
+    version: int
+    status: Literal["draft", "confirmed", "superseded"]
+    source_kind: str
+    source_name: str | None
+    source_sha256: str
+    requirement_count: int
+    unresolved_count: int  # ambiguous and not yet accepted
+    lock_version: int
+    created_at: datetime
+    confirmed_at: datetime | None
+
+    @classmethod
+    def from_row(cls, b: Any) -> "RequirementBaselineSummaryOut":
+        reqs = b.requirements_json or []
+        return cls(id=b.id, version=b.version, status=b.status, source_kind=b.source_kind, source_name=b.source_name,
+                   source_sha256=b.source_sha256, requirement_count=len(reqs),
+                   unresolved_count=sum(1 for r in reqs if r.get("ambiguities") and not r.get("accepted_ambiguity")),
+                   lock_version=b.lock_version, created_at=b.created_at, confirmed_at=b.confirmed_at)
+
+
+class RequirementBaselineOut(RequirementBaselineSummaryOut):
+    source_text: str
+    requirements: list[BaselineRequirementOut]
+
+    @classmethod
+    def from_baseline(cls, b: Any) -> "RequirementBaselineOut":
+        return cls(**RequirementBaselineSummaryOut.from_row(b).model_dump(), source_text=b.source_text,
+                   requirements=[BaselineRequirementOut(**r) for r in b.requirements_json or []])
+
+
+class BaselineCreate(BaseModel):
+    source_text: str = Field(min_length=1, max_length=200_000)
+    source_name: str | None = Field(default=None, max_length=255)
+    source_kind: Literal["markdown", "text"] = "markdown"
+
+
+class BaselineCandidateUpdate(BaseModel):
+    lock_version: int
+    title: str | None = Field(default=None, min_length=2, max_length=255)
+    description: str | None = None
+    category: str | None = Field(default=None, max_length=64)
+    priority: Literal["must", "should", "could"] | None = None
+    acceptance_criteria: list[Annotated[str, Field(max_length=1000)]] | None = Field(default=None, max_length=50)
+
+
+class BaselineConfirm(BaseModel):
+    lock_version: int
+    accept_as_written: list[str] = Field(default_factory=list, max_length=300)
+
+
+class BaselineConfirmOut(BaseModel):
+    baseline: RequirementBaselineOut
+    added: list[str]
+    changed: list[str]
+    unchanged: list[str]
+    retired: list[str]
+
+
 class AssuranceProjectDetailOut(AssuranceProjectOut):
     spec_markdown: str | None
+    baselines: list[RequirementBaselineSummaryOut] = Field(default_factory=list)
+    latest_run: "AssuranceAuditRunOut | None" = None
     requirements: list[RequirementOut] = Field(default_factory=list)
     findings: list[AssuranceFindingOut] = Field(default_factory=list)
     cost_summary: AssuranceCostSummary = Field(default_factory=AssuranceCostSummary)
@@ -1400,4 +1626,227 @@ class AssuranceProjectDetailOut(AssuranceProjectOut):
 class ImportTicketsResponse(BaseModel):
     imported_count: int
     skipped_count: int
+    # The draft the tickets were added to; reviewers confirm it like any baseline.
+    baseline_id: uuid.UUID | None = None
     project: AssuranceProjectDetailOut
+
+
+# --- Delivery risk & verification overview (Phase 2) -------------------------
+
+class OverviewRiskOut(BaseModel):
+    kind: str  # claim | flag | audit | requirement | orphan
+    severity: str  # critical | high | medium | low
+    title: str
+    detail: str
+    href: str
+
+
+class OverviewProjectOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    readiness_status: str
+    requirements: dict[str, int]
+    coverage_pct: float | None
+    critical_findings: int
+    high_findings: int
+    last_audited_at: datetime | None
+    approval_status: str
+
+
+class DeliveryOverviewOut(BaseModel):
+    generated_at: datetime
+    claims: dict[str, int]
+    requirements: dict[str, int]
+    projects: list[OverviewProjectOut]
+    risks: list[OverviewRiskOut]
+    risk_total: int
+    orphan_commits_30d: int
+    open_flags: int
+    freshness: dict[str, datetime | None]
+
+
+class OnboardingStepOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    key: str
+    label: str
+    status: str  # done | todo | in_progress | failed | blocked
+    detail: str
+    href: str | None = None
+
+
+class OnboardingRepoOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    full_name: str
+    selected: bool
+    in_plan: bool
+    import_status: str
+    import_error: str | None = None
+    import_finished_at: datetime | None = None
+    commit_count: int
+    import_done: int = 0
+    import_total: int | None = None
+
+
+class OnboardingBudgetOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    plan_tier: str
+    max_repos: int | None
+    selected_count: int
+    history_days: int
+    max_commits_per_repo: int
+    confirmed_at: datetime | None = None
+
+
+class OnboardingOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    use_case: str | None
+    use_cases: dict[str, str]
+    steps: list[OnboardingStepOut]
+    repos: list[OnboardingRepoOut]
+    budget: OnboardingBudgetOut
+    completed: int
+    total: int
+    complete: bool
+
+
+class ReportVersionOut(BaseModel):
+    """One assurance report version, without its full snapshot."""
+    id: uuid.UUID
+    project_id: uuid.UUID | None
+    version: int
+    title: str
+    input_hash: str
+    readiness_status: str
+    readiness_label: str
+    coverage_pct: float
+    findings: dict[str, int]
+    created_at: datetime
+
+    @classmethod
+    def from_report(cls, r: Any) -> "ReportVersionOut":
+        es = (r.snapshot_json or {}).get("executive_summary", {})
+        return cls(
+            id=r.id, project_id=r.project_id, version=r.version or 0, title=r.title, input_hash=r.input_hash or "",
+            readiness_status=es.get("readiness_status", ""), readiness_label=es.get("readiness_label", ""),
+            coverage_pct=es.get("coverage_pct", 0.0), findings=es.get("findings", {}), created_at=r.created_at,
+        )
+
+
+class ReportShareIn(BaseModel):
+    scope: Literal["summary", "full"] = "summary"
+    expires_in_days: int = Field(ge=1, le=90)
+
+
+class ReportShareOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    scope: str
+    portal_path: str
+    expires_at: datetime | None
+    revoked: bool
+    revoked_at: datetime | None = None
+    created_at: datetime
+
+
+# --- Phase 4: milestones, submissions, decisions, disputes, client access (VS-07, A14, A15) ---
+
+MilestoneStatus = Literal["open", "submitted", "changes_requested", "accepted", "rejected", "disputed"]
+
+
+class MilestoneCreate(BaseModel):
+    name: str = Field(min_length=2, max_length=255)
+    due_date: date | None = None
+    contract_ref: str | None = Field(default=None, max_length=255)
+
+
+class MilestoneSubmissionCreate(BaseModel):
+    delivery_ref: str = Field(min_length=7, max_length=64, description="Commit SHA (7+ hex characters) of the delivery")
+    notes: str = Field(default="", max_length=4000)
+
+
+class MilestoneDecisionCreate(BaseModel):
+    decision: Literal["accepted", "rejected", "changes_requested"]
+    reason: str = Field(min_length=10, max_length=4000)
+    override_blockers: bool = False
+
+
+class MilestoneCommentCreate(BaseModel):
+    body: str = Field(min_length=1, max_length=4000)
+
+
+class MilestoneDisputeCreate(BaseModel):
+    reason: str = Field(min_length=10, max_length=4000)
+    request_recheck: bool = True
+
+
+class MilestoneRecheckCreate(BaseModel):
+    reason: str = Field(min_length=10, max_length=4000)
+
+
+class MilestoneClientGrant(BaseModel):
+    email: str = Field(min_length=3, max_length=320)
+    expires_in_days: int | None = Field(default=None, ge=1, le=365)
+
+
+class MilestoneCheckOut(BaseModel):
+    id: uuid.UUID
+    attempt: int
+    report_id: uuid.UUID
+    report_version: int
+    input_hash: str
+    readiness: str
+    coverage_percent: float | None = None
+    reason: str | None
+    created_at: datetime
+
+
+class MilestoneSubmissionOut(BaseModel):
+    id: uuid.UUID
+    version: int
+    delivery_ref: str
+    notes: str | None
+    submitted_by: str | None
+    created_at: datetime
+    checks: list[MilestoneCheckOut]
+
+
+class MilestoneEventOut(BaseModel):
+    id: uuid.UUID
+    kind: str
+    decision: str | None
+    body: str | None
+    actor_label: str
+    actor_role: str
+    submission_id: uuid.UUID | None
+    check_id: uuid.UUID | None
+    created_at: datetime
+
+
+class MilestoneClientAccessOut(BaseModel):
+    id: uuid.UUID
+    email: str
+    expires_at: datetime | None
+    revoked_at: datetime | None
+    active: bool
+    created_at: datetime
+
+
+class MilestoneOut(BaseModel):
+    id: uuid.UUID
+    project_id: uuid.UUID
+    project_name: str
+    name: str
+    due_date: date | None
+    contract_ref: str | None
+    baseline_version: int | None
+    status: MilestoneStatus
+    created_at: datetime
+    latest_readiness: str | None = None
+    open_recheck_request: bool = False
+
+
+class MilestoneDetailOut(MilestoneOut):
+    submissions: list[MilestoneSubmissionOut]
+    events: list[MilestoneEventOut]
+    client_access: list[MilestoneClientAccessOut] = []

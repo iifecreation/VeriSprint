@@ -58,6 +58,11 @@ export function isLoggedIn(): boolean {
 /** Decodes the access token's payload for UI hints only (e.g. showing the
  * Admin nav link) — never trust this for anything security-sensitive, the
  * API enforces every real permission check server-side regardless. */
+/** Where a signed-in person lands: client accounts only have the client area. */
+export function homePathForRole(role: string | null | undefined): string {
+  return role === "client" ? "/client" : "/dashboard";
+}
+
 export function decodeAccessTokenClaims(): { role: string; workspace_id: string | null; sub: string } | null {
   if (!accessToken) return null;
   try {
@@ -152,4 +157,22 @@ export function useAccessTokenClaims(): ReturnType<typeof decodeAccessTokenClaim
     };
   }, []);
   return claims;
+}
+
+/**
+ * Role helpers (VeriSprint 2.0 roles). Mirrors the API: `owner` has every
+ * `workspace_admin` permission, `reviewer` records milestone decisions,
+ * `viewer` is read-only. UI visibility is a convenience only — the API
+ * enforces every one of these rules server-side.
+ */
+export function isWorkspaceAdminRole(role: string | null | undefined): boolean {
+  return role === "owner" || role === "workspace_admin";
+}
+
+export function canRecordMilestoneDecision(role: string | null | undefined): boolean {
+  return isWorkspaceAdminRole(role) || role === "reviewer";
+}
+
+export function isReadOnlyRole(role: string | null | undefined): boolean {
+  return role === "viewer";
 }

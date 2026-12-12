@@ -12,13 +12,17 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth.dependencies import get_repo_for_user
+from app.auth.dependencies import get_repo_for_user, require_feature_flag
 from app.db.models import Repo, StandupUpdate, Workspace
 from app.db.session import get_db
 from app.schemas import ROISummary
 from app.billing_access import require_active_access
 
-router = APIRouter(prefix="/roi", tags=["roi"], dependencies=[Depends(require_active_access)])
+# General analytics: hidden by default in VeriSprint 2.0.
+router = APIRouter(
+    prefix="/roi", tags=["roi"],
+    dependencies=[Depends(require_active_access), Depends(require_feature_flag("roi_report"))],
+)
 
 
 @router.get("", response_model=ROISummary)

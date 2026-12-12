@@ -14,7 +14,7 @@ import {
   type ValueStreamReport,
 } from "@/lib/api";
 import { RepoPicker } from "@/components/RepoPicker";
-import { useAccessTokenClaims } from "@/lib/auth";
+import { useAccessTokenClaims, isWorkspaceAdminRole } from "@/lib/auth";
 import { PanelGridSkeleton, SkeletonBox } from "@/components/Skeletons";
 import { AllocationDistributionBar, ChangelogTrendChart, DateRangeToolbar } from "@/components/SEICharts";
 import {
@@ -485,7 +485,7 @@ function ChangelogPanel({ repoId, start, end }: { repoId: string; start: string;
 
 function AIToolCostPanel({ repoId }: { repoId: string | null }) {
   const role = useAccessTokenClaims()?.role ?? null;
-  const isAdmin = role === "workspace_admin";
+  const isAdmin = isWorkspaceAdminRole(role);
   const [report, setReport] = useState<AIToolCostReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);

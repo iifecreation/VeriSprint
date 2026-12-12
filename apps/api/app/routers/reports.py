@@ -4,20 +4,30 @@ updates, onboarding docs, and Client Proof-of-Work Portal reports. Every
 generation is queued (LLM drafting can take a few seconds) — the row is
 created with status="generating" immediately, and a worker fills it in.
 """
+import json
+import re
 import secrets
+from datetime import datetime, timezone
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.audit import record_audit_for_user
 from app.auth import rbac_matrix
-from app.auth.dependencies import ensure_workspace_access, get_internal_user, get_repo_for_user, require_role
+from app.auth.dependencies import (
+    ensure_workspace_access, get_internal_user, get_repo_for_user, require_feature_flag, require_role,
+)
 from app.db.models import ClientPortalLink, Repo, ReportDocument, ReportType, Sprint, User
 from app.db.session import get_db
+from app.assurance_report import export_document, render_csv, render_markdown
 from app.queue.client import enqueue
+from app.report_pdf import render_pdf
+from app.report_shares import create_share, report_meta
 from app.schemas import (
+    ReportShareIn,
+    ReportShareOut,
     GenerateCustomReportRequest,
     GenerateReportRequest,
     ReportDocumentOut,
@@ -33,6 +43,8 @@ from app.billing_access import require_active_access
 # link, a security-relevant configuration action ("client_portal"), so
 # it's admin-only like the rest of the structure column.
 _admin = require_role(*rbac_matrix.write_roles("client_portal"))
+
+_share_roles = require_role(*rbac_matrix.write_roles("milestone_decisions"))
 
 router = APIRouter(prefix="/reports", tags=["reports"], dependencies=[Depends(require_active_access)])
 
@@ -103,18 +115,16 @@ async def get_report(
     report = await db.get(ReportDocument, report_id)
     if report is None:
         raise HTTPException(status_code=404, detail="Report not found")
-    repo = await db.get(Repo, report.repo_id)
-    if repo is not None:
-        ensure_workspace_access(user, repo.workspace_id)
+    await _report_for_user(db, report_id, user)
     return report
 
 
-@router.get("/custom/sections", response_model=list[ReportSectionOption])
+@router.get("/custom/sections", response_model=list[ReportSectionOption], dependencies=[Depends(require_feature_flag("legacy_reports"))])
 async def list_custom_report_sections(user: User = Depends(get_internal_user)) -> list[ReportSectionOption]:
     return CUSTOM_REPORT_SECTIONS
 
 
-@router.get("/custom/templates", response_model=list[ReportTemplateOption])
+@router.get("/custom/templates", response_model=list[ReportTemplateOption], dependencies=[Depends(require_feature_flag("legacy_reports"))])
 async def list_report_templates(user: User = Depends(get_internal_user)) -> list[ReportTemplateOption]:
     """Stakeholder-specific presets (Phase 6) — pure convenience over the
     same Report Builder mechanism above: picking one just pre-fills which
@@ -122,7 +132,7 @@ async def list_report_templates(user: User = Depends(get_internal_user)) -> list
     return [ReportTemplateOption(key=key, **template) for key, template in REPORT_TEMPLATES.items()]
 
 
-@router.post("/custom", response_model=ReportDocumentOut)
+@router.post("/custom", response_model=ReportDocumentOut, dependencies=[Depends(require_feature_flag("legacy_reports"))])
 async def generate_custom_report(
     payload: GenerateCustomReportRequest, user: User = Depends(get_internal_user), db: AsyncSession = Depends(get_db)
 ) -> ReportDocument:
@@ -158,7 +168,7 @@ async def generate_custom_report(
     return report
 
 
-@router.post("/sprint-rollup", response_model=ReportDocumentOut)
+@router.post("/sprint-rollup", response_model=ReportDocumentOut, dependencies=[Depends(require_feature_flag("legacy_reports"))])
 async def generate_sprint_rollup(
     payload: GenerateReportRequest, user: User = Depends(get_internal_user), db: AsyncSession = Depends(get_db)
 ) -> ReportDocument:
@@ -189,7 +199,7 @@ async def generate_sprint_rollup(
     return report
 
 
-@router.post("/investor-update", response_model=ReportDocumentOut)
+@router.post("/investor-update", response_model=ReportDocumentOut, dependencies=[Depends(require_feature_flag("legacy_reports"))])
 async def generate_investor_update(
     payload: GenerateReportRequest, user: User = Depends(get_internal_user), db: AsyncSession = Depends(get_db)
 ) -> ReportDocument:
@@ -217,7 +227,7 @@ async def generate_investor_update(
     return report
 
 
-@router.post("/client-portal", response_model=ReportDocumentOut)
+@router.post("/client-portal", response_model=ReportDocumentOut, dependencies=[Depends(require_feature_flag("legacy_reports"))])
 async def generate_client_portal_report(
     payload: GenerateReportRequest, user: User = Depends(_admin), db: AsyncSession = Depends(get_db)
 ) -> ReportDocument:
@@ -254,7 +264,7 @@ async def generate_client_portal_report(
     return report
 
 
-@router.post("/onboarding-doc", response_model=ReportDocumentOut)
+@router.post("/onboarding-doc", response_model=ReportDocumentOut, dependencies=[Depends(require_feature_flag("legacy_reports"))])
 async def generate_onboarding_doc(
     payload: GenerateReportRequest, user: User = Depends(get_internal_user), db: AsyncSession = Depends(get_db)
 ) -> ReportDocument:
@@ -276,3 +286,101 @@ async def generate_onboarding_doc(
     await db.refresh(report)
     await enqueue("generate_onboarding_doc", str(payload.repo_id), str(report.id))
     return report
+
+
+# --- Versioned assurance reports (VS-08): exports and shares ---------------
+
+EXPORT_TYPES = {
+    "json": "application/json", "csv": "text/csv; charset=utf-8", "md": "text/markdown; charset=utf-8",
+    "pdf": "application/pdf",
+}
+
+
+async def _report_for_user(db: AsyncSession, report_id: UUID, user: User) -> ReportDocument:
+    report = await db.get(ReportDocument, report_id)
+    repo = await db.get(Repo, report.repo_id) if report is not None else None
+    if report is None or repo is None:
+        raise HTTPException(status_code=404, detail="Report not found")
+    ensure_workspace_access(user, repo.workspace_id)
+    return report
+
+
+async def _assurance_report_for_user(db: AsyncSession, report_id: UUID, user: User) -> ReportDocument:
+    report = await _report_for_user(db, report_id, user)
+    if report.report_type != ReportType.ASSURANCE or report.snapshot_json is None:
+        raise HTTPException(status_code=409, detail="Only versioned assurance reports can be exported or shared.")
+    return report
+
+
+def _slug(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:60] or "report"
+
+
+@router.get("/{report_id}/export")
+async def export_report(
+    report_id: UUID, format: str = "json", user: User = Depends(get_internal_user), db: AsyncSession = Depends(get_db)
+) -> Response:
+    """Download a report version. Every format renders the stored snapshot,
+    the same one the UI shows (acceptance A21)."""
+    if format not in EXPORT_TYPES:
+        raise HTTPException(status_code=422, detail=f"format must be one of: {', '.join(EXPORT_TYPES)}")
+    report = await _assurance_report_for_user(db, report_id, user)
+    snapshot, meta = report.snapshot_json or {}, report_meta(report)
+    body: str | bytes
+    if format == "json":
+        body = json.dumps(export_document(snapshot, meta), indent=2, sort_keys=True)
+    elif format == "pdf":
+        body = render_pdf(snapshot, meta)
+    elif format == "csv":
+        body = render_csv(snapshot)
+    else:
+        body = render_markdown(snapshot, meta)
+    filename = f"{_slug(report.title)}-v{report.version}.{format}"
+    return Response(content=body, media_type=EXPORT_TYPES[format],
+                    headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+
+
+def _share_out(link: ClientPortalLink) -> ReportShareOut:
+    return ReportShareOut(id=link.id, scope=link.scope, portal_path=f"/portal/{link.token}", expires_at=link.expires_at,
+                          revoked=link.revoked, revoked_at=link.revoked_at, created_at=link.created_at)
+
+
+@router.get("/{report_id}/shares", response_model=list[ReportShareOut])
+async def list_report_shares(
+    report_id: UUID, user: User = Depends(get_internal_user), db: AsyncSession = Depends(get_db)
+) -> list[ReportShareOut]:
+    report = await _assurance_report_for_user(db, report_id, user)
+    links = (await db.execute(
+        select(ClientPortalLink).where(ClientPortalLink.report_id == report.id).order_by(ClientPortalLink.created_at.desc())
+    )).scalars().all()
+    return [_share_out(link) for link in links]
+
+
+@router.post("/{report_id}/shares", response_model=ReportShareOut, status_code=201)
+async def create_report_share(
+    report_id: UUID, body: ReportShareIn, user: User = Depends(_share_roles), db: AsyncSession = Depends(get_db)
+) -> ReportShareOut:
+    """A scoped, expiring link to one report version. Reviewers and admins only."""
+    report = await _assurance_report_for_user(db, report_id, user)
+    link = await create_share(db, report, user, scope=body.scope, expires_in_days=body.expires_in_days)
+    await db.commit()
+    await db.refresh(link)
+    return _share_out(link)
+
+
+@router.delete("/{report_id}/shares/{share_id}", response_model=ReportShareOut)
+async def revoke_report_share(
+    report_id: UUID, share_id: UUID, user: User = Depends(_share_roles), db: AsyncSession = Depends(get_db)
+) -> ReportShareOut:
+    report = await _assurance_report_for_user(db, report_id, user)
+    link = await db.get(ClientPortalLink, share_id)
+    if link is None or link.report_id != report.id:
+        raise HTTPException(status_code=404, detail="Share not found")
+    if not link.revoked:
+        link.revoked = True
+        link.revoked_at = datetime.now(timezone.utc)
+        await record_audit_for_user(db, user=user, action="report.share_revoked", entity_type="report_document",
+                                    entity_id=str(report.id), repo_id=report.repo_id, after={"scope": link.scope})
+        await db.commit()
+        await db.refresh(link)
+    return _share_out(link)

@@ -44,7 +44,7 @@ export default function UsersDirectoryPage() {
     return true;
   });
 
-  const adminRolesCount = users.filter((u) => u.role === "workspace_admin" || u.role === "admin" || u.role === "org_admin").length;
+  const adminRolesCount = users.filter((u) => u.role === "owner" || u.role === "workspace_admin" || u.role === "admin" || u.role === "org_admin").length;
   const devRolesCount = users.filter((u) => u.role === "developer" || u.role === "member").length;
 
   return (
@@ -151,7 +151,7 @@ export default function UsersDirectoryPage() {
                       </div>
                     </td>
                     <td className="px-6 py-4">
-                      <Badge variant={u.role === "workspace_admin" ? "accent" : u.role === "manager" ? "warning" : "default"}>
+                      <Badge variant={u.role === "owner" || u.role === "workspace_admin" ? "accent" : u.role === "manager" ? "warning" : "default"}>
                         {u.role.replace("_", " ").toUpperCase()}
                       </Badge>
                     </td>

@@ -10,7 +10,7 @@ against a labelled benchmark dataset (`evals/dataset.json`) covering:
 Reports:
   - False-accept rate (non-verified ground truth predicted as `verified`) — THE critical metric
   - Precision & recall of detecting "claimed done but not done"
-  - Exact 3-way status accuracy (`verified` / `partial` / `missing`)
+  - Exact status accuracy over the ADR-0002 statuses (`verified` / `partial` / `contradicted` / `missing` / `inconclusive`)
   - Score calibration rate (score within expected band)
   - Static trap recall (placeholder & secret findings caught by `scan_unified_diff`)
 

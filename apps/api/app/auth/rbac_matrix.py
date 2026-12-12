@@ -12,6 +12,15 @@ Section 6 / the User model docstrings in app/db/models.py):
                       no dashboards, no raw code
     SUPER_ADMIN    — deprecated/historical, never assignable, never checked
 
+2.0 roles (docs/VeriSprint_2/01_PRODUCT_REQUIREMENTS.md §3), additive:
+
+    OWNER          — every WORKSPACE_ADMIN permission (require_role adds it
+                      wherever WORKSPACE_ADMIN is allowed); only owners grant
+                      or remove owner; a workspace always keeps one owner
+    REVIEWER       — internal read access; records milestone decisions
+    VIEWER         — read-only everywhere, enforced centrally on HTTP method
+                      in get_internal_user
+
 Before this module existed, `get_internal_user` (which only excludes CLIENT)
 was the sole gate on most mutating endpoints, so DEVELOPER and MANAGER could
 mutate teams, services, goals, sprints, flags, integrations, SSO config,
@@ -55,7 +64,10 @@ from app.db.models import UserRole
 ADMIN_ONLY: tuple[UserRole, ...] = (UserRole.WORKSPACE_ADMIN,)
 ADMIN_AND_MANAGER: tuple[UserRole, ...] = (UserRole.WORKSPACE_ADMIN, UserRole.MANAGER)
 # Every internal (non-CLIENT) role — the read tier for dashboards/alerts/reports.
-ALL_INTERNAL: tuple[UserRole, ...] = (UserRole.WORKSPACE_ADMIN, UserRole.MANAGER, UserRole.DEVELOPER)
+# VIEWER reads too, but get_internal_user rejects every non-GET request it makes.
+ALL_INTERNAL: tuple[UserRole, ...] = (
+    UserRole.OWNER, UserRole.WORKSPACE_ADMIN, UserRole.MANAGER, UserRole.DEVELOPER, UserRole.REVIEWER, UserRole.VIEWER,
+)
 
 
 class CapabilityRule:
@@ -170,6 +182,25 @@ RBAC_MATRIX: dict[str, CapabilityRule] = {
         notes=(
             "CLIENT reaches only the public /portal/{token} endpoint (token-keyed, not role-keyed). "
             "Minting/revoking share links is a security-relevant workspace configuration action: admin-only."
+        ),
+    ),
+    "milestone_decisions": CapabilityRule(
+        read=ALL_INTERNAL,
+        write=(UserRole.WORKSPACE_ADMIN, UserRole.REVIEWER),  # + OWNER implicitly (require_role)
+        notes=(
+            "Accept/reject/request-changes on a contractor or agency milestone (VS-07). Reviewer role per "
+            "01_PRODUCT_REQUIREMENTS §3. MANAGER and DEVELOPER deliberately excluded: an engineer must not "
+            "approve their own delivery. Never authorizes payment."
+        ),
+    ),
+    "milestones": CapabilityRule(
+        read=ALL_INTERNAL,
+        write=(UserRole.WORKSPACE_ADMIN, UserRole.MANAGER, UserRole.REVIEWER),  # + OWNER implicitly
+        notes=(
+            "Creating a milestone (scope, due date, contract reference). Submitting a delivery, commenting and "
+            "disputing are open to every internal writer; deciding and rechecking use 'milestone_decisions'; "
+            "sharing with a client uses 'client_portal'. CLIENT accounts use /client/milestones only, scoped "
+            "to active grants."
         ),
     ),
     "audit_trail": CapabilityRule(

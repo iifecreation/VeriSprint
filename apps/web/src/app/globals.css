@@ -12,7 +12,7 @@
   --surface: #ffffff;
   --surface-raised: #f2f4f8;
   --text-muted: #52576b;
-  --text-dim: #6f7589;
+  --text-dim: #666c80; /* 4.5:1+ on every light surface (WCAG AA, Phase 7) */
   --line: #e7e9f0;
   --line-strong: #d5d9e6;
 
@@ -160,4 +160,21 @@ input[type="checkbox"][switch] {
 input[type="checkbox"][switch]:focus-visible {
   outline: 3px solid #014251;
   outline-offset: 4px;
+}
+
+/* Reports: "Print" prints only the selected report version. */
+@media print {
+  body[data-print="report"] * {
+    visibility: hidden;
+  }
+  body[data-print="report"] #report-print,
+  body[data-print="report"] #report-print * {
+    visibility: visible;
+  }
+  body[data-print="report"] #report-print {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+    padding: 24px;
+  }
 }

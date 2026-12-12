@@ -7,27 +7,35 @@ Phase 2 & 3a Software Delivery Assurance router:
   - Run deterministic Static Application Audits over stored commit diffs, EvidenceItems,
     and merged PR review history, persisting concrete findings with file paths and fixes.
 """
-import secrets
+import re
 import time
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, HTTPException
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, func, or_, select
+from sqlalchemy import false as sa_false
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.assurance import (
-    extract_requirements_from_spec,
-    infer_requirement_category,
-    infer_requirement_priority,
-    render_assurance_report_markdown,
+    count_unanalysed,
     verify_requirement_against_evidence,
 )
+from app.assurance_report import SCHEMA_VERSION, build_report_snapshot, input_hash, redact, render_markdown
 from app.audit import record_audit
-from app.auth.dependencies import ensure_workspace_access, get_internal_user, get_repo_for_user
-from app.billing_access import require_active_access
+from app.continuous import claim_run, finding_key, reconcile_findings, record_alerts
+from app.pr_checks import find_run, mark_superseded, publish_state
+from app.report_shares import create_share, report_meta
+from app import requirements_baseline as baselines
+from app.auth import rbac_matrix
+from app.auth.dependencies import ensure_workspace_access, get_internal_user, get_repo_for_user, require_role
+from app.auth.rate_limit import enforce_rate_limit
+from app.auth.security import hash_api_token
+from app.billing_access import require_active_access, workspace_has_active_access
 from app.cost_accounting import (
+    BudgetMeter,
     enforce_workspace_audit_budget,
+    open_audit_budget,
     estimate_audit_cost_usd,
     get_monthly_workspace_usage,
     get_plan_audit_limits,
@@ -37,12 +45,14 @@ from app.db.models import (
     AssuranceFinding,
     AssuranceProject,
     AssuranceSnapshot,
-    ClientPortalLink,
     Commit,
     EvidenceItem,
     ProjectRequirement,
+    RequirementBaseline,
     PullRequest,
     PullRequestReview,
+    FindingHistory,
+    PrCheckRun,
     PullRequestSnapshot,
     Repo,
     ReportDocument,
@@ -58,6 +68,13 @@ from app.regression_diff import compute_regression_diff, finding_fingerprint
 from app.runtime_auditor import StagingUrlError, run_runtime_staging_audit
 from app.schemas import (
     AgentCheckOut,
+    PrCheckRunOut,
+    BaselineConfirm,
+    BaselineConfirmOut,
+    BaselineCandidateUpdate,
+    BaselineCreate,
+    RequirementBaselineOut,
+    RequirementBaselineSummaryOut,
     AgentCheckRequest,
     AgentClaimCheckResult,
     AssuranceAuditRunOut,
@@ -70,6 +87,7 @@ from app.schemas import (
     AssuranceProjectOut,
     AssuranceRegressionDiffOut,
     AssuranceReportOut,
+    ReportVersionOut,
     AssuranceReportRequest,
     AuditDimensionOut,
     ExtractSpecRequest,
@@ -95,6 +113,12 @@ from app.static_auditor import (
 router = APIRouter(prefix="/assurance", tags=["assurance"], dependencies=[Depends(require_active_access)])
 agent_router = APIRouter(prefix="/assurance/agent", tags=["assurance-agent"])
 
+# Agent/CI check limits (finding S2). Per workspace, fixed 60-second window.
+AGENT_CHECK_RATE_LIMIT = 60
+AGENT_CHECK_MAX_COMMITS = 500
+AGENT_CHECK_MAX_TICKETS = 500
+AGENT_CHECK_MAX_EVIDENCE = 2000
+
 
 async def _load_project_for_user(db: AsyncSession, project_id: UUID, user: User) -> AssuranceProject:
     project = await db.get(AssuranceProject, project_id)
@@ -111,7 +135,7 @@ async def _build_project_requirements(
         (
             await db.execute(
                 select(ProjectRequirement)
-                .where(ProjectRequirement.project_id == project_id)
+                .where(ProjectRequirement.project_id == project_id, ProjectRequirement.retired_at.is_(None))
                 .order_by(ProjectRequirement.created_at.asc(), ProjectRequirement.key.asc())
             )
         )
@@ -140,7 +164,8 @@ async def _build_project_requirements(
         if v.requirement_id not in latest_by_req:
             latest_by_req[v.requirement_id] = v
 
-    counts = {"verified": 0, "partial": 0, "missing": 0, "unverifiable": 0, "pending": 0}
+    counts = {"verified": 0, "partial": 0, "contradicted": 0, "missing": 0, "inconclusive": 0, "unverifiable": 0,
+              "pending": 0}
     out_reqs: list[RequirementOut] = []
     for r in req_rows:
         latest = latest_by_req.get(r.id)
@@ -156,6 +181,9 @@ async def _build_project_requirements(
                 category=r.category,
                 priority=r.priority,
                 source_ref=r.source_ref,
+                acceptance_criteria=r.acceptance_criteria,
+                source_excerpt=r.source_excerpt,
+                baseline_id=r.baseline_id,
                 created_at=r.created_at,
                 updated_at=r.updated_at,
                 latest_verification=RequirementVerificationOut.model_validate(latest) if latest else None,
@@ -172,6 +200,8 @@ async def _build_project_requirements(
         unverifiable=counts["unverifiable"],
         pending=counts["pending"],
         coverage_pct=coverage_pct,
+        contradicted=counts["contradicted"],
+        inconclusive=counts["inconclusive"],
     )
 
 
@@ -205,7 +235,16 @@ async def _build_project_findings(
         has_been_audited=project.last_audited_at is not None,
         has_runtime_audit=project.last_runtime_audited_at is not None,
     )
-    return [AssuranceFindingOut.model_validate(r) for r in rows], counts, readiness
+    history = {h.fingerprint: h for h in (await db.execute(
+        select(FindingHistory).where(FindingHistory.project_id == project.id))).scalars()}
+    out = []
+    for r in rows:
+        h = history.get(finding_key(r.severity, r.category, r.file_path, r.title))
+        item = AssuranceFindingOut.model_validate(r)
+        if h is not None:
+            item = item.model_copy(update={"first_seen_at": h.first_seen_at, "reopened_count": h.reopened_count})
+        out.append(item)
+    return out, counts, readiness
 
 
 async def _build_project_cost_summary(
@@ -236,6 +275,41 @@ async def _build_project_cost_summary(
         monthly_runs_limit=limits.max_monthly_audit_runs,
         monthly_cost_cap_usd=limits.monthly_cost_cap_usd,
     )
+
+
+def _audit_clock() -> float:
+    """Clock for run budget metering; a seam for tests."""
+    return time.monotonic()
+
+
+def _run_record(project: AssuranceProject, run_type: str, meter: BudgetMeter, *, planned: int,
+                commits_scanned: int = 0, diffs_scanned: int = 0, skipped: list[str] | None = None) -> AssuranceAuditRun:
+    """Reconciled usage for one run: what actually ran, not what was planned (A18)."""
+    stopped = meter.stopped_reason is not None
+    reason = meter.stopped_reason
+    elapsed = meter.elapsed_ms()
+    if stopped and skipped:
+        reason = f"{reason} Not checked: {', '.join(skipped[:50])}."
+    return AssuranceAuditRun(
+        project_id=project.id, workspace_id=project.workspace_id, repo_id=project.repo_id, run_type=run_type,
+        duration_ms=elapsed, commits_scanned=commits_scanned, diffs_scanned=diffs_scanned,
+        bytes_scanned=meter.bytes_scanned, probes_executed=meter.probes, llm_input_tokens=0, llm_output_tokens=0,
+        estimated_cost_usd=meter.spent_usd(elapsed), status="stopped_budget" if stopped else "completed",
+        stop_reason=reason, items_planned=planned, items_completed=meter.items_done,
+        budget_remaining_usd=round(meter.remaining_usd, 6),
+    )
+
+
+async def _sync_finding_history(db: AsyncSession, project: AssuranceProject) -> None:
+    """Keep finding lifecycle (open/resolved/reopened, A20) current after a
+    manual audit. Alert items are recorded as already shown in the app, so a
+    later push doesn't alert about something the team just saw."""
+    current = list((await db.execute(select(AssuranceFinding).where(
+        AssuranceFinding.project_id == project.id))).scalars().all())
+    changes = await reconcile_findings(db, project.id, current, None)
+    for alert in await record_alerts(db, project.id, changes.alert_items(None), None):
+        alert.delivered_via = ["in_app"]
+        alert.delivered_at = datetime.now(UTC)
 
 
 async def _record_project_snapshot(
@@ -334,7 +408,16 @@ async def _build_project_detail(db: AsyncSession, project: AssuranceProject) -> 
         .scalars()
         .all()
     )
+    latest_run = (await db.execute(
+        select(AssuranceAuditRun).where(AssuranceAuditRun.project_id == project.id)
+        .order_by(AssuranceAuditRun.created_at.desc()).limit(1))).scalar_one_or_none()
+    baseline_rows = (await db.execute(
+        select(RequirementBaseline).where(RequirementBaseline.project_id == project.id)
+        .order_by(RequirementBaseline.version.desc()).limit(20)
+    )).scalars().all()
     return AssuranceProjectDetailOut(
+        baselines=[RequirementBaselineSummaryOut.from_row(b) for b in baseline_rows],
+        latest_run=AssuranceAuditRunOut.model_validate(latest_run) if latest_run else None,
         id=project.id,
         workspace_id=project.workspace_id,
         repo_id=project.repo_id,
@@ -478,21 +561,15 @@ async def create_assurance_project(
     await db.flush()
 
     extracted_count = 0
-    if payload.auto_extract and payload.spec_markdown:
-        extracted = extract_requirements_from_spec(payload.spec_markdown, start_index=1)
-        for item in extracted:
-            db.add(
-                ProjectRequirement(
-                    project_id=project.id,
-                    key=item.key,
-                    title=item.title,
-                    description=item.description,
-                    category=item.category,
-                    priority=item.priority,
-                    source_ref=item.source_ref,
-                )
-            )
-        extracted_count = len(extracted)
+    if payload.auto_extract and payload.spec_markdown and payload.spec_markdown.strip():
+        # Phase 3 (A01): extracted requirements are a draft baseline until a reviewer confirms them.
+        try:
+            draft = await baselines.create_draft(db, project, user, source_text=payload.spec_markdown,
+                                                 source_name="Project spec")
+            extracted_count = len(draft.requirements_json)
+        except HTTPException as exc:
+            if exc.status_code != 422:  # "no requirements found" leaves the project without a draft
+                raise
 
     await record_audit(
         db,
@@ -527,39 +604,117 @@ async def extract_project_requirements(
     user: User = Depends(get_internal_user),
     db: AsyncSession = Depends(get_db),
 ) -> AssuranceProjectDetailOut:
+    """Kept for existing clients: creates a new draft baseline from the spec.
+    Live requirements change only when a reviewer confirms it."""
     project = await _load_project_for_user(db, project_id, user)
-    project.spec_markdown = payload.spec_markdown
-
-    if payload.replace_existing:
-        existing = list(
-            (await db.execute(select(ProjectRequirement).where(ProjectRequirement.project_id == project.id)))
-            .scalars()
-            .all()
-        )
-        for row in existing:
-            await db.delete(row)
-        await db.flush()
-        start_idx = 1
-    else:
-        start_idx = await _next_req_index(db, project.id)
-
-    extracted = extract_requirements_from_spec(payload.spec_markdown, start_index=start_idx)
-    for item in extracted:
-        db.add(
-            ProjectRequirement(
-                project_id=project.id,
-                key=item.key,
-                title=item.title,
-                description=item.description,
-                category=item.category,
-                priority=item.priority,
-                source_ref=item.source_ref,
-            )
-        )
-
+    draft = await baselines.create_draft(db, project, user, source_text=payload.spec_markdown, source_name="Project spec")
+    await _audit_baseline(db, user, project, "assurance.baseline_created", draft)
     await db.commit()
     await db.refresh(project)
     return await _build_project_detail(db, project)
+
+
+# --- Requirement baselines (Phase 3, VS-02, A01) ------------------------------
+
+MIN_OVERRIDE_REASON = 20
+_confirm_roles = require_role(*rbac_matrix.write_roles("milestone_decisions"))
+
+
+async def _audit_baseline(db: AsyncSession, user: User, project: AssuranceProject, action: str,
+                          baseline: RequirementBaseline, extra: dict | None = None) -> None:
+    await record_audit(
+        db, actor=user.email or user.github_login or str(user.id), action=action,
+        entity_type="requirement_baseline", entity_id=str(baseline.id), workspace_id=project.workspace_id,
+        repo_id=project.repo_id,
+        after={"version": baseline.version, "status": baseline.status, "source_sha256": baseline.source_sha256,
+               "requirements": len(baseline.requirements_json), **(extra or {})},
+    )
+
+
+async def _load_baseline_for_user(db: AsyncSession, baseline_id: UUID, user: User) -> tuple[RequirementBaseline, AssuranceProject]:
+    baseline = await db.get(RequirementBaseline, baseline_id)
+    if baseline is None:
+        raise HTTPException(status_code=404, detail="Baseline not found")
+    project = await _load_project_for_user(db, baseline.project_id, user)
+    return baseline, project
+
+
+@router.post("/projects/{project_id}/baselines", response_model=RequirementBaselineOut, status_code=201)
+async def create_baseline(
+    project_id: UUID, payload: BaselineCreate, user: User = Depends(get_internal_user), db: AsyncSession = Depends(get_db),
+) -> RequirementBaselineOut:
+    """Upload a requirements source as a new draft version. The exact text and
+    its SHA-256 are kept; candidates need review before confirmation."""
+    project = await _load_project_for_user(db, project_id, user)
+    draft = await baselines.create_draft(db, project, user, source_text=payload.source_text,
+                                         source_kind=payload.source_kind, source_name=payload.source_name)
+    await _audit_baseline(db, user, project, "assurance.baseline_created", draft)
+    await db.commit()
+    await db.refresh(draft)
+    return RequirementBaselineOut.from_baseline(draft)
+
+
+@router.get("/projects/{project_id}/baselines", response_model=list[RequirementBaselineSummaryOut])
+async def list_baselines(
+    project_id: UUID, user: User = Depends(get_internal_user), db: AsyncSession = Depends(get_db),
+) -> list[RequirementBaselineSummaryOut]:
+    project = await _load_project_for_user(db, project_id, user)
+    rows = (await db.execute(select(RequirementBaseline).where(RequirementBaseline.project_id == project.id)
+                             .order_by(RequirementBaseline.version.desc()))).scalars().all()
+    return [RequirementBaselineSummaryOut.from_row(b) for b in rows]
+
+
+@router.get("/baselines/{baseline_id}", response_model=RequirementBaselineOut)
+async def get_baseline(
+    baseline_id: UUID, user: User = Depends(get_internal_user), db: AsyncSession = Depends(get_db),
+) -> RequirementBaselineOut:
+    baseline, _ = await _load_baseline_for_user(db, baseline_id, user)
+    return RequirementBaselineOut.from_baseline(baseline)
+
+
+@router.patch("/baselines/{baseline_id}/requirements/{key}", response_model=RequirementBaselineOut)
+async def edit_baseline_requirement(
+    baseline_id: UUID, key: str, payload: BaselineCandidateUpdate,
+    user: User = Depends(get_internal_user), db: AsyncSession = Depends(get_db),
+) -> RequirementBaselineOut:
+    baseline, _ = await _load_baseline_for_user(db, baseline_id, user)
+    await db.execute(select(RequirementBaseline.id).where(RequirementBaseline.id == baseline.id).with_for_update())
+    await db.refresh(baseline)
+    baselines.edit_candidate(baseline, key, payload.model_dump(exclude={"lock_version"}), payload.lock_version)
+    await db.commit()
+    await db.refresh(baseline)
+    return RequirementBaselineOut.from_baseline(baseline)
+
+
+@router.delete("/baselines/{baseline_id}/requirements/{key}", response_model=RequirementBaselineOut)
+async def remove_baseline_requirement(
+    baseline_id: UUID, key: str, lock_version: int,
+    user: User = Depends(get_internal_user), db: AsyncSession = Depends(get_db),
+) -> RequirementBaselineOut:
+    baseline, _ = await _load_baseline_for_user(db, baseline_id, user)
+    await db.execute(select(RequirementBaseline.id).where(RequirementBaseline.id == baseline.id).with_for_update())
+    await db.refresh(baseline)
+    baselines.remove_candidate(baseline, key, lock_version)
+    await db.commit()
+    await db.refresh(baseline)
+    return RequirementBaselineOut.from_baseline(baseline)
+
+
+@router.post("/baselines/{baseline_id}/confirm", response_model=BaselineConfirmOut)
+async def confirm_baseline(
+    baseline_id: UUID, payload: BaselineConfirm, user: User = Depends(_confirm_roles), db: AsyncSession = Depends(get_db),
+) -> BaselineConfirmOut:
+    """Make a draft the project's live requirements (reviewers and admins only).
+    Ambiguous candidates must be edited or listed in accept_as_written."""
+    baseline, project = await _load_baseline_for_user(db, baseline_id, user)
+    changes = await baselines.confirm(db, baseline, project, user, lock_version=payload.lock_version,
+                                      accept_as_written=payload.accept_as_written)
+    await _audit_baseline(db, user, project, "assurance.baseline_confirmed", baseline, {
+        "accepted_as_written": sorted(r["key"] for r in baseline.requirements_json if r.get("accepted_ambiguity")),
+        **{k: v for k, v in changes.items()}})
+    await db.commit()
+    await db.refresh(baseline)
+    return BaselineConfirmOut(baseline=RequirementBaselineOut.from_baseline(baseline), **changes)
 
 
 @router.post("/projects/{project_id}/requirements", response_model=RequirementOut, status_code=201)
@@ -580,6 +735,7 @@ async def add_requirement(
         priority=payload.priority,
         source_ref=payload.source_ref,
     )
+    req.content_hash = baselines.content_hash(req.title, req.description, [])
     db.add(req)
     await db.commit()
     await db.refresh(req)
@@ -610,9 +766,22 @@ async def update_requirement(
         raise HTTPException(status_code=404, detail="Requirement not found")
     await _load_project_for_user(db, req.project_id, user)
 
+    before = baselines.content_hash(req.title, req.description, req.acceptance_criteria or [])
     for field, value in payload.model_dump(exclude_unset=True).items():
         if value is not None:
             setattr(req, field, value.strip() if isinstance(value, str) else value)
+    after = baselines.content_hash(req.title, req.description, req.acceptance_criteria or [])
+    if after != before:
+        req.content_hash = after
+        had_results = (await db.execute(select(RequirementVerification.id).where(
+            RequirementVerification.requirement_id == req.id).limit(1))).first()
+        if had_results:
+            db.add(RequirementVerification(
+                requirement_id=req.id, status="not_assessed", confidence_band="low", score=0, method="requirement_edit",
+                rationale="The requirement was edited; earlier results no longer apply."))
+        await record_audit(db, actor=user.email or user.github_login or str(user.id), action="assurance.requirement_edited",
+                           entity_type="project_requirement", entity_id=str(req.id), workspace_id=req.workspace_id,
+                           after={"key": req.key, "content_hash": after})
 
     await db.commit()
     await db.refresh(req)
@@ -659,22 +828,29 @@ async def verify_assurance_project(
     user: User = Depends(get_internal_user),
     db: AsyncSession = Depends(get_db),
 ) -> AssuranceProjectDetailOut:
-    """Run static-evidence verification across every requirement in the project."""
-    started = time.monotonic()
+    """Run static-evidence verification across every requirement in the project.
+    If the monthly budget runs out mid-run, finished results are kept and the
+    rest keep their previous result (A18)."""
     project = await _load_project_for_user(db, project_id, user)
     workspace = await db.get(Workspace, project.workspace_id)
-    limits = await enforce_workspace_audit_budget(db, workspace)
+    limits, meter = await open_audit_budget(db, workspace, clock=_audit_clock)
     req_rows = list(
         (
             await db.execute(
                 select(ProjectRequirement)
-                .where(ProjectRequirement.project_id == project.id)
+                .where(ProjectRequirement.project_id == project.id, ProjectRequirement.retired_at.is_(None))
                 .order_by(ProjectRequirement.created_at.asc())
             )
         )
         .scalars()
         .all()
     )
+    if not req_rows:
+        draft = (await db.execute(select(RequirementBaseline.version).where(
+            RequirementBaseline.project_id == project.id, RequirementBaseline.status == "draft")
+            .order_by(RequirementBaseline.version.desc()).limit(1))).scalar()
+        if draft is not None:
+            raise HTTPException(status_code=409, detail=f"Confirm requirements baseline version {draft} before verifying.")
 
     commits = list(
         (
@@ -707,8 +883,28 @@ async def verify_assurance_project(
         .all()
     )
 
+    unanalysed = count_unanalysed(commits)
+    open_findings = list((await db.execute(
+        select(AssuranceFinding).where(AssuranceFinding.project_id == project.id))).scalars().all())
+    skipped: list[str] = []
+    previous: dict[UUID, str] = {}
+    if req_rows:
+        for rid, st in (await db.execute(
+                select(RequirementVerification.requirement_id, RequirementVerification.status)
+                .where(RequirementVerification.requirement_id.in_([r.id for r in req_rows]))
+                .order_by(RequirementVerification.verified_at.asc()))).all():
+            previous[rid] = st  # ascending, so the last write is the latest verdict
+    verdict_changes: list[dict] = []
     for req in req_rows:
-        outcome = verify_requirement_against_evidence(req, commits, evidence_items, tickets)
+        if not meter.can_start_item():
+            skipped.append(req.key)
+            continue
+        outcome = verify_requirement_against_evidence(req, commits, evidence_items, tickets, open_findings,
+                                                      unanalysed_commits=unanalysed)
+        meter.item_done()
+        if previous.get(req.id) != outcome.status:
+            verdict_changes.append({"key": req.key, "from": previous.get(req.id, "pending"), "to": outcome.status,
+                                    "score": outcome.score})
         db.add(
             RequirementVerification(
                 requirement_id=req.id,
@@ -724,23 +920,8 @@ async def verify_assurance_project(
         )
 
     await db.flush()
-    duration_ms = max(1, int((time.monotonic() - started) * 1000))
-    db.add(
-        AssuranceAuditRun(
-            project_id=project.id,
-            workspace_id=project.workspace_id,
-            repo_id=project.repo_id,
-            run_type="requirement_verify",
-            duration_ms=duration_ms,
-            commits_scanned=len(commits),
-            diffs_scanned=0,
-            bytes_scanned=0,
-            probes_executed=0,
-            llm_input_tokens=0,
-            llm_output_tokens=0,
-            estimated_cost_usd=estimate_audit_cost_usd(duration_ms=duration_ms),
-        )
-    )
+    db.add(_run_record(project, "requirement_verify", meter, planned=len(req_rows), commits_scanned=len(commits),
+                       skipped=skipped))
     _, coverage = await _build_project_requirements(db, project.id)
     await _record_project_snapshot(db, project, trigger="requirement_verify")
     await record_audit(
@@ -757,6 +938,10 @@ async def verify_assurance_project(
             "partial": coverage.partial,
             "missing": coverage.missing,
             "coverage_pct": coverage.coverage_pct,
+            "stopped_for_budget": bool(skipped),
+            "not_checked_this_run": skipped,
+            # R12: which verdicts this run changed (unchanged ones are omitted).
+            "verdict_changes": verdict_changes,
         },
     )
     await db.commit()
@@ -882,6 +1067,7 @@ async def audit_assurance_project(
     await db.flush()
 
     _, finding_counts, readiness = await _build_project_findings(db, project)
+    await _sync_finding_history(db, project)
     await _record_project_snapshot(db, project, trigger="static_audit")
     await record_audit(
         db,
@@ -913,11 +1099,12 @@ async def runtime_audit_assurance_project(
     user: User = Depends(get_internal_user),
     db: AsyncSession = Depends(get_db),
 ) -> AssuranceProjectDetailOut:
-    """Run opt-in, sandboxed read-only HTTP runtime probes against a confirmed staging URL."""
-    started = time.monotonic()
+    """Run opt-in, sandboxed read-only HTTP runtime probes against a confirmed staging URL.
+    Each probe is metered; if the budget runs out, routes already probed are
+    updated and earlier findings for unprobed routes are kept (A18)."""
     project = await _load_project_for_user(db, project_id, user)
     workspace = await db.get(Workspace, project.workspace_id)
-    await enforce_workspace_audit_budget(db, workspace)
+    _, meter = await open_audit_budget(db, workspace, clock=_audit_clock)
     if not payload.confirm_non_production:
         raise HTTPException(
             status_code=400,
@@ -932,16 +1119,20 @@ async def runtime_audit_assurance_project(
         )
 
     try:
-        result = await run_runtime_staging_audit(raw_target, probe_paths=payload.probe_paths)
+        result = await run_runtime_staging_audit(raw_target, probe_paths=payload.probe_paths,
+                                                 before_probe=meter.can_start_item,
+                                                 after_probe=lambda: meter.item_done(probes=1))
     except StagingUrlError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    await db.execute(
-        delete(AssuranceFinding).where(
-            AssuranceFinding.project_id == project.id,
-            AssuranceFinding.method == "runtime_probe",
-        )
-    )
+    stale = delete(AssuranceFinding).where(
+        AssuranceFinding.project_id == project.id, AssuranceFinding.method == "runtime_probe")
+    if result.stopped:
+        # Only replace what this run actually re-probed.
+        probed = set(result.probed_paths)
+        stale = stale.where(or_(AssuranceFinding.file_path.in_(probed),
+                                AssuranceFinding.file_path.is_(None) if "/" in probed else sa_false()))
+    await db.execute(stale)
     await db.flush()
 
     for finding in result.findings:
@@ -962,29 +1153,14 @@ async def runtime_audit_assurance_project(
 
     project.staging_url = result.base_url
     project.last_runtime_audited_at = datetime.now(UTC)
-    duration_ms = max(1, int((time.monotonic() - started) * 1000))
-    db.add(
-        AssuranceAuditRun(
-            project_id=project.id,
-            workspace_id=project.workspace_id,
-            repo_id=project.repo_id,
-            run_type="runtime_probe",
-            duration_ms=duration_ms,
-            commits_scanned=0,
-            diffs_scanned=0,
-            bytes_scanned=0,
-            probes_executed=result.probes_executed,
-            llm_input_tokens=0,
-            llm_output_tokens=0,
-            estimated_cost_usd=estimate_audit_cost_usd(
-                duration_ms=duration_ms,
-                probes_executed=result.probes_executed,
-            ),
-        )
-    )
+    run = _run_record(project, "runtime_probe", meter, planned=result.probes_planned)
+    if result.stopped:
+        run.stop_reason = f"{meter.stopped_reason} Probed: {', '.join(result.probed_paths) or 'none'}."
+    db.add(run)
     await db.flush()
 
     _, finding_counts, readiness = await _build_project_findings(db, project)
+    await _sync_finding_history(db, project)
     await _record_project_snapshot(db, project, trigger="runtime_probe")
     await record_audit(
         db,
@@ -1043,97 +1219,93 @@ async def get_assurance_project_regressions(
     return await _build_latest_regression(db, project.id)
 
 
+async def create_report_version(db: AsyncSession, project: AssuranceProject, user: User) -> ReportDocument:
+    """Freeze the project's current state as the next report version (VS-08).
+
+    The project row is locked so concurrent requests get consecutive version
+    numbers; the (project_id, version) unique constraint backs that up."""
+    await db.execute(select(AssuranceProject.id).where(AssuranceProject.id == project.id).with_for_update())
+    detail = await _build_project_detail(db, project)
+    snapshot = await build_report_snapshot(db, project, detail)
+    last = (await db.execute(
+        select(func.max(ReportDocument.version)).where(ReportDocument.project_id == project.id)
+    )).scalar()
+    version = (last or 0) + 1
+    now = datetime.now(UTC)
+    title = f"{project.name}: Delivery Assurance Report"
+    digest = input_hash(snapshot)
+    meta = {"title": title, "version": version, "generated_at": now.isoformat(), "input_hash": digest,
+            "schema_version": SCHEMA_VERSION}
+    report = ReportDocument(
+        repo_id=project.repo_id, project_id=project.id, report_type=ReportType.ASSURANCE, title=title,
+        period_start=project.created_at, period_end=now, status="ready", version=version,
+        snapshot_json=snapshot, input_hash=digest, created_by_user_id=user.id,
+        summary_text=render_markdown(snapshot, meta),
+    )
+    db.add(report)
+    await db.flush()
+    await record_audit(
+        db, actor=user.email or user.github_login or str(user.id), action="assurance.report_version_created",
+        entity_type="report_document", entity_id=str(report.id), workspace_id=project.workspace_id,
+        repo_id=project.repo_id,
+        after={"project": project.name, "version": version, "input_hash": digest,
+               "readiness_status": snapshot["executive_summary"]["readiness_status"]},
+    )
+    return report
+
+
+@router.post("/projects/{project_id}/reports", response_model=ReportVersionOut, status_code=201)
+async def create_assurance_report_version(
+    project_id: UUID, user: User = Depends(get_internal_user), db: AsyncSession = Depends(get_db)
+) -> ReportVersionOut:
+    """Create the next immutable report version. Viewers can't (non-GET)."""
+    project = await _load_project_for_user(db, project_id, user)
+    report = await create_report_version(db, project, user)
+    await db.commit()
+    await db.refresh(report)
+    return ReportVersionOut.from_report(report)
+
+
+@router.get("/projects/{project_id}/reports", response_model=list[ReportVersionOut])
+async def list_assurance_report_versions(
+    project_id: UUID, user: User = Depends(get_internal_user), db: AsyncSession = Depends(get_db)
+) -> list[ReportVersionOut]:
+    project = await _load_project_for_user(db, project_id, user)
+    rows = (await db.execute(
+        select(ReportDocument).where(ReportDocument.project_id == project.id, ReportDocument.report_type == ReportType.ASSURANCE)
+        .order_by(ReportDocument.version.desc())
+    )).scalars().all()
+    return [ReportVersionOut.from_report(r) for r in rows]
+
+
 @router.post("/projects/{project_id}/report", response_model=AssuranceReportOut, status_code=201)
 async def publish_assurance_client_report(
     project_id: UUID,
     payload: AssuranceReportRequest | None = None,
-    user: User = Depends(get_internal_user),
+    user: User = Depends(require_role(*rbac_matrix.write_roles("milestone_decisions"))),
     db: AsyncSession = Depends(get_db),
 ) -> AssuranceReportOut:
-    """Publish a white-labeled, shareable Client Assurance Report backed by a revocable portal link."""
+    """Create a report version and share it in one step (the Requirements &
+    Audits page's "Publish" button). The share is a summary-scope, expiring
+    link: it leaves out file paths and evidence references, and it always
+    expires (30 days when no expiry is given). Sharing outside the workspace
+    is a reviewer or admin decision, so other roles can't publish."""
     project = await _load_project_for_user(db, project_id, user)
-    repo = await db.get(Repo, project.repo_id)
-    repo_full_name = repo.full_name if repo else str(project.repo_id)
-
-    detail = await _build_project_detail(db, project)
-    summary_markdown = render_assurance_report_markdown(
-        project_name=project.name,
-        repo_full_name=repo_full_name,
-        staging_url=project.staging_url,
-        readiness_status=detail.readiness_status,
-        has_static_audit=project.last_audited_at is not None,
-        has_runtime_audit=project.last_runtime_audited_at is not None,
-        coverage=detail.coverage,
-        requirements=detail.requirements,
-        findings=detail.findings,
-        finding_counts=detail.finding_counts,
-        latest_regression=detail.latest_regression,
-        audit_dimensions=detail.audit_dimensions,
-        verification_history=detail.verification_history,
-        contractor_name=project.contractor_name,
-        milestone_name=project.milestone_name,
-        contract_value_usd=project.contract_value_usd,
-        milestone_amount_usd=project.milestone_amount_usd,
-        approval_status=project.approval_status,
-        approval_notes=project.approval_notes,
-        approved_by_email=project.approved_by_email,
-    )
-
-    now = datetime.now(UTC)
-    expires_days = payload.expires_in_days if payload is not None else 30
-    expires_at = now + timedelta(days=expires_days) if expires_days is not None else None
-    share_token = secrets.token_urlsafe(24)
-    title = f"{project.name} — Software Delivery Assurance Report"
-
-    report = ReportDocument(
-        repo_id=project.repo_id,
-        report_type=ReportType.CLIENT_PORTAL,
-        title=title,
-        period_start=project.created_at,
-        period_end=now,
-        status="ready",
-        summary_text=summary_markdown,
-        share_token=share_token,
-    )
-    db.add(report)
-    await db.flush()
-
-    link = ClientPortalLink(
-        workspace_id=project.workspace_id,
-        report_id=report.id,
-        token=share_token,
-        expires_at=expires_at,
-        revoked=False,
-    )
-    db.add(link)
-
-    await record_audit(
-        db,
-        actor=user.email or user.github_login or str(user.id),
-        action="assurance.client_report_published",
-        entity_type="report_document",
-        entity_id=str(report.id),
-        workspace_id=project.workspace_id,
-        repo_id=project.repo_id,
-        after={
-            "project_id": str(project.id),
-            "readiness_status": detail.readiness_status,
-            "coverage_pct": detail.coverage.coverage_pct,
-            "expires_at": expires_at.isoformat() if expires_at else None,
-        },
-    )
+    report = await create_report_version(db, project, user)
+    days = payload.expires_in_days if payload is not None and payload.expires_in_days is not None else 30
+    link = await create_share(db, report, user, scope="summary", expires_in_days=days)
     await db.commit()
     await db.refresh(report)
-
+    snapshot = report.snapshot_json or {}
     return AssuranceReportOut(
         report_id=report.id,
-        share_token=share_token,
-        portal_path=f"/portal/{share_token}",
-        title=title,
-        summary_markdown=summary_markdown,
-        readiness_status=detail.readiness_status,
-        coverage_pct=detail.coverage.coverage_pct,
-        expires_at=expires_at,
+        share_token=link.token,
+        portal_path=f"/portal/{link.token}",
+        title=report.title,
+        summary_markdown=render_markdown(redact(snapshot, "summary"), report_meta(report)),
+        readiness_status=snapshot["executive_summary"]["readiness_status"],
+        coverage_pct=snapshot["executive_summary"]["coverage_pct"],
+        expires_at=link.expires_at,
         created_at=report.created_at,
     )
 
@@ -1145,7 +1317,8 @@ async def import_project_tickets(
     user: User = Depends(get_internal_user),
     db: AsyncSession = Depends(get_db),
 ) -> ImportTicketsResponse:
-    """Import synced Jira/Linear tickets from the repository as editable project requirements."""
+    """Import synced Jira/Linear tickets as a draft requirements version.
+    Nothing becomes a live requirement until a reviewer confirms the draft (A01)."""
     project = await _load_project_for_user(db, project_id, user)
     workspace = await db.get(Workspace, project.workspace_id)
     limits = get_plan_audit_limits(workspace.plan_tier if workspace else None)
@@ -1158,46 +1331,11 @@ async def import_project_tickets(
         stmt = stmt.where(Ticket.key.in_(req_body.ticket_keys))
     tickets = list((await db.execute(stmt)).scalars().all())
 
-    existing_rows = list(
-        (await db.execute(select(ProjectRequirement).where(ProjectRequirement.project_id == project.id)))
-        .scalars()
-        .all()
-    )
-    existing_refs = {r.source_ref for r in existing_rows if r.source_ref}
-    remaining_slots = max(0, limits.max_requirements_per_project - len(existing_rows))
-
-    next_idx = await _next_req_index(db, project.id)
-    imported_count = 0
-    skipped_count = 0
-
-    for ticket in tickets:
-        source_ref = f"TICKET:{ticket.key}"
-        if req_body.skip_existing and source_ref in existing_refs:
-            skipped_count += 1
-            continue
-        if imported_count >= remaining_slots:
-            skipped_count += 1
-            continue
-
-        desc_parts = [p.strip() for p in (ticket.description, ticket.acceptance_criteria) if p and p.strip()]
-        description = "\n".join(desc_parts) if desc_parts else ticket.title.strip()
-        combined = f"{ticket.title} {description}"
-
-        db.add(
-            ProjectRequirement(
-                project_id=project.id,
-                key=f"REQ-{next_idx}",
-                title=ticket.title.strip()[:255],
-                description=description,
-                category=infer_requirement_category(combined),
-                priority=infer_requirement_priority(combined),
-                source_ref=source_ref,
-            )
-        )
-        existing_refs.add(source_ref)
-        next_idx += 1
-        imported_count += 1
-
+    draft, imported, skipped = await baselines.create_draft_from_tickets(
+        db, project, user, tickets, max_requirements=limits.max_requirements_per_project)
+    if draft is not None:
+        await _audit_baseline(db, user, project, "assurance.baseline_created", draft,
+                              {"source": "tickets", "ticket_keys": imported})
     await record_audit(
         db,
         actor=user.email or user.github_login or str(user.id),
@@ -1206,15 +1344,17 @@ async def import_project_tickets(
         entity_id=str(project.id),
         workspace_id=project.workspace_id,
         repo_id=project.repo_id,
-        after={"imported_count": imported_count, "skipped_count": skipped_count},
+        after={"imported_count": len(imported), "skipped_count": len(skipped),
+               "baseline_id": str(draft.id) if draft else None},
     )
     await db.commit()
     await db.refresh(project)
 
     detail = await _build_project_detail(db, project)
     return ImportTicketsResponse(
-        imported_count=imported_count,
-        skipped_count=skipped_count,
+        imported_count=len(imported),
+        skipped_count=len(skipped),
+        baseline_id=draft.id if draft else None,
         project=detail,
     )
 
@@ -1223,7 +1363,9 @@ async def import_project_tickets(
 async def record_milestone_decision(
     project_id: UUID,
     payload: MilestoneDecisionRequest,
-    user: User = Depends(get_internal_user),
+    # Finding S4: accepting or rejecting a delivery is a reviewer decision,
+    # not something any member (including the engineer who built it) can do.
+    user: User = Depends(require_role(*rbac_matrix.write_roles("milestone_decisions"))),
     db: AsyncSession = Depends(get_db),
 ) -> AssuranceProjectDetailOut:
     """
@@ -1233,6 +1375,17 @@ async def record_milestone_decision(
     """
     project = await _load_project_for_user(db, project_id, user)
     reviewer = user.email or user.github_login or str(user.id)
+    _, finding_counts, readiness = await _build_project_findings(db, project)
+    notes = payload.notes.strip()
+    overridden = False
+    if payload.decision == "approved" and readiness == "not_ready":
+        # A16: critical failures block readiness whatever the coverage. A person
+        # may still accept the risk, but only on purpose and with a reason.
+        if not payload.override_blockers or len(notes) < MIN_OVERRIDE_REASON:
+            raise HTTPException(status_code=409, detail=(
+                f"Readiness is Not Ready ({finding_counts.critical} critical, {finding_counts.high} high findings open). "
+                f"To approve anyway, confirm the override and give a reason of at least {MIN_OVERRIDE_REASON} characters."))
+        overridden = True
     project.approval_status = payload.decision
     project.approval_notes = payload.notes.strip() or None
     project.approved_by_email = reviewer
@@ -1252,11 +1405,77 @@ async def record_milestone_decision(
             "milestone_name": project.milestone_name,
             "milestone_amount_usd": project.milestone_amount_usd,
             "notes": project.approval_notes,
+            "readiness_at_decision": readiness,
+            "open_critical": finding_counts.critical,
+            "open_high": finding_counts.high,
+            "overrode_blockers": overridden,
         },
     )
     await db.commit()
     await db.refresh(project)
     return await _build_project_detail(db, project)
+
+
+async def _agent_workspace(db: AsyncSession, raw_token: str | None) -> Workspace:
+    clean_token = (raw_token or "").strip()
+    if not clean_token:
+        raise HTTPException(status_code=401, detail="Missing X-VeriSprint-Token header.")
+    workspace = (
+        await db.execute(select(Workspace).where(Workspace.mcp_token_hash == hash_api_token(clean_token)))
+    ).scalar_one_or_none()
+    if workspace is None or workspace.status != WorkspaceStatus.ACTIVE:
+        raise HTTPException(status_code=401, detail="Invalid, revoked, or inactive workspace token.")
+    # Same paywall as every session-authenticated /assurance route (finding S2):
+    # a token must not keep the product running after the trial ends.
+    if not workspace_has_active_access(workspace):
+        raise HTTPException(
+            status_code=402,
+            detail="This workspace's trial has ended. Subscribe from Settings -> Plan & Billing to keep using agent checks.",
+        )
+    return workspace
+
+
+def _pr_run_out(run: PrCheckRun, repo_full_name: str) -> PrCheckRunOut:
+    return PrCheckRunOut(
+        id=run.id, repo_full_name=repo_full_name, pr_number=run.pr_number, head_sha=run.head_sha, passed=run.passed,
+        requires_human_approval=run.requires_human_approval, summary=run.summary, status=run.status,  # type: ignore[arg-type]
+        superseded_by_sha=run.superseded_by_sha, stale_reason=run.stale_reason, publish_status=run.publish_status,
+        publish_detail=run.publish_detail, created_at=run.created_at)
+
+
+def _stored_check(run: PrCheckRun, *, reused: bool) -> AgentCheckOut:
+    out = AgentCheckOut.model_validate(run.result_json)
+    return out.model_copy(update={"check_id": run.id, "pr_number": run.pr_number, "head_sha": run.head_sha,
+                                  "status": run.status, "reused": reused, "publish_status": run.publish_status,
+                                  "publish_detail": run.publish_detail})
+
+
+@agent_router.get("/checks", response_model=list[PrCheckRunOut])
+async def list_agent_pr_checks(
+    repo_full_name: str,
+    pr_number: int,
+    x_verisprint_token: str | None = Header(default=None, alias="X-VeriSprint-Token"),
+    db: AsyncSession = Depends(get_db),
+) -> list[PrCheckRunOut]:
+    """Every check for one PR, newest first, each marked current or stale."""
+    workspace = await _agent_workspace(db, x_verisprint_token)
+    repo = (await db.execute(select(Repo).where(Repo.workspace_id == workspace.id,
+                                                Repo.full_name == repo_full_name))).scalar_one_or_none()
+    if repo is None:
+        raise HTTPException(status_code=404, detail=f"Repository {repo_full_name!r} not found in workspace.")
+    runs = (await db.execute(select(PrCheckRun).where(PrCheckRun.repo_id == repo.id, PrCheckRun.pr_number == pr_number)
+                             .order_by(PrCheckRun.created_at.desc()).limit(50))).scalars().all()
+    return [_pr_run_out(r, repo.full_name) for r in runs]
+
+
+@router.get("/repos/{repo_id}/pr-checks", response_model=list[PrCheckRunOut])
+async def list_repo_pr_checks(repo_id: UUID, user: User = Depends(get_internal_user),
+                              db: AsyncSession = Depends(get_db)) -> list[PrCheckRunOut]:
+    """Recent PR checks for a repository, for the workspace UI."""
+    repo = await get_repo_for_user(repo_id, user, db)
+    runs = (await db.execute(select(PrCheckRun).where(PrCheckRun.repo_id == repo.id, PrCheckRun.pr_number.is_not(None))
+                             .order_by(PrCheckRun.created_at.desc()).limit(25))).scalars().all()
+    return [_pr_run_out(r, repo.full_name) for r in runs]
 
 
 @agent_router.post("/check", response_model=AgentCheckOut)
@@ -1270,15 +1489,10 @@ async def agent_assurance_check(
     Verifies claims against indexed repository evidence and scans any submitted
     unified PR diff for secrets, stubs, or placeholder code.
     """
-    clean_token = (x_verisprint_token or "").strip()
-    if not clean_token:
-        raise HTTPException(status_code=401, detail="Missing X-VeriSprint-Token header.")
-
-    workspace = (
-        await db.execute(select(Workspace).where(Workspace.mcp_token == clean_token))
-    ).scalar_one_or_none()
-    if workspace is None or workspace.status != WorkspaceStatus.ACTIVE:
-        raise HTTPException(status_code=401, detail="Invalid, revoked, or inactive workspace token.")
+    workspace = await _agent_workspace(db, x_verisprint_token)
+    await enforce_rate_limit(
+        key=f"rl:agent_check:{workspace.id}", max_attempts=AGENT_CHECK_RATE_LIMIT, window_seconds=60
+    )
 
     repo = (
         await db.execute(
@@ -1288,10 +1502,32 @@ async def agent_assurance_check(
     if repo is None:
         raise HTTPException(status_code=404, detail=f"Repository {payload.repo_full_name!r} not found in workspace.")
 
+    head_sha = payload.commit_sha.strip().lower()
+    ledger_key = check_hash = None
+    if payload.pr_number is not None:
+        if not re.fullmatch(r"[0-9a-f]{7,64}", head_sha):
+            raise HTTPException(status_code=422, detail="For a PR check, commit_sha must be the PR head commit SHA.")
+        check_hash = input_hash({"claims": [c.strip() for c in payload.claims], "diff": payload.diff_text or "",
+                                 "head": head_sha})
+        ledger_key = f"pr_check:{repo.id}:{payload.pr_number}:{head_sha}:{check_hash}"
+        # A11: the same check on the same head is one logical run and one charge.
+        if not await claim_run(db, workspace_id=workspace.id, key=ledger_key, kind="pr_check", revision=head_sha):
+            existing = await find_run(db, repo.id, payload.pr_number, head_sha, check_hash)
+            if existing is not None:
+                return _stored_check(existing, reused=True)
+            raise HTTPException(status_code=409, detail="This check is already running; try again shortly.")
+
     claim_results: list[AgentClaimCheckResult] = []
     if payload.claims:
-        commits = list((await db.execute(select(Commit).where(Commit.repo_id == repo.id))).scalars().all())
-        tickets = list((await db.execute(select(Ticket).where(Ticket.repo_id == repo.id))).scalars().all())
+        # Bounded reads: the most recent history only, never the whole repo per call.
+        commits = list((await db.execute(
+            select(Commit).where(Commit.repo_id == repo.id)
+            .order_by(Commit.committed_at.desc()).limit(AGENT_CHECK_MAX_COMMITS)
+        )).scalars().all())
+        tickets = list((await db.execute(
+            select(Ticket).where(Ticket.repo_id == repo.id)
+            .order_by(Ticket.created_at.desc()).limit(AGENT_CHECK_MAX_TICKETS)
+        )).scalars().all())
         evidence_items = list(
             (
                 await db.execute(
@@ -1299,6 +1535,8 @@ async def agent_assurance_check(
                     .outerjoin(Commit, EvidenceItem.commit_id == Commit.id)
                     .outerjoin(PullRequestSnapshot, EvidenceItem.pull_request_snapshot_id == PullRequestSnapshot.id)
                     .where(or_(Commit.repo_id == repo.id, PullRequestSnapshot.repo_id == repo.id))
+                    .order_by(EvidenceItem.created_at.desc())
+                    .limit(AGENT_CHECK_MAX_EVIDENCE)
                 )
             )
             .scalars()
@@ -1316,7 +1554,8 @@ async def agent_assurance_check(
                 category="general",
                 priority="must",
             )
-            outcome = verify_requirement_against_evidence(temp_req, commits, evidence_items, tickets)
+            outcome = verify_requirement_against_evidence(temp_req, commits, evidence_items, tickets,
+                                                          unanalysed_commits=count_unanalysed(commits))
             claim_results.append(
                 AgentClaimCheckResult(
                     claim=text,
@@ -1352,10 +1591,27 @@ async def agent_assurance_check(
         if passed
         else f"Blocked: {len(unverified_claims)} unverified claim(s) and {len(blocking_diff)} critical/high diff finding(s)."
     )
-    return AgentCheckOut(
+    result = AgentCheckOut(
         passed=passed,
         requires_human_approval=requires_human_approval,
         summary=summary,
         claim_results=claim_results,
         diff_findings=diff_findings,
     )
+    if payload.pr_number is None or check_hash is None:
+        return result
+    superseded = await mark_superseded(db, repo.id, payload.pr_number, head_sha,
+                                       f"Checked again at head {head_sha[:12]}")
+    pub_status, pub_detail = publish_state()
+    run = PrCheckRun(workspace_id=workspace.id, repo_id=repo.id, pr_number=payload.pr_number, head_sha=head_sha,
+                     input_hash=check_hash, passed=passed, requires_human_approval=requires_human_approval,
+                     summary=summary, result_json=result.model_dump(mode="json"), status="current",
+                     publish_status=pub_status, publish_detail=pub_detail)
+    db.add(run)
+    await db.flush()
+    await record_audit(db, actor="agent:token", action="assurance.pr_check_recorded", entity_type="pr_check_run",
+                       entity_id=str(run.id), workspace_id=workspace.id, repo_id=repo.id,
+                       after={"pr_number": payload.pr_number, "head_sha": head_sha, "passed": passed,
+                              "superseded_runs": superseded})
+    await db.commit()
+    return _stored_check(run, reused=False).model_copy(update={"superseded_runs": superseded})

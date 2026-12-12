@@ -1,7 +1,7 @@
 """
 Trial + paywall enforcement: the actual gate deciding whether a workspace's
 data-serving endpoints respond or 402. Every workspace starts on a real,
-timestamped 2-day trial (`Workspace.trial_ends_at`, set once at creation —
+timestamped trial (TRIAL_DAYS, default 30) (`Workspace.trial_ends_at`, set once at creation —
 see app/routers/github_app.py::_handle_installation_created) rather than
 staying on an unlimited implicit free tier forever, which is what this repo
 did before this module existed: connect a repo, use every core feature
@@ -27,7 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 def workspace_has_active_access(workspace: Workspace) -> bool:
     """True if this workspace should be able to use core product features
     right now — either because it has (or recently had — see the PAST_DUE
-    grace-period note below) a real paid plan, or because its 2-day trial
+    grace-period note below) a real paid plan, or because its trial
     hasn't run out yet.
 
     Checking `plan_tier != FREE` rather than re-querying `Subscription`
@@ -36,13 +36,16 @@ def workspace_has_active_access(workspace: Workspace) -> bool:
     the paid tier onto `Workspace.plan_tier` the moment a payment succeeds,
     specifically so reads like this one don't need a second table. A
     `PAST_DUE` subscription (a failed renewal charge) does NOT reset
-    `plan_tier` back to FREE — only an actual cancellation does — so a
-    workspace mid-dunning keeps access during that grace period, the same
-    way Stripe itself keeps retrying a card before giving up.
+    `plan_tier` back to FREE — only an actual cancellation does — but it sets
+    `billing_grace_ends_at`; access ends when that passes, and returns as soon
+    as a payment succeeds.
     """
+    now = datetime.now(timezone.utc)
     if workspace.plan_tier != WorkspacePlanTier.FREE:
-        return True
-    return workspace.trial_ends_at is not None and workspace.trial_ends_at > datetime.now(timezone.utc)
+        # A failed renewal keeps access only until the grace period ends
+        # (BILLING_GRACE_DAYS, set by the billing webhooks).
+        return workspace.billing_grace_ends_at is None or workspace.billing_grace_ends_at > now
+    return workspace.trial_ends_at is not None and workspace.trial_ends_at > now
 
 
 async def require_active_access(
@@ -59,8 +62,10 @@ async def require_active_access(
 
     workspace = await db.get(Workspace, user.workspace_id)
     if workspace is None or not workspace_has_active_access(workspace):
-        raise HTTPException(
-            status_code=status.HTTP_402_PAYMENT_REQUIRED,
-            detail="Your free trial has ended. Subscribe from Settings -> Plan & Billing to keep using VeriSprint.",
-        )
+        if workspace is not None and workspace.plan_tier != WorkspacePlanTier.FREE:
+            detail = ("Your last payment failed and the grace period has ended. Update your payment method "
+                      "from Settings -> Plan & Billing to restore access.")
+        else:
+            detail = "Your free trial has ended. Subscribe from Settings -> Plan & Billing to keep using VeriSprint."
+        raise HTTPException(status_code=status.HTTP_402_PAYMENT_REQUIRED, detail=detail)
     return user

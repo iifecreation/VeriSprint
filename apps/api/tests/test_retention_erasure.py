@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select, text
 
-from app.auth.security import create_access_token
+from app.auth.security import create_access_token, hash_password
 from app.db.models import (
     AuditLogEntry,
     Commit,
@@ -36,12 +36,14 @@ from app.workers.retention import run_retention_cleanup
 from conftest import unique_int
 
 
-def _bearer(user: User) -> dict[str, str]:
+def _bearer(user: User, auth_time: int | None = None, impersonated_by=None) -> dict[str, str]:
     token = create_access_token(
         user_id=user.id,
         workspace_id=user.workspace_id,
         role=user.role.value,
         token_version=user.token_version,
+        auth_time=auth_time,
+        impersonated_by=impersonated_by,
     )
     return {"Authorization": f"Bearer {token}"}
 
@@ -59,7 +61,8 @@ async def test_workspace_erasure_deletes_workspace_data_and_diffs_without_touchi
         github_id=unique_int(),
         github_login="erase-admin",
         email=f"erase-admin-{unique_int()}@example.com",
-        role=UserRole.WORKSPACE_ADMIN,
+        role=UserRole.OWNER,
+        password_hash=hash_password("correct horse battery staple"),
         workspace_id=workspace.id,
     )
     developer = User(
@@ -69,6 +72,9 @@ async def test_workspace_erasure_deletes_workspace_data_and_diffs_without_touchi
         role=UserRole.DEVELOPER,
         workspace_id=workspace.id,
     )
+    ws_admin = User(github_id=unique_int(), github_login="erase-wsadmin", email=f"erase-wsadmin-{unique_int()}@example.com",
+                    role=UserRole.WORKSPACE_ADMIN, workspace_id=workspace.id)  # GitHub sign-in only, no password
+    db.add(ws_admin)
     diff_key = f"{repo.id}/erase-sha.diff"
     put_raw_diff(diff_key, "+erased diff")
     diff_file = _LOCAL_FALLBACK_DIR / diff_key.replace("/", "__")
@@ -123,21 +129,35 @@ async def test_workspace_erasure_deletes_workspace_data_and_diffs_without_touchi
     other_ticket_id = other_ticket.id
 
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        # Non-admin blocked
-        dev_res = await client.delete("/settings/workspace?confirm=true", headers=_bearer(developer))
-        assert dev_res.status_code == 403
+        # R10: the old one-click endpoint is retired.
+        assert (await client.delete("/settings/workspace?confirm=true", headers=_bearer(admin))).status_code == 410
+        good = {"confirm_workspace_name": workspace.name, "password": "correct horse battery staple"}
+        url = "/settings/workspace/erase"
+        # Only owners: developers and workspace admins are refused.
+        assert (await client.post(url, json=good, headers=_bearer(developer))).status_code == 403
+        assert (await client.post(url, json=good, headers=_bearer(ws_admin))).status_code == 403
+        # Typed name must match, on the server.
+        assert (await client.post(url, json={**good, "confirm_workspace_name": "DELETE"}, headers=_bearer(admin))).status_code == 400
+        assert (await client.post(url, json={"password": good["password"]}, headers=_bearer(admin))).status_code == 422
+        # Re-authentication: the password is checked; a recent sign-in isn't enough for password accounts.
+        now = int(datetime.now(timezone.utc).timestamp())
+        assert (await client.post(url, json={**good, "password": "wrong"}, headers=_bearer(admin, auth_time=now))).status_code == 403
+        assert (await client.post(url, json={**good, "password": None}, headers=_bearer(admin, auth_time=now))).status_code == 403
+        # An operator's view-as session can never erase.
+        imp = await client.post(url, json=good, headers=_bearer(admin, impersonated_by=uuid.uuid4()))
+        assert imp.status_code == 403 and "view-as" in imp.json()["detail"]
+        async with AsyncSessionLocal() as audit_db:
+            reasons = sorted(e.after_json["reason"] for e in (await audit_db.execute(
+                select(AuditLogEntry).where(AuditLogEntry.workspace_id == ws_id,
+                                            AuditLogEntry.action == "workspace.erase_denied"))).scalars())
+        assert reasons == ["bad_password", "bad_password", "impersonated_session", "name_mismatch"]
 
-        # Missing confirmation rejected
-        unconfirmed = await client.delete("/settings/workspace", headers=_bearer(admin))
-        assert unconfirmed.status_code == 400
-
-        # Admin confirmed erasure succeeds
-        ok_res = await client.delete("/settings/workspace?confirm=true", headers=_bearer(admin))
+        ok_res = await client.post(url, json=good, headers=_bearer(admin))
         assert ok_res.status_code == 200
         body = ok_res.json()
         assert body["erased"] is True
         assert body["repos_deleted"] == 1
-        assert body["users_deleted"] == 2
+        assert body["users_deleted"] == 3
         assert body["evidence_items_deleted"] == 2
 
     assert not diff_file.exists()
@@ -263,14 +283,67 @@ async def test_operator_erase_requires_typed_account_name(db):
 
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         assert (await client.post(url, headers=headers)).status_code == 422
-        assert (await client.post(url, headers=headers, json={"confirm_account_login": "wrong"})).status_code == 400
+        pw = "x" * 16
+        assert (await client.post(url, headers=headers, json={"confirm_account_login": "wrong", "password": pw})).status_code == 400
+        right = {"confirm_account_login": f"erase-confirm-{n}"}
+        # R10: re-authentication is required at the moment of erasure.
+        assert (await client.post(url, headers=headers, json=right)).status_code == 422
+        assert (await client.post(url, headers=headers, json={**right, "password": "y" * 16})).status_code == 403
+        # With MFA on, the password alone isn't enough.
+        from app.auth import totp
+        from app.auth.secrets_crypto import encrypt_secret
+        secret = totp.generate_secret()
+        operator.mfa_secret = encrypt_secret(secret)
+        operator.mfa_enabled_at = datetime.now(timezone.utc)
+        await db.commit()
+        assert (await client.post(url, headers=headers, json={**right, "password": pw})).status_code == 403
+        assert (await client.post(url, headers=headers, json={**right, "password": pw, "mfa_code": "000000"})).status_code == 403
         await db.refresh(workspace)
         assert workspace.name == f"erase-confirm-{n}"  # untouched
+        denied = (await db.execute(select(AuditLogEntry).where(AuditLogEntry.action == "admin.workspace_erase_denied",
+                                                               AuditLogEntry.entity_id == str(workspace.id)))).scalars().all()
+        assert len(denied) == 3
 
-        ok = await client.post(url, headers=headers, json={"confirm_account_login": f"erase-confirm-{n}"})
+        ok = await client.post(url, headers=headers, json={**right, "password": pw, "mfa_code": totp.code_at(secret, totp.current_step())})
         assert ok.status_code == 200 and ok.json()["erased"] is True
 
     # The GitHub installation is released, so a reinstall creates a fresh workspace.
     await db.refresh(workspace)
     assert workspace.account_login == "[erased]"
     assert workspace.github_installation_id == -n
+
+
+async def test_erasure_for_github_only_owner_needs_a_recent_sign_in(db, workspace):
+    """R10: accounts without a password re-authenticate by signing in again;
+    the sign-in time survives token refreshes, so refreshing doesn't count."""
+    from app.auth.refresh import issue_user_token_pair, rotate_user_refresh_token
+
+    owner = User(github_id=unique_int(), github_login="gh-owner", email=f"gh-owner-{unique_int()}@example.com",
+                 role=UserRole.OWNER, workspace_id=workspace.id)
+    db.add(owner)
+    await db.commit()
+    ws_id, name = workspace.id, workspace.name
+    url, body = "/settings/workspace/erase", {"confirm_workspace_name": name}
+    old = int((datetime.now(timezone.utc) - timedelta(minutes=30)).timestamp())
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        r = await client.post(url, json=body, headers=_bearer(owner, auth_time=old))
+        assert r.status_code == 403 and "sign in again" in r.json()["detail"]
+        assert (await client.post(url, json=body, headers=_bearer(owner))).status_code == 403  # no sign-in time at all
+
+        # A refreshed session keeps the original (old) sign-in time.
+        pair = await issue_user_token_pair(db, owner)
+        await db.commit()
+        from app.auth.security import create_refresh_token, decode_token
+        stale = create_refresh_token(user_id=owner.id, token_version=owner.token_version,
+                                     jti=decode_token(pair["refresh_token"], expected_type="refresh")["jti"],
+                                     family_id=uuid.UUID(decode_token(pair["refresh_token"], expected_type="refresh")["fid"]),
+                                     auth_time=old)
+        _, refreshed = await rotate_user_refresh_token(db, stale)
+        assert decode_token(refreshed["access_token"], expected_type="access")["auth_time"] == old
+        assert (await client.post(url, json=body, headers={"Authorization": f"Bearer {refreshed['access_token']}"})).status_code == 403
+
+        # A fresh sign-in works.
+        fresh = decode_token(pair["access_token"], expected_type="access")
+        assert abs(fresh["auth_time"] - int(datetime.now(timezone.utc).timestamp())) < 60
+        ok = await client.post(url, json=body, headers={"Authorization": f"Bearer {pair['access_token']}"})
+        assert ok.status_code == 200 and ok.json()["workspace_id"] == str(ws_id)

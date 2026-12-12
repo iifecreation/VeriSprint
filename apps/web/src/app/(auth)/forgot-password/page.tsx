@@ -2,26 +2,30 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import { api } from "@/lib/api";
+import { api, apiErrorDetail } from "@/lib/api";
 import { Input, PrimaryButton } from "@/components/ui";
 
 /** Requests a password-reset email (`POST /auth/request-password-reset`).
- * Always shows the same success message regardless of whether the email
- * matched an account — the API itself doesn't reveal that either, so the
- * frontend shouldn't leak it via a different UI state. */
+ * The API answers the same way whether or not the email has an account, so
+ * success always shows the same message. Errors (no email provider on this
+ * server, rate limit) are shown as they are: they don't depend on the account,
+ * and claiming a link was sent when none was would mislead (A06). */
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
+    setError(null);
     try {
       await api.requestPasswordReset(email);
-    } finally {
-      // Same outcome shown either way — see the docstring above.
       setSent(true);
+    } catch (err) {
+      setError(apiErrorDetail(err, "Couldn't request a reset link. Try again in a few minutes."));
+    } finally {
       setLoading(false);
     }
   }
@@ -56,6 +60,9 @@ export default function ForgotPasswordPage() {
                     onChange={(e) => setEmail(e.target.value)}
                   />
                 </div>
+                {error && (
+                  <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800">{error}</p>
+                )}
                 <PrimaryButton type="submit" disabled={loading} className="w-full">
                   {loading ? "Sending…" : "Send reset link"}
                 </PrimaryButton>

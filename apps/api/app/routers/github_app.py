@@ -28,13 +28,13 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.audit import record_audit
 from app.config import get_settings, is_production_like
-from app.db.models import Repo, User, UserRole, WebhookEvent, Workspace, WorkspaceStatus
+from app.db.models import AuditLogEntry, Repo, User, UserRole, WebhookEvent, Workspace, WorkspaceStatus
 from app.db.session import get_db
 from app.queue.outbox import flush_outbox_events, queue_job
 
@@ -129,6 +129,8 @@ async def _handle_installation_created(db: AsyncSession, body: dict) -> None:
         return
 
     account_login = installation["account"]["login"]
+    if await _reattach_after_reinstall(db, body):
+        return
     workspace = Workspace(
         name=account_login,
         github_installation_id=installation["id"],
@@ -151,13 +153,13 @@ async def _handle_installation_created(db: AsyncSession, body: dict) -> None:
                 github_id=installer_github_id,
                 github_login=sender.get("login"),
                 avatar_url=sender.get("avatar_url"),
-                role=UserRole.WORKSPACE_ADMIN,
+                role=UserRole.OWNER,  # the installer owns the new workspace
                 workspace_id=workspace.id,
             )
             db.add(installer)
         elif installer.workspace_id is None:
             installer.workspace_id = workspace.id
-            installer.role = UserRole.WORKSPACE_ADMIN
+            installer.role = UserRole.OWNER
         await db.flush()
         workspace.installed_by_user_id = installer.id
 
@@ -195,6 +197,93 @@ async def _handle_installation_created(db: AsyncSession, body: dict) -> None:
     sync_event = queue_job(db, "sync_installation_repos", installation["id"])
     await db.commit()
     await flush_outbox_events(db, [sync_event])
+
+
+_STATUS_ACTIONS = (
+    "integration.github_app_disconnected", "integration.github_app_suspended",
+    "integration.github_app_unsuspended", "admin.workspace_updated",
+)
+
+
+async def _reattach_after_reinstall(db: AsyncSession, body: dict) -> bool:
+    """R11: GitHub gives a reinstalled app a new installation ID. Without this,
+    the account got a second, empty workspace holding the same repos while its
+    history stayed on the suspended one. Reattach only a workspace that was
+    disconnected by an uninstall (suspended, same account); an erased
+    workspace has released its account and is never revived. The old
+    installation ID is replaced, so events and tokens for it no longer reach
+    this workspace. The trial isn't restarted."""
+    installation = body["installation"]
+    account_login = installation["account"]["login"]
+    workspace = (
+        await db.execute(
+            select(Workspace)
+            .where(
+                func.lower(Workspace.account_login) == account_login.lower(),
+                Workspace.status == WorkspaceStatus.SUSPENDED,
+                Workspace.github_installation_id > 0,
+            )
+            .order_by(Workspace.created_at.desc())
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+    if workspace is None:
+        return False
+    # Only an uninstall is undone by reinstalling. A workspace an operator
+    # suspended (or GitHub suspended) stays suspended.
+    last_status_change = None
+    rows = await db.execute(
+        select(AuditLogEntry.action, AuditLogEntry.before_json, AuditLogEntry.after_json)
+        .where(AuditLogEntry.workspace_id == workspace.id, AuditLogEntry.action.in_(_STATUS_ACTIONS))
+        .order_by(AuditLogEntry.created_at.desc())
+    )
+    for action, before, after in rows:
+        if action == "admin.workspace_updated" and (before or {}).get("status") == (after or {}).get("status"):
+            continue  # a plan change, not a status change
+        last_status_change = action
+        break
+    if last_status_change != "integration.github_app_disconnected":
+        return False
+
+    old_installation_id = workspace.github_installation_id
+    workspace.github_installation_id = installation["id"]
+    workspace.status = WorkspaceStatus.ACTIVE
+
+    sender = body.get("sender") or {}
+    if sender.get("id"):
+        installer = (await db.execute(select(User).where(User.github_id == sender["id"]))).scalar_one_or_none()
+        if installer is None:
+            # Someone with admin rights on the GitHub account, but new here:
+            # an admin of the workspace, not a second owner.
+            db.add(User(
+                github_id=sender["id"], github_login=sender.get("login"), avatar_url=sender.get("avatar_url"),
+                role=UserRole.WORKSPACE_ADMIN, workspace_id=workspace.id,
+            ))
+        elif installer.workspace_id is None:
+            installer.workspace_id = workspace.id
+            installer.role = UserRole.WORKSPACE_ADMIN
+
+    # Selected-repo installs list their repos; reactivate those now. Discovery
+    # (queued below) settles the full set for either kind of install.
+    listed = {r["id"]: r for r in body.get("repositories") or []}
+    if listed:
+        for repo in (await db.execute(select(Repo).where(Repo.workspace_id == workspace.id))).scalars():
+            repo.is_active = repo.github_repo_id in listed
+        known = set((await db.execute(select(Repo.github_repo_id).where(Repo.workspace_id == workspace.id))).scalars())
+        for gh_id, r in listed.items():
+            if gh_id not in known:
+                db.add(Repo(workspace_id=workspace.id, github_repo_id=gh_id, full_name=r["full_name"]))
+
+    await record_audit(
+        db, actor=sender.get("login", "github-webhook"), workspace_id=workspace.id,
+        action="integration.github_app_reconnected", entity_type="workspace", entity_id=str(workspace.id),
+        before={"status": "suspended", "github_installation_id": old_installation_id},
+        after={"status": "active", "github_installation_id": installation["id"]},
+    )
+    sync_event = queue_job(db, "sync_installation_repos", installation["id"])
+    await db.commit()
+    await flush_outbox_events(db, [sync_event])
+    return True
 
 
 async def _handle_installation_deleted(db: AsyncSession, body: dict) -> None:

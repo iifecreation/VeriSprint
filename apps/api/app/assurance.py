@@ -9,10 +9,14 @@ Every verdict explicitly states its method (`static_evidence`) and concrete gaps
 never presenting static repository checks as runtime verification.
 """
 import re
-from collections.abc import Sequence
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
 
 from app.db.models import Commit, EvidenceItem, EvidenceKind, ProjectRequirement, Ticket
+
+# Evidence kinds that describe a *gap or risk* rather than implemented
+# behaviour, so they never count as proof of implementation (ADR-0002).
+_NON_PROOF_KINDS = frozenset({EvidenceKind.TEST_MISSING, EvidenceKind.TODO_FOUND, EvidenceKind.DEAD_CODE, EvidenceKind.RISK})
 
 _STOPWORDS = frozenset({
     "a", "an", "the", "and", "or", "for", "to", "of", "in", "on", "with", "by", "as",
@@ -44,7 +48,7 @@ class ExtractedRequirement:
 
 @dataclass
 class VerificationResult:
-    status: str  # verified | partial | missing | unverifiable
+    status: str  # verified | partial | contradicted | missing | inconclusive | unverifiable
     confidence_band: str  # high | medium | low
     score: int
     method: str = "static_evidence"
@@ -151,141 +155,210 @@ def extract_requirements_from_spec(spec_markdown: str, *, start_index: int = 1) 
     return extracted
 
 
+# Finding categories that, on a file implementing the requirement, show the
+# work is not actually done (ADR-0002 "contradicting evidence").
+_CONTRADICTING_FINDING_CATEGORIES = frozenset({"placeholder_mock", "dead_code_todo"})
+_CONTRADICTING_KINDS = frozenset({EvidenceKind.TODO_FOUND, EvidenceKind.DEAD_CODE})
+
+
+_DOC_SUFFIXES = (".md", ".mdx", ".rst", ".txt", ".adoc")
+_DOC_NAMES = frozenset({"readme", "changelog", "license", "contributing", "authors"})
+
+
+def is_documentation(path: str) -> bool:
+    """Docs describe the work; like commit messages they are claims, not proof."""
+    p = path.lower()
+    name = p.rsplit("/", 1)[-1].split(".", 1)[0]
+    return p.endswith(_DOC_SUFFIXES) or name in _DOC_NAMES or p.startswith("docs/") or "/docs/" in p
+
+
+def _min_overlap(tokens: set[str]) -> int:
+    return 1 if len(tokens) <= 2 else 2
+
+
+UNANALYSED_AFTER = timedelta(minutes=30)
+
+
+def count_unanalysed(commits: list) -> int:
+    """Commits whose analysis failed, or that have waited over 30 minutes for it (A06)."""
+    cutoff = datetime.now(timezone.utc) - UNANALYSED_AFTER
+    n = 0
+    for c in commits:
+        status = getattr(c, "status", "analyzed")
+        created = getattr(c, "created_at", None)
+        if status == "failed" or (status == "ingested" and created is not None and created < cutoff):
+            n += 1
+    return n
+
+
 def verify_requirement_against_evidence(
     requirement: ProjectRequirement,
     commits: list[Commit],
     evidence_items: list[EvidenceItem],
     tickets: list[Ticket],
+    findings: list | None = None,
+    unanalysed_commits: int = 0,
 ) -> VerificationResult:
-    """
-    Deterministically match one requirement against repository commits,
-    EvidenceItems, and Tickets. Never claims 'verified' without concrete
-    implementation evidence; flags missing tests and TODO/dead-code risks.
+    """Rule-based verdict over cited evidence (ADR-0002).
+
+    unanalysed_commits (A06): commits whose analysis failed or never ran, for
+    example because no AI provider is configured. Absence can't be established
+    while they exist, so "missing" becomes "inconclusive".
+
+    Commit messages, file names, ticket text and documentation are claims and
+    never count as proof. Proof is an analysed evidence item tied to a code
+    file. Rules, in order:
+
+    - unverifiable: the requirement has no concrete terms to check.
+    - missing: nothing in the indexed history matches (the history is non-empty).
+    - inconclusive: no history at all, or only claims matched.
+    - contradicted: the only implementation evidence is a placeholder/TODO/
+      dead-code signal (or an open finding of that kind on a matched file).
+      With real proof alongside such a signal the result is partial at best.
+    - verified: every acceptance criterion has proof and a test change matched.
+    - partial: anything in between.
+
+    The score is the share of checks passed, shown with its formula: one check
+    per acceptance criterion (proof found) plus one for test evidence.
     """
     req_tokens = _tokenize(f"{requirement.title} {requirement.description}")
     if not req_tokens:
         return VerificationResult(
-            status="unverifiable",
-            confidence_band="low",
-            score=0,
+            status="unverifiable", confidence_band="low", score=0,
             rationale="Requirement text has no concrete technical terms to match against repository evidence.",
             gaps=["Add concrete behavior, route, or component details to make this requirement verifiable."],
         )
 
+    min_overlap = _min_overlap(req_tokens)
     matched_evidence: list[EvidenceItem] = []
     matched_commits: list[Commit] = []
     matched_tickets: list[Ticket] = []
     matched_files: set[str] = set()
-    matched_tokens_overall: set[str] = set()
-
-    min_overlap = 1 if len(req_tokens) <= 2 else 2
-
     for item in evidence_items:
-        hay_tokens = _tokenize(f"{item.description} {item.file_path or ''} {item.ticket_key or ''}")
-        overlap = req_tokens & hay_tokens
-        if len(overlap) >= min_overlap or (len(req_tokens) >= 3 and len(overlap) >= 1 and item.file_path and (req_tokens & _tokenize(item.file_path))):
+        hay = _tokenize(f"{item.description} {item.file_path or ''} {item.ticket_key or ''}")
+        overlap = req_tokens & hay
+        if len(overlap) >= min_overlap or (
+            len(req_tokens) >= 3 and overlap and item.file_path and (req_tokens & _tokenize(item.file_path))
+        ):
             matched_evidence.append(item)
-            matched_tokens_overall |= overlap
             if item.file_path:
                 matched_files.add(item.file_path)
-
     for commit in commits:
-        file_list = commit.touched_file_paths if isinstance(commit.touched_file_paths, list) else []
-        hay_tokens = _tokenize(f"{commit.message} {' '.join(str(p) for p in file_list)} {commit.linked_ticket_key or ''}")
-        overlap = req_tokens & hay_tokens
-        if len(overlap) >= min_overlap:
+        files = commit.touched_file_paths if isinstance(commit.touched_file_paths, list) else []
+        hay = _tokenize(f"{commit.message} {' '.join(str(p) for p in files)} {commit.linked_ticket_key or ''}")
+        if len(req_tokens & hay) >= min_overlap:
             matched_commits.append(commit)
-            matched_tokens_overall |= overlap
-            for p in file_list:
-                if _tokenize(str(p)) & req_tokens:
-                    matched_files.add(str(p))
-
     for ticket in tickets:
-        hay_tokens = _tokenize(f"{ticket.key} {ticket.title} {ticket.acceptance_criteria or ''}")
-        overlap = req_tokens & hay_tokens
-        if len(overlap) >= min_overlap:
+        hay = _tokenize(f"{ticket.key} {ticket.title} {ticket.acceptance_criteria or ''}")
+        if len(req_tokens & hay) >= min_overlap:
             matched_tickets.append(ticket)
-            matched_tokens_overall |= overlap
 
+    evidence_ids = [str(e.id) for e in matched_evidence[:25]]
     if not matched_evidence and not matched_commits:
+        if not commits and not evidence_items:
+            return VerificationResult(
+                status="inconclusive", confidence_band="low", score=0,
+                rationale="The repository has no indexed history, so absence can't be established.",
+                gaps=["Repository has no ingested commits yet — connect GitHub or trigger history backfill."],
+            )
+        if unanalysed_commits:
+            return VerificationResult(
+                status="inconclusive", confidence_band="low", score=0,
+                rationale=(f"No analysed evidence matches, but {unanalysed_commits} of {len(commits)} commit(s) haven't "
+                           "been analysed, so absence can't be established."),
+                gaps=[f"{unanalysed_commits} commit(s) weren't analysed (analysis failed or never ran; check that the "
+                      "AI analysis provider is configured), then re-run verification."],
+            )
         return VerificationResult(
-            status="missing",
-            confidence_band="high" if (commits or evidence_items) else "low",
-            score=0,
-            rationale=(
-                "No repository commits or evidence items matched this requirement "
-                "(static repository check only — runtime behavior not executed)."
-            ),
-            gaps=[
-                "No matching implementation commits or code evidence found in the indexed repository.",
-                *(
-                    ["Repository has no ingested commits yet — connect GitHub or trigger history backfill."]
-                    if not commits and not evidence_items
-                    else []
-                ),
-            ],
+            status="missing", confidence_band="high", score=0,
+            rationale=(f"None of the {len(commits)} indexed commit(s) or {len(evidence_items)} evidence item(s) "
+                       "match this requirement (static repository check only — runtime behavior not executed)."),
+            gaps=["No matching implementation commits or code evidence found in the indexed repository."],
         )
 
-    kinds = [e.kind for e in matched_evidence]
-    has_test_added = EvidenceKind.TEST_ADDED in kinds or any(
-        "test" in f.lower() or "spec" in f.lower() for f in matched_files
-    )
-    has_test_missing = EvidenceKind.TEST_MISSING in kinds and not has_test_added
-    has_todo_or_dead = EvidenceKind.TODO_FOUND in kinds or EvidenceKind.DEAD_CODE in kinds
-    has_risk = EvidenceKind.RISK in kinds
+    proof = [e for e in matched_evidence
+             if e.kind not in _NON_PROOF_KINDS and e.file_path and not is_documentation(e.file_path)]
+    tests = [e for e in proof if e.kind == EvidenceKind.TEST_ADDED]
+    contradicting = [e for e in matched_evidence if e.kind in _CONTRADICTING_KINDS]
+    contra_findings = [
+        f for f in (findings or [])
+        if getattr(f, "category", None) in _CONTRADICTING_FINDING_CATEGORIES
+        and getattr(f, "severity", None) in ("critical", "high")
+        and getattr(f, "file_path", None) in matched_files
+    ]
+    risks = [e for e in matched_evidence if e.kind == EvidenceKind.RISK]
 
-    coverage_ratio = len(matched_tokens_overall) / max(1, len(req_tokens))
-    score = 35
-    score += min(30, int(coverage_ratio * 35))
-    score += min(15, len(matched_evidence) * 5 + len(matched_commits) * 4)
-    if has_test_added:
-        score += 18
-    if matched_tickets:
-        score += 5
-    if has_test_missing:
-        score -= 15
-    if has_todo_or_dead:
-        score -= 22
-    if has_risk:
-        score -= 10
-    score = max(0, min(100, score))
+    raw_criteria = [c for c in (getattr(requirement, "acceptance_criteria", None) or []) if str(c).strip()]
+    criteria: list[tuple[str, set[str]]] = [(str(c), _tokenize(str(c))) for c in raw_criteria] or [
+        (requirement.title, req_tokens)]
+    unproven: list[str] = []
+    untested: list[str] = []
+    for text, tokens in criteria:
+        if not tokens:
+            unproven.append(text)
+            continue
+        need = _min_overlap(tokens)
+
+        def hits(items: list[EvidenceItem], tokens: set[str] = tokens, need: int = need) -> bool:
+            return any(len(tokens & _tokenize(f"{e.description} {e.file_path or ''}")) >= need for e in items)
+
+        if not hits(proof):
+            unproven.append(text)
+        elif not hits(tests):
+            untested.append(text)
+
+    proven = len(criteria) - len(unproven)
+    checks = len(criteria) + 1
+    passed = proven + (1 if tests else 0)
+    score = round(100 * passed / checks)
+    formula = (f"Score {score} = checks passed / checks = {passed}/{checks} "
+               f"({proven} of {len(criteria)} criteria with proof, test evidence {'found' if tests else 'not found'}).")
 
     gaps: list[str] = []
-    if not has_test_added:
-        gaps.append("No automated test evidence matched this requirement.")
-    if has_todo_or_dead:
-        gaps.append("Placeholder, TODO, or dead-code signal detected in matched evidence.")
-    if has_risk:
+    if not proof:
+        gaps.append("Only commit messages or file names matched this requirement. Those are claims, not proof: "
+                    "no analysed code change was found that implements it.")
+    for text in unproven if proof else []:
+        gaps.append(f"No analysed code change proves: {text}")
+    if not tests:
+        test_named = any("test" in f.lower() or "spec" in f.lower() for c in matched_commits
+                         for f in (c.touched_file_paths if isinstance(c.touched_file_paths, list) else []))
+        gaps.append("Test files were touched, but no analysed test change matched this requirement."
+                    if test_named else "No automated test evidence matched this requirement.")
+    # A04: name each contradicting signal, with where it was found.
+    for f in contra_findings[:5]:
+        ref = getattr(f, "evidence_ref", None)
+        gaps.append(f"Static finding ({getattr(f, 'severity', '')} {getattr(f, 'category', '')}) on {getattr(f, 'file_path', '')}"
+                    f"{f' at {ref}' if ref else ''}: {getattr(f, 'title', '')}.")
+    for e in contradicting[:5]:
+        gaps.append(f"Evidence {e.kind.value} on {e.file_path or 'an unnamed file'}: {e.description}")
+    if risks:
         gaps.append("Risk signal flagged on matched implementation evidence.")
-    if coverage_ratio < 0.5:
-        gaps.append("Only a subset of requirement terms matched repository commits/files.")
+    if unanalysed_commits:
+        gaps.append(f"{unanalysed_commits} commit(s) weren't analysed (analysis failed or never ran), so evidence may be incomplete.")
 
-    if score >= 75 and not has_todo_or_dead:
+    if (contradicting or contra_findings) and not proof:
+        # The claimed implementation is itself a stub/placeholder.
+        status, band = "contradicted", "high"
+    elif contradicting or contra_findings:
+        # Real work plus a placeholder for the rest: some of it is done, not all.
+        status, band = "partial", "medium"
+    elif not proof:
+        status, band = "inconclusive", "low"
+        score = 0
+    elif not unproven and tests:
         status = "verified"
-        confidence_band = "high" if has_test_added and len(matched_files) > 0 else "medium"
-    elif score >= 35:
-        status = "partial"
-        confidence_band = "medium" if matched_evidence else "low"
+        band = "high" if not untested and not risks else "medium"
     else:
-        status = "missing"
-        confidence_band = "low"
+        status, band = "partial", "medium"
 
     rationale = (
-        f"Static evidence check matched {len(matched_commits)} commit(s), "
-        f"{len(matched_evidence)} evidence item(s), and {len(matched_files)} file(s)"
-        f"{' with test coverage' if has_test_added else ' without matched test coverage'}. "
-        "Runtime execution was not tested."
+        f"Static evidence check matched {len(matched_commits)} commit(s), {len(matched_evidence)} evidence item(s) "
+        f"({len(proof)} counted as proof) and {len(matched_files)} file(s). {formula} Runtime execution was not tested."
     )
-
     return VerificationResult(
-        status=status,
-        confidence_band=confidence_band,
-        score=score,
-        method="static_evidence",
-        rationale=rationale,
-        evidence_item_ids=[str(e.id) for e in matched_evidence[:25]],
-        matched_files=sorted(matched_files)[:25],
-        gaps=gaps,
+        status=status, confidence_band=band, score=score, method="static_evidence", rationale=rationale,
+        evidence_item_ids=evidence_ids, matched_files=sorted(matched_files)[:25], gaps=gaps,
     )
 
 
@@ -296,153 +369,3 @@ _READINESS_LABELS: dict[str, str] = {
     "ready_verified": "Static + Runtime Checks Clear",
     "not_audited": "Not Audited Yet",
 }
-
-
-def render_assurance_report_markdown(
-    *,
-    project_name: str,
-    repo_full_name: str,
-    staging_url: str | None,
-    readiness_status: str,
-    has_static_audit: bool,
-    has_runtime_audit: bool,
-    coverage: object,
-    requirements: Sequence[object],
-    findings: Sequence[object],
-    finding_counts: object,
-    latest_regression: object | None = None,
-    audit_dimensions: Sequence[object] = (),
-    verification_history: Sequence[object] = (),
-    contractor_name: str | None = None,
-    milestone_name: str | None = None,
-    contract_value_usd: float | None = None,
-    milestone_amount_usd: float | None = None,
-    approval_status: str | None = None,
-    approval_notes: str | None = None,
-    approved_by_email: str | None = None,
-) -> str:
-    """Render a white-label, client-ready Software Delivery Assurance report in Markdown."""
-    verdict_label = _READINESS_LABELS.get(readiness_status, readiness_status)
-    methods_used: list[str] = ["static repository evidence"]
-    if has_static_audit:
-        methods_used.append("static diff & code scan (`static_scan`)")
-    if has_runtime_audit:
-        methods_used.append("sandboxed read-only staging HTTP probes (`runtime_probe`)")
-
-    lines: list[str] = [
-        "## Executive Assurance Summary",
-        "",
-        f"- **Project / Milestone:** {project_name}",
-        f"- **Repository:** `{repo_full_name}`",
-        f"- **Overall Readiness Verdict:** **{verdict_label}**",
-        (
-            f"- **Requirement Coverage:** **{getattr(coverage, 'coverage_pct', 0.0)}%** "
-            f"({getattr(coverage, 'verified', 0)} verified · {getattr(coverage, 'partial', 0)} partial · "
-            f"{getattr(coverage, 'missing', 0)} missing · {getattr(coverage, 'pending', 0)} pending)"
-        ),
-        (
-            f"- **Application Audit Findings:** {getattr(finding_counts, 'total', 0)} total "
-            f"({getattr(finding_counts, 'critical', 0)} critical · {getattr(finding_counts, 'high', 0)} high · "
-            f"{getattr(finding_counts, 'medium', 0)} medium · {getattr(finding_counts, 'low', 0)} low)"
-        ),
-        f"- **Verification Methods Used:** {', '.join(methods_used)}",
-    ]
-    if staging_url:
-        lines.append(f"- **Staging Target:** {staging_url}")
-    if not has_runtime_audit:
-        lines.append(
-            "- **Scope Disclosure:** Runtime staging probes have not been executed for this report; "
-            "verdicts reflect static repository evidence only."
-        )
-
-    if contractor_name or milestone_name or milestone_amount_usd is not None:
-        lines.extend(["", "## Contractor & Milestone Delivery Sign-Off", ""])
-        if contractor_name:
-            lines.append(f"- **Contractor / Agency:** {contractor_name}")
-        if milestone_name:
-            lines.append(f"- **Milestone:** {milestone_name}")
-        if milestone_amount_usd is not None:
-            contract_str = f" of ${contract_value_usd:,.2f} total contract" if contract_value_usd is not None else ""
-            lines.append(f"- **Milestone Value:** ${milestone_amount_usd:,.2f}{contract_str}")
-        if approval_status:
-            reviewer_str = f" (reviewed by {approved_by_email})" if approved_by_email else ""
-            lines.append(f"- **Human Sign-Off Status:** `{approval_status}`{reviewer_str}")
-        if approval_notes:
-            lines.append(f"- **Reviewer Notes:** {approval_notes}")
-        lines.append(
-            "- *Governance Note:* This report provides independent implementation evidence to support human "
-            "milestone approval; it does not auto-authorize payment or assert contractor intent."
-        )
-
-    if audit_dimensions:
-        lines.extend(["", "## 12-Dimension Application Audit Scorecard", ""])
-        for dim in audit_dimensions:
-            st = str(getattr(dim, "status", "not_checked")).upper()
-            lines.append(
-                f"- **[{st}]** {getattr(dim, 'label', '')} — {getattr(dim, 'summary', '')} (`{getattr(dim, 'method', 'none')}`)"
-            )
-
-    if latest_regression is not None and getattr(latest_regression, "has_previous_snapshot", False):
-        lines.extend(
-            [
-                "",
-                "## Continuous Assurance Status",
-                "",
-                f"- {getattr(latest_regression, 'summary', '')}",
-                f"- **Coverage delta since previous snapshot:** {getattr(latest_regression, 'coverage_delta_pct', 0.0):+.1f}%",
-            ]
-        )
-
-    lines.extend(["", "## Requirement Verification Breakdown", ""])
-    if not requirements:
-        lines.append("No requirements have been added to this assurance project yet.")
-    else:
-        for req in requirements:
-            ver = getattr(req, "latest_verification", None)
-            st = getattr(ver, "status", "pending") if ver else "pending"
-            score_str = f"{getattr(ver, 'score', 0)}/100 ({getattr(ver, 'confidence_band', 'low')} confidence)" if ver else "not verified"
-            lines.append(f"### {getattr(req, 'key', 'REQ')} — {getattr(req, 'title', '')}")
-            lines.append(f"- **Status:** `{st}` · **Score:** {score_str} · **Category:** `{getattr(req, 'category', 'general')}`")
-            if ver:
-                matched = getattr(ver, "matched_files", []) or []
-                if matched:
-                    lines.append(f"- **Evidence files:** {', '.join(f'`{f}`' for f in matched[:8])}")
-                gaps = getattr(ver, "gaps", []) or []
-                if gaps:
-                    lines.append("- **Open gaps:**")
-                    for g in gaps:
-                        lines.append(f"  - {g}")
-            lines.append("")
-
-    lines.extend(["## Application Audit Findings", ""])
-    if not findings:
-        if has_static_audit or has_runtime_audit:
-            lines.append("No static or runtime audit findings were detected in the latest scan.")
-        else:
-            lines.append("Static and runtime application audits have not been run yet.")
-    else:
-        for finding in findings:
-            sev = str(getattr(finding, "severity", "low")).upper()
-            cat = getattr(finding, "category", "general")
-            method = getattr(finding, "method", "static_scan")
-            title = getattr(finding, "title", "")
-            fp = getattr(finding, "file_path", None)
-            rec = getattr(finding, "recommendation", "")
-            loc = f" (`{fp}`)" if fp else ""
-            lines.append(f"- **[{sev}]** {title}{loc} — `{cat}` via `{method}`")
-            if rec:
-                lines.append(f"  - *Recommended fix:* {rec}")
-
-    if verification_history:
-        lines.extend(["", "## Verification History", ""])
-        for snap in verification_history[:5]:
-            ts = getattr(snap, "created_at", "")
-            ts_str = ts.strftime("%Y-%m-%d %H:%M UTC") if hasattr(ts, "strftime") else str(ts)
-            lines.append(
-                f"- `{ts_str}` (`{getattr(snap, 'trigger', 'audit')}`) — "
-                f"readiness `{getattr(snap, 'readiness_status', '')}`, "
-                f"coverage **{getattr(snap, 'coverage_pct', 0.0)}%**, "
-                f"critical/high findings: {getattr(snap, 'critical_findings', 0)}/{getattr(snap, 'high_findings', 0)}"
-            )
-
-    return "\n".join(lines).strip()

@@ -15,6 +15,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from sqlalchemy import select, text
 
+from app.auth.security import hash_api_token
 from app.db.models import (
     Commit,
     ConfidenceScore,
@@ -255,18 +256,19 @@ async def test_mcp_evidence_tool_does_not_leak_cross_workspace(
     (repo_a, _ticket_a, _commit_a, evidence_a), (repo_b, _ticket_b, _commit_b, evidence_b) = (
         await _seed_two_tenants(db, workspace, other_workspace)
     )
-    workspace.mcp_token = f"tok-{unique_int()}"
-    other_workspace.mcp_token = f"tok-{unique_int()}"
+    token_a, token_b = f"tok-{unique_int()}", f"tok-{unique_int()}"
+    workspace.mcp_token_hash = hash_api_token(token_a)
+    other_workspace.mcp_token_hash = hash_api_token(token_b)
     await db.commit()
 
-    result = await get_ticket_evidence(workspace.mcp_token, repo_a.full_name, KEY)
+    result = await get_ticket_evidence(token_a, repo_a.full_name, KEY)
     descriptions = [e["description"] for e in result["evidence"]]
     assert descriptions == [evidence_a.description]
     assert all("ws-b" not in d for d in descriptions)
     assert result["key"] == KEY
 
     # And the other token sees only its own side.
-    result_b = await get_ticket_evidence(other_workspace.mcp_token, repo_b.full_name, KEY)
+    result_b = await get_ticket_evidence(token_b, repo_b.full_name, KEY)
     assert [e["description"] for e in result_b["evidence"]] == [evidence_b.description]
 
 
@@ -287,11 +289,12 @@ async def test_mcp_rejects_inactive_workspace_and_batches_ticket_scores(
     db, workspace, other_workspace, pipeline_cleanup
 ):
     (repo_a, ticket_a, _, _), _ = await _seed_two_tenants(db, workspace, other_workspace)
-    workspace.mcp_token = f"tok-{unique_int()}"
+    token_a = f"tok-{unique_int()}"
+    workspace.mcp_token_hash = hash_api_token(token_a)
     db.add(ConfidenceScore(ticket_id=ticket_a.id, score=85, rationale="verified"))
     await db.commit()
 
-    rows = await mcp_list_tickets(workspace.mcp_token, repo_a.full_name)
+    rows = await mcp_list_tickets(token_a, repo_a.full_name)
     assert len(rows) == 1
     assert rows[0]["confidence_score"] == 85
 
@@ -299,7 +302,7 @@ async def test_mcp_rejects_inactive_workspace_and_batches_ticket_scores(
     await db.commit()
     try:
         with pytest.raises(ValueError, match="inactive"):
-            await get_ticket_evidence(workspace.mcp_token, repo_a.full_name, KEY)
+            await get_ticket_evidence(token_a, repo_a.full_name, KEY)
         with pytest.raises(ValueError, match="Invalid or revoked"):
             await mcp_list_tickets("", repo_a.full_name)
     finally:

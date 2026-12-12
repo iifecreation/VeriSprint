@@ -1,0 +1,36 @@
+# HTTPS for staging. Certificates are requested automatically once the four
+# hostnames in .env.staging point at this server.
+(common) {
+	tls {
+		issuer {$STAGING_TLS_ISSUER}
+	}
+	header {
+		# Staging must never be indexed as the real site.
+		X-Robots-Tag "noindex, nofollow"
+		Strict-Transport-Security "max-age=86400"
+	}
+}
+
+{$API_BASE_URL} {
+	import common
+	reverse_proxy api:8000 {
+		# The API rate-limits by the first X-Forwarded-For address, so replace
+		# whatever the caller sent with the address Caddy actually saw.
+		header_up X-Forwarded-For {remote_host}
+	}
+}
+
+{$WEB_BASE_URL} {
+	import common
+	reverse_proxy web:3000
+}
+
+{$ADMIN_BASE_URL} {
+	import common
+	reverse_proxy admin:3000
+}
+
+{$MARKETING_BASE_URL} {
+	import common
+	reverse_proxy marketing:3000
+}

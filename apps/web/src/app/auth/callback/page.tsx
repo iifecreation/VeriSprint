@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { setAccessToken } from "@/lib/auth";
+import { decodeAccessTokenClaims, homePathForRole, setAccessToken } from "@/lib/auth";
 import { ErrorState, LoadingState } from "@/components/ui";
 
 /**
@@ -41,7 +41,7 @@ export default function AuthCallbackPage() {
       // The API already rotated the httpOnly refresh cookie on the redirect
       // response; the token above is fresh, so the first /auth/session POST
       // only needs to happen once it nears expiry (apiFetch's 401 path).
-      router.replace("/dashboard");
+      router.replace(homePathForRole(decodeAccessTokenClaims()?.role));
     });
   }, [router]);
 

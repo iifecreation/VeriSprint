@@ -10,10 +10,11 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
-from app.config import get_settings, validate_production_settings
+from app.hardening import BodySizeLimitMiddleware, apply_security_headers
+from app.config import get_settings, is_production_like, validate_production_settings, validate_public_urls
 from app.db.session import AsyncSessionLocal
 from app.mcp_server import mcp_app
-from app.observability import record_error
+from app.observability import init_sentry, record_error
 from app.routers import (
     accuracy,
     admin,
@@ -21,6 +22,7 @@ from app.routers import (
     ai_cost,
     allocation,
     assurance,
+    milestones,
     audit,
     auth,
     billing,
@@ -41,6 +43,7 @@ from app.routers import (
     goals,
     integrations,
     mcp_config,
+    onboarding,
     orphans,
     pr_autoroute,
     pricing,
@@ -66,6 +69,7 @@ from app.routers import (
 
 settings = get_settings()
 validate_production_settings(settings)
+validate_public_urls(settings)
 
 # One-line-per-record format with a timestamp — not full structured JSON, but
 # enough for any log aggregator (CloudWatch, Datadog, etc.) to parse a level
@@ -80,14 +84,7 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 if settings.sentry_dsn:
-    import sentry_sdk
-
-    sentry_sdk.init(
-        dsn=settings.sentry_dsn,
-        environment=settings.env,
-        traces_sample_rate=settings.sentry_traces_sample_rate,
-        send_default_pii=False,
-    )
+    init_sentry(dsn=settings.sentry_dsn, environment=settings.env, traces_sample_rate=settings.sentry_traces_sample_rate)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -111,6 +108,11 @@ app = FastAPI(
     ),
     version="0.1.0",
     lifespan=lifespan,
+    # Interactive docs and the raw schema aid reconnaissance in production
+    # (finding S3); serve them only in development/test environments.
+    docs_url=None if is_production_like(settings.env) else "/docs",
+    redoc_url=None if is_production_like(settings.env) else "/redoc",
+    openapi_url=None if is_production_like(settings.env) else "/openapi.json",
 )
 
 app.add_middleware(
@@ -136,12 +138,18 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    # Downloads (report exports, milestone PDFs) read their filename from this
+    # header; browsers hide it from cross-origin scripts unless it's exposed.
+    expose_headers=["Content-Disposition"],
 )
 
 # Only compresses responses already >500 bytes (its own default) — cheap win
 # for the larger analytics/report JSON payloads (allocation, changelog,
 # audit export) without touching small ones.
 app.add_middleware(GZipMiddleware, minimum_size=500)
+# Added last so it runs first: oversized bodies are refused before any other
+# middleware or route reads them.
+app.add_middleware(BodySizeLimitMiddleware)
 
 
 @app.middleware("http")
@@ -152,11 +160,7 @@ async def security_headers(request: Request, call_next):
     policy protect against this API's responses ever being misused if a
     browser is tricked into rendering or embedding one directly."""
     response = await call_next(request)
-    response.headers["X-Content-Type-Options"] = "nosniff"
-    response.headers["X-Frame-Options"] = "DENY"
-    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-    if settings.env == "production":
-        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    apply_security_headers(request.url.path, response.headers, production_like=is_production_like(settings.env))
     return response
 
 
@@ -223,6 +227,9 @@ app.include_router(ai_cost.router)
 app.include_router(pricing.router)
 app.include_router(assurance.router)
 app.include_router(assurance.agent_router)
+app.include_router(milestones.router)
+app.include_router(milestones.client_router)
+app.include_router(onboarding.router)
 
 # The MCP server (app/mcp_server.py) is a separate Starlette ASGI app, not a
 # FastAPI router — mounted rather than included so its own transport

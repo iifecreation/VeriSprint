@@ -14,6 +14,8 @@ from app.routers.assurance import (
 from app.runtime_auditor import RuntimeAuditResult
 from app.schemas import AssuranceProjectCreate, RuntimeAuditRequest
 
+from conftest import confirm_draft_baseline
+
 
 def test_verification_eval_harness_meets_strict_false_accept_and_recall_gates():
     report = run_evaluation()
@@ -61,6 +63,7 @@ async def test_assurance_runs_record_cost_accounting_across_all_audit_types(db, 
         db=db,
     )
     assert created.cost_summary.total_runs == 0
+    await confirm_draft_baseline(db, created.id, owner)
 
     verified = await verify_assurance_project(project_id=created.id, user=owner, db=db)
     assert verified.cost_summary.total_runs == 1

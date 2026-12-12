@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Calendar, CheckCircle2, CreditCard, DollarSign, ExternalLink, Lock, RefreshCw, ShieldCheck, Sparkles } from "lucide-react";
-import { api, type PricingPlan, type Subscription } from "@/lib/api";
-import { useAccessTokenClaims } from "@/lib/auth";
+import { apiErrorDetail, api, type PricingPlan, type Subscription } from "@/lib/api";
+import { useAccessTokenClaims, isWorkspaceAdminRole } from "@/lib/auth";
 import { PanelGridSkeleton, StatGridSkeleton } from "@/components/Skeletons";
 import { StaggerGroup, StaggerItem } from "@/components/Reveal";
 import {
@@ -46,7 +46,7 @@ const STATUS_TONE: Record<string, "success" | "brand" | "warning" | "danger" | "
  */
 export default function BillingPage() {
   const claims = useAccessTokenClaims();
-  const isWorkspaceAdmin = claims?.role === "workspace_admin";
+  const isWorkspaceAdmin = isWorkspaceAdminRole(claims?.role);
   const [sub, setSub] = useState<Subscription | null>(null);
   const [plans, setPlans] = useState<PricingPlan[]>([]);
   const [loading, setLoading] = useState(true);
@@ -97,7 +97,7 @@ export default function BillingPage() {
       });
       window.location.assign(checkout_url);
     } catch (e) {
-      setActionError(e instanceof Error ? e.message : "Couldn't start checkout — try again in a moment.");
+      setActionError(apiErrorDetail(e, "Couldn't start checkout — try again in a moment."));
       setBusyTier(null);
     }
   }
@@ -108,7 +108,7 @@ export default function BillingPage() {
       const { portal_url } = await api.createBillingPortal(`${window.location.origin}/billing`);
       window.location.assign(portal_url);
     } catch (e) {
-      setActionError(e instanceof Error ? e.message : "Couldn't open the billing portal.");
+      setActionError(apiErrorDetail(e, "Couldn't open the billing portal."));
     }
   }
 
@@ -170,6 +170,13 @@ export default function BillingPage() {
 
       {sub && (
         <div className="mt-8 space-y-8">
+          {sub.billing_grace_ends_at && (
+            <div role="alert" className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+              {sub.has_active_access
+                ? `Your last payment failed. Access continues until ${new Date(sub.billing_grace_ends_at).toLocaleString()} while the card is retried. Update your payment method to avoid interruption.`
+                : "Your last payment failed and the grace period has ended. Update your payment method to restore access."}
+            </div>
+          )}
           <StaggerGroup className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <StaggerItem>
               <StatCard
@@ -190,7 +197,7 @@ export default function BillingPage() {
                 value={sub.status.replace("_", " ")}
                 icon={<ShieldCheck className="h-4 w-4" aria-hidden />}
                 badge={<Badge tone={STATUS_TONE[sub.status] ?? "default"}>{sub.payment_provider ?? "stripe"}</Badge>}
-                hint="Live state synced with gateway"
+                hint="As last reported by the payment provider"
               />
             </StaggerItem>
             <StaggerItem>

@@ -5,6 +5,7 @@ import gsap from "gsap";
 import { DrawSVGPlugin } from "gsap/DrawSVGPlugin";
 import { FileCode2 } from "lucide-react";
 import { GsapScrambleBadge } from "@/components/GsapMotion";
+import { ExampleBadge } from "@/components/ui";
 
 type EvidenceItem = {
   kind: string;
@@ -211,7 +212,7 @@ export function InteractiveEvidenceLedger() {
       {/* Interactive Specimen Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e7e9f0] bg-white p-3 shadow-xs">
         <span className="px-2 font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--text-dim)]">
-          Inspect Ticket Specimen
+          Inspect Ticket Specimen <ExampleBadge className="ml-2 align-middle" />
         </span>
         <div role="tablist" aria-label="Evidence ledger tickets" className="flex flex-wrap gap-1.5">
           {TICKETS.map((item) => {

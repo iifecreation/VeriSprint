@@ -118,7 +118,7 @@ async def compute_efficiency_metrics(
     )
     first_commit_at: dict[UUID, datetime] = {}
     for pr_id, committed_at in commits_result.all():
-        if pr_id not in first_commit_at:
+        if pr_id is not None and pr_id not in first_commit_at:
             first_commit_at[pr_id] = committed_at
 
     reviews_result = await db.execute(
@@ -219,6 +219,8 @@ async def _compute_deploy_time(db: AsyncSession, merged_prs: list[PullRequest]) 
     )
     deployed_at_by_sha: dict[str, datetime] = {}
     for sha, resolved_at in result.all():
+        if resolved_at is None:  # filtered in SQL; explicit for the type checker
+            continue
         if sha not in deployed_at_by_sha or resolved_at < deployed_at_by_sha[sha]:
             deployed_at_by_sha[sha] = resolved_at  # earliest successful deploy of this commit
 

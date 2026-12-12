@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Command, CreditCard, Search, X } from "lucide-react";
 import { NAV_GROUPS, OPTIONAL_NAV_GROUP } from "./Sidebar";
-import { decodeAccessTokenClaims } from "@/lib/auth";
+import { isNavLinkVisible, useModuleFlags } from "@/lib/moduleFlags";
+import { decodeAccessTokenClaims, isWorkspaceAdminRole } from "@/lib/auth";
 
 const ROUTE_KEYWORDS: Record<string, string> = {
   "/dashboard": "overview telemetry commits prs flags confidence verification hub",
@@ -19,6 +20,7 @@ const ROUTE_KEYWORDS: Record<string, string> = {
   "/standup": "async daily slack draft",
   "/orphan-commits": "unlinked commits ticket attribution",
   "/accuracy": "calibration estimation historical",
+  "/onboarding": "setup onboarding getting started connect import",
   "/team": "pulse survey working agreements devex",
   "/roi": "time saved dollars async standup",
   "/reports": "investor update client portal export",
@@ -34,6 +36,7 @@ export function CommandPalette() {
   const [query, setQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [role, setRole] = useState<string | null>(null);
+  const flags = useModuleFlags();
 
   function openPalette() {
     setRole(decodeAccessTokenClaims()?.role ?? null);
@@ -66,13 +69,14 @@ export function CommandPalette() {
     const all = [...NAV_GROUPS, OPTIONAL_NAV_GROUP].flatMap((group) =>
       group.links
         .filter((link) => !link.roles || (role && link.roles.includes(role)))
+        .filter((link) => isNavLinkVisible(link.href, flags))
         .map((link) => ({
           ...link,
           group: group.label,
         })),
     );
     const hasBilling = all.some((i) => i.href === "/billing");
-    if (!hasBilling && role === "workspace_admin") {
+    if (!hasBilling && isWorkspaceAdminRole(role)) {
       all.push({ href: "/billing", label: "Billing", icon: CreditCard, group: "Admin" });
     }
     const q = query.trim().toLowerCase();
@@ -84,7 +88,7 @@ export function CommandPalette() {
         item.href.toLowerCase().includes(q) ||
         (ROUTE_KEYWORDS[item.href] ?? "").includes(q),
     );
-  }, [query, role]);
+  }, [query, role, flags]);
 
   function navigateTo(href: string) {
     closePalette();
@@ -110,11 +114,11 @@ export function CommandPalette() {
         type="button"
         onClick={openPalette}
         className="inline-flex h-8 items-center gap-2 rounded-xl border border-[var(--line-strong)] bg-white px-3 text-xs font-medium text-[var(--text-muted)] shadow-2xs transition-colors hover:border-[#cde0e4] hover:text-[var(--foreground)] cursor-pointer"
-        aria-label="Open quick navigation (⌘K)"
+        aria-keyshortcuts="Meta+K Control+K"
       >
         <Search className="h-3.5 w-3.5 text-[var(--text-dim)]" aria-hidden />
         <span>Quick jump…</span>
-        <kbd className="hidden items-center gap-0.5 rounded-md border border-[var(--line)] bg-[#fafbfd] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--text-dim)] sm:inline-flex">
+        <kbd aria-hidden className="hidden items-center gap-0.5 rounded-md border border-[var(--line)] bg-[#fafbfd] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--text-dim)] sm:inline-flex">
           <Command className="h-2.5 w-2.5" aria-hidden />K
         </kbd>
       </button>

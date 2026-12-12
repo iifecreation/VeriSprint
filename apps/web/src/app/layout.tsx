@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { Geist_Mono, Nunito } from "next/font/google";
 import { AppShell } from "@/components/AppShell";
 import "./globals.css";
@@ -19,7 +20,9 @@ export const metadata: Metadata = {
   description: "Independently verify software delivered by developers, contractors, and AI coding agents — backed by commit and PR evidence.",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  // Render per request: the CSP nonce (src/proxy.ts) only exists at request time.
+  await connection();
   return (
     <html
       lang="en"

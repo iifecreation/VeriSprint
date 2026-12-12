@@ -23,12 +23,17 @@ import {
 } from "lucide-react";
 import {
   api,
+  apiErrorDetail,
   type AssuranceProject,
   type AssuranceProjectDetail,
   type AssuranceReport,
   type ProjectRequirement,
 } from "@/lib/api";
+import { MilestonesPanel } from "@/components/MilestonesPanel";
+import { PrChecksPanel } from "@/components/PrChecksPanel";
+import { BaselineReview } from "@/components/BaselineReview";
 import { RepoPicker } from "@/components/RepoPicker";
+import { canRecordMilestoneDecision, useAccessTokenClaims } from "@/lib/auth";
 import { FadeIn, StaggerGroup, StaggerItem } from "@/components/Reveal";
 import { PanelGridSkeleton, StatGridSkeleton } from "@/components/Skeletons";
 import {
@@ -46,7 +51,7 @@ import {
   Select,
 } from "@/components/ui";
 
-type StatusFilter = "all" | "verified" | "partial" | "missing" | "pending";
+type StatusFilter = "all" | "verified" | "partial" | "contradicted" | "missing" | "inconclusive" | "pending";
 type SeverityFilter = "all" | "critical" | "high" | "medium" | "low";
 type MethodFilter = "all" | "static_scan" | "runtime_probe";
 
@@ -57,8 +62,11 @@ const STATUS_BADGE: Record<
   verified: { label: "Verified", tone: "success" },
   partial: { label: "Partial", tone: "warning" },
   missing: { label: "Missing", tone: "danger" },
+  contradicted: { label: "Contradicted", tone: "danger" },
+  inconclusive: { label: "Inconclusive", tone: "default" },
   unverifiable: { label: "Unverifiable", tone: "default" },
   pending: { label: "Not verified", tone: "default" },
+  not_assessed: { label: "Changed, recheck", tone: "warning" },
 };
 
 const READINESS_BADGE: Record<
@@ -150,7 +158,14 @@ export default function AssurancePage() {
 
   // Milestone human sign-off state
   const [decisionNotes, setDecisionNotes] = useState("");
+  const [overrideBlockers, setOverrideBlockers] = useState(false);
   const [savingDecision, setSavingDecision] = useState(false);
+  // Owners, admins and reviewers decide milestones; the API enforces this too.
+  const claims = useAccessTokenClaims();
+  const mayDecideMilestone = canRecordMilestoneDecision(claims?.role);
+  // Viewers are read-only; the API rejects their writes, so don't offer forms that will fail.
+  const readOnly = claims?.role === "viewer";
+  const blockedByReadiness = detail?.readiness_status === "not_ready";
 
   // Verify, static audit, runtime probe, shareable report & filter state
   const [verifying, setVerifying] = useState(false);
@@ -190,7 +205,9 @@ export default function AssurancePage() {
       const list = await api.listAssuranceProjects(repoId);
       setProjects(list);
       if (list.length > 0) {
-        setSelectedId(list[0].id);
+        // Deep link from the overview's risk list: /assurance?project=<id>
+        const wanted = new URLSearchParams(window.location.search).get("project");
+        setSelectedId(list.find((p) => p.id === wanted)?.id ?? list[0].id);
       }
     } catch {
       setError("Couldn't load requirement audits for this repository.");
@@ -273,8 +290,8 @@ export default function AssurancePage() {
       const updated = await api.verifyAssuranceProject(detail.id);
       setDetail(updated);
       setProjects((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
-    } catch {
-      setActionError("Verification run failed — try again in a moment.");
+    } catch (e) {
+      setActionError(apiErrorDetail(e, "Verification run failed — try again in a moment."));
     } finally {
       setVerifying(false);
     }
@@ -312,7 +329,7 @@ export default function AssurancePage() {
       setDetail(updated);
       setProjects((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Runtime staging probe failed.");
+      setActionError(apiErrorDetail(err, "Runtime staging probe failed."));
     } finally {
       setRuntimeAuditing(false);
     }
@@ -354,12 +371,12 @@ export default function AssurancePage() {
       setProjects((prev) => prev.map((p) => (p.id === res.project.id ? res.project : p)));
       if (res.imported_count > 0) {
         setImportNotice(
-          `Imported ${res.imported_count} Jira/Linear ticket(s) as requirements${
-            res.skipped_count > 0 ? ` (${res.skipped_count} already imported skipped)` : ""
+          `Added ${res.imported_count} Jira/Linear ticket(s) to a draft requirements version. Review and confirm it below before they count${
+            res.skipped_count > 0 ? ` (${res.skipped_count} already imported or awaiting review skipped)` : ""
           }.`,
         );
       } else if (res.skipped_count > 0) {
-        setImportNotice(`All ${res.skipped_count} synced Jira/Linear ticket(s) are already in this audit.`);
+        setImportNotice(`All ${res.skipped_count} synced Jira/Linear ticket(s) are already in this audit or awaiting review.`);
       } else {
         setImportNotice("No synced Jira or Linear tickets found for this repository yet.");
       }
@@ -378,11 +395,18 @@ export default function AssurancePage() {
       const updated = await api.recordMilestoneDecision(detail.id, {
         decision,
         notes: decisionNotes.trim(),
+        override_blockers: decision === "approved" && overrideBlockers,
       });
+      setOverrideBlockers(false);
       setDetail(updated);
       setProjects((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
-    } catch {
-      setActionError("Couldn't record milestone sign-off decision.");
+    } catch (err) {
+      const forbidden = err instanceof Error && /failed: 403/.test(err.message);
+      setActionError(
+        forbidden
+          ? "Only reviewers, admins and owners can record a milestone decision."
+          : apiErrorDetail(err, "Couldn't record milestone sign-off decision."),
+      );
     } finally {
       setSavingDecision(false);
     }
@@ -437,7 +461,10 @@ export default function AssurancePage() {
   const filteredRequirements = useMemo(() => {
     if (!detail) return [];
     if (statusFilter === "all") return detail.requirements;
-    return detail.requirements.filter((r) => (r.latest_verification?.status ?? "pending") === statusFilter);
+    return detail.requirements.filter((r) => {
+      const st = r.latest_verification?.status ?? "pending";
+      return (st === "not_assessed" ? "pending" : st) === statusFilter;
+    });
   }, [detail, statusFilter]);
 
   const filteredFindings = useMemo(() => {
@@ -508,7 +535,7 @@ export default function AssurancePage() {
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label className="block text-xs font-semibold text-[var(--text-dim)]">Audit / Milestone Name</label>
-                <Input
+                <Input aria-label="Audit / Milestone Name"
                   className="mt-1.5 w-full"
                   placeholder="e.g. Milestone 2 — Checkout & Auth"
                   value={projName}
@@ -517,7 +544,7 @@ export default function AssurancePage() {
               </div>
               <div>
                 <label className="block text-xs font-semibold text-[var(--text-dim)]">Staging URL (optional)</label>
-                <Input
+                <Input aria-label="Staging URL (optional)"
                   className="mt-1.5 w-full"
                   placeholder="https://staging.example.com"
                   value={stagingUrl}
@@ -528,7 +555,7 @@ export default function AssurancePage() {
                 <label className="block text-xs font-semibold text-[var(--text-dim)]">
                   Contractor / Agency (optional)
                 </label>
-                <Input
+                <Input aria-label="Contractor / Agency (optional)"
                   className="mt-1.5 w-full"
                   placeholder="e.g. Acme Dev Studio"
                   value={contractorName}
@@ -538,7 +565,7 @@ export default function AssurancePage() {
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
                   <label className="block text-xs font-semibold text-[var(--text-dim)]">Milestone ($)</label>
-                  <Input
+                  <Input aria-label="Milestone ($)"
                     type="number"
                     min="0"
                     className="mt-1.5 w-full"
@@ -549,7 +576,7 @@ export default function AssurancePage() {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-[var(--text-dim)]">Contract ($)</label>
-                  <Input
+                  <Input aria-label="Contract ($)"
                     type="number"
                     min="0"
                     className="mt-1.5 w-full"
@@ -564,7 +591,7 @@ export default function AssurancePage() {
               <label className="block text-xs font-semibold text-[var(--text-dim)]">
                 Requirements Spec (Markdown bullets, checklists, or numbered list)
               </label>
-              <textarea
+              <textarea aria-label="Requirements Spec (Markdown bullets, checklists, or numbered list)"
                 rows={6}
                 className="mt-1.5 w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 py-2.5 font-mono text-xs text-[var(--foreground)] focus:border-[var(--accent-neon-hover)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-neon)]/25"
                 placeholder="- [ ] User registration: Email and password validation&#10;- [ ] Stripe billing: Checkout and webhook persistence"
@@ -636,10 +663,13 @@ export default function AssurancePage() {
               )}
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <SecondaryButton onClick={handlePublishClientReport} disabled={publishingReport || !detail}>
-                <Share2 className="h-4 w-4" aria-hidden />
-                {publishingReport ? "Publishing…" : "Publish Client Report"}
-              </SecondaryButton>
+              {/* Sharing outside the workspace is a reviewer/admin decision; the API enforces the same roles. */}
+              {mayDecideMilestone && (
+                <SecondaryButton onClick={handlePublishClientReport} disabled={publishingReport || !detail}>
+                  <Share2 className="h-4 w-4" aria-hidden />
+                  {publishingReport ? "Publishing…" : "Publish Client Report"}
+                </SecondaryButton>
+              )}
               <SecondaryButton onClick={handleRunStaticAudit} disabled={auditing || !detail}>
                 <ShieldAlert className="h-4 w-4" aria-hidden />
                 {auditing ? "Scanning Repository…" : "Run Static Audit"}
@@ -773,6 +803,17 @@ export default function AssurancePage() {
                 </div>
               </FadeIn>
 
+              {detail.latest_run?.status === "stopped_budget" && (
+                <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                  <p className="font-semibold">
+                    Last run stopped early: monthly budget reached ({detail.latest_run.items_completed} of{" "}
+                    {detail.latest_run.items_planned} {detail.latest_run.run_type === "runtime_probe" ? "probes" : "checks"} done)
+                  </p>
+                  <p className="mt-0.5">{detail.latest_run.stop_reason}</p>
+                  <p className="mt-0.5">Results not reached keep their earlier values. Upgrade or wait for next month to finish.</p>
+                </div>
+              )}
+
               {detail.latest_regression?.has_previous_snapshot && (
                 <div
                   className={`flex flex-wrap items-start justify-between gap-3 rounded-2xl border px-4 py-3.5 text-xs ${
@@ -803,6 +844,18 @@ export default function AssurancePage() {
                 </div>
               )}
 
+              <BaselineReview
+                projectId={detail.id}
+                baselines={detail.baselines ?? []}
+                canConfirm={canRecordMilestoneDecision(claims?.role)}
+                readOnly={readOnly}
+                onChanged={() => loadDetail(detail.id)}
+              />
+
+              <MilestonesPanel projectId={detail.id} role={claims?.role} />
+
+              {repoId && <PrChecksPanel repoId={repoId} />}
+
               <Card className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="inline-flex flex-wrap items-center gap-1 rounded-full border border-[var(--line)] bg-[#fafbfd] p-1">
@@ -811,7 +864,13 @@ export default function AssurancePage() {
                         { id: "all", label: `All (${detail.coverage.total})` },
                         { id: "verified", label: `Verified (${detail.coverage.verified})` },
                         { id: "partial", label: `Partial (${detail.coverage.partial})` },
+                        ...(detail.coverage.contradicted
+                          ? [{ id: "contradicted", label: `Contradicted (${detail.coverage.contradicted})` }]
+                          : []),
                         { id: "missing", label: `Missing (${detail.coverage.missing})` },
+                        ...(detail.coverage.inconclusive
+                          ? [{ id: "inconclusive", label: `Inconclusive (${detail.coverage.inconclusive})` }]
+                          : []),
                         { id: "pending", label: `Pending (${detail.coverage.pending})` },
                       ] as { id: StatusFilter; label: string }[]
                     ).map((tab) => (
@@ -845,6 +904,11 @@ export default function AssurancePage() {
                   </div>
                 )}
 
+                {readOnly ? (
+                  <p role="note" className="rounded-xl border border-[var(--line)] bg-[#fafbfd] p-3 text-xs text-[var(--muted)]">
+                    You have read-only access. Ask a workspace admin to add or change requirements.
+                  </p>
+                ) : (
                 <div className="grid gap-2.5 rounded-xl border border-[var(--line)] bg-[#fafbfd] p-3.5 sm:grid-cols-[1.2fr_1.4fr_auto_auto]">
                   <Input
                     placeholder="Add requirement title…"
@@ -881,6 +945,7 @@ export default function AssurancePage() {
                     Add
                   </SecondaryButton>
                 </div>
+                )}
 
                 {filteredRequirements.length === 0 ? (
                   <EmptyState
@@ -936,7 +1001,7 @@ export default function AssurancePage() {
                                           {req.source_ref.slice(7)}
                                         </span>
                                       )}
-                                      {ver && (
+                                      {ver && ver.status !== "not_assessed" && (
                                         <span className="font-mono text-xs font-semibold text-[var(--text-muted)]">
                                           {ver.score}/100 · {ver.confidence_band} confidence
                                         </span>
@@ -1229,6 +1294,16 @@ export default function AssurancePage() {
                                     ref: {finding.evidence_ref}
                                   </span>
                                 )}
+                                {(finding.reopened_count ?? 0) > 0 && (
+                                  <span className="rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
+                                    Reopened{finding.reopened_count! > 1 ? ` ${finding.reopened_count} times` : ""}
+                                  </span>
+                                )}
+                                {finding.first_seen_at && (
+                                  <span className="text-[11px] text-[var(--text-dim)]">
+                                    first seen {new Date(finding.first_seen_at).toLocaleDateString()}
+                                  </span>
+                                )}
                               </div>
                               <h3 className="mt-2 text-sm font-semibold text-[var(--foreground)]">{finding.title}</h3>
                               <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-muted)]">
@@ -1326,6 +1401,26 @@ export default function AssurancePage() {
                   </p>
                 )}
 
+                {!mayDecideMilestone ? (
+                  <p className="text-xs text-[var(--text-dim)]">
+                    Only reviewers, admins and owners can record a milestone decision. Ask one to review this delivery.
+                  </p>
+                ) : (
+                <>
+                {blockedByReadiness && (
+                  <div role="note" className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-900">
+                    <p className="font-semibold">Readiness is Not Ready</p>
+                    <p className="mt-0.5">
+                      {detail.finding_counts.critical} critical and {detail.finding_counts.high} high findings are open.
+                      Critical failures block readiness whatever the requirement coverage.
+                    </p>
+                    <label className="mt-2 flex items-center gap-1.5 font-medium">
+                      <input type="checkbox" checked={overrideBlockers}
+                             onChange={(e) => setOverrideBlockers(e.target.checked)} />
+                      Approve anyway: I accept these risks (reason of at least 20 characters required in the notes)
+                    </label>
+                  </div>
+                )}
                 <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
                   <Input
                     aria-label="Milestone review notes"
@@ -1337,7 +1432,7 @@ export default function AssurancePage() {
                   <div className="flex flex-wrap items-center gap-2">
                     <PrimaryButton
                       onClick={() => handleMilestoneDecision("approved")}
-                      disabled={savingDecision}
+                      disabled={savingDecision || (blockedByReadiness && (!overrideBlockers || decisionNotes.trim().length < 20))}
                       className="px-3.5 py-2 text-xs"
                     >
                       Approve Milestone
@@ -1358,6 +1453,8 @@ export default function AssurancePage() {
                     </SecondaryButton>
                   </div>
                 </div>
+                </>
+                )}
               </Card>
             </>
           )}

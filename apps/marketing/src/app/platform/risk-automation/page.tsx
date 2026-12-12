@@ -55,21 +55,21 @@ const RADAR_ALERTS = [
 const AUTOMATION_RULES = [
   {
     rule: "Auto-Label Missing Tests",
-    trigger: "PR touches core business logic without test diffs",
-    outcome: "Labels 'needs-tests' and highlights uncovered branches",
+    trigger: "PR changes code paths without touching any test file",
+    outcome: "Labels 'missing-tests'",
     safety: "Informs reviewer; does not block PR build",
   },
   {
     rule: "Auto-Label Security Sensitive",
-    trigger: "Changes touch /auth, /billing, or migration scripts",
-    outcome: "Labels 'security-review' and pings SecOps rotation",
-    safety: "Ensures required signoffs before merge",
+    trigger: "Changes touch auth, billing, payment, secret, or permission paths",
+    outcome: "Labels 'needs-security-review'",
+    safety: "Flags the PR for a person; your branch protection decides the signoffs",
   },
   {
-    rule: "Safe Non-Functional Auto-Approve",
-    trigger: "Changes touch ONLY markdown docs, comments, or test mocks",
-    outcome: "Adds 1 bot approval for low-risk busywork",
-    safety: "Never bypasses branch protection or min reviewer counts",
+    rule: "Label Small Non-Functional Changes",
+    trigger: "Small change touching only documentation (Markdown, docs/, LICENSE, CHANGELOG)",
+    outcome: "Labels 'safe-changes' so a reviewer can prioritise it",
+    safety: "Never approves: approval always comes from a person",
   },
 ];
 
@@ -81,7 +81,7 @@ export default function RiskAutomationPage() {
       <PlatformSubNav />
 
       <EditorialPageHero
-        eyebrow="Product 3 of 6 — Early Warning & Safe Automation"
+        eyebrow="Product 2 of 4 — Early Warning & Safe Automation"
         title="Risk &"
         accentText="Automation"
         subtitle="Catches the invisible failure modes no status meeting surfaces — quietly grown scope, unlinked work, stalled reviews — before they become missed deadlines, while automating PR busywork safely."

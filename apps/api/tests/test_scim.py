@@ -17,6 +17,7 @@ import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 
+from app.auth.security import hash_api_token
 from app.db.models import WorkspaceSSOConfig
 from app.main import app
 
@@ -27,7 +28,7 @@ async def scim_config(db, workspace):
     config = WorkspaceSSOConfig(
         id=uuid.uuid4(), workspace_id=workspace.id,
         issuer="https://test-idp.example.com", client_id="test-client", client_secret="x",
-        enabled=True, scim_token=token,
+        enabled=True, scim_token_hash=hash_api_token(token),
     )
     db.add(config)
     await db.commit()

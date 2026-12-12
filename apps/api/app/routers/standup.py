@@ -13,14 +13,20 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.auth.dependencies import ensure_workspace_access, get_internal_user, get_repo_for_user
-from app.db.models import Repo, StandupUpdate, User, UserRole
+from app.auth.dependencies import (
+    ensure_workspace_access, get_internal_user, get_repo_for_user, is_workspace_admin, require_feature_flag,
+)
+from app.db.models import Repo, StandupUpdate, User
 from app.db.session import get_db
 from app.queue.client import enqueue
 from app.schemas import StandupDraftUpdate, StandupUpdateOut
 from app.billing_access import require_active_access
 
-router = APIRouter(prefix="/standup", tags=["standup"], dependencies=[Depends(require_active_access)])
+# Standups are an optional legacy module in VeriSprint 2.0 (hidden by default).
+router = APIRouter(
+    prefix="/standup", tags=["standup"],
+    dependencies=[Depends(require_active_access), Depends(require_feature_flag("standups"))],
+)
 
 
 async def _draft_for_user(
@@ -38,7 +44,7 @@ async def _draft_for_user(
 def _may_touch_draft(user: User, draft: StandupUpdate) -> bool:
     """Own-draft rule: non-admins are limited to drafts authored under their
     own GitHub login; WORKSPACE_ADMIN may moderate any draft in the workspace."""
-    return user.role == UserRole.WORKSPACE_ADMIN or draft.author_github_login == user.github_login
+    return is_workspace_admin(user) or draft.author_github_login == user.github_login
 
 
 @router.get("", response_model=list[StandupUpdateOut])
@@ -64,7 +70,7 @@ async def generate_standup(
     """Kick off the standup generator worker for one person/one day (idempotent).
     Non-admins may only draft their own standup — same own-person rule as
     the edit/delete endpoints below."""
-    if user.role != UserRole.WORKSPACE_ADMIN and author_github_login != user.github_login:
+    if not is_workspace_admin(user) and author_github_login != user.github_login:
         raise HTTPException(status_code=403, detail="You can only generate your own standup")
     await enqueue("generate_standup", str(repo.id), author_github_login, day.isoformat())
     return {"queued": True}

@@ -30,9 +30,21 @@ const nextConfig: NextConfig = {
   // Needed to preview the dev server through a proxied browser during
   // verification. Harmless in prod (Next only consults this in dev mode).
   allowedDevOrigins: ["127.0.0.1"],
+  // Don't advertise the framework/version.
+  poweredByHeader: false,
   images: {
     dangerouslyAllowSVG: true,
     unoptimized: true,
+  },
+  // VeriSprint 2.0 §2 hides legacy analytics and team-health products. Old
+  // links land on the platform overview instead of a dead page; temporary
+  // (307) so the URLs stay reusable if the owner restores them.
+  async redirects() {
+    return ["/platform/team-intelligence", "/platform/team-health"].map((source) => ({
+      source,
+      destination: "/platform",
+      permanent: false,
+    }));
   },
   async headers() {
     return [
@@ -43,6 +55,9 @@ const nextConfig: NextConfig = {
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "X-Frame-Options", value: "DENY" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()" },
+          { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+          { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
         ],
       },
     ];

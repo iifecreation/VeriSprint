@@ -1,0 +1,16 @@
+# Secret scanning config (Phase 7). Uses gitleaks' default rules, plus one
+# narrow allowlist: the fake Stripe-style keys that the static auditor's tests
+# plant in diffs to check it flags leaked secrets. Only these exact values,
+# only under apps/api/tests/. Anything else that looks like a key still fails.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Fake keys used as static-auditor test fixtures"
+condition = "AND"
+paths = ['''^apps/api/tests/''']
+regexTarget = "match"
+regexes = [
+  '''sk_live_(1234567890abcdef123456|99998888777766665555)(?:[^A-Za-z0-9]|$)''',
+  '''sk_test_1234567890abcdef(?:[^A-Za-z0-9]|$)''',  # only in history (commit 31e2295)
+]

@@ -126,17 +126,6 @@ def request_reviewers(installation_id: int, repo_full_name: str, pr_number: int,
     pr.create_review_request(reviewers=reviewers)
 
 
-def approve_pull_request(installation_id: int, repo_full_name: str, pr_number: int, body: str) -> None:
-    """Adds one approving review as the GitHub App's own bot identity — the
-    same thing a human reviewer clicking "Approve" would do. Does NOT bypass
-    a repo's required-review count or branch protection rules; it only
-    contributes one review toward them."""
-    gh = get_installation_client(installation_id)
-    repo = gh.get_repo(repo_full_name)
-    pr = repo.get_pull(pr_number)
-    pr.create_review(body=body, event="APPROVE")
-
-
 def list_installation_repos(installation_id: int) -> list[dict]:
     """Every repo an installation can see — needed for "All repositories"
     installs, whose webhook payload carries no repo list."""

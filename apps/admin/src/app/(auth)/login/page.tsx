@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { api } from "@/lib/api";
+import { api, classifyLoginError } from "@/lib/api";
 import { setAccessToken } from "@/lib/auth";
 import { Input, PrimaryButton, Spinner } from "@/components/ui";
 import {
@@ -25,25 +25,35 @@ export default function AdminLoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  // Second step (R07): shown once the server says this operator has MFA.
+  const [needsCode, setNeedsCode] = useState(false);
+  const [otp, setOtp] = useState("");
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     setLoading(true);
     try {
-      const pair = await api.login(email.trim(), password);
+      const pair = await api.login(email.trim(), password, needsCode ? otp.trim() : undefined);
       setAccessToken(pair.access_token); // refresh session arrived via Set-Cookie
       router.push("/");
     } catch (err: unknown) {
-      if (err instanceof Error) {
-        if (err.message.includes("429")) {
-          setError("Rate limit exceeded. Too many failed attempts; please wait 5 minutes.");
-        } else if (err.message.includes("Server unreachable")) {
-          setError(err.message);
-        } else {
-          setError("Invalid operator credentials or inactive account.");
-        }
+      const kind = classifyLoginError(err);
+      if (kind === "mfa_required") {
+        setNeedsCode(true);
+      } else if (kind === "mfa_invalid") {
+        setOtp("");
+        setError("That code didn't work. Enter the current code from your authenticator app, or a recovery code.");
+      } else if (kind === "mfa_enrollment_required") {
+        setError(
+          "This environment requires an authenticator app for operators. Ask whoever runs the server to run `python -m app.cli enroll-mfa` for your account.",
+        );
+      } else if (kind === "rate_limited") {
+        setError("Rate limit exceeded. Too many failed attempts; please wait 5 minutes.");
+      } else if (kind === "unreachable") {
+        setError(err instanceof Error ? err.message : "Server unreachable.");
       } else {
+        setNeedsCode(false);
         setError("Invalid operator credentials or inactive account.");
       }
     } finally {
@@ -143,6 +153,34 @@ export default function AdminLoginPage() {
             </button>
           </div>
         </div>
+
+        {needsCode && (
+          <div>
+            <label
+              htmlFor="operator-otp"
+              className="block text-xs font-mono font-semibold uppercase tracking-wider text-[var(--text-dim)] mb-1.5"
+            >
+              Authenticator Code
+            </label>
+            <div className="relative">
+              <ShieldCheck className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--text-dim)]" />
+              <Input
+                id="operator-otp"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                autoFocus
+                required
+                placeholder="6-digit code or recovery code"
+                className="w-full pl-10"
+                value={otp}
+                onChange={(e) => setOtp(e.target.value)}
+              />
+            </div>
+            <p className="mt-1.5 text-[11px] text-[var(--text-dim)]">
+              Open your authenticator app. Lost it? Use one of your recovery codes.
+            </p>
+          </div>
+        )}
 
         {error && (
           <div className="rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-800 flex items-start gap-2.5">

@@ -69,10 +69,10 @@ export default function ClaimedVsShippedPage() {
         secondaryCta={{ label: "See a real flag ↓", href: "#example" }}
       />
 
-      {/* A real example */}
+      {/* An example */}
       <Section variant="sky" id="example" className="border-b border-[var(--line)]">
         <SectionHeader
-          eyebrow="Not a hypothetical"
+          eyebrow="An example"
           title="What a flag actually looks like"
           subtitle="Same wording a developer and a PM both see — there is no separate, softer version shown to either side."
         />

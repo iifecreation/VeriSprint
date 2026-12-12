@@ -14,6 +14,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 
+from app.public_errors import unavailable
 from app.audit import record_audit
 from app.auth.refresh import (
     USER_REFRESH_COOKIE,
@@ -24,6 +25,7 @@ from app.auth.security import generate_pkce_pair
 from app.config import get_settings, is_production_like
 from app.db.models import User
 from app.db.session import AsyncSessionLocal
+from app.hardening import UnsafeURLError
 from app.integrations.sso_client import (
     OIDCNotConfigured,
     build_authorize_url,
@@ -48,7 +50,11 @@ async def sso_login(workspace: str | None = None) -> RedirectResponse:
             code_verifier, code_challenge = generate_pkce_pair()
             authorize_url = await asyncio.to_thread(build_authorize_url, config, state, code_challenge)
         except OIDCNotConfigured as exc:
-            raise HTTPException(status_code=501, detail=str(exc)) from exc
+            raise unavailable("Single sign-on", exc, status_code=501) from exc
+        except UnsafeURLError as exc:
+            raise HTTPException(
+                status_code=502, detail="This workspace's SSO identity provider address isn't allowed. Ask your admin to fix it."
+            ) from exc
 
     response = RedirectResponse(authorize_url)
     response.set_cookie(
@@ -80,7 +86,11 @@ async def sso_callback(request: Request, code: str, state: str) -> RedirectRespo
             config = await resolve_oidc_config(db, workspace_account_login=unpacked.get("workspace"))
             claims = await asyncio.to_thread(exchange_code_for_claims, config, code, unpacked["code_verifier"])
         except OIDCNotConfigured as exc:
-            raise HTTPException(status_code=501, detail=str(exc)) from exc
+            raise unavailable("Single sign-on", exc, status_code=501) from exc
+        except UnsafeURLError as exc:
+            raise HTTPException(
+                status_code=502, detail="This workspace's SSO identity provider address isn't allowed. Ask your admin to fix it."
+            ) from exc
 
         issuer = claims.get("iss") or config.issuer
         subject = claims["sub"]

@@ -20,10 +20,13 @@ from datetime import date, datetime
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
+    FetchedValue,
     JSON,
+    BigInteger,
     Date,
     Enum,
     Float,
+    Identity,
     ForeignKey,
     Index,
     String,
@@ -42,6 +45,15 @@ def _uuid_pk() -> Mapped[uuid.UUID]:
     return mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
 
 
+def _tenant_workspace_id() -> Mapped[uuid.UUID | None]:
+    """Denormalised tenant key set by the database (see migration d7e1f4b9a3c6):
+    the ORM never writes it, and reads back the trigger's value after insert."""
+    return mapped_column(
+        UUID(as_uuid=True), ForeignKey("workspaces.id"), index=True, nullable=True,
+        server_default=FetchedValue(), server_onupdate=FetchedValue(),
+    )
+
+
 class UserRole(str, enum.Enum):
     """Spec Section 6 — customer-facing roles, least-privilege by default.
 
@@ -53,10 +65,16 @@ class UserRole(str, enum.Enum):
     can't reach the other). See AdminAccount's docstring."""
 
     SUPER_ADMIN = "super_admin"  # deprecated/historical only — see docstring above
+    # 2.0 roles (01_PRODUCT_REQUIREMENTS §3). Additive: existing values keep
+    # their meaning. Spec "Admin" = WORKSPACE_ADMIN, "Engineer" = DEVELOPER;
+    # MANAGER is kept for existing members.
+    OWNER = "owner"  # everything WORKSPACE_ADMIN can do; only owners grant/remove owner; never zero owners
     WORKSPACE_ADMIN = "workspace_admin"  # full control within their own workspace: billing, integrations, users
     MANAGER = "manager"  # full read access to dashboards/alerts/reports; cannot manage billing
     DEVELOPER = "developer"  # own Evidence Ledger + standup drafts; read-only team dashboard
     CLIENT = "client"  # read-only single Client Portal; no dashboards, no raw code
+    REVIEWER = "reviewer"  # reads like an internal member; records milestone accept/reject decisions
+    VIEWER = "viewer"  # read-only: every mutating request is rejected centrally (get_internal_user)
 
 
 class User(Base):
@@ -71,7 +89,7 @@ class User(Base):
     email: Mapped[str | None] = mapped_column(String(255), unique=True, index=True)
     # GitHub OAuth is the primary sign-in path; nullable so an invited
     # email/password or SSO user doesn't need one.
-    github_id: Mapped[int | None] = mapped_column(unique=True, index=True)
+    github_id: Mapped[int | None] = mapped_column(BigInteger, unique=True, index=True)
     github_login: Mapped[str | None] = mapped_column(String(255), index=True)
     name: Mapped[str | None] = mapped_column(String(255))
     avatar_url: Mapped[str | None] = mapped_column(String(1024))
@@ -127,6 +145,15 @@ class AdminAccount(Base):
     is_active: Mapped[bool] = mapped_column(default=True)
     last_login_at: Mapped[datetime | None]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    # Operator MFA (R07, app/auth/totp.py). The TOTP secret is Fernet-encrypted
+    # (enc:v1:...); a pending secret is set during enrollment and only becomes
+    # `mfa_secret` once a code from it is confirmed. `mfa_last_step` blocks
+    # replay of an accepted code; recovery codes are SHA-256 digests.
+    mfa_secret: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    mfa_pending_secret: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    mfa_enabled_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    mfa_last_step: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    mfa_recovery_hashes: Mapped[list] = mapped_column(JSON, default=list)
 
 
 class WorkspacePlanTier(str, enum.Enum):
@@ -158,7 +185,7 @@ class Workspace(Base):
 
     id: Mapped[uuid.UUID] = _uuid_pk()
     name: Mapped[str] = mapped_column(String(255))
-    github_installation_id: Mapped[int] = mapped_column(unique=True, index=True)
+    github_installation_id: Mapped[int] = mapped_column(BigInteger, unique=True, index=True)
     account_login: Mapped[str] = mapped_column(String(255))
     installed_by_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", use_alter=True))
     plan_tier: Mapped[WorkspacePlanTier] = mapped_column(Enum(WorkspacePlanTier), default=WorkspacePlanTier.FREE)
@@ -175,14 +202,22 @@ class Workspace(Base):
     # A real, random per-workspace bearer token for the MCP server (see
     # app/mcp_server.py) — an external MCP client (Claude Desktop, Cursor,
     # etc.) authenticates a tool call with this, same rotate-not-recover
-    # discipline as WorkspaceSSOConfig.scim_token. Null until generated.
-    mcp_token: Mapped[str | None] = mapped_column(String(255), unique=True, index=True)
+    # discipline as WorkspaceSSOConfig.scim_token_hash. Null until generated.
+    # Stores only the SHA-256 digest (app.auth.security.hash_api_token); the
+    # plaintext is returned once on rotation and never persisted.
+    mcp_token_hash: Mapped[str | None] = mapped_column(String(255), unique=True, index=True)
     # Set once, at creation (see app/routers/github_app.py::_handle_installation_created)
     # to created_at + 2 days — never extended automatically. A workspace's
     # real, effective access is `app.billing_access.workspace_has_active_access`,
     # which also honors `plan_tier != FREE` (a real paid plan); this column
     # alone is just the trial clock.
     trial_ends_at: Mapped[datetime | None]
+    # Set when a renewal payment fails; paid access ends after it (Phase 6).
+    billing_grace_ends_at: Mapped[datetime | None]
+    # Onboarding (VS-01). use_case is one of app.onboarding.USE_CASES. No
+    # history is imported until an admin confirms the import budget.
+    use_case: Mapped[str | None] = mapped_column(String(32))
+    import_confirmed_at: Mapped[datetime | None]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
 
@@ -198,10 +233,21 @@ class Repo(Base):
 
     id: Mapped[uuid.UUID] = _uuid_pk()
     workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspaces.id"), index=True)
-    github_repo_id: Mapped[int] = mapped_column(index=True)
+    github_repo_id: Mapped[int] = mapped_column(BigInteger, index=True)
     full_name: Mapped[str] = mapped_column(String(512))  # e.g. "org/repo"
     default_branch: Mapped[str] = mapped_column(String(255), default="main")
     is_active: Mapped[bool] = mapped_column(default=True)
+    # is_active tracks GitHub access; analysis_enabled is the admin's choice
+    # of which repos VeriSprint analyses. The plan cap ranks only repos with both.
+    analysis_enabled: Mapped[bool] = mapped_column(default=True, server_default="true")
+    # not_started | queued | running | done | failed | not_in_plan
+    import_status: Mapped[str] = mapped_column(String(16), default="not_started", server_default="not_started")
+    import_error: Mapped[str | None] = mapped_column(String(255))
+    import_finished_at: Mapped[datetime | None]
+    # R06: commits in this import run and how many are stored so far. Each
+    # batch commits on its own, so a retried import resumes where it stopped.
+    import_total: Mapped[int | None]
+    import_done: Mapped[int] = mapped_column(default=0, server_default="0")
     # Set via PATCH /repos/{id} — when present, the daily digest cron job
     # posts here. Left unset, no Slack digest is sent for this repo (we never
     # guess a channel).
@@ -224,6 +270,9 @@ class PullRequest(Base):
     __table_args__ = (UniqueConstraint("repo_id", "number"),)
 
     id: Mapped[uuid.UUID] = _uuid_pk()
+    # Filled by a DB trigger from the parent row (migration d7e1f4b9a3c6, M3);
+    # a write naming a different workspace than the parent's is rejected.
+    workspace_id: Mapped[uuid.UUID | None] = _tenant_workspace_id()
     repo_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("repos.id"), index=True)
     number: Mapped[int]
     title: Mapped[str] = mapped_column(Text)
@@ -279,6 +328,9 @@ class Commit(Base):
     __table_args__ = (UniqueConstraint("repo_id", "sha"),)
 
     id: Mapped[uuid.UUID] = _uuid_pk()
+    # Filled by a DB trigger from the parent row (migration d7e1f4b9a3c6, M3);
+    # a write naming a different workspace than the parent's is rejected.
+    workspace_id: Mapped[uuid.UUID | None] = _tenant_workspace_id()
     repo_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("repos.id"), index=True)
     pull_request_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("pull_requests.id"))
     sha: Mapped[str] = mapped_column(String(40), index=True)
@@ -329,6 +381,9 @@ class PullRequestSnapshot(Base):
     __table_args__ = (UniqueConstraint("pull_request_id", "head_sha", name="uq_pr_snapshots_pr_head_sha"),)
 
     id: Mapped[uuid.UUID] = _uuid_pk()
+    # Filled by a DB trigger from the parent row (migration d7e1f4b9a3c6, M3);
+    # a write naming a different workspace than the parent's is rejected.
+    workspace_id: Mapped[uuid.UUID | None] = _tenant_workspace_id()
     repo_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("repos.id"), index=True)
     pull_request_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("pull_requests.id"), index=True)
     head_sha: Mapped[str] = mapped_column(String(40), index=True)
@@ -336,6 +391,9 @@ class PullRequestSnapshot(Base):
     title: Mapped[str] = mapped_column(Text)
     body: Mapped[str | None] = mapped_column(Text)
     raw_diff_object_key: Mapped[str] = mapped_column(String(1024))
+    # Files the PR changes, from GitHub. NULL = not recorded (older snapshots,
+    # or GitHub didn't answer), which is different from an empty list.
+    touched_file_paths: Mapped[list[str] | None] = mapped_column(JSON(none_as_null=True))
     linked_ticket_key: Mapped[str | None] = mapped_column(String(64), index=True)
     status: Mapped[str] = mapped_column(String(32), default="ingested")
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
@@ -363,6 +421,9 @@ class CodeLineFingerprint(Base):
     __table_args__ = (UniqueConstraint("repo_id", "line_hash"),)
 
     id: Mapped[uuid.UUID] = _uuid_pk()
+    # Filled by a DB trigger from the parent row (migration d7e1f4b9a3c6, M3);
+    # a write naming a different workspace than the parent's is rejected.
+    workspace_id: Mapped[uuid.UUID | None] = _tenant_workspace_id()
     repo_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("repos.id"), index=True)
     line_hash: Mapped[str] = mapped_column(String(64), index=True)
     first_seen_commit_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("commits.id"))
@@ -382,8 +443,11 @@ class PullRequestReview(Base):
     __table_args__ = (UniqueConstraint("pull_request_id", "github_review_id"),)
 
     id: Mapped[uuid.UUID] = _uuid_pk()
+    # Filled by a DB trigger from the parent row (migration d7e1f4b9a3c6, M3);
+    # a write naming a different workspace than the parent's is rejected.
+    workspace_id: Mapped[uuid.UUID | None] = _tenant_workspace_id()
     pull_request_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("pull_requests.id"), index=True)
-    github_review_id: Mapped[int]
+    github_review_id: Mapped[int] = mapped_column(BigInteger)
     reviewer_github_login: Mapped[str] = mapped_column(String(255))
     state: Mapped[str] = mapped_column(String(32))  # approved | changes_requested | commented
     submitted_at: Mapped[datetime]
@@ -407,8 +471,11 @@ class Deployment(Base):
     __table_args__ = (UniqueConstraint("repo_id", "github_deployment_id"),)
 
     id: Mapped[uuid.UUID] = _uuid_pk()
+    # Filled by a DB trigger from the parent row (migration d7e1f4b9a3c6, M3);
+    # a write naming a different workspace than the parent's is rejected.
+    workspace_id: Mapped[uuid.UUID | None] = _tenant_workspace_id()
     repo_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("repos.id"), index=True)
-    github_deployment_id: Mapped[int]
+    github_deployment_id: Mapped[int] = mapped_column(BigInteger)
     environment: Mapped[str] = mapped_column(String(128), default="production")
     sha: Mapped[str] = mapped_column(String(40), index=True)
     # pending -> success | failure | error (terminal states only count toward CFR/MTTR)
@@ -442,6 +509,9 @@ class EvidenceItem(Base):
     __tablename__ = "evidence_items"
 
     id: Mapped[uuid.UUID] = _uuid_pk()
+    # Filled by a DB trigger from the parent row (migration d7e1f4b9a3c6, M3);
+    # a write naming a different workspace than the parent's is rejected.
+    workspace_id: Mapped[uuid.UUID | None] = _tenant_workspace_id()
     commit_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("commits.id"), nullable=True, index=True)
     pull_request_snapshot_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("pull_request_snapshots.id"), nullable=True, index=True
@@ -468,6 +538,9 @@ class Ticket(Base):
     __table_args__ = (UniqueConstraint("repo_id", "key"),)
 
     id: Mapped[uuid.UUID] = _uuid_pk()
+    # Filled by a DB trigger from the parent row (migration d7e1f4b9a3c6, M3);
+    # a write naming a different workspace than the parent's is rejected.
+    workspace_id: Mapped[uuid.UUID | None] = _tenant_workspace_id()
     repo_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("repos.id"), index=True)
     key: Mapped[str] = mapped_column(String(64), index=True)  # e.g. "ENG-123"
     title: Mapped[str] = mapped_column(Text)
@@ -493,6 +566,9 @@ class ConfidenceScore(Base):
     __tablename__ = "confidence_scores"
 
     id: Mapped[uuid.UUID] = _uuid_pk()
+    # Filled by a DB trigger from the parent row (migration d7e1f4b9a3c6, M3);
+    # a write naming a different workspace than the parent's is rejected.
+    workspace_id: Mapped[uuid.UUID | None] = _tenant_workspace_id()
     ticket_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tickets.id"), index=True)
     score: Mapped[int]  # 0-100
     rationale: Mapped[str] = mapped_column(Text)
@@ -526,6 +602,9 @@ class ReconciliationFlag(Base):
     __tablename__ = "reconciliation_flags"
 
     id: Mapped[uuid.UUID] = _uuid_pk()
+    # Filled by a DB trigger from the parent row (migration d7e1f4b9a3c6, M3);
+    # a write naming a different workspace than the parent's is rejected.
+    workspace_id: Mapped[uuid.UUID | None] = _tenant_workspace_id()
     ticket_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("tickets.id"), nullable=True, index=True)
     repo_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("repos.id"), nullable=True, index=True)
     person_github_login: Mapped[str | None] = mapped_column(String(255), index=True)
@@ -549,6 +628,9 @@ class StandupUpdate(Base):
     )
 
     id: Mapped[uuid.UUID] = _uuid_pk()
+    # Filled by a DB trigger from the parent row (migration d7e1f4b9a3c6, M3);
+    # a write naming a different workspace than the parent's is rejected.
+    workspace_id: Mapped[uuid.UUID | None] = _tenant_workspace_id()
     repo_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("repos.id"), index=True)
     author_github_login: Mapped[str] = mapped_column(String(255), index=True)
     date: Mapped[datetime]  # date this update covers
@@ -564,6 +646,9 @@ class ChatQuery(Base):
     __tablename__ = "chat_queries"
 
     id: Mapped[uuid.UUID] = _uuid_pk()
+    # Filled by a DB trigger from the parent row (migration d7e1f4b9a3c6, M3);
+    # a write naming a different workspace than the parent's is rejected.
+    workspace_id: Mapped[uuid.UUID | None] = _tenant_workspace_id()
     repo_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("repos.id"), index=True)
     asked_by: Mapped[str | None] = mapped_column(String(255))
     question: Mapped[str] = mapped_column(Text)
@@ -579,6 +664,9 @@ class Sprint(Base):
     __table_args__ = (UniqueConstraint("repo_id", "name"),)
 
     id: Mapped[uuid.UUID] = _uuid_pk()
+    # Filled by a DB trigger from the parent row (migration d7e1f4b9a3c6, M3);
+    # a write naming a different workspace than the parent's is rejected.
+    workspace_id: Mapped[uuid.UUID | None] = _tenant_workspace_id()
     repo_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("repos.id"), index=True)
     name: Mapped[str] = mapped_column(String(255))
     start_date: Mapped[datetime]
@@ -597,6 +685,9 @@ class ReportType(str, enum.Enum):
     # app/workers/reports.py's `generate_custom_report`. Deterministically
     # assembled from real rows, no LLM narrative step, unlike the other types.
     CUSTOM = "custom"
+    # VS-08: an immutable, versioned snapshot of an assurance project
+    # (app/assurance_report.py). Exports and the UI both render snapshot_json.
+    ASSURANCE = "assurance"
 
 
 class ReportDocument(Base):
@@ -608,8 +699,12 @@ class ReportDocument(Base):
     """
 
     __tablename__ = "report_documents"
+    __table_args__ = (UniqueConstraint("project_id", "version", name="uq_report_documents_project_version"),)
 
     id: Mapped[uuid.UUID] = _uuid_pk()
+    # Filled by a DB trigger from the parent row (migration d7e1f4b9a3c6, M3);
+    # a write naming a different workspace than the parent's is rejected.
+    workspace_id: Mapped[uuid.UUID | None] = _tenant_workspace_id()
     repo_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("repos.id"), index=True)
     report_type: Mapped[ReportType] = mapped_column(Enum(ReportType), index=True)
     period_start: Mapped[datetime | None]
@@ -620,6 +715,14 @@ class ReportDocument(Base):
     # Set only for CLIENT_PORTAL reports — the unauthenticated, unguessable
     # token a client uses to view their portal without any login sharing.
     share_token: Mapped[str | None] = mapped_column(String(64), unique=True, index=True)
+    # Assurance reports only (report_type ASSURANCE); null for the narrative types.
+    project_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("assurance_projects.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    version: Mapped[int | None]
+    snapshot_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    input_hash: Mapped[str | None] = mapped_column(String(64))
+    created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     # Report Builder only (ReportType.CUSTOM): the ordered list of section
     # keys the workspace picked (e.g. ["shipped_activity", "cost_capitalization"]).
     # Null for every other report type.
@@ -726,6 +829,9 @@ class Subscription(Base):
     payment_provider: Mapped[str] = mapped_column(String(20), default="stripe")
     paystack_customer_code: Mapped[str | None] = mapped_column(String(255), index=True)
     paystack_subscription_code: Mapped[str | None] = mapped_column(String(255), unique=True, index=True)
+    # Time of the newest provider state applied (event `created`, or fetch time
+    # for an authoritative read). Older webhook events are ignored (A17).
+    provider_state_at: Mapped[datetime | None]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
 
@@ -763,6 +869,10 @@ class ClientPortalLink(Base):
     token: Mapped[str] = mapped_column(String(64), unique=True, index=True)
     expires_at: Mapped[datetime | None]
     revoked: Mapped[bool] = mapped_column(default=False)
+    # summary: no file paths or evidence references; full: everything in the snapshot.
+    scope: Mapped[str] = mapped_column(String(16), default="summary", server_default="summary")
+    revoked_at: Mapped[datetime | None]
+    created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
@@ -847,6 +957,9 @@ class TicketStatusChange(Base):
     __tablename__ = "ticket_status_changes"
 
     id: Mapped[uuid.UUID] = _uuid_pk()
+    # Filled by a DB trigger from the parent row (migration d7e1f4b9a3c6, M3);
+    # a write naming a different workspace than the parent's is rejected.
+    workspace_id: Mapped[uuid.UUID | None] = _tenant_workspace_id()
     ticket_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tickets.id"), index=True)
     from_status: Mapped[str] = mapped_column(String(64))
     to_status: Mapped[str] = mapped_column(String(64))
@@ -878,6 +991,9 @@ class PulseSurveyResponse(Base):
     __table_args__ = (UniqueConstraint("survey_id", "user_id"),)
 
     id: Mapped[uuid.UUID] = _uuid_pk()
+    # Filled by a DB trigger from the parent row (migration d7e1f4b9a3c6, M3);
+    # a write naming a different workspace than the parent's is rejected.
+    workspace_id: Mapped[uuid.UUID | None] = _tenant_workspace_id()
     survey_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("pulse_surveys.id"), index=True)
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
     score: Mapped[int]  # 1-5
@@ -921,7 +1037,8 @@ class WorkspaceSSOConfig(Base):
     # A real, random per-workspace bearer token for SCIM provisioning requests
     # (Phase 3: "SSO/SAML+SCIM extension") — rotate via the settings endpoint,
     # never returned again after creation except on explicit rotation.
-    scim_token: Mapped[str | None] = mapped_column(String(255), unique=True, index=True)
+    # SHA-256 digest only (app.auth.security.hash_api_token).
+    scim_token_hash: Mapped[str | None] = mapped_column(String(255), unique=True, index=True)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
 
@@ -1159,6 +1276,9 @@ class ProjectRequirement(Base):
     )
 
     id: Mapped[uuid.UUID] = _uuid_pk()
+    # Filled by a DB trigger from the parent row (migration d7e1f4b9a3c6, M3);
+    # a write naming a different workspace than the parent's is rejected.
+    workspace_id: Mapped[uuid.UUID | None] = _tenant_workspace_id()
     project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("assurance_projects.id", ondelete="CASCADE"), index=True)
     key: Mapped[str] = mapped_column(String(64))  # e.g. "REQ-1"
     title: Mapped[str] = mapped_column(String(255))
@@ -1166,8 +1286,50 @@ class ProjectRequirement(Base):
     category: Mapped[str] = mapped_column(String(64), default="general")  # auth | billing | api | ui | data | security | general
     priority: Mapped[str] = mapped_column(String(32), default="must")  # must | should | could
     source_ref: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    # Requirement baselines (Phase 3, VS-02): the confirmed baseline that last set
+    # this row, its acceptance criteria and exact source excerpt, a hash of its
+    # content (unchanged across versions = results carried over), and when a
+    # newer baseline dropped it (retired rows keep their verification history).
+    baseline_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("requirement_baselines.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    acceptance_criteria: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    source_excerpt: Mapped[str | None] = mapped_column(Text, nullable=True)
+    content_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    retired_at: Mapped[datetime | None] = mapped_column(nullable=True)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
+
+
+class RequirementBaseline(Base):
+    """One version of a project's requirements source (Phase 3, VS-02, A01).
+
+    Holds the exact source text and its SHA-256 plus the candidate
+    requirements extracted from it. Drafts are reviewed (ambiguous candidates
+    edited or explicitly accepted) and confirmed by a reviewer or admin with an
+    optimistic `lock_version`; confirming makes them the project's live
+    requirements and supersedes the previous confirmed version, which stays
+    as history.
+    """
+
+    __tablename__ = "requirement_baselines"
+    __table_args__ = (UniqueConstraint("project_id", "version", name="uq_requirement_baselines_project_version"),)
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    workspace_id: Mapped[uuid.UUID | None] = _tenant_workspace_id()
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("assurance_projects.id", ondelete="CASCADE"), index=True)
+    version: Mapped[int]
+    status: Mapped[str] = mapped_column(String(16))  # draft | confirmed | superseded
+    source_kind: Mapped[str] = mapped_column(String(16))  # markdown | text | migrated
+    source_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    source_text: Mapped[str] = mapped_column(Text)
+    source_sha256: Mapped[str] = mapped_column(String(64))
+    requirements_json: Mapped[list] = mapped_column(JSON, default=list)
+    lock_version: Mapped[int] = mapped_column(default=1, server_default="1")
+    created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    confirmed_by_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    confirmed_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
 class RequirementVerification(Base):
@@ -1180,6 +1342,9 @@ class RequirementVerification(Base):
     __tablename__ = "requirement_verifications"
 
     id: Mapped[uuid.UUID] = _uuid_pk()
+    # Filled by a DB trigger from the parent row (migration d7e1f4b9a3c6, M3);
+    # a write naming a different workspace than the parent's is rejected.
+    workspace_id: Mapped[uuid.UUID | None] = _tenant_workspace_id()
     requirement_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("project_requirements.id", ondelete="CASCADE"), index=True
     )
@@ -1205,6 +1370,9 @@ class AssuranceFinding(Base):
     __tablename__ = "assurance_findings"
 
     id: Mapped[uuid.UUID] = _uuid_pk()
+    # Filled by a DB trigger from the parent row (migration d7e1f4b9a3c6, M3);
+    # a write naming a different workspace than the parent's is rejected.
+    workspace_id: Mapped[uuid.UUID | None] = _tenant_workspace_id()
     project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("assurance_projects.id", ondelete="CASCADE"), index=True)
     repo_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("repos.id"), index=True)
     severity: Mapped[str] = mapped_column(String(16), index=True)  # critical | high | medium | low
@@ -1240,6 +1408,13 @@ class AssuranceAuditRun(Base):
     llm_input_tokens: Mapped[int] = mapped_column(default=0)
     llm_output_tokens: Mapped[int] = mapped_column(default=0)
     estimated_cost_usd: Mapped[float] = mapped_column(default=0.0)
+    # A18: a run that hit the monthly cost cap stops between work items, keeps
+    # what it finished and records it here. status: completed | stopped_budget
+    status: Mapped[str] = mapped_column(String(24), default="completed", server_default="completed")
+    stop_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    items_planned: Mapped[int] = mapped_column(default=0, server_default="0")
+    items_completed: Mapped[int] = mapped_column(default=0, server_default="0")
+    budget_remaining_usd: Mapped[float | None] = mapped_column(nullable=True)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
@@ -1253,6 +1428,9 @@ class AssuranceSnapshot(Base):
     __tablename__ = "assurance_snapshots"
 
     id: Mapped[uuid.UUID] = _uuid_pk()
+    # Filled by a DB trigger from the parent row (migration d7e1f4b9a3c6, M3);
+    # a write naming a different workspace than the parent's is rejected.
+    workspace_id: Mapped[uuid.UUID | None] = _tenant_workspace_id()
     project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("assurance_projects.id", ondelete="CASCADE"), index=True)
     repo_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("repos.id"), index=True)
     trigger: Mapped[str] = mapped_column(String(32))  # requirement_verify | static_audit | runtime_probe | push_webhook
@@ -1272,6 +1450,192 @@ class AssuranceSnapshot(Base):
 @event.listens_for(EvidenceItem, "before_update")
 def _prevent_evidence_item_mutation(mapper, connection, target) -> None:
     raise ValueError("EvidenceItem records are append-only and cannot be mutated")
+
+
+class Milestone(Base):
+    """A delivery milestone on an assurance project (Phase 4, VS-07).
+
+    Holds the agreed scope (the confirmed requirements baseline version at
+    creation), due date and optional contract reference. Status moves only
+    through the milestone endpoints; every change is also a MilestoneEvent.
+    """
+
+    __tablename__ = "milestones"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("assurance_projects.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(255))
+    due_date: Mapped[date | None] = mapped_column(nullable=True)
+    contract_ref: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    baseline_version: Mapped[int | None] = mapped_column(nullable=True)
+    # open | submitted | changes_requested | accepted | rejected | disputed
+    status: Mapped[str] = mapped_column(String(24), default="open", server_default="open")
+    created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
+
+
+class MilestoneSubmission(Base):
+    """An immutable delivery claim: a resolved commit SHA, never a branch name."""
+
+    __tablename__ = "milestone_submissions"
+    __table_args__ = (UniqueConstraint("milestone_id", "version", name="uq_milestone_submissions_version"),)
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    milestone_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("milestones.id", ondelete="CASCADE"), index=True)
+    version: Mapped[int]
+    delivery_ref: Mapped[str] = mapped_column(String(64))
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    submitted_by_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class MilestoneCheck(Base):
+    """One verification of a submission, frozen as a report version. A recheck
+    adds a new attempt; earlier attempts are never changed."""
+
+    __tablename__ = "milestone_checks"
+    __table_args__ = (UniqueConstraint("submission_id", "attempt", name="uq_milestone_checks_attempt"),)
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    submission_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("milestone_submissions.id", ondelete="CASCADE"), index=True)
+    attempt: Mapped[int]
+    report_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("report_documents.id"))
+    readiness: Mapped[str] = mapped_column(String(24))
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    triggered_by_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class MilestoneEvent(Base):
+    """Append-only milestone history (submissions, checks, decisions, comments,
+    disputes, recheck requests). A database trigger rejects UPDATE and DELETE."""
+
+    __tablename__ = "milestone_events"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    # Insertion order: events in one transaction share created_at.
+    seq: Mapped[int] = mapped_column(BigInteger, Identity(always=True), unique=True)
+    milestone_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("milestones.id", ondelete="CASCADE"), index=True)
+    submission_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("milestone_submissions.id"), nullable=True)
+    check_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("milestone_checks.id"), nullable=True)
+    # created | submitted | checked | decision | comment | dispute | recheck_requested | client_access_granted | client_access_revoked
+    kind: Mapped[str] = mapped_column(String(32))
+    decision: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    body: Mapped[str | None] = mapped_column(Text, nullable=True)
+    actor_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    actor_label: Mapped[str] = mapped_column(String(255))
+    actor_role: Mapped[str] = mapped_column(String(32))
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class MilestoneClientAccess(Base):
+    """Grants one CLIENT user access to one milestone. Revoked or expired
+    grants deny everything, including report PDFs (A14)."""
+
+    __tablename__ = "milestone_client_access"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    milestone_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("milestones.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    granted_by_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    expires_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class FindingHistory(Base):
+    """Identity of a finding across audit runs (Phase 5, VS-06, A20).
+
+    `assurance_findings` holds only what the latest run found; this table keeps
+    each fingerprint's lifecycle: open, resolved when a run no longer finds it,
+    reopened (with the new evidence) when it comes back.
+    """
+
+    __tablename__ = "finding_history"
+    __table_args__ = (UniqueConstraint("project_id", "fingerprint", name="uq_finding_history_project_fp"),)
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("assurance_projects.id", ondelete="CASCADE"), index=True)
+    fingerprint: Mapped[str] = mapped_column(String(64))  # sha256 of severity:category:file:title
+    severity: Mapped[str] = mapped_column(String(16))
+    category: Mapped[str] = mapped_column(String(32))
+    title: Mapped[str] = mapped_column(String(255))
+    file_path: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    state: Mapped[str] = mapped_column(String(16), default="open")  # open | resolved
+    first_seen_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    last_seen_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    resolved_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    reopened_count: Mapped[int] = mapped_column(default=0, server_default="0")
+    last_evidence_ref: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    last_revision: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
+
+class AssuranceAlert(Base):
+    """One alert item, unique by `dedupe_key` so a repeated run never alerts
+    twice for the same finding episode or the same revision's regression."""
+
+    __tablename__ = "assurance_alerts"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("assurance_projects.id", ondelete="CASCADE"), index=True)
+    dedupe_key: Mapped[str] = mapped_column(String(160), unique=True)
+    kind: Mapped[str] = mapped_column(String(32))  # finding_opened | finding_reopened | requirement_regressed
+    detail: Mapped[str] = mapped_column(Text)
+    revision: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    delivered_via: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    delivered_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class UsageLedgerEntry(Base):
+    """One charge per logical run (A11). `idempotency_key` is unique, so a
+    duplicate webhook or a restarted worker can't charge or run twice."""
+
+    __tablename__ = "usage_ledger"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    idempotency_key: Mapped[str] = mapped_column(String(200), unique=True)
+    kind: Mapped[str] = mapped_column(String(32))  # push_reverify | pr_check
+    project_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("assurance_projects.id", ondelete="SET NULL"), nullable=True)
+    revision: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    units: Mapped[int] = mapped_column(default=1, server_default="1")
+    cost_usd: Mapped[float] = mapped_column(Float, default=0.0, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class PrCheckRun(Base):
+    """A claim/diff check tied to one pull request head SHA (A10). When the PR
+    gets a new head, earlier runs become stale and point at the newer SHA."""
+
+    __tablename__ = "pr_check_runs"
+    __table_args__ = (Index("ix_pr_check_runs_repo_pr", "repo_id", "pr_number"),)
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    repo_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("repos.id"))
+    pr_number: Mapped[int | None] = mapped_column(nullable=True)
+    head_sha: Mapped[str] = mapped_column(String(64))
+    input_hash: Mapped[str] = mapped_column(String(64))
+    passed: Mapped[bool]
+    requires_human_approval: Mapped[bool]
+    summary: Mapped[str] = mapped_column(Text)
+    result_json: Mapped[dict] = mapped_column(JSON)
+    status: Mapped[str] = mapped_column(String(16), default="current")  # current | stale
+    superseded_by_sha: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    stale_reason: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    # GitHub check publishing needs GitHub App credentials; without them this
+    # stays "not_published" with the reason, never "published".
+    publish_status: Mapped[str] = mapped_column(String(24), default="not_published")
+    publish_detail: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+@event.listens_for(MilestoneEvent, "before_update")
+def _prevent_milestone_event_mutation(mapper, connection, target) -> None:
+    raise ValueError("MilestoneEvent records are append-only and cannot be mutated")
 
 
 @event.listens_for(AuditLogEntry, "before_update")

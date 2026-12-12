@@ -82,7 +82,7 @@ export default function EnterpriseCompliancePage() {
       <PlatformSubNav />
 
       <EditorialPageHero
-        eyebrow="Product 6 of 6 — Enterprise Security & Compliance"
+        eyebrow="Product 4 of 4 — Enterprise Security & Compliance"
         title="Enterprise &"
         accentText="Compliance"
         subtitle="What security reviews and regulated enterprise customers demand — SSO, SCIM 2.0 provisioning, exportable audit trails, and private on-premise LLMs on infrastructure you control."

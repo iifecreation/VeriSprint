@@ -1,0 +1,43 @@
+name: Security scan
+
+# Phase 7: secret scanning, security lint and Python dependency audit on every
+# PR and push to main. npm production audits already run in the web, admin
+# and marketing workflows.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # Default rules plus .gitleaks.toml (allows only the three fake fixture
+      # keys under apps/api/tests/). Values are redacted in the log.
+      - name: gitleaks (full history)
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact --no-banner
+
+  api:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install tools
+        run: pip install ruff pip-audit
+      # S101 (assert) is ignored: the asserts in app/ narrow types after
+      # foreign-key lookups and none guards authorization (reviewed in Phase 7).
+      - name: Security lint (bandit rules)
+        run: ruff check app --select S --ignore S101
+      - name: Dependency audit (production lockfile)
+        run: pip-audit -r requirements.lock --no-deps --disable-pip --progress-spinner off

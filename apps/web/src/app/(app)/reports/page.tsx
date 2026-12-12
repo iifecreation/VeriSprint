@@ -1,242 +1,387 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ArrowUpRight, FileText, Layers, Sparkles } from "lucide-react";
-import { api, type ReportDocument, type ReportSectionOption, type ReportTemplateOption, type Sprint } from "@/lib/api";
+import { Copy, Download, FileText, Link2, Printer, Plus } from "lucide-react";
+import {
+  api,
+  apiErrorDetail,
+  type AssuranceProject,
+  type ReportDocument,
+  type ReportExportFormat,
+  type ReportShare,
+  type ReportVersion,
+} from "@/lib/api";
+import { useAccessTokenClaims } from "@/lib/auth";
+import { useModuleFlags } from "@/lib/moduleFlags";
 import { RepoPicker } from "@/components/RepoPicker";
-import { RichText } from "@/components/RichText";
-import { DateRangeToolbar } from "@/components/SEICharts";
+import { AssuranceReportView } from "@/components/AssuranceReportView";
+import { LegacyReports } from "@/components/LegacyReports";
 import { TicketListSkeleton } from "@/components/Skeletons";
-import { StaggerGroup, StaggerItem } from "@/components/Reveal";
-import { Badge, Card, ConnectRepoPrompt, EmptyState, ErrorState, PageContainer, PageHeader, PrimaryButton, SecondaryButton } from "@/components/ui";
+import { Card, ConnectRepoPrompt, EmptyState, ErrorState, PageContainer, PageHeader, PrimaryButton, SecondaryButton, Select } from "@/components/ui";
 
-const STATUS_TONE: Record<ReportDocument["status"], "warning" | "success" | "danger"> = {
-  generating: "warning",
-  ready: "success",
-  failed: "danger",
-};
+const SHARE_ROLES = new Set(["owner", "workspace_admin", "reviewer", "super_admin"]);
+const EXPORTS: { format: ReportExportFormat; label: string }[] = [
+  { format: "json", label: "JSON" },
+  { format: "csv", label: "CSV" },
+  { format: "md", label: "Markdown" },
+  { format: "pdf", label: "PDF" },
+];
 
-function todayISO() {
-  return new Date().toISOString().slice(0, 10);
-}
-function daysAgoISO(days: number) {
-  const d = new Date();
-  d.setDate(d.getDate() - days);
-  return d.toISOString().slice(0, 10);
+function shareState(s: ReportShare): string {
+  if (s.revoked) return "Revoked";
+  if (s.expires_at && new Date(s.expires_at) < new Date()) return "Expired";
+  return s.expires_at ? `Active until ${new Date(s.expires_at).toLocaleDateString()}` : "Active";
 }
 
-/** Sprint rollups, investor updates, onboarding docs, and client portal reports — spec Sections 4/5.2/5.3/5.8. */
+/** Versioned delivery assurance reports (VS-08): frozen snapshots, exports and scoped share links. */
 export default function ReportsPage() {
+  const claims = useAccessTokenClaims();
+  const role = claims?.role ?? "";
+  const canCreate = role !== "" && role !== "viewer";
+  const canShare = SHARE_ROLES.has(role);
+  const flags = useModuleFlags();
+
   const [repoId, setRepoId] = useState<string | null>(null);
-  const [reports, setReports] = useState<ReportDocument[]>([]);
-  const [sprints, setSprints] = useState<Sprint[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [projects, setProjects] = useState<AssuranceProject[] | null>(null);
+  const [projectId, setProjectId] = useState<string | null>(null);
+  const [versions, setVersions] = useState<ReportVersion[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [report, setReport] = useState<ReportDocument | null>(null);
+  const [shares, setShares] = useState<ReportShare[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [periodStart, setPeriodStart] = useState(daysAgoISO(30));
-  const [periodEnd, setPeriodEnd] = useState(todayISO());
-  const [busy, setBusy] = useState(false);
-  const [sectionOptions, setSectionOptions] = useState<ReportSectionOption[]>([]);
-  const [selectedSections, setSelectedSections] = useState<string[]>([]);
-  const [templates, setTemplates] = useState<ReportTemplateOption[]>([]);
-  const [activeTemplate, setActiveTemplate] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [shareScope, setShareScope] = useState<ReportShare["scope"]>("summary");
+  const [shareDays, setShareDays] = useState(14);
 
   useEffect(() => {
-    api.listCustomReportSections().then(setSectionOptions).catch(() => {});
-    api.listReportTemplates().then(setTemplates).catch(() => {});
-  }, []);
-
-  function applyTemplate(template: ReportTemplateOption) {
-    setSelectedSections(template.sections);
-    setActiveTemplate(template.key);
-  }
-
-  function toggleSection(key: string) {
-    setActiveTemplate(null);
-    setSelectedSections((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
-  }
-
-  const refresh = useCallback(async () => {
     if (!repoId) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const [reportData, sprintData] = await Promise.all([api.listReports(repoId), api.listSprints(repoId)]);
-      setReports(reportData);
-      setSprints(sprintData);
-    } catch {
-      setError("Couldn't load reports from the API.");
-    } finally {
-      setLoading(false);
-    }
-  }, [repoId]);
+    let cancelled = false;
+    queueMicrotask(() => {
+      setProjects(null);
+      setLoadError(null);
+      api
+        .listAssuranceProjects(repoId)
+        .then((p) => {
+          if (cancelled) return;
+          setProjects(p);
+          setProjectId(p[0]?.id ?? null);
+        })
+        .catch(() => !cancelled && setLoadError("Couldn't load projects for this repository."));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [repoId, reloadKey]);
+
+  const loadVersions = useCallback(
+    (select?: string) => {
+      if (!projectId) return;
+      api
+        .listReportVersions(projectId)
+        .then((v) => {
+          setVersions(v);
+          setSelectedId(select ?? v[0]?.id ?? null);
+        })
+        .catch(() => setLoadError("Couldn't load report versions."));
+    },
+    [projectId],
+  );
 
   useEffect(() => {
     queueMicrotask(() => {
-      refresh();
+      setVersions([]);
+      setSelectedId(null);
+      loadVersions();
     });
-  }, [refresh]);
+  }, [loadVersions]);
 
-  async function withBusy(fn: () => Promise<unknown>) {
-    setBusy(true);
+  useEffect(() => {
+    if (!selectedId) {
+      queueMicrotask(() => setReport(null));
+      return;
+    }
+    let cancelled = false;
+    api
+      .getReport(selectedId)
+      .then((r) => !cancelled && setReport(r))
+      .catch(() => !cancelled && setLoadError("Couldn't load this report version."));
+    api
+      .listReportShares(selectedId)
+      .then((s) => !cancelled && setShares(s))
+      .catch(() => !cancelled && setShares([]));
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedId]);
+
+  const act = async (label: string, fn: () => Promise<void>, fallback: string) => {
+    setBusy(label);
     setActionError(null);
     try {
       await fn();
-      await refresh();
-    } catch {
-      setActionError("Couldn't generate that report — check the API connection and try again.");
+    } catch (e) {
+      setActionError(apiErrorDetail(e, fallback));
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
-  }
+  };
 
-  const isoStart = `${periodStart}T00:00:00Z`;
-  const isoEnd = `${periodEnd}T23:59:59Z`;
+  const createVersion = () =>
+    act(
+      "create",
+      async () => {
+        const v = await api.createReportVersion(projectId!);
+        loadVersions(v.id);
+      },
+      "Couldn't create a report version.",
+    );
+
+  const download = (format: ReportExportFormat) =>
+    act(
+      `export-${format}`,
+      async () => {
+        const { blob, filename } = await api.exportReport(selectedId!, format);
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        a.click();
+        URL.revokeObjectURL(url);
+      },
+      "Couldn't export this report.",
+    );
+
+  const print = () => {
+    document.body.dataset.print = "report";
+    const done = () => {
+      delete document.body.dataset.print;
+      window.removeEventListener("afterprint", done);
+    };
+    window.addEventListener("afterprint", done);
+    window.print();
+  };
+
+  const createShare = () =>
+    act(
+      "share",
+      async () => {
+        const s = await api.createReportShare(selectedId!, shareScope, shareDays);
+        setShares((prev) => [s, ...prev]);
+      },
+      "Couldn't create the share link.",
+    );
+
+  const revoke = (id: string) =>
+    act(
+      `revoke-${id}`,
+      async () => {
+        const s = await api.revokeReportShare(selectedId!, id);
+        setShares((prev) => prev.map((x) => (x.id === id ? s : x)));
+      },
+      "Couldn't revoke the share link.",
+    );
+
+  const selected = versions.find((v) => v.id === selectedId) ?? null;
+  const snapshot = report?.id === selectedId ? report?.snapshot_json ?? null : null;
 
   return (
     <PageContainer>
       <PageHeader
-        eyebrow="Executive & Client Output"
+        eyebrow="Delivery assurance"
         icon={<FileText className="h-5 w-5" aria-hidden />}
         title="Reports"
-        subtitle="Every report here is drafted from real commits and Evidence Ledger checks — never fabricated filler."
+        subtitle="Each version freezes a project's requirements, findings, evidence and sign-off at one moment. Exports and share links show exactly that version."
         actions={<RepoPicker selectedRepoId={repoId} onChange={setRepoId} />}
       />
 
-      <DateRangeToolbar
-        start={periodStart}
-        end={periodEnd}
-        onChange={(nextStart, nextEnd) => {
-          setPeriodStart(nextStart);
-          setPeriodEnd(nextEnd);
-        }}
-        right={
-          <div className="flex flex-wrap items-center gap-2">
-            <SecondaryButton disabled={!repoId || busy} onClick={() => withBusy(() => api.generateInvestorUpdate(repoId!, isoStart, isoEnd))} className="px-4 py-2 text-xs">
-              Investor update
-            </SecondaryButton>
-            <SecondaryButton disabled={!repoId || busy} onClick={() => withBusy(() => api.generateClientPortalReport(repoId!, isoStart, isoEnd))} className="px-4 py-2 text-xs">
-              Client portal
-            </SecondaryButton>
-            <SecondaryButton disabled={!repoId || busy} onClick={() => withBusy(() => api.generateOnboardingDoc(repoId!))} className="px-4 py-2 text-xs">
-              Onboarding doc
-            </SecondaryButton>
-            {sprints.length > 0 && (
-              <SecondaryButton disabled={!repoId || busy} onClick={() => withBusy(() => api.generateSprintRollup(repoId!, sprints[0].id))} className="px-4 py-2 text-xs">
-                Rollup: {sprints[0].name}
-              </SecondaryButton>
-            )}
-          </div>
-        }
-      />
-
-      <Card className="mt-6">
-        <div className="flex items-center gap-2">
-          <Layers className="h-4 w-4 text-[#014251]" aria-hidden />
-          <h2 className="font-semibold text-[var(--foreground)]">Modular Report Builder</h2>
+      {!repoId && (
+        <div className="mt-8">
+          <ConnectRepoPrompt context="assurance reports" />
         </div>
-        <p className="mt-1 text-xs text-[var(--text-muted)]">
-          Assemble an exact combination of verified delivery sections directly from repository telemetry.
-        </p>
-
-        {templates.length > 0 && (
-          <div className="mt-4 flex flex-wrap gap-2">
-            {templates.map((t) => (
-              <button
-                key={t.key}
-                type="button"
-                title={t.description}
-                onClick={() => applyTemplate(t)}
-                className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                  activeTemplate === t.key
-                    ? "border-[#014251] bg-[#014251] text-white"
-                    : "border-[var(--line)] bg-[#fafbfd] text-[var(--text-muted)] hover:bg-[var(--surface-raised)]"
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
-        )}
-
-        <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
-          {sectionOptions.map((s) => (
-            <label key={s.key} className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[var(--line)] bg-[#fafbfd] p-3 text-sm transition-colors hover:border-[#cde0e4] hover:bg-white">
-              <input
-                type="checkbox"
-                className="mt-0.5 accent-[#014251]"
-                checked={selectedSections.includes(s.key)}
-                onChange={() => toggleSection(s.key)}
-              />
-              <span>
-                <span className="font-semibold text-[var(--foreground)]">{s.label}</span>
-                <span className="mt-0.5 block text-xs text-[var(--text-dim)]">{s.description}</span>
-              </span>
-            </label>
-          ))}
+      )}
+      {loadError && (
+        <div className="mt-8">
+          <ErrorState title="Couldn't load reports" message={loadError} onRetry={() => setReloadKey((k) => k + 1)} />
         </div>
-        <PrimaryButton
-          className="mt-4"
-          disabled={!repoId || busy || selectedSections.length === 0}
-          onClick={() => withBusy(() => api.generateCustomReport(repoId!, isoStart, isoEnd, selectedSections))}
-        >
-          <Sparkles className="h-4 w-4" aria-hidden />
-          {busy ? "Building report…" : "Build report"}
-        </PrimaryButton>
-      </Card>
-
-      <div className="mt-8 space-y-3">
-        {actionError && <ErrorState title="Report generation failed" message={actionError} />}
-        {!repoId && !loading && !error && <ConnectRepoPrompt context="executive and sprint reports" />}
-        {loading && <TicketListSkeleton count={3} />}
-        {!loading && error && <ErrorState title="Couldn't load reports" message={error} onRetry={refresh} />}
-        {!loading && !error && reports.length === 0 && repoId && (
+      )}
+      {repoId && projects === null && !loadError && (
+        <div className="mt-8">
+          <TicketListSkeleton count={3} />
+        </div>
+      )}
+      {projects && projects.length === 0 && (
+        <div className="mt-8">
           <EmptyState
             icon={<FileText className="h-5 w-5" aria-hidden />}
-            title="No reports generated yet"
-            body="Use any quick preset or select sections in the Modular Report Builder above."
+            title="No assurance projects in this repository"
+            body="Create a project and add its requirements on Requirements & Audits, then come back to freeze a report."
           />
-        )}
-        {!loading && !error && reports.length > 0 && (
-          <StaggerGroup className="space-y-4">
-            {reports.map((r) => (
-              <StaggerItem key={r.id}>
-                <Card interactive>
+        </div>
+      )}
+
+      {projects && projects.length > 0 && (
+        <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]">
+          <div className="space-y-4">
+            <Card className="!p-4">
+              <label className="text-xs font-semibold text-[var(--text-dim)]" htmlFor="report-project">
+                Project
+              </label>
+              <Select id="report-project" value={projectId ?? ""} onChange={(e) => setProjectId(e.target.value)} className="mt-1 w-full">
+                {projects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </Select>
+              {canCreate && (
+                <PrimaryButton className="mt-3 w-full text-xs" disabled={!projectId || busy !== null} onClick={createVersion}>
+                  <Plus className="h-3.5 w-3.5" aria-hidden /> Create report version
+                </PrimaryButton>
+              )}
+            </Card>
+            <Card className="!p-2">
+              {versions.length === 0 ? (
+                <p className="p-3 text-xs text-[var(--text-muted)]">No versions yet. Each version is a frozen snapshot you can export and share.</p>
+              ) : (
+                <ul aria-label="Report versions">
+                  {versions.map((v) => (
+                    <li key={v.id}>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedId(v.id)}
+                        aria-current={v.id === selectedId}
+                        className={`w-full rounded-lg px-3 py-2 text-left text-xs ${
+                          v.id === selectedId ? "bg-[#f0f7f8] text-[var(--foreground)]" : "text-[var(--text-muted)] hover:bg-[#fafbfd]"
+                        }`}
+                      >
+                        <span className="font-semibold">Version {v.version}</span> · {new Date(v.created_at).toLocaleString()}
+                        <span className="block text-[var(--text-dim)]">
+                          {v.readiness_label} · {v.coverage_pct}% verified
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          </div>
+
+          <div className="min-w-0 space-y-4">
+            {actionError && (
+              <p role="alert" className="rounded-xl border border-[#fde68a] bg-[#fffbeb] p-3 text-xs text-[#92400e]">
+                {actionError}
+              </p>
+            )}
+            {selected && snapshot && (
+              <>
+                <Card>
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <Badge>{r.report_type.replace(/_/g, " ")}</Badge>
-                      <h3 className="mt-2 text-base font-semibold text-[var(--foreground)]">{r.title}</h3>
+                      <h2 className="text-base font-semibold text-[var(--foreground)]">
+                        {selected.title} · version {selected.version}
+                      </h2>
+                      <p className="mt-0.5 font-mono text-[11px] text-[var(--text-dim)]" title={selected.input_hash}>
+                        Input hash {selected.input_hash.slice(0, 16)}…
+                      </p>
                     </div>
-                    <div className="flex items-center gap-2.5">
-                      {r.report_type === "client_portal" && r.share_token && (
-                        <a
-                          href={`/portal/${r.share_token}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1 rounded-full border border-[#cde0e4] bg-[#eef5f6] px-3 py-1 text-xs font-semibold text-[#014251] hover:bg-[#e2eff2]"
-                        >
-                          Public link
-                          <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
-                        </a>
-                      )}
-                      <Badge tone={STATUS_TONE[r.status]}>{r.status}</Badge>
+                    <div className="flex flex-wrap gap-2">
+                      {EXPORTS.map((e) => (
+                        <SecondaryButton key={e.format} className="text-xs" disabled={busy !== null} onClick={() => download(e.format)}>
+                          <Download className="h-3.5 w-3.5" aria-hidden /> {e.label}
+                        </SecondaryButton>
+                      ))}
+                      <SecondaryButton className="text-xs" onClick={print}>
+                        <Printer className="h-3.5 w-3.5" aria-hidden /> Print
+                      </SecondaryButton>
                     </div>
                   </div>
-                  {r.status === "ready" && (
-                    <RichText
-                      text={r.summary_text}
-                      className="mt-3 rounded-xl border border-[var(--line)] bg-[#fafbfd] p-4 text-sm text-[var(--text-muted)]"
-                    />
-                  )}
-                  {r.status === "failed" && (
-                    <p className="mt-3 text-sm text-rose-600">Generation failed — try again in a few minutes, or contact us if it keeps happening.</p>
-                  )}
+                  <div id="report-print" className="mt-5">
+                    <h2 className="hidden text-lg font-semibold print:block">
+                      {selected.title} · version {selected.version}
+                    </h2>
+                    <AssuranceReportView snapshot={snapshot} />
+                  </div>
                 </Card>
-              </StaggerItem>
-            ))}
-          </StaggerGroup>
-        )}
-      </div>
+
+                <Card>
+                  <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--foreground)]">
+                    <Link2 className="h-4 w-4" aria-hidden /> Share links
+                  </h2>
+                  <p className="mt-1 text-xs text-[var(--text-muted)]">
+                    A link opens this version only, without signing in, until it expires or is revoked. A summary link leaves out file
+                    paths and evidence references.
+                  </p>
+                  {canShare && (
+                    <div className="mt-3 flex flex-wrap items-end gap-2">
+                      <label className="text-xs">
+                        <span className="block text-[var(--text-dim)]">Scope</span>
+                        <Select value={shareScope} onChange={(e) => setShareScope(e.target.value as ReportShare["scope"])}>
+                          <option value="summary">Summary (no code locations)</option>
+                          <option value="full">Full</option>
+                        </Select>
+                      </label>
+                      <label className="text-xs">
+                        <span className="block text-[var(--text-dim)]">Expires after (days)</span>
+                        <input
+                          type="number"
+                          min={1}
+                          max={90}
+                          value={shareDays}
+                          onChange={(e) => setShareDays(Number(e.target.value))}
+                          className="h-10 w-24 rounded-xl border border-[var(--line)] px-3 text-sm"
+                        />
+                      </label>
+                      <PrimaryButton
+                        className="text-xs"
+                        disabled={busy !== null || !(shareDays >= 1 && shareDays <= 90)}
+                        onClick={createShare}
+                      >
+                        Create link
+                      </PrimaryButton>
+                    </div>
+                  )}
+                  <ul className="mt-3 divide-y divide-[var(--line)]" aria-label="Share links">
+                    {shares.length === 0 && <li className="py-2 text-xs text-[var(--text-muted)]">No links yet.</li>}
+                    {shares.map((s) => {
+                      const url = typeof window !== "undefined" ? `${window.location.origin}${s.portal_path}` : s.portal_path;
+                      const live = !s.revoked && !(s.expires_at && new Date(s.expires_at) < new Date());
+                      return (
+                        <li key={s.id} className="flex flex-wrap items-center gap-2 py-2 text-xs">
+                          <span className="font-medium capitalize text-[var(--foreground)]">{s.scope}</span>
+                          <span className="text-[var(--text-dim)]">{shareState(s)}</span>
+                          {live && (
+                            <button
+                              type="button"
+                              onClick={() => navigator.clipboard?.writeText(url)}
+                              className="inline-flex items-center gap-1 font-semibold text-[#014251] hover:underline"
+                            >
+                              <Copy className="h-3 w-3" aria-hidden /> Copy link
+                            </button>
+                          )}
+                          {live && canShare && (
+                            <button
+                              type="button"
+                              disabled={busy !== null}
+                              onClick={() => revoke(s.id)}
+                              className="font-semibold text-[#92400e] hover:underline disabled:opacity-50"
+                            >
+                              Revoke
+                            </button>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </Card>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {flags?.legacy_reports && repoId && <LegacyReports repoId={repoId} />}
     </PageContainer>
   );
 }

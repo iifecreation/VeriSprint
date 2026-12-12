@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ModuleGate } from "@/components/ModuleGate";
 import { CalendarCheck2, Check, Copy, RefreshCw, Sparkles, User } from "lucide-react";
 import { api, type StandupUpdate } from "@/lib/api";
 import { RepoPicker } from "@/components/RepoPicker";
@@ -13,7 +14,7 @@ function today(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-export default function StandupPage() {
+function StandupPageContent() {
   const [repoId, setRepoId] = useState<string | null>(null);
   const [githubLogin, setGithubLogin] = useState("");
   const [day, setDay] = useState(today());
@@ -95,7 +96,7 @@ export default function StandupPage() {
           </div>
           <div>
             <label className="block text-xs font-semibold text-[var(--text-dim)]">Date</label>
-            <Input type="date" className="mt-1.5" value={day} onChange={(e) => setDay(e.target.value)} />
+            <Input aria-label="Date" type="date" className="mt-1.5" value={day} onChange={(e) => setDay(e.target.value)} />
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <PrimaryButton onClick={handleGenerate} disabled={!repoId || !githubLogin || status === "generating"}>
@@ -162,5 +163,13 @@ export default function StandupPage() {
         )}
       </div>
     </PageContainer>
+  );
+}
+
+export default function StandupPage() {
+  return (
+    <ModuleGate href="/standup" feature="Standups">
+      <StandupPageContent />
+    </ModuleGate>
   );
 }

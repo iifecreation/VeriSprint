@@ -9,7 +9,7 @@ import { NetworkBanner } from "./NetworkBanner";
 import { CookieConsent } from "./CookieConsent";
 import { CommandPalette } from "./CommandPalette";
 
-const HIDDEN_PREFIXES = ["/portal/", "/login", "/auth/callback", "/accept-invite", "/reset-password", "/forgot-password", "/subscribe"];
+const HIDDEN_PREFIXES = ["/portal/", "/login", "/auth/callback", "/accept-invite", "/reset-password", "/forgot-password", "/subscribe", "/client"];
 
 function resolveBreadcrumb(pathname: string | null): { group: string; label: string } | null {
   if (!pathname) return null;
@@ -50,10 +50,6 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
             <div className="flex items-center gap-3">
               <CommandPalette />
-              <div className="flex items-center gap-2 rounded-full border border-[#cde0e4] bg-[#eef5f6]/75 px-3 py-1 font-mono text-[11px] font-medium text-[#014251]">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" aria-hidden />
-                <span>Verification engine online</span>
-              </div>
             </div>
           </div>
         )}

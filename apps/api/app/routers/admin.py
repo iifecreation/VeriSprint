@@ -7,7 +7,7 @@ token type deliberately separate from the customer `users` table (see
 AdminAccount's docstring in app/db/models.py) — never by a customer `User`'s
 role, so there's no per-workspace scoping to apply here by design.
 """
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -38,6 +38,7 @@ from app.db.models import (
     WorkspaceStatus,
 )
 from app.db.session import get_db
+from app.feature_flags import RETIRED_FLAGS
 from app.schemas import (
     AdminOverview,
     AdminSubscriptionOut,
@@ -233,7 +234,7 @@ async def impersonate_workspace(
 
     target_result = await db.execute(
         select(User)
-        .where(User.workspace_id == ws.id, User.role == UserRole.WORKSPACE_ADMIN)
+        .where(User.workspace_id == ws.id, User.role.in_((UserRole.OWNER, UserRole.WORKSPACE_ADMIN)))
         .order_by(User.created_at)
         .limit(1)
     )
@@ -419,10 +420,20 @@ async def get_revenue_summary(
         total_mrr += mrr
 
     cfg = get_settings()
+    last = dict((await db.execute(
+        select(WebhookEvent.provider, func.max(WebhookEvent.received_at))
+        .where(WebhookEvent.provider.in_(["stripe", "paystack"])).group_by(WebhookEvent.provider))).all())
+    since = datetime.now(timezone.utc) - timedelta(hours=24)
+    failed = dict((await db.execute(
+        select(WebhookEvent.provider, func.count())
+        .where(WebhookEvent.provider.in_(["stripe", "paystack"]), WebhookEvent.status == "failed",
+               WebhookEvent.received_at >= since).group_by(WebhookEvent.provider))).all())
     return RevenueSummary(
         total_mrr=total_mrr, workspace_count=len(rows), by_plan_tier=by_plan_tier, by_status=by_status,
         stripe_configured=bool(cfg.stripe_secret_key and cfg.stripe_webhook_secret),
         paystack_configured=bool(cfg.paystack_secret_key),
+        stripe_last_webhook_at=last.get("stripe"), paystack_last_webhook_at=last.get("paystack"),
+        stripe_failed_webhooks_24h=failed.get("stripe", 0), paystack_failed_webhooks_24h=failed.get("paystack", 0),
     )
 
 
@@ -479,6 +490,8 @@ async def list_feature_flags(
 async def create_feature_flag(
     payload: FeatureFlagCreate, admin: AdminAccount = Depends(get_current_admin), db: AsyncSession = Depends(get_db)
 ) -> FeatureFlag:
+    if payload.key in RETIRED_FLAGS and (payload.enabled_globally or payload.min_plan_tier):
+        raise HTTPException(status_code=409, detail=RETIRED_FLAGS[payload.key])
     existing = await db.execute(select(FeatureFlag).where(FeatureFlag.key == payload.key))
     if existing.scalar_one_or_none() is not None:
         raise HTTPException(status_code=409, detail=f"Feature flag '{payload.key}' already exists")
@@ -515,6 +528,9 @@ async def update_feature_flag(
         "min_plan_tier": flag.min_plan_tier.value if flag.min_plan_tier else None,
     }
     updates = payload.model_dump(exclude_unset=True)
+    turns_on = updates.get("enabled_globally") or updates.get("enabled_workspace_ids") or updates.get("min_plan_tier")
+    if flag.key in RETIRED_FLAGS and turns_on:
+        raise HTTPException(status_code=409, detail=RETIRED_FLAGS[flag.key])
     if "min_plan_tier" in updates:
         updates["min_plan_tier"] = WorkspacePlanTier(updates["min_plan_tier"]) if updates["min_plan_tier"] else None
     for field, value in updates.items():
@@ -554,6 +570,21 @@ async def list_all_audit_entries(
     return list(result.scalars().all())
 
 
+@router.get("/billing/reconciliation")
+async def billing_reconciliation(
+    admin: AdminAccount = Depends(get_current_admin), db: AsyncSession = Depends(get_db)
+) -> dict:
+    """Where local billing state disagrees with itself or with the provider.
+    Read-only: nothing is changed; operators fix each item deliberately."""
+    from app.billing_reconcile import reconcile_billing
+
+    report = await reconcile_billing(db)
+    await record_audit(db, actor=admin.email, action="admin.billing_reconciliation_viewed", entity_type="billing",
+                       entity_id="reconciliation", after={"items": len(report["items"]), "provider_check": report["provider_check"]})
+    await db.commit()
+    return report
+
+
 @router.get("/webhooks", response_model=list[WebhookEventOut])
 async def list_webhook_events(
     provider: str | None = None,
@@ -589,7 +620,9 @@ async def replay_webhook_event(
     try:
         if event.provider == "stripe":
             event_object = (event.payload or {}).get("data", {}).get("object", {})
-            await dispatch_stripe_event(db, event_type=event.event_type, event_object=event_object)
+            created = (event.payload or {}).get("created")
+            await dispatch_stripe_event(db, event_type=event.event_type, event_object=event_object,
+                                        event_created=created if isinstance(created, int) else None)
         else:
             data = (event.payload or {}).get("data", {})
             await dispatch_paystack_event(db, event_type=event.event_type, data=data)
@@ -624,6 +657,9 @@ class AdminEraseRequest(BaseModel):
     # confirmation, so a misclick, script bug or stolen session can't wipe
     # a customer with one empty POST.
     confirm_account_login: str = Field(min_length=1, max_length=255)
+    # R10: re-authentication at the moment of erasure, not just a live session.
+    password: str = Field(min_length=1, max_length=1024)
+    mfa_code: str | None = Field(default=None, max_length=64)
 
 
 @router.post("/workspaces/{workspace_id}/erase")
@@ -640,6 +676,15 @@ async def admin_erase_workspace(
         raise HTTPException(status_code=404, detail="Workspace not found")
     if payload.confirm_account_login.strip() != (workspace.account_login or ""):
         raise HTTPException(status_code=400, detail="Type the workspace's account name exactly to confirm erasure")
+    from app.auth import operator_mfa
+    from app.auth.security import verify_password as _verify_password
+    reauth_ok = _verify_password(payload.password, admin.password_hash) and (
+        not operator_mfa.has_mfa(admin) or operator_mfa.verify_second_factor(admin, payload.mfa_code or "") is not None)
+    if not reauth_ok:
+        await record_audit(db, actor=admin.email, action="admin.workspace_erase_denied", entity_type="workspace",
+                           entity_id=str(workspace_id), workspace_id=workspace_id, after={"reason": "reauth_failed"})
+        await db.commit()
+        raise HTTPException(status_code=403, detail="Password or authenticator code is incorrect.")
     try:
         summary = await erase_workspace_data(db, workspace_id=workspace_id, actor=admin.email)
     except ValueError as exc:

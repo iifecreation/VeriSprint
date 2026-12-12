@@ -10,7 +10,24 @@ export type CurrentAdmin = {
   email: string;
   name: string | null;
   last_login_at: string | null;
+  mfa_enabled?: boolean;
 };
+
+export type MfaSetup = { secret: string; otpauth_uri: string };
+
+/** `detail` values /admin/auth/login uses for the second factor (R07). */
+export type LoginFailure = "mfa_required" | "mfa_invalid" | "mfa_enrollment_required" | "rate_limited" | "invalid" | "unreachable";
+
+/** Classify an apiFetch error from /admin/auth/login without exposing the raw body. */
+export function classifyLoginError(err: unknown): LoginFailure {
+  const message = err instanceof Error ? err.message : "";
+  if (message.includes("Server unreachable")) return "unreachable";
+  if (message.includes("(429)")) return "rate_limited";
+  for (const code of ["mfa_enrollment_required", "mfa_required", "mfa_invalid"] as const) {
+    if (message.includes(`"${code}"`)) return code;
+  }
+  return "invalid";
+}
 
 export type TokenPair = {
   access_token: string;
@@ -113,6 +130,10 @@ export type AdminRevenue = {
   by_status: Record<string, number>;
   stripe_configured: boolean;
   paystack_configured: boolean;
+  stripe_last_webhook_at: string | null;
+  paystack_last_webhook_at: string | null;
+  stripe_failed_webhooks_24h: number;
+  paystack_failed_webhooks_24h: number;
 };
 
 export type AdminFeatureFlag = {
@@ -253,6 +274,13 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+export type BillingReconciliation = {
+  checked_at: string;
+  workspaces_checked: number;
+  provider_check: "done" | "partial" | "not_configured";
+  items: { kind: string; detail: string; workspace_id: string | null; workspace_name: string | null }[];
+};
+
 export const api = {
   checkServerHealth: async (): Promise<ServerHealth> => {
     try {
@@ -267,8 +295,16 @@ export const api = {
     }
   },
 
-  login: (email: string, password: string) =>
-    apiFetchNoAuth<TokenPair>("/admin/auth/login", { method: "POST", body: JSON.stringify({ email, password }) }),
+  login: (email: string, password: string, otp?: string) =>
+    apiFetchNoAuth<TokenPair>("/admin/auth/login", {
+      method: "POST",
+      body: JSON.stringify(otp ? { email, password, otp } : { email, password }),
+    }),
+  mfaSetup: () => apiFetch<MfaSetup>("/admin/auth/mfa/setup", { method: "POST" }),
+  mfaConfirm: (code: string) =>
+    apiFetch<{ recovery_codes: string[] }>("/admin/auth/mfa/confirm", { method: "POST", body: JSON.stringify({ code }) }),
+  mfaDisable: (code: string) =>
+    apiFetch<{ ok: boolean }>("/admin/auth/mfa/disable", { method: "POST", body: JSON.stringify({ code }) }),
   me: () => apiFetch<CurrentAdmin>("/admin/auth/me"),
 
   adminOverview: () => apiFetch<AdminOverview>("/admin/overview"),
@@ -310,14 +346,17 @@ export const api = {
     apiFetch<AdminFeatureFlag>(`/admin/flags/${flagId}`, { method: "PATCH", body: JSON.stringify(payload) }),
   adminAuditLog: (limit = 100, workspaceId?: string) =>
     apiFetch<AuditLogEntry[]>(`/admin/audit?limit=${limit}${workspaceId ? `&workspace_id=${workspaceId}` : ""}`),
+  adminBillingReconciliation: () => apiFetch<BillingReconciliation>("/admin/billing/reconciliation"),
   adminListWebhooks: (status?: string) =>
     apiFetch<AdminWebhookEvent[]>(`/admin/webhooks${status ? `?status=${encodeURIComponent(status)}` : ""}`),
   adminReplayWebhook: (webhookEventId: string) =>
     apiFetch<AdminWebhookEvent>(`/admin/webhooks/${webhookEventId}/replay`, { method: "POST" }),
-  adminEraseWorkspace: (workspaceId: string, confirmAccountLogin: string) =>
+  /** R10: typed account name plus re-authentication (password, and the
+   * authenticator or recovery code when MFA is on). */
+  adminEraseWorkspace: (workspaceId: string, confirmAccountLogin: string, password: string, mfaCode: string | null) =>
     apiFetch<{ erased: boolean; workspace_id: string }>(`/admin/workspaces/${workspaceId}/erase`, {
       method: "POST",
-      body: JSON.stringify({ confirm_account_login: confirmAccountLogin }),
+      body: JSON.stringify({ confirm_account_login: confirmAccountLogin, password, mfa_code: mfaCode || null }),
     }),
 };
 

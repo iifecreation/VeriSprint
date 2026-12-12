@@ -21,22 +21,14 @@ Providers:
 Neither branch ever fabricates a result on failure — a malformed or
 unparseable model response raises, it does not fall back to a canned answer.
 """
-import asyncio
 import json
-import re
 import logging
 from functools import lru_cache
-from uuid import UUID
 
 import anthropic
 import httpx
-from sqlalchemy import func
 
 from app.config import get_settings
-from app.db.evidence_queries import select_evidence_for_repo
-from app.db.models import EvidenceItem
-from app.db.session import AsyncSessionLocal, VectorSessionLocal
-from app.schemas import EvidenceItemOut, RepoChatAnswer
 
 settings = get_settings()
 logger = logging.getLogger(__name__)
@@ -86,6 +78,21 @@ def _anthropic_text(response) -> str:
     return text
 
 
+def _openai_compatible_text(body: dict) -> str:
+    """Same rule as `_anthropic_text` for OpenAI-compatible servers: a cut-off
+    or filtered answer is an error, never a result (R01)."""
+    choice = (body.get("choices") or [{}])[0]
+    reason = choice.get("finish_reason")
+    if reason == "length":
+        raise LLMIncompleteResponse("The on-prem model hit max_tokens before finishing the response")
+    if reason == "content_filter":
+        raise LLMIncompleteResponse("The on-prem model's content filter stopped the response")
+    content = (choice.get("message") or {}).get("content")
+    if not content:
+        raise LLMIncompleteResponse("The on-prem model returned no text content")
+    return content
+
+
 def _complete_json(system: str, user: str, schema: dict, max_tokens: int = 16000) -> dict:
     """Ask the configured LLM provider for a response matching `schema`, and return the parsed dict."""
     if settings.llm_provider == "openai_compatible":
@@ -111,8 +118,11 @@ def _complete_json(system: str, user: str, schema: dict, max_tokens: int = 16000
             timeout=120,
         )
         resp.raise_for_status()
-        content = resp.json()["choices"][0]["message"]["content"]
-        return json.loads(content)
+        content = _openai_compatible_text(resp.json())
+        try:
+            return json.loads(content)
+        except json.JSONDecodeError as exc:
+            raise LLMIncompleteResponse("The on-prem model returned malformed JSON") from exc
 
     response = _anthropic_client().messages.create(
         model=settings.anthropic_model,
@@ -142,7 +152,7 @@ def _complete_text(system: str, user: str, max_tokens: int = 16000) -> str:
             timeout=120,
         )
         resp.raise_for_status()
-        return resp.json()["choices"][0]["message"]["content"]
+        return _openai_compatible_text(resp.json())
 
     response = _anthropic_client().messages.create(
         model=settings.anthropic_model,
@@ -375,108 +385,3 @@ def embed_text(text: str) -> list[float] | None:
     except Exception:
         logger.warning("Embedding generation failed; falling back to lexical retrieval", exc_info=True)
         return None
-
-
-async def retrieve_repo_chat_evidence(repo_id: UUID, question: str, *, limit: int = 40) -> list[EvidenceItem]:
-    """
-    Retrieve relevant EvidenceItems for Repo Chat:
-      1. If an embedding for `question` is available and stored vectors exist,
-         use pgvector cosine similarity (`<=>`).
-      2. Otherwise rank by PostgreSQL full-text search (`ts_rank` +
-         `websearch_to_tsquery`) and top up with recent evidence if needed.
-    """
-    query_vec = await asyncio.to_thread(embed_text, question)
-    async with VectorSessionLocal() as db:
-        if query_vec is not None:
-            vec_res = await db.execute(
-                select_evidence_for_repo(repo_id)
-                .where(EvidenceItem.embedding.is_not(None))
-                .order_by(EvidenceItem.embedding.cosine_distance(query_vec))
-                .limit(limit)
-            )
-            vec_items = list(vec_res.scalars().all())
-            if vec_items:
-                return vec_items
-
-        ts_query = func.websearch_to_tsquery("english", question)
-        ts_vector = func.to_tsvector("english", EvidenceItem.description)
-        fts_res = await db.execute(
-            select_evidence_for_repo(repo_id)
-            .where(ts_vector.op("@@")(ts_query))
-            .order_by(func.ts_rank(ts_vector, ts_query).desc(), EvidenceItem.created_at.desc())
-            .limit(limit)
-        )
-        items = list(fts_res.scalars().all())
-        if len(items) >= limit:
-            return items
-
-        seen_ids = {item.id for item in items}
-        recent_stmt = select_evidence_for_repo(repo_id).order_by(EvidenceItem.created_at.desc()).limit(limit)
-        if seen_ids:
-            recent_stmt = recent_stmt.where(EvidenceItem.id.not_in(seen_ids))
-        recent_res = await db.execute(recent_stmt)
-        for item in recent_res.scalars().all():
-            items.append(item)
-            if len(items) >= limit:
-                break
-        return items
-
-
-async def answer_repo_chat_question(repo_id: UUID, question: str, asked_by: str | None = None) -> RepoChatAnswer:
-    """
-    Repo Chat: answer a natural-language question about a repo's history using its
-    EvidenceItems retrieved via pgvector cosine search (when embeddings are
-    configured) or PostgreSQL full-text search + recency backfill.
-    """
-    items = await retrieve_repo_chat_evidence(repo_id, question, limit=40)
-
-    # Short labels (E1, E2, ...) are easy for the model to cite exactly;
-    # the ticket key and file let it answer "which ticket..." questions.
-    def _line(n: int, item) -> str:
-        where = ", ".join(x for x in (f"ticket {item.ticket_key}" if item.ticket_key else "", item.file_path or "") if x)
-        return f"- [E{n}] ({where or 'no ticket'}) [{item.kind.value}] {item.description}"
-
-    context = "\n".join(_line(n, item) for n, item in enumerate(items, 1)) or "(no evidence available for this repo yet)"
-
-    answer_text = await asyncio.to_thread(
-        _complete_text,
-        system=(
-            "You answer questions about a codebase's recent activity using only the "
-            "evidence items provided. Cite the evidence labels you relied on in square "
-            "brackets exactly as given, e.g. [E3]. If the evidence doesn't answer the question, say so."
-        ),
-        user=f"Evidence:\n{context}\n\nQuestion: {question}",
-    )
-
-    # Map [E3] labels back to the real evidence IDs (stored and returned, so
-    # every citation is traceable to an exact Evidence Ledger record).
-    label_to_item = {f"E{n}": item for n, item in enumerate(items, 1)}
-    cited_ids: set[str] = set()
-
-    def _resolve(match: re.Match) -> str:
-        item = label_to_item.get(match.group(1))
-        if item is None:
-            return match.group(0)
-        cited_ids.add(str(item.id))
-        return f"[{item.id}]"
-
-    answer_text = re.sub(r"\[(E\d+)\]", _resolve, answer_text)
-    citations = [EvidenceItemOut.model_validate(item) for item in items if str(item.id) in cited_ids]
-
-    # Log every interaction (Section 8 data model: ChatQuery) — auditability,
-    # and the basis for improving retrieval later.
-    from app.db.models import ChatQuery
-
-    async with AsyncSessionLocal() as db:
-        db.add(
-            ChatQuery(
-                repo_id=repo_id,
-                asked_by=asked_by,
-                question=question,
-                answer=answer_text,
-                cited_evidence_ids=[str(i) for i in cited_ids],
-            )
-        )
-        await db.commit()
-
-    return RepoChatAnswer(answer=answer_text, citations=citations)

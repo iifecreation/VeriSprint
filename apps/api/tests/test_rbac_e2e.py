@@ -28,7 +28,8 @@ def _bearer(user: User) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
-async def test_multi_role_rbac_enforcement_e2e(db, workspace, repo):
+async def test_multi_role_rbac_enforcement_e2e(db, workspace, repo, enable_flag):
+    await enable_flag("standups", workspace.id)  # optional module, off by default in 2.0
     workspace.trial_ends_at = datetime.now(timezone.utc) + timedelta(days=5)
 
     admin = User(

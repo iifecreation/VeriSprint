@@ -189,19 +189,19 @@ export default function SprintsPage() {
         <div className="flex flex-wrap items-end gap-4">
           <div>
             <label className="block text-xs font-semibold text-[var(--text-dim)]">Sprint name</label>
-            <Input className="mt-1.5" value={name} onChange={(e) => setName(e.target.value)} placeholder="Sprint 12" />
+            <Input aria-label="Sprint name" className="mt-1.5" value={name} onChange={(e) => setName(e.target.value)} placeholder="Sprint 12" />
           </div>
           <div>
             <label className="block text-xs font-semibold text-[var(--text-dim)]">Start</label>
-            <Input type="date" className="mt-1.5" value={start} onChange={(e) => setStart(e.target.value)} />
+            <Input aria-label="Start" type="date" className="mt-1.5" value={start} onChange={(e) => setStart(e.target.value)} />
           </div>
           <div>
             <label className="block text-xs font-semibold text-[var(--text-dim)]">End</label>
-            <Input type="date" className="mt-1.5" value={end} onChange={(e) => setEnd(e.target.value)} />
+            <Input aria-label="End" type="date" className="mt-1.5" value={end} onChange={(e) => setEnd(e.target.value)} />
           </div>
           <div className="min-w-[200px] flex-1">
             <label className="block text-xs font-semibold text-[var(--text-dim)]">Planned ticket keys (comma-separated)</label>
-            <Input className="mt-1.5 w-full" value={ticketKeys} onChange={(e) => setTicketKeys(e.target.value)} placeholder="ENG-1, ENG-2" />
+            <Input aria-label="Planned ticket keys (comma-separated)" className="mt-1.5 w-full" value={ticketKeys} onChange={(e) => setTicketKeys(e.target.value)} placeholder="ENG-1, ENG-2" />
           </div>
           <PrimaryButton onClick={handleCreate} disabled={!repoId || !name.trim()}>
             <Plus className="h-4 w-4" aria-hidden />

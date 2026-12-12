@@ -10,6 +10,15 @@ const mockRuntimeAudit = vi.fn();
 const mockPublishReport = vi.fn();
 const mockImportTickets = vi.fn();
 const mockMilestoneDecision = vi.fn();
+let mockRole: string | null = "reviewer";
+
+vi.mock("@/lib/auth", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/auth")>();
+  return {
+    ...actual,
+    useAccessTokenClaims: () => (mockRole ? { role: mockRole, workspace_id: "ws-1", sub: "u-1" } : null),
+  };
+});
 
 vi.mock("@/components/RepoPicker", () => ({
   RepoPicker: ({ onChange }: { onChange: (id: string) => void }) => {
@@ -21,7 +30,8 @@ vi.mock("@/components/RepoPicker", () => ({
   },
 }));
 
-vi.mock("@/lib/api", () => ({
+vi.mock("@/lib/api", async (orig) => ({
+  apiErrorDetail: (await orig<typeof import("@/lib/api")>()).apiErrorDetail,
   api: {
     listAssuranceProjects: (...args: unknown[]) => mockListProjects(...args),
     getAssuranceProject: (...args: unknown[]) => mockGetProject(...args),
@@ -292,7 +302,7 @@ describe("AssurancePage", () => {
     expect(screen.getByRole("link", { name: "Open / Print PDF" })).toHaveAttribute("href", "/portal/tok-abc123");
   });
 
-  it("imports synced Jira/Linear tickets as project requirements", async () => {
+  it("imports synced Jira/Linear tickets into a draft for review (A01)", async () => {
     mockListProjects.mockResolvedValue([SAMPLE_PROJECT]);
     mockGetProject.mockResolvedValue(SAMPLE_PROJECT);
     mockImportTickets.mockResolvedValue({
@@ -308,7 +318,7 @@ describe("AssurancePage", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Import Jira / Linear Tickets" }));
     await waitFor(() => expect(mockImportTickets).toHaveBeenCalledWith("proj-1"));
-    expect(screen.getByText(/Imported 2 Jira\/Linear ticket\(s\) as requirements/)).toBeInTheDocument();
+    expect(screen.getByText(/Added 2 Jira\/Linear ticket\(s\) to a draft requirements version\. Review and confirm it/)).toBeInTheDocument();
   });
 
   it("renders 12-dimension scorecard and records human contractor milestone sign-off", async () => {
@@ -352,7 +362,98 @@ describe("AssurancePage", () => {
       expect(mockMilestoneDecision).toHaveBeenCalledWith("proj-1", {
         decision: "changes_requested",
         notes: "Hold $1,500 until Stripe refunds pass tests.",
+        override_blockers: false,
       }),
     );
+  });
+
+  it("shows viewers a read-only note instead of the add-requirement form (A07)", async () => {
+    mockRole = "viewer";
+    mockListProjects.mockResolvedValue([SAMPLE_PROJECT]);
+    mockGetProject.mockResolvedValue(SAMPLE_PROJECT);
+    render(<AssurancePage />);
+    fireEvent.click(screen.getByRole("button", { name: "Select Repo" }));
+    expect(await screen.findByText(/You have read-only access/)).toBeInTheDocument();
+    expect(screen.queryByPlaceholderText("Add requirement title…")).toBeNull();
+    mockRole = "reviewer";
+  });
+
+  it("tells the user when the last run stopped for budget (A18)", async () => {
+    const project = {
+      ...SAMPLE_PROJECT,
+      latest_run: {
+        id: "run-1", project_id: "proj-1", run_type: "requirement_verify", duration_ms: 3000, probes_executed: 0,
+        estimated_cost_usd: 0.006, status: "stopped_budget", items_planned: 4, items_completed: 1,
+        stop_reason: "Monthly compute budget reached during the run. Not checked: REQ-2, REQ-3, REQ-4.",
+        created_at: "2026-12-11T10:00:00Z",
+      },
+    };
+    mockListProjects.mockResolvedValue([project]);
+    mockGetProject.mockResolvedValue(project);
+    render(<AssurancePage />);
+    fireEvent.click(screen.getByRole("button", { name: "Select Repo" }));
+    expect(await screen.findByText(/Last run stopped early: monthly budget reached \(1 of 4 checks done\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Not checked: REQ-2, REQ-3, REQ-4/)).toBeInTheDocument();
+  });
+
+  it("shows contradicted requirements with their own badge and filter (ADR-0002)", async () => {
+    const [verified, missing] = SAMPLE_PROJECT.requirements;
+    const project = {
+      ...SAMPLE_PROJECT,
+      coverage: { ...SAMPLE_PROJECT.coverage, missing: 0, contradicted: 1 },
+      requirements: [
+        verified,
+        { ...missing, latest_verification: { ...missing.latest_verification, status: "contradicted",
+          gaps: ["Placeholder, TODO, or dead-code signal detected in matched evidence."] } },
+      ],
+    };
+    mockListProjects.mockResolvedValue([project]);
+    mockGetProject.mockResolvedValue(project);
+    render(<AssurancePage />);
+    fireEvent.click(screen.getByRole("button", { name: "Select Repo" }));
+    const tab = await screen.findByRole("button", { name: "Contradicted (1)" });
+    expect(screen.getByText("Contradicted")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Inconclusive \(/ })).not.toBeInTheDocument();
+    fireEvent.click(tab);
+    expect(screen.getByText("Automated Stripe refunds")).toBeInTheDocument();
+    expect(screen.queryByText("User registration")).not.toBeInTheDocument();
+  });
+
+  it("requires an explicit override and a reason to approve a not-ready delivery (A16)", async () => {
+    const project = { ...SAMPLE_PROJECT, contractor_name: "Acme Dev Studio", approval_status: "pending_review" };
+    mockListProjects.mockResolvedValue([project]);
+    mockGetProject.mockResolvedValue(project);
+    mockMilestoneDecision.mockResolvedValue({ ...project, approval_status: "approved" });
+    render(<AssurancePage />);
+    fireEvent.click(screen.getByRole("button", { name: "Select Repo" }));
+    const approve = (await screen.findByRole("button", { name: "Approve Milestone" })) as HTMLButtonElement;
+    expect(screen.getByText("Readiness is Not Ready")).toBeInTheDocument();
+    expect(approve.disabled).toBe(true);
+
+    fireEvent.click(screen.getByLabelText(/Approve anyway/));
+    fireEvent.change(screen.getByLabelText("Milestone review notes"), { target: { value: "too short" } });
+    expect(approve.disabled).toBe(true);
+    const reason = "Key revoked; client accepted the residual risk in writing.";
+    fireEvent.change(screen.getByLabelText("Milestone review notes"), { target: { value: reason } });
+    expect(approve.disabled).toBe(false);
+    fireEvent.click(approve);
+    await waitFor(() =>
+      expect(mockMilestoneDecision).toHaveBeenCalledWith("proj-1", { decision: "approved", notes: reason, override_blockers: true }),
+    );
+  });
+
+  it("hides milestone decision controls from roles that cannot decide", async () => {
+    mockRole = "developer";
+    const projectWithMilestone = { ...SAMPLE_PROJECT, contractor_name: "Acme Dev Studio", approval_status: "pending_review" };
+    mockListProjects.mockResolvedValue([projectWithMilestone]);
+    mockGetProject.mockResolvedValue(projectWithMilestone);
+
+    render(<AssurancePage />);
+    fireEvent.click(screen.getByRole("button", { name: "Select Repo" }));
+    await waitFor(() => expect(screen.getByText("Acme Dev Studio")).toBeInTheDocument());
+
+    expect(screen.queryByRole("button", { name: "Approve Milestone" })).not.toBeInTheDocument();
+    expect(screen.getByText(/Only reviewers, admins and owners can record a milestone decision/)).toBeInTheDocument();
+    mockRole = "reviewer";
   });
 });

@@ -29,7 +29,7 @@ import {
 export const metadata: Metadata = {
   title: "Platform Overview — VeriSprint Engineering Verification",
   description:
-    "Explore the VeriSprint platform: one unified evidence pipeline powering six dedicated products — Verification Engine, Team Intelligence, Risk & Automation, Reporting, Team Health, and Enterprise.",
+    "Explore the VeriSprint platform: one unified evidence pipeline powering four products — Verification Engine, Risk & Automation, Reporting, and Enterprise.",
 };
 
 const ARCHITECTURE_STEPS = [
@@ -38,8 +38,8 @@ const ARCHITECTURE_STEPS = [
     name: "Source Ingestion",
     icon: GitBranch,
     tag: "Read-Only Ingestion",
-    desc: "Ingests commit diffs, pull request threads, and Jira/Linear ticket transitions via webhooks within milliseconds of push.",
-    metrics: "< 450ms webhook response",
+    desc: "Ingests commit diffs, pull request threads, and Jira/Linear ticket transitions as each webhook arrives.",
+    metrics: "Signature-verified webhooks",
   },
   {
     step: "02",
@@ -59,56 +59,43 @@ const ARCHITECTURE_STEPS = [
   },
   {
     step: "04",
-    name: "6-Pillar Distribution",
+    name: "One Ledger, Many Views",
     icon: Layers,
     tag: "Unified Dispatch",
-    desc: "The single ledger fans out into DORA metrics, standup drafts, risk alarms, pulse correlations, R&D tax reports, and live AI Repo Chat.",
+    desc: "The single ledger fans out into verification verdicts, risk alarms, client portals, reports, and AI Repo Chat with citations.",
     metrics: "Zero duplicate pipelines",
   },
 ];
 
+// VeriSprint compared with the status quo (tickets and standups alone), not
+// with named vendors: comparative claims about other products need sourcing
+// we don't have (finding C1, acceptance R16). Rows describe shipped,
+// non-hidden capabilities only.
 const COMPARISON_ROWS = [
   {
-    feature: "Data Source Grounding",
-    verisprint: "Real git commits & full diffs",
-    legacyAnalytics: "Ticket timestamps & self-reports",
-    swarmia: "PR review timestamps only",
+    feature: "Source of truth",
+    verisprint: "Real git commits and full diffs",
     jira: "Manual drag-and-drop status",
   },
   {
-    feature: "Confidence Scoring",
-    verisprint: "0–100, LLM-scored with a full evidence trail you can audit",
-    legacyAnalytics: "Black-box proprietary metric",
-    swarmia: "None (heuristic alerts only)",
+    feature: "Completion scoring",
+    verisprint: "0–100 verdict with the evidence behind it, open to review",
     jira: "None (binary To Do / Done)",
   },
   {
-    feature: "Reconciliation Framing",
-    verisprint: "Two-way constructive questions in standup",
-    legacyAnalytics: "Manager-only surveillance dashboards",
-    swarmia: "Slack alerts to individual reviewer",
-    jira: "Manual audit in sprint retrospective",
+    feature: "Claims vs. code",
+    verisprint: "Commit messages and file names are treated as claims, never proof",
+    jira: "Status is whatever someone last set",
   },
   {
-    feature: "AI Contribution Tracking",
-    verisprint: "Real Co-Authored trailers & spend ROI",
-    legacyAnalytics: "Behavioral guessing or vendor survey",
-    swarmia: "Not supported",
-    jira: "Not supported",
+    feature: "Sharing with clients",
+    verisprint: "Read-only, revocable portal link per repo",
+    jira: "Manual CSV export",
   },
   {
-    feature: "External Client & Tax Portals",
-    verisprint: "Tokenized proof-of-work & ASC 350-40 reports",
-    legacyAnalytics: "Internal exports only",
-    swarmia: "Not supported",
-    jira: "Manual CSV export & pivot tables",
-  },
-  {
-    feature: "Private / On-Prem LLM Option",
-    verisprint: "vLLM / Ollama VPC gateway support",
-    legacyAnalytics: "Third-party cloud only",
-    swarmia: "Not supported",
-    jira: "Atlassian Intelligence Cloud only",
+    feature: "Self-hosted model option",
+    verisprint: "Point analysis at your own OpenAI-compatible model server",
+    jira: "Not applicable",
   },
 ];
 
@@ -120,10 +107,10 @@ export default function PlatformOverviewPage() {
       <EditorialPageHero
         eyebrow="The VeriSprint Architecture"
         title="One Evidence Engine."
-        accentText="Six Transformative Products."
+        accentText="Four Focused Products."
         subtitle="VeriSprint replaces disconnected metrics dashboards, noisy Slack bots, and manual sprint spreadsheets with a single evidence pipeline grounded in real commits."
         primaryCta={{ label: "Connect a GitHub Repo", href: INSTALL_URL }}
-        secondaryCta={{ label: "Explore the 6 Pillars ↓", href: "#pillars" }}
+        secondaryCta={{ label: "Explore the products ↓", href: "#pillars" }}
         rightSlot={
           <div className="grid grid-cols-2 gap-3.5 text-left">
             <div className="studio-card rounded-2xl p-4">
@@ -140,9 +127,9 @@ export default function PlatformOverviewPage() {
             </div>
             <div className="studio-card rounded-2xl p-4">
               <p className="text-2xl font-bold text-[#111111] font-mono">
-                &lt; <AnimatedMetric value={450} suffix="ms" />
+                <AnimatedMetric value={100} suffix="%" />
               </p>
-              <p className="text-xs text-[var(--text-dim)] mt-1">Webhook processing SLA</p>
+              <p className="text-xs text-[var(--text-dim)] mt-1">Webhooks signature-verified</p>
             </div>
             <div className="studio-card rounded-2xl p-4">
               <p className="text-2xl font-bold text-[#014251] font-mono">
@@ -157,13 +144,13 @@ export default function PlatformOverviewPage() {
       {/* Platform Ecosystem Visual */}
       <VisualShowcaseBand
         eyebrow="Unified Ecosystem"
-        title="Six modular products,"
+        title="Four modular products,"
         accentText="zero duplicated ingestion"
-        subtitle="Connect GitHub once and power your Verification Engine, Team Intelligence, Risk Radar, Reporting Portals, Team Health, and Enterprise Governance from a single source of verified diff evidence."
+        subtitle="Connect GitHub once and power your Verification Engine, Risk Radar, Reporting Portals, and Enterprise Governance from a single source of verified diff evidence."
         media={{
           src: "/images/platform-ecosystem.jpg",
-          alt: "Exploded isometric architecture of six modular VeriSprint products anchored by a mineral-teal Verification Engine",
-          caption: "6 Modules · 1 Shared Evidence Ledger",
+          alt: "Exploded isometric architecture of modular VeriSprint products anchored by a mineral-teal Verification Engine",
+          caption: "4 Modules · 1 Shared Evidence Ledger",
         }}
         highlights={[
           "100% cited evidence trail",
@@ -229,10 +216,10 @@ export default function PlatformOverviewPage() {
         </div>
       </Section>
 
-      {/* The 6 Pillars */}
+      {/* The products */}
       <Section variant="default" id="pillars" className="border-b border-[var(--line)]">
         <Reveal className="mx-auto max-w-3xl text-center mb-16">
-          <p className="text-xs font-mono font-bold uppercase tracking-wider text-brand mb-3">Six Specialized Products</p>
+          <p className="text-xs font-mono font-bold uppercase tracking-wider text-brand mb-3">Four Specialized Products</p>
           <h2 className="text-3xl font-bold text-[var(--foreground)] tracking-tight sm:text-4xl">
             Explore Every Product Area
           </h2>
@@ -385,7 +372,7 @@ export default function PlatformOverviewPage() {
               </li>
               <li className="flex items-start gap-2.5">
                 <Check className="h-4 w-4 text-brand mt-0.5 shrink-0" />
-                <span><strong>Early risk radar:</strong> Scope creep and drift flagged 10 days before sprint deadline misses.</span>
+                <span><strong>Early risk radar:</strong> Scope creep and drift flagged while the sprint is still running, not after the deadline.</span>
               </li>
               <li className="flex items-start gap-2.5">
                 <Check className="h-4 w-4 text-brand mt-0.5 shrink-0" />

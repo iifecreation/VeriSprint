@@ -17,6 +17,8 @@ from app.routers.assurance import (
 from app.routers.client_portal import get_public_portal_report
 from app.schemas import AssuranceProjectCreate, AssuranceReportRequest, ImportTicketsRequest
 
+from conftest import confirm_draft_baseline
+
 
 def test_extract_requirements_from_spec_parses_headings_and_checklists():
     spec = """
@@ -105,6 +107,13 @@ async def test_assurance_project_verification_distinguishes_verified_partial_and
         user=user,
         db=db,
     )
+    # Extraction makes a draft baseline; nothing is live until a reviewer confirms it.
+    assert created.coverage.total == 0 and created.baselines[0].status == "draft"
+    with pytest.raises(HTTPException) as blocked:
+        await verify_assurance_project(project_id=created.id, user=user, db=db)
+    assert blocked.value.status_code == 409
+    await confirm_draft_baseline(db, created.id, user)
+    created = await get_assurance_project(project_id=created.id, user=user, db=db)
     assert created.coverage.total == 3
     assert created.coverage.pending == 3
 
@@ -162,6 +171,7 @@ async def test_publish_assurance_client_report_serves_public_portal_and_isolates
         user=owner,
         db=db,
     )
+    await confirm_draft_baseline(db, created.id, owner)
     await verify_assurance_project(project_id=created.id, user=owner, db=db)
 
     published = await publish_assurance_client_report(
@@ -171,16 +181,16 @@ async def test_publish_assurance_client_report_serves_public_portal_and_isolates
         db=db,
     )
     assert published.portal_path == f"/portal/{published.share_token}"
-    assert "Executive Assurance Summary" in published.summary_markdown
+    assert "## Executive summary" in published.summary_markdown
     assert "Client Milestone 3" in published.summary_markdown
-    assert "Runtime staging probes have not been executed" in published.summary_markdown
+    assert "No runtime check against a running build has run" in published.summary_markdown
 
     # Public portal serves the report with workspace branding and no login
     public = await get_public_portal_report(token=published.share_token, db=db)
     assert public.status == "ready"
     assert public.branding.name == workspace.name
     assert public.summary_text is not None
-    assert "Requirement Verification Breakdown" in public.summary_text
+    assert "## Requirements" in public.summary_text
 
     # Cross-tenant outsider cannot publish a report for another workspace's project
     with pytest.raises(HTTPException) as exc:
@@ -241,14 +251,27 @@ async def test_import_project_tickets_imports_jira_linear_dedupes_and_isolates(
     )
     assert first.imported_count == 2
     assert first.skipped_count == 0
-    assert len(first.project.requirements) == 2
-    refs = {r.source_ref: r for r in first.project.requirements}
+    # A01: imported tickets wait in a draft; nothing is live until a reviewer confirms.
+    assert first.baseline_id is not None
+    assert first.project.requirements == []
+    draft = next(b for b in first.project.baselines if b.id == first.baseline_id)
+    assert draft.status == "draft" and draft.source_kind == "tickets"
+
+    # Importing again while the draft is open adds nothing new.
+    pending = await import_project_tickets(project_id=created.id, payload=ImportTicketsRequest(), user=owner, db=db)
+    assert (pending.imported_count, pending.skipped_count, pending.baseline_id) == (0, 2, None)
+
+    project_id = created.id
+    await confirm_draft_baseline(db, project_id, owner)
+    detail = await get_assurance_project(project_id=project_id, user=owner, db=db)
+    refs = {r.source_ref: r for r in detail.requirements}
     assert refs["TICKET:ENG-101"].category == "auth"
     assert refs["TICKET:LIN-42"].category == "billing"
+    assert refs["TICKET:LIN-42"].acceptance_criteria == ["Verify Stripe webhook signature."]
 
     # Re-importing skips already-imported tickets cleanly
     second = await import_project_tickets(
-        project_id=created.id,
+        project_id=project_id,
         payload=ImportTicketsRequest(),
         user=owner,
         db=db,

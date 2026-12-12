@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, CreditCard, GitBranch, KeyRound, Palette, Plug, Settings, ShieldAlert, Users } from "lucide-react";
 import {
+  apiErrorDetail,
   api,
   type CurrentUser,
   type Integration,
@@ -17,7 +18,7 @@ import {
   type WorkspaceSSOConfig,
   type WorkspaceSettings,
 } from "@/lib/api";
-import { clearTokens, useAccessTokenClaims } from "@/lib/auth";
+import { clearTokens, useAccessTokenClaims, isWorkspaceAdminRole } from "@/lib/auth";
 import { API_BASE_URL } from "@/lib/config";
 import { PanelGridSkeleton, SkeletonBox } from "@/components/Skeletons";
 import {
@@ -33,10 +34,13 @@ import {
 } from "@/components/ui";
 
 const KNOWN_PROVIDERS = ["linear", "jira", "pagerduty", "datadog", "opsgenie"] as const;
-const INVITABLE_ROLES = ["manager", "developer", "workspace_admin"] as const;
+const INVITABLE_ROLES = ["client", "viewer", "developer", "reviewer", "manager", "workspace_admin"] as const;
 const ROLE_LABEL: Record<string, string> = {
   super_admin: "Super Admin",
+  owner: "Owner",
   workspace_admin: "Workspace Admin",
+  reviewer: "Reviewer",
+  viewer: "Viewer",
   manager: "Manager",
   developer: "Developer",
   client: "Client",
@@ -78,7 +82,7 @@ export default function SettingsPage() {
   }
 
   const role = useAccessTokenClaims()?.role;
-  const isWorkspaceAdmin = role === "workspace_admin";
+  const isWorkspaceAdmin = isWorkspaceAdminRole(role);
 
   if (!workspaceId) {
     return (
@@ -223,9 +227,9 @@ export default function SettingsPage() {
           <MCPConfigSection />
         </div>
       )}
-      {isWorkspaceAdmin && (
+      {role === "owner" && settings && (
         <div id="danger-zone" className="scroll-mt-20">
-          <DangerZoneSection />
+          <DangerZoneSection workspaceName={settings.name} />
         </div>
       )}
     </PageContainer>
@@ -259,7 +263,7 @@ function BillingSection({ isWorkspaceAdmin }: { isWorkspaceAdmin: boolean }) {
       });
       window.location.assign(checkout_url);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't start checkout — try again in a moment.");
+      setError(apiErrorDetail(e, "Couldn't start checkout — try again in a moment."));
     } finally {
       setBusyTier(null);
     }
@@ -271,7 +275,7 @@ function BillingSection({ isWorkspaceAdmin }: { isWorkspaceAdmin: boolean }) {
       const { portal_url } = await api.createBillingPortal(`${window.location.origin}/settings`);
       window.location.assign(portal_url);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't open the billing portal.");
+      setError(apiErrorDetail(e, "Couldn't open the billing portal."));
     }
   }
 
@@ -371,12 +375,16 @@ function BillingSection({ isWorkspaceAdmin }: { isWorkspaceAdmin: boolean }) {
 }
 
 function TeamSection() {
-  const currentUserId = useAccessTokenClaims()?.sub ?? null;
+  const claims = useAccessTokenClaims();
+  const currentUserId = claims?.sub ?? null;
+  // Only owners may grant the owner role or act on owners (enforced by the API).
+  const amOwner = claims?.role === "owner";
+  const assignableRoles: readonly string[] = amOwner ? [...INVITABLE_ROLES, "owner"] : INVITABLE_ROLES;
   const [members, setMembers] = useState<CurrentUser[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
-  const [role, setRole] = useState<(typeof INVITABLE_ROLES)[number]>("developer");
+  const [role, setRole] = useState<string>("developer");
   const [status, setStatus] = useState<"idle" | "inviting" | "error">("idle");
   const [error, setError] = useState<string | null>(null);
   const [invited, setInvited] = useState<string | null>(null);
@@ -404,19 +412,29 @@ function TeamSection() {
       setName("");
       await refresh();
       setStatus("idle");
-    } catch {
-      setError("Couldn't send that invite — check the email address and try again, or contact us if it keeps failing.");
+    } catch (err) {
+      setError(apiErrorDetail(err, "Couldn't send that invite — check the email address and try again, or contact us if it keeps failing."));
       setStatus("error");
     }
   }
 
   async function handleRoleChange(userId: string, newRole: string) {
-    await api.changeUserRole(userId, newRole);
+    setError(null);
+    try {
+      await api.changeUserRole(userId, newRole);
+    } catch (err) {
+      setError(apiErrorDetail(err, "Couldn't change that role. Try again, or contact us if it keeps failing."));
+    }
     await refresh();
   }
 
   async function handleRemove(userId: string) {
-    await api.removeUser(userId);
+    setError(null);
+    try {
+      await api.removeUser(userId);
+    } catch (err) {
+      setError(apiErrorDetail(err, "Couldn't remove that teammate. Try again, or contact us if it keeps failing."));
+    }
     await refresh();
   }
 
@@ -435,11 +453,11 @@ function TeamSection() {
       <div className="flex flex-wrap items-end gap-3">
         <div className="min-w-[180px] flex-1">
           <label className="block text-xs font-semibold text-[var(--text-dim)]">Email</label>
-          <Input className="mt-1.5 w-full" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="teammate@company.com" />
+          <Input aria-label="Email" className="mt-1.5 w-full" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="teammate@company.com" />
         </div>
         <div className="min-w-[140px]">
           <label className="block text-xs font-semibold text-[var(--text-dim)]">Name (optional)</label>
-          <Input className="mt-1.5 w-full" value={name} onChange={(e) => setName(e.target.value)} />
+          <Input aria-label="Name (optional)" className="mt-1.5 w-full" value={name} onChange={(e) => setName(e.target.value)} />
         </div>
         <div>
           <label className="block text-xs font-semibold text-[var(--text-dim)]">Role</label>
@@ -447,9 +465,9 @@ function TeamSection() {
             <Select
               aria-label="Invite role"
               value={role}
-              onChange={(e) => setRole(e.target.value as (typeof INVITABLE_ROLES)[number])}
+              onChange={(e) => setRole(e.target.value)}
             >
-              {INVITABLE_ROLES.map((r) => (
+              {assignableRoles.map((r) => (
                 <option key={r} value={r}>{ROLE_LABEL[r]}</option>
               ))}
             </Select>
@@ -482,7 +500,7 @@ function TeamSection() {
               <div className="flex shrink-0 items-center gap-2">
                 {isSelf ? (
                   <Badge tone="brand">{ROLE_LABEL[m.role] ?? m.role} (you)</Badge>
-                ) : (INVITABLE_ROLES as readonly string[]).includes(m.role) ? (
+                ) : assignableRoles.includes(m.role) ? (
                   <>
                     <Select
                       aria-label={`Role for ${m.name || m.email || m.github_login}`}
@@ -490,7 +508,7 @@ function TeamSection() {
                       value={m.role}
                       onChange={(e) => handleRoleChange(m.id, e.target.value)}
                     >
-                      {INVITABLE_ROLES.map((r) => (
+                      {assignableRoles.map((r) => (
                         <option key={r} value={r}>{ROLE_LABEL[r]}</option>
                       ))}
                     </Select>
@@ -506,7 +524,10 @@ function TeamSection() {
                   // and risked silently promoting them on next interaction).
                   <>
                     <Badge tone="default">{ROLE_LABEL[m.role] ?? m.role}</Badge>
-                    <SecondaryButton className="px-3 py-1 text-xs" onClick={() => handleRemove(m.id)}>Remove</SecondaryButton>
+                    {/* Only an owner may remove an owner; the API enforces it too. */}
+                    {(m.role !== "owner" || amOwner) && (
+                      <SecondaryButton className="px-3 py-1 text-xs" onClick={() => handleRemove(m.id)}>Remove</SecondaryButton>
+                    )}
                   </>
                 )}
               </div>
@@ -592,11 +613,11 @@ function SegmentationSection() {
         <div className="mt-3 flex flex-wrap items-end gap-3">
           <div>
             <label className="block text-xs font-semibold text-[var(--text-dim)]">Team name</label>
-            <Input className="mt-1.5" value={teamName} onChange={(e) => setTeamName(e.target.value)} placeholder="Platform Team" />
+            <Input aria-label="Team name" className="mt-1.5" value={teamName} onChange={(e) => setTeamName(e.target.value)} placeholder="Platform Team" />
           </div>
           <div className="min-w-[220px] flex-1">
             <label className="block text-xs font-semibold text-[var(--text-dim)]">GitHub logins (comma-separated)</label>
-            <Input className="mt-1.5 w-full" value={teamLogins} onChange={(e) => setTeamLogins(e.target.value)} placeholder="alice, bob" />
+            <Input aria-label="GitHub logins (comma-separated)" className="mt-1.5 w-full" value={teamLogins} onChange={(e) => setTeamLogins(e.target.value)} placeholder="alice, bob" />
           </div>
           <PrimaryButton onClick={handleCreateTeam}>Create team</PrimaryButton>
         </div>
@@ -621,7 +642,7 @@ function SegmentationSection() {
         <div className="mt-3 flex items-end gap-3">
           <div>
             <label className="block text-xs font-semibold text-[var(--text-dim)]">Service name</label>
-            <Input className="mt-1.5" value={serviceName} onChange={(e) => setServiceName(e.target.value)} placeholder="Checkout Service" />
+            <Input aria-label="Service name" className="mt-1.5" value={serviceName} onChange={(e) => setServiceName(e.target.value)} placeholder="Checkout Service" />
           </div>
           <PrimaryButton onClick={handleCreateService}>Create service</PrimaryButton>
         </div>
@@ -721,7 +742,7 @@ function IntegrationsSection({ workspaceId, isWorkspaceAdmin }: { workspaceId: s
       });
       setSyncResult(res);
     } catch (e) {
-      setSyncError(e instanceof Error ? e.message : "Ticket sync failed");
+      setSyncError(apiErrorDetail(e, "Ticket sync failed"));
     } finally {
       setSyncing(false);
     }
@@ -774,13 +795,13 @@ function IntegrationsSection({ workspaceId, isWorkspaceAdmin }: { workspaceId: s
               </div>
               <div>
                 <label className="block text-xs font-semibold text-[var(--text-dim)]">API key / token (optional)</label>
-                <Input className="mt-1.5" value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder="••••••" />
+                <Input aria-label="API key / token (optional)" className="mt-1.5" value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder="••••••" />
               </div>
               {provider === "jira" && (
                 <>
                   <div>
                     <label className="block text-xs font-semibold text-[var(--text-dim)]">Jira Base URL</label>
-                    <Input
+                    <Input aria-label="Jira Base URL"
                       className="mt-1.5"
                       value={jiraBaseUrl}
                       onChange={(e) => setJiraBaseUrl(e.target.value)}
@@ -789,7 +810,7 @@ function IntegrationsSection({ workspaceId, isWorkspaceAdmin }: { workspaceId: s
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-[var(--text-dim)]">Atlassian Email (optional)</label>
-                    <Input
+                    <Input aria-label="Atlassian Email (optional)"
                       className="mt-1.5"
                       value={jiraEmail}
                       onChange={(e) => setJiraEmail(e.target.value)}
@@ -838,7 +859,7 @@ function IntegrationsSection({ workspaceId, isWorkspaceAdmin }: { workspaceId: s
                 </div>
                 <div>
                   <label className="block text-xs text-[var(--text-dim)]">Project / Team key (optional)</label>
-                  <Input
+                  <Input aria-label="Project / Team key (optional)"
                     className="mt-1"
                     value={syncProjectKey}
                     onChange={(e) => setSyncProjectKey(e.target.value)}
@@ -931,11 +952,11 @@ function SSOConfigSection() {
           <div className="space-y-4">
             <div>
               <label className="block text-xs font-semibold text-[var(--text-dim)]">Issuer URL</label>
-              <Input className="mt-1.5 w-full" value={issuer} onChange={(e) => setIssuer(e.target.value)} placeholder="https://your-idp.example.com" />
+              <Input aria-label="Issuer URL" className="mt-1.5 w-full" value={issuer} onChange={(e) => setIssuer(e.target.value)} placeholder="https://your-idp.example.com" />
             </div>
             <div>
               <label className="block text-xs font-semibold text-[var(--text-dim)]">Client ID</label>
-              <Input className="mt-1.5 w-full" value={clientId} onChange={(e) => setClientId(e.target.value)} />
+              <Input aria-label="Client ID" className="mt-1.5 w-full" value={clientId} onChange={(e) => setClientId(e.target.value)} />
             </div>
             <div>
               <label className="block text-xs font-semibold text-[var(--text-dim)]">Client secret {config && "(leave blank to keep current)"}</label>
@@ -1010,7 +1031,7 @@ function MCPConfigSection() {
         <>
           <div>
             <label className="block text-xs font-semibold text-[var(--text-dim)]">Server URL</label>
-            <Input readOnly className="mt-1.5 w-full font-mono text-xs" value={`${API_BASE_URL}/mcp/mcp`} />
+            <Input aria-label="Server URL" readOnly className="mt-1.5 w-full font-mono text-xs" value={`${API_BASE_URL}/mcp/mcp`} />
           </div>
 
           <div className="border-t border-[var(--line)] pt-4">
@@ -1036,22 +1057,24 @@ function MCPConfigSection() {
   );
 }
 
-function DangerZoneSection() {
+function DangerZoneSection({ workspaceName }: { workspaceName: string }) {
   const router = useRouter();
   const [confirmText, setConfirmText] = useState("");
+  const [password, setPassword] = useState("");
   const [erasing, setErasing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const nameMatches = confirmText.trim() !== "" && confirmText.trim() === workspaceName.trim();
 
   async function handleErase() {
-    if (confirmText !== "DELETE") return;
+    if (!nameMatches) return;
     setErasing(true);
     setError(null);
     try {
-      await api.eraseWorkspace();
+      await api.eraseWorkspace(confirmText.trim(), password || null);
       clearTokens();
       router.push("/login");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Workspace erasure failed");
+      setError(apiErrorDetail(e, "Workspace erasure failed"));
       setErasing(false);
     }
   }
@@ -1064,35 +1087,40 @@ function DangerZoneSection() {
           <h2 className="font-semibold">Danger Zone — Erase Workspace Data</h2>
         </div>
         <p className="mt-1 text-xs text-rose-800/80">
-          Permanently deletes repositories, raw diff blobs, commits, evidence items, tickets, reports, SSO/integration secrets,
-          and workspace user accounts. Type <code className="font-mono font-semibold">DELETE</code> to confirm.
+          Permanently deletes repositories, raw diff blobs, commits, evidence items, tickets, reports, assurance projects, milestones, SSO/integration secrets,
+          and workspace user accounts. This can&apos;t be undone. Only the workspace owner can do this.
         </p>
       </div>
-      <div className="flex flex-wrap items-center gap-3">
-        <Input
-          value={confirmText}
-          onChange={(e) => setConfirmText(e.target.value)}
-          placeholder="Type DELETE to confirm"
-          className="max-w-xs"
-        />
+      <div className="grid max-w-md gap-3">
+        <Field label={`Type the workspace name (${workspaceName}) to confirm`}>
+          <Input value={confirmText} onChange={(e) => setConfirmText(e.target.value)} autoComplete="off" />
+        </Field>
+        <Field label="Your password">
+          <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
+        </Field>
+        <p className="text-[11px] text-rose-800/80">
+          Signed in with GitHub or SSO? Leave the password empty; you need to have signed in within the last 10 minutes.
+        </p>
         <SecondaryButton
-          disabled={confirmText !== "DELETE" || erasing}
+          disabled={!nameMatches || erasing}
           onClick={handleErase}
-          className="border-rose-300 text-rose-800 hover:bg-rose-100"
+          className="w-fit border-rose-300 text-rose-800 hover:bg-rose-100"
         >
           {erasing ? "Erasing Workspace…" : "Permanently Erase Workspace"}
         </SecondaryButton>
       </div>
-      {error && <p className="text-xs text-rose-700">{error}</p>}
+      {error && <p role="alert" className="text-xs text-rose-700">{error}</p>}
     </Card>
   );
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div>
-      <label className="block text-xs font-semibold text-[var(--text-dim)]">{label}</label>
+    // Wrapping the control in the label ties them together for screen readers
+    // (it was a sibling before, so fields had no accessible name; A22).
+    <label className="block">
+      <span className="block text-xs font-semibold text-[var(--text-dim)]">{label}</span>
       <div className="mt-1.5">{children}</div>
-    </div>
+    </label>
   );
 }

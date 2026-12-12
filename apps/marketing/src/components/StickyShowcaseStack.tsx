@@ -19,6 +19,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { KineticArrow } from "@/components/ui";
+import { ExampleBadge } from "@/components/ui";
 
 export type ShowcaseFeatureItem = {
   iconKey: "verification" | "intelligence" | "risk" | "reporting" | "health" | "enterprise";
@@ -350,6 +351,7 @@ function DeckCard({
           </div>
 
           <div className="lg:col-span-6">
+            <div className="mb-2 flex justify-end"><ExampleBadge tone="dark" /></div>
             <CardVisual item={item} />
           </div>
         </div>

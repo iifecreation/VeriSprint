@@ -104,6 +104,40 @@ export type DashboardSummary = {
   daily_activity: DailyActivityPoint[];
 };
 
+export type OverviewRisk = {
+  kind: "claim" | "flag" | "audit" | "requirement" | "orphan";
+  severity: "critical" | "high" | "medium" | "low";
+  title: string;
+  detail: string;
+  href: string;
+};
+
+export type OverviewProject = {
+  id: string;
+  name: string;
+  readiness_status: "not_ready" | "needs_review" | "ready_static_only" | "ready_verified" | "not_audited";
+  requirements: Record<"total" | "verified" | "partial" | "missing" | "unverifiable" | "pending", number> &
+    Partial<Record<"contradicted" | "inconclusive", number>>;
+  coverage_pct: number | null;
+  critical_findings: number;
+  high_findings: number;
+  last_audited_at: string | null;
+  approval_status: string;
+};
+
+export type DeliveryOverview = {
+  generated_at: string;
+  claims: Record<"claimed" | "supported" | "partial" | "not_supported" | "not_scored", number>;
+  requirements: Record<"total" | "verified" | "partial" | "missing" | "unverifiable" | "pending", number> &
+    Partial<Record<"contradicted" | "inconclusive", number>>;
+  projects: OverviewProject[];
+  risks: OverviewRisk[];
+  risk_total: number;
+  orphan_commits_30d: number;
+  open_flags: number;
+  freshness: Record<"last_commit_at" | "last_claim_check_at" | "last_requirement_check_at" | "last_audit_at", string | null>;
+};
+
 export type EvidenceItem = {
   id: string;
   commit_id: string;
@@ -113,6 +147,25 @@ export type EvidenceItem = {
   file_path: string | null;
   line_range: string | null;
   created_at: string;
+};
+
+export type ChatCitation = {
+  n: number;
+  evidence_id: string;
+  kind: string;
+  description: string;
+  ticket_key: string | null;
+  file_path: string | null;
+  line_range: string | null;
+  ref: string | null;
+  created_at: string;
+};
+
+export type RepoChatAnswer = {
+  answer: string;
+  abstained: boolean;
+  abstain_reason: "no_relevant_evidence" | "not_supported" | null;
+  citations: ChatCitation[];
 };
 
 export type ChatQueryRecord = {
@@ -144,7 +197,7 @@ export type BurndownPoint = {
 
 export type Burndown = { sprint: Sprint; points: BurndownPoint[] };
 
-export type ReportType = "client_portal" | "investor_update" | "sprint_rollup" | "onboarding_doc" | "custom";
+export type ReportType = "client_portal" | "investor_update" | "sprint_rollup" | "onboarding_doc" | "custom" | "assurance";
 
 export type ReportDocument = {
   id: string;
@@ -158,7 +211,96 @@ export type ReportDocument = {
   share_token: string | null;
   custom_sections: string[] | null;
   created_at: string;
+  project_id?: string | null;
+  version?: number | null;
+  input_hash?: string | null;
+  snapshot_json?: AssuranceReportSnapshot | null;
 };
+
+export type ReportSeverity = "critical" | "high" | "medium" | "low";
+export type SnapshotRequirement = {
+  key: string;
+  title: string;
+  priority: string;
+  category: string;
+  status: "verified" | "partial" | "contradicted" | "missing" | "inconclusive" | "unverifiable" | "not_checked";
+  status_label: string;
+  confidence: string | null;
+  score: number | null;
+  rationale: string;
+  gaps: string[];
+  matched_files: string[];
+  checked_at: string | null;
+};
+export type SnapshotFinding = {
+  title: string;
+  category: string;
+  description: string;
+  file_path: string | null;
+  evidence_ref: string | null;
+  method: string;
+  recommendation: string;
+};
+/** A frozen assurance report version (VS-08). The UI and every export render this. */
+export type AssuranceReportSnapshot = {
+  schema_version: number;
+  executive_summary: {
+    readiness_status: string;
+    readiness_label: string;
+    coverage_pct: number;
+    requirements: {
+      total: number; verified: number; partial: number; missing: number; unverifiable: number; not_checked: number;
+      contradicted?: number; inconclusive?: number;
+    };
+    findings: Record<ReportSeverity, number>;
+    text: string;
+  };
+  scope: {
+    project: string;
+    milestone: string | null;
+    contractor: string | null;
+    contract_value_usd: number | null;
+    milestone_amount_usd: number | null;
+    repository: string | null;
+    staging_url: string | null;
+    static_audit_at: string | null;
+    runtime_audit_at: string | null;
+  };
+  requirements: SnapshotRequirement[];
+  audit_dimensions: { label: string; status: string; findings: number; method: string; summary: string }[];
+  findings: Record<ReportSeverity, SnapshotFinding[]>;
+  unverified_areas: string[];
+  remediation: { priority: string; item: string; action: string }[];
+  sign_off: {
+    status: string;
+    notes: string | null;
+    approved_by: string | null;
+    approved_at: string | null;
+    history: { decision: string; by: string; at: string; notes: string | null }[];
+  };
+};
+export type ReportVersion = {
+  id: string;
+  project_id: string | null;
+  version: number;
+  title: string;
+  input_hash: string;
+  readiness_status: string;
+  readiness_label: string;
+  coverage_pct: number;
+  findings: Record<string, number>;
+  created_at: string;
+};
+export type ReportShare = {
+  id: string;
+  scope: "summary" | "full";
+  portal_path: string;
+  expires_at: string | null;
+  revoked: boolean;
+  revoked_at: string | null;
+  created_at: string;
+};
+export type ReportExportFormat = "json" | "csv" | "md" | "pdf";
 
 export type ReportSectionOption = {
   key: string;
@@ -177,18 +319,70 @@ export type PublicPortalReport = {
   title: string;
   status: string;
   summary_text: string | null;
+  version?: number | null;
+  input_hash?: string | null;
+  pdf_available?: boolean;
   period_start: string | null;
   period_end: string | null;
   branding: { name: string; logo_url: string | null; primary_color_hex: string };
 };
 
-export type AccuracyPoint = {
+/** Pull the API's `detail` out of an apiFetch error message, if there is one. */
+export function apiErrorDetail(e: unknown, fallback: string): string {
+  const msg = e instanceof Error ? e.message : "";
+  const start = msg.indexOf("{");
+  if (start < 0) return fallback;
+  try {
+    const detail = (JSON.parse(msg.slice(start)) as { detail?: unknown }).detail;
+    if (typeof detail === "string") return detail;
+  } catch {
+    /* not JSON */
+  }
+  return fallback;
+}
+
+export type OnboardingStepStatus = "done" | "todo" | "in_progress" | "failed" | "blocked";
+export type OnboardingStep = { key: string; label: string; status: OnboardingStepStatus; detail: string; href: string | null };
+export type OnboardingRepo = {
+  id: string;
+  full_name: string;
+  selected: boolean;
+  in_plan: boolean;
+  import_status: "not_started" | "queued" | "running" | "done" | "failed" | "not_in_plan";
+  import_error: string | null;
+  import_finished_at: string | null;
+  commit_count: number;
+  /** Commits stored so far in the current import, and how many it covers. */
+  import_done: number;
+  import_total: number | null;
+};
+/** Onboarding checklist (VS-01), computed on the server from stored state. */
+export type Onboarding = {
+  use_case: string | null;
+  use_cases: Record<string, string>;
+  steps: OnboardingStep[];
+  repos: OnboardingRepo[];
+  budget: {
+    plan_tier: string;
+    max_repos: number | null;
+    selected_count: number;
+    history_days: number;
+    max_commits_per_repo: number;
+    confirmed_at: string | null;
+  };
+  completed: number;
+  total: number;
+  complete: boolean;
+};
+
+/** One month of claim calibration for a whole repository; never per person. */
+export type CalibrationMonth = {
   month: string;
-  person_github_login: string;
-  tickets_completed: number;
-  tickets_with_unresolved_flags: number;
-  avg_confidence_score: number | null;
-  accuracy_pct: number;
+  tickets_checked: number;
+  tickets_supported: number;
+  tickets_with_open_flags: number;
+  avg_confidence_score: number;
+  supported_pct: number;
 };
 
 export type ROISummary = {
@@ -278,6 +472,7 @@ export type Subscription = {
   created_at: string;
   trial_ends_at: string | null;
   has_active_access: boolean;
+  billing_grace_ends_at?: string | null;
 };
 
 export type PricingPlan = {
@@ -650,6 +845,18 @@ async function apiFetchNoAuth<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+/** An authenticated file download (same refresh-on-401 as apiFetch). */
+async function apiDownload(path: string): Promise<{ blob: Blob; filename: string }> {
+  let res = await doFetch(path, undefined, getAccessToken());
+  if (res.status === 401) {
+    const newToken = await refreshAccessToken();
+    if (newToken) res = await doFetch(path, undefined, newToken);
+  }
+  if (!res.ok) throw new Error(`API ${path} failed: ${res.status} ${await res.text()}`);
+  const match = /filename="([^"]+)"/.exec(res.headers.get("content-disposition") ?? "");
+  return { blob: await res.blob(), filename: match?.[1] ?? "report" };
+}
+
 async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   let res = await doFetch(path, init, getAccessToken());
   if (res.status === 401) {
@@ -706,6 +913,14 @@ export const api = {
   detectDrift: (ticketId: string) => apiFetch<{ queued: boolean }>(`/tickets/${ticketId}/detect-drift`, { method: "POST" }),
 
   dashboardSummary: (repoId: string) => apiFetch<DashboardSummary>(`/dashboard/summary?repo_id=${repoId}`),
+  deliveryOverview: (repoId: string) => apiFetch<DeliveryOverview>(`/dashboard/overview?repo_id=${repoId}`),
+  getOnboarding: () => apiFetch<Onboarding>("/onboarding"),
+  setOnboardingUseCase: (useCase: string) =>
+    apiFetch<Onboarding>("/onboarding/use-case", { method: "PUT", body: JSON.stringify({ use_case: useCase }) }),
+  selectOnboardingRepos: (repoIds: string[]) =>
+    apiFetch<Onboarding>("/onboarding/repos", { method: "PUT", body: JSON.stringify({ repo_ids: repoIds }) }),
+  confirmOnboardingImport: () => apiFetch<Onboarding>("/onboarding/import", { method: "POST" }),
+  retryOnboardingImport: (repoId: string) => apiFetch<Onboarding>(`/onboarding/repos/${repoId}/import`, { method: "POST" }),
 
   listStandups: (repoId: string, day: string) =>
     apiFetch<StandupUpdate[]>(`/standup?repo_id=${repoId}&day=${day}`),
@@ -715,11 +930,8 @@ export const api = {
       { method: "POST" },
     ),
 
-  repoChat: (repoId: string, question: string, askedBy?: string) =>
-    apiFetch<{ answer: string; citations: EvidenceItem[] }>("/chat", {
-      method: "POST",
-      body: JSON.stringify({ repo_id: repoId, question, asked_by: askedBy }),
-    }),
+  repoChat: (repoId: string, question: string) =>
+    apiFetch<RepoChatAnswer>("/chat", { method: "POST", body: JSON.stringify({ repo_id: repoId, question }) }),
   chatHistory: (repoId: string) => apiFetch<ChatQueryRecord[]>(`/chat/history?repo_id=${repoId}`),
 
   listFlags: (repoId: string) => apiFetch<ReconciliationFlag[]>(`/flags?repo_id=${repoId}`),
@@ -741,6 +953,18 @@ export const api = {
   listReports: (repoId: string, reportType?: ReportType) =>
     apiFetch<ReportDocument[]>(`/reports?repo_id=${repoId}${reportType ? `&report_type=${reportType}` : ""}`),
   getReport: (reportId: string) => apiFetch<ReportDocument>(`/reports/${reportId}`),
+  listReportVersions: (projectId: string) => apiFetch<ReportVersion[]>(`/assurance/projects/${projectId}/reports`),
+  createReportVersion: (projectId: string) =>
+    apiFetch<ReportVersion>(`/assurance/projects/${projectId}/reports`, { method: "POST" }),
+  exportReport: (reportId: string, format: ReportExportFormat) => apiDownload(`/reports/${reportId}/export?format=${format}`),
+  listReportShares: (reportId: string) => apiFetch<ReportShare[]>(`/reports/${reportId}/shares`),
+  createReportShare: (reportId: string, scope: ReportShare["scope"], expiresInDays: number) =>
+    apiFetch<ReportShare>(`/reports/${reportId}/shares`, {
+      method: "POST",
+      body: JSON.stringify({ scope, expires_in_days: expiresInDays }),
+    }),
+  revokeReportShare: (reportId: string, shareId: string) =>
+    apiFetch<ReportShare>(`/reports/${reportId}/shares/${shareId}`, { method: "DELETE" }),
   generateSprintRollup: (repoId: string, sprintId: string) =>
     apiFetch<ReportDocument>("/reports/sprint-rollup", { method: "POST", body: JSON.stringify({ repo_id: repoId, sprint_id: sprintId }) }),
   generateInvestorUpdate: (repoId: string, periodStart: string, periodEnd: string) =>
@@ -763,8 +987,9 @@ export const api = {
       body: JSON.stringify({ repo_id: repoId, period_start: periodStart, period_end: periodEnd, sections }),
     }),
   getPublicPortalReport: (shareToken: string) => apiFetch<PublicPortalReport>(`/portal/${shareToken}`),
+  publicPortalPdfUrl: (shareToken: string) => `${API_BASE_URL}/portal/${encodeURIComponent(shareToken)}/pdf`,
 
-  getAccuracy: (repoId: string) => apiFetch<AccuracyPoint[]>(`/accuracy?repo_id=${repoId}`),
+  getCalibration: (repoId: string) => apiFetch<CalibrationMonth[]>(`/accuracy?repo_id=${repoId}`),
   getRoi: (repoId: string, periodStart: string, periodEnd: string) =>
     apiFetch<ROISummary>(`/roi?repo_id=${repoId}&period_start=${periodStart}&period_end=${periodEnd}`),
 
@@ -883,8 +1108,13 @@ export const api = {
     apiFetch<Integration>(`/integrations/${integrationId}/disconnect`, { method: "POST" }),
   syncTickets: (payload: { repo_id: string; provider: "jira" | "linear"; project_key?: string | null }) =>
     apiFetch<TicketSyncResult>("/tickets/sync", { method: "POST", body: JSON.stringify(payload) }),
-  eraseWorkspace: () =>
-    apiFetch<{ erased: boolean; workspace_id: string }>("/settings/workspace?confirm=true", { method: "DELETE" }),
+  /** Owner only. The server checks the typed name and re-authenticates:
+   * the password, or for GitHub/SSO accounts a sign-in within 10 minutes. */
+  eraseWorkspace: (confirmWorkspaceName: string, password: string | null) =>
+    apiFetch<{ erased: boolean; workspace_id: string }>("/settings/workspace/erase", {
+      method: "POST",
+      body: JSON.stringify({ confirm_workspace_name: confirmWorkspaceName, password: password || null }),
+    }),
 
   // --- Workspace SSO / SCIM config ---
   getSSOConfig: () => apiFetch<WorkspaceSSOConfig | null>("/sso-config"),
@@ -919,6 +1149,27 @@ export const api = {
   }) => apiFetch<AssuranceProjectDetail>("/assurance/projects", { method: "POST", body: JSON.stringify(payload) }),
   getAssuranceProject: (projectId: string) =>
     apiFetch<AssuranceProjectDetail>(`/assurance/projects/${projectId}`),
+  createBaseline: (projectId: string, sourceText: string, sourceName?: string | null) =>
+    apiFetch<RequirementBaseline>(`/assurance/projects/${projectId}/baselines`, {
+      method: "POST",
+      body: JSON.stringify({ source_text: sourceText, source_name: sourceName ?? null }),
+    }),
+  getBaseline: (baselineId: string) => apiFetch<RequirementBaseline>(`/assurance/baselines/${baselineId}`),
+  updateBaselineRequirement: (baselineId: string, key: string, lockVersion: number, patch: BaselineCandidatePatch) =>
+    apiFetch<RequirementBaseline>(`/assurance/baselines/${baselineId}/requirements/${encodeURIComponent(key)}`, {
+      method: "PATCH",
+      body: JSON.stringify({ lock_version: lockVersion, ...patch }),
+    }),
+  removeBaselineRequirement: (baselineId: string, key: string, lockVersion: number) =>
+    apiFetch<RequirementBaseline>(
+      `/assurance/baselines/${baselineId}/requirements/${encodeURIComponent(key)}?lock_version=${lockVersion}`,
+      { method: "DELETE" },
+    ),
+  confirmBaseline: (baselineId: string, lockVersion: number, acceptAsWritten: string[]) =>
+    apiFetch<BaselineConfirmResult>(`/assurance/baselines/${baselineId}/confirm`, {
+      method: "POST",
+      body: JSON.stringify({ lock_version: lockVersion, accept_as_written: acceptAsWritten }),
+    }),
   extractProjectRequirements: (projectId: string, specMarkdown: string, replaceExisting = false) =>
     apiFetch<AssuranceProjectDetail>(`/assurance/projects/${projectId}/extract`, {
       method: "POST",
@@ -961,12 +1212,126 @@ export const api = {
     }),
   recordMilestoneDecision: (
     projectId: string,
-    payload: { decision: "approved" | "changes_requested" | "disputed"; notes?: string },
+    payload: { decision: "approved" | "changes_requested" | "disputed"; notes?: string; override_blockers?: boolean },
   ) =>
     apiFetch<AssuranceProjectDetail>(`/assurance/projects/${projectId}/milestone-decision`, {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+
+  listRepoPrChecks: (repoId: string) => apiFetch<PrCheckRun[]>(`/assurance/repos/${repoId}/pr-checks`),
+
+  // Phase 4 milestones (VS-07). Internal members.
+  listMilestones: (projectId: string) => apiFetch<MilestoneSummary[]>(`/assurance/projects/${projectId}/milestones`),
+  createMilestone: (projectId: string, payload: { name: string; due_date?: string | null; contract_ref?: string | null }) =>
+    apiFetch<MilestoneDetail>(`/assurance/projects/${projectId}/milestones`, { method: "POST", body: JSON.stringify(payload) }),
+  getMilestone: (id: string) => apiFetch<MilestoneDetail>(`/milestones/${id}`),
+  submitMilestoneDelivery: (id: string, payload: { delivery_ref: string; notes?: string }) =>
+    apiFetch<MilestoneDetail>(`/milestones/${id}/submissions`, { method: "POST", body: JSON.stringify(payload) }),
+  decideMilestone: (
+    id: string,
+    payload: { decision: "accepted" | "rejected" | "changes_requested"; reason: string; override_blockers?: boolean },
+  ) => apiFetch<MilestoneDetail>(`/milestones/${id}/decisions`, { method: "POST", body: JSON.stringify(payload) }),
+  commentOnMilestone: (id: string, payload: { body: string }) =>
+    apiFetch<MilestoneDetail>(`/milestones/${id}/comments`, { method: "POST", body: JSON.stringify(payload) }),
+  disputeMilestone: (id: string, payload: { reason: string; request_recheck: boolean }) =>
+    apiFetch<MilestoneDetail>(`/milestones/${id}/disputes`, { method: "POST", body: JSON.stringify(payload) }),
+  recheckMilestone: (id: string, payload: { reason: string }) =>
+    apiFetch<MilestoneDetail>(`/milestones/${id}/recheck`, { method: "POST", body: JSON.stringify(payload) }),
+  grantMilestoneClient: (id: string, payload: { email: string; expires_in_days?: number | null }) =>
+    apiFetch<MilestoneDetail>(`/milestones/${id}/clients`, { method: "POST", body: JSON.stringify(payload) }),
+  revokeMilestoneClient: (id: string, accessId: string) =>
+    apiFetch<MilestoneDetail>(`/milestones/${id}/clients/${accessId}`, { method: "DELETE" }),
+
+  // Client accounts: only milestones shared with them, code locations removed.
+  clientListMilestones: () => apiFetch<MilestoneSummary[]>("/client/milestones"),
+  clientGetMilestone: (id: string) => apiFetch<MilestoneDetail>(`/client/milestones/${id}`),
+  clientDownloadCheckPdf: (id: string, checkId: string) => apiDownload(`/client/milestones/${id}/checks/${checkId}/pdf`),
+  clientCommentOnMilestone: (id: string, payload: { body: string }) =>
+    apiFetch<MilestoneDetail>(`/client/milestones/${id}/comments`, { method: "POST", body: JSON.stringify(payload) }),
+  clientDisputeMilestone: (id: string, payload: { reason: string; request_recheck: boolean }) =>
+    apiFetch<MilestoneDetail>(`/client/milestones/${id}/disputes`, { method: "POST", body: JSON.stringify(payload) }),
+};
+
+export type PrCheckRun = {
+  id: string;
+  repo_full_name: string;
+  pr_number: number | null;
+  head_sha: string;
+  passed: boolean;
+  requires_human_approval: boolean;
+  summary: string;
+  status: "current" | "stale";
+  superseded_by_sha: string | null;
+  stale_reason: string | null;
+  publish_status: string;
+  publish_detail: string | null;
+  created_at: string;
+};
+
+export type MilestoneStatus = "open" | "submitted" | "changes_requested" | "accepted" | "rejected" | "disputed";
+
+export type MilestoneSummary = {
+  id: string;
+  project_id: string;
+  project_name: string;
+  name: string;
+  due_date: string | null;
+  contract_ref: string | null;
+  baseline_version: number | null;
+  status: MilestoneStatus;
+  created_at: string;
+  latest_readiness: string | null;
+  open_recheck_request: boolean;
+};
+
+export type MilestoneCheck = {
+  id: string;
+  attempt: number;
+  report_id: string;
+  report_version: number;
+  input_hash: string;
+  readiness: string;
+  coverage_percent: number | null;
+  reason: string | null;
+  created_at: string;
+};
+
+export type MilestoneSubmission = {
+  id: string;
+  version: number;
+  delivery_ref: string;
+  notes: string | null;
+  submitted_by: string | null;
+  created_at: string;
+  checks: MilestoneCheck[];
+};
+
+export type MilestoneEvent = {
+  id: string;
+  kind: string;
+  decision: string | null;
+  body: string | null;
+  actor_label: string;
+  actor_role: string;
+  submission_id: string | null;
+  check_id: string | null;
+  created_at: string;
+};
+
+export type MilestoneClientAccess = {
+  id: string;
+  email: string;
+  expires_at: string | null;
+  revoked_at: string | null;
+  active: boolean;
+  created_at: string;
+};
+
+export type MilestoneDetail = MilestoneSummary & {
+  submissions: MilestoneSubmission[];
+  events: MilestoneEvent[];
+  client_access: MilestoneClientAccess[];
 };
 
 export type AssuranceCoverageSummary = {
@@ -977,12 +1342,15 @@ export type AssuranceCoverageSummary = {
   unverifiable: number;
   pending: number;
   coverage_pct: number;
+  contradicted?: number;
+  inconclusive?: number;
 };
 
 export type RequirementVerification = {
   id: string;
   requirement_id: string;
-  status: "verified" | "partial" | "missing" | "unverifiable" | "pending";
+  // not_assessed: the requirement changed in a newer baseline; earlier results no longer apply.
+  status: "verified" | "partial" | "contradicted" | "missing" | "inconclusive" | "unverifiable" | "pending" | "not_assessed";
   confidence_band: "high" | "medium" | "low";
   score: number;
   method: string;
@@ -1002,9 +1370,76 @@ export type ProjectRequirement = {
   category: string;
   priority: string;
   source_ref: string | null;
+  acceptance_criteria?: string[] | null;
+  source_excerpt?: string | null;
+  baseline_id?: string | null;
   created_at: string;
   updated_at: string;
   latest_verification: RequirementVerification | null;
+};
+
+export type AssuranceAuditRun = {
+  id: string;
+  project_id: string;
+  run_type: string;
+  duration_ms: number;
+  probes_executed: number;
+  estimated_cost_usd: number;
+  status: "completed" | "stopped_budget";
+  stop_reason: string | null;
+  items_planned: number;
+  items_completed: number;
+  created_at: string;
+};
+
+export type BaselineRequirement = {
+  key: string;
+  title: string;
+  description: string;
+  category: string;
+  priority: string;
+  acceptance_criteria: string[];
+  source_excerpt: string | null;
+  source_ref: string | null;
+  ambiguities: string[];
+  accepted_ambiguity: boolean;
+  accepted_by: string | null;
+  content_hash: string;
+  carried_over?: boolean;
+};
+
+export type RequirementBaselineSummary = {
+  id: string;
+  version: number;
+  status: "draft" | "confirmed" | "superseded";
+  source_kind: string;
+  source_name: string | null;
+  source_sha256: string;
+  requirement_count: number;
+  unresolved_count: number;
+  lock_version: number;
+  created_at: string;
+  confirmed_at: string | null;
+};
+
+export type RequirementBaseline = RequirementBaselineSummary & {
+  source_text: string;
+  requirements: BaselineRequirement[];
+};
+
+export type BaselineConfirmResult = {
+  baseline: RequirementBaseline;
+  added: string[];
+  changed: string[];
+  unchanged: string[];
+  retired: string[];
+};
+
+export type BaselineCandidatePatch = {
+  title?: string;
+  description?: string;
+  acceptance_criteria?: string[];
+  priority?: "must" | "should" | "could";
 };
 
 export type AssuranceReadinessStatus =
@@ -1035,6 +1470,8 @@ export type AssuranceFinding = {
   method: string;
   recommendation: string;
   detected_at: string;
+  first_seen_at?: string | null;
+  reopened_count?: number;
 };
 
 export type AuditDimension = {
@@ -1124,12 +1561,15 @@ export type AssuranceReport = {
 
 export type ImportTicketsResponse = {
   imported_count: number;
+  baseline_id?: string | null;
   skipped_count: number;
   project: AssuranceProjectDetail;
 };
 
 export type AssuranceProjectDetail = AssuranceProject & {
   spec_markdown: string | null;
+  baselines?: RequirementBaselineSummary[];
+  latest_run?: AssuranceAuditRun | null;
   requirements: ProjectRequirement[];
   findings: AssuranceFinding[];
   cost_summary?: AssuranceCostSummary;

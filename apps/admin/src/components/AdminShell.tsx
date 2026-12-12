@@ -19,6 +19,7 @@ import {
   Tag,
   Flag,
   ShieldCheck,
+  KeyRound,
   LogOut,
   ExternalLink,
   ChevronRight,
@@ -232,6 +233,7 @@ export function AdminShell({ children, title, description, actions }: AdminShell
         { href: "/pricing", label: "Pricing Catalog", icon: Tag },
         { href: "/flags", label: "Feature Flags", icon: Flag },
         { href: "/audit", label: "Compliance Audit", icon: ShieldCheck },
+        { href: "/security", label: "Account Security", icon: KeyRound },
       ],
     },
   ];

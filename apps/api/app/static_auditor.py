@@ -114,11 +114,69 @@ def _is_test_or_example(path: str | None) -> bool:
     return bool(path and _TEST_OR_EXAMPLE_PATH.search(path))
 
 
+# A04: a request handler whose added code only returns literal data. Markers are
+# deliberately conservative: any database, network, queue or service call in the
+# file's added lines means the handler does real work and is not flagged.
+_HANDLER = re.compile(
+    r"@(?:router|app|bp|blueprint|api)\.(?:get|post|put|patch|delete|route)\(|"
+    r"\b(?:router|app)\.(?:get|post|put|patch|delete|all)\(\s*['\"]|"
+    r"export\s+(?:async\s+)?function\s+(?:GET|POST|PUT|PATCH|DELETE)\b|"
+    r"func\s+\w+\s*\([^)]*http\.ResponseWriter|"
+    r"Route::(?:get|post|put|patch|delete)\(")
+_EXEMPT_ROUTE = re.compile(r"['\"/](?:health|healthz|ping|ready|readyz|live|livez|version|status)['\"/]", re.I)
+_DOES_WORK = re.compile(
+    r"\bawait\b|\bsession\.[A-Za-z_]|\bdb\.[A-Za-z_]|\.query\(|\.execute\(|\.save\(|\.commit\(|\.objects\.|\bprisma\.[A-Za-z_]|"
+    r"\.(?:create|insert|update|upsert|delete|destroy|find\w*|get_or_create)\(|\bfetch\(|\baxios\b|"
+    r"\brequests\.[A-Za-z_]|\bhttpx\.[A-Za-z_]|\bstripe\.[A-Za-z_]|\bclient\.[A-Za-z_]|\bredis\.[A-Za-z_]|\.send\w*\(\s*[a-z_]|\.publish\(|\.enqueue\(|"
+    r"\bService\b|_service\.|Service\.|\bRepository\b|_repo\.|\bopen\(|\bsubprocess\b", re.I)
+_LITERAL_RESPONSE = re.compile(
+    r"^\s*return\s*[\[{]|\bres(?:ponse)?\.(?:json|send)\(\s*[\[{]|NextResponse\.json\(\s*[\[{]|"
+    r"\bjson\.NewEncoder\(w\)\.Encode\(\s*map|response\(\)->json\(\s*\[")
+_CANNED_VALUE = re.compile(
+    r"['\"](?:succeeded|success|ok|completed|approved|paid|sent|done|active)['\"]|"
+    r"['\"][a-z]{2,6}_[A-Za-z0-9]{6,}['\"]|\bTrue\b|\btrue\b")
+_COMMENT_LINE = re.compile(r"^\s*(?:#|//|/?\*|\"\"\"|'''|--)")
+_PROVIDER_CLAIM = re.compile(r"\b(stripe|paypal|twilio|sendgrid|s3|email|sms|database|payment provider|webhook)\b", re.I)
+
+
+def _fixed_response_findings(files: dict[str, list[tuple[int, str]]], commit_sha: str) -> list[StaticAuditFinding]:
+    out = []
+    for path, lines in files.items():
+        text = [t for _, t in lines]
+        code = [t for t in text if not _COMMENT_LINE.match(t)]
+        if not any(_HANDLER.search(t) for t in code) or any(_DOES_WORK.search(t) for t in code):
+            continue
+        if any(_HANDLER.search(t) and _EXEMPT_ROUTE.search(t) for t in text):
+            continue
+        response_line = next((n for n, t in lines if _LITERAL_RESPONSE.search(t)), None)
+        if response_line is None:
+            continue
+        body = [t for n, t in lines if n >= response_line][:12]
+        if not any(_CANNED_VALUE.search(t) for t in body):
+            continue
+        claim = next((m.group(1) for t in text for m in [_PROVIDER_CLAIM.search(t)] if m), None)
+        out.append(StaticAuditFinding(
+            severity="high", category="placeholder_mock",
+            title="Handler returns a fixed response without doing any work",
+            description=(f"{path}:{response_line} returns literal data, and none of the {len(lines)} added line(s) in "
+                         f"this file call a database, network, queue or service (commit {commit_sha[:7]})."
+                         + (f" The code mentions {claim}, but never calls it." if claim else "")),
+            file_path=path, evidence_ref=f"{commit_sha[:7]}:L{response_line}",
+            recommendation="Implement the handler against the real dependency and add a test that fails when it returns canned data.",
+        ))
+    return out
+
+
+_HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
+
+
 def scan_unified_diff(diff_text: str, commit_sha: str) -> list[StaticAuditFinding]:
     """Scan added lines in a unified diff for hardcoded secrets and placeholder/stub code."""
     findings: list[StaticAuditFinding] = []
     seen: set[tuple[str, str, str | None]] = set()
     current_file: str | None = None
+    added_by_file: dict[str, list[tuple[int, str]]] = {}
+    new_line = 0
 
     for raw_line in diff_text.splitlines():
         if raw_line.startswith("+++ b/"):
@@ -127,12 +185,22 @@ def scan_unified_diff(diff_text: str, commit_sha: str) -> list[StaticAuditFindin
         if raw_line.startswith("+++ "):
             current_file = raw_line[4:].strip()
             continue
+        hunk = _HUNK.match(raw_line)
+        if hunk:
+            new_line = int(hunk.group(1))
+            continue
+        if raw_line.startswith(" "):
+            new_line += 1
+            continue
         if not raw_line.startswith("+") or raw_line.startswith("+++"):
             continue
+        line_no, new_line = new_line, new_line + 1
         if _is_test_or_example(current_file):
             continue
 
         added = raw_line[1:]
+        if current_file:
+            added_by_file.setdefault(current_file, []).append((line_no, added))
 
         for label, pattern in _SECRET_PATTERNS:
             if pattern.search(added):
@@ -185,6 +253,7 @@ def scan_unified_diff(diff_text: str, commit_sha: str) -> list[StaticAuditFindin
                         )
                     )
 
+    findings.extend(_fixed_response_findings(added_by_file, commit_sha))
     return findings
 
 

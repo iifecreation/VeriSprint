@@ -7,6 +7,7 @@ DATABASE_URL, VECTOR_DB_URL, SLACK_BOT_TOKEN, SLACK_SIGNING_SECRET,
 JIRA_API_TOKEN (optional), OBJECT_STORAGE_BUCKET.
 """
 from functools import lru_cache
+from urllib.parse import urlparse
 
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -47,6 +48,28 @@ def validate_production_settings(settings: "Settings") -> None:
     if not settings.github_webhook_secret.strip():
         errors.append("GITHUB_WEBHOOK_SECRET must be set in non-development environments")
 
+    if settings.jwt_secret.strip() and settings.jwt_secret == settings.session_secret:
+        errors.append("JWT_SECRET and SESSION_SECRET must be different values")
+
+    if "verisprint:verisprint@" in settings.database_url:
+        errors.append("DATABASE_URL must not use the default local-development password")
+
+    if errors:
+        raise ValueError("Invalid production configuration: " + "; ".join(errors))
+
+
+def validate_public_urls(settings: "Settings") -> None:
+    """For processes that serve users or send links (API, worker), not for
+    one-off tools like migrations: outside dev/test every public base URL must
+    be https and not localhost, or OAuth redirects, emailed links and CORS
+    would point at plaintext or local addresses."""
+    if not is_production_like(settings.env):
+        return
+    errors = []
+    for name in ("api_base_url", "web_base_url", "admin_base_url", "marketing_base_url"):
+        parsed = urlparse(getattr(settings, name))
+        if parsed.scheme != "https" or parsed.hostname in (None, "localhost", "127.0.0.1", "0.0.0.0"):  # noqa: S104
+            errors.append(f"{name.upper()} must be a public https:// URL")
     if errors:
         raise ValueError("Invalid production configuration: " + "; ".join(errors))
 
@@ -135,6 +158,9 @@ class Settings(BaseSettings):
     # paid plan — see app/billing_access.py. A config value rather than a
     # hardcoded constant so it can be tuned without a redeploy.
     trial_days: int = Field(default=30, alias="TRIAL_DAYS")
+    # Days a workspace keeps paid access after a renewal payment fails, while
+    # the provider retries the card. After that core features return 402.
+    billing_grace_days: int = Field(default=7, alias="BILLING_GRACE_DAYS")
     # History imported when a repo is first connected, so a new workspace
     # isn't empty until the next push. Each commit costs one AI analysis,
     # so both are capped.
@@ -144,6 +170,15 @@ class Settings(BaseSettings):
     # Paid plans are unlimited. Caps AI cost when someone installs the app on
     # an org with hundreds of repos and never pays.
     trial_max_repos: int = Field(default=1, alias="TRIAL_MAX_REPOS")
+    # Operator Console MFA (R07). Unset = required in every production-like
+    # env (staging included), optional in dev/test.
+    operator_mfa_required: bool | None = Field(default=None, alias="OPERATOR_MFA_REQUIRED")
+
+    @property
+    def operator_mfa_enforced(self) -> bool:
+        if self.operator_mfa_required is not None:
+            return self.operator_mfa_required
+        return is_production_like(self.env)
 
     # Ticket sync (optional for MVP demo; manual entry works without it)
     jira_api_token: str = Field(default="", alias="JIRA_API_TOKEN")

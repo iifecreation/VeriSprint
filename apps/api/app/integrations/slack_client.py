@@ -48,7 +48,7 @@ def get_bolt_app() -> AsyncApp:
             await respond("Ask a question about the repo, e.g. `/verisprint what shipped yesterday?`")
             return
 
-        from app.integrations.llm_client import answer_repo_chat_question
+        from app.repo_chat import ChatProviderError, ChatUnavailable, answer_question, as_plain_text
 
         async with AsyncSessionLocal() as db:
             repo = await resolve_repo_for_slack_channel(db, command.get("channel_id"))
@@ -56,8 +56,12 @@ def get_bolt_app() -> AsyncApp:
             await respond("This channel isn't linked to a repo yet — set it from the repo's Settings page.")
             return
 
-        answer = await answer_repo_chat_question(repo.id, question, asked_by=command.get("user_name"))
-        await respond(answer.answer)
+        try:
+            answer = await answer_question(repo.id, question, asked_by=f"slack:{command.get('user_name')}")
+        except (ChatUnavailable, ChatProviderError) as exc:
+            await respond(f"Repo chat isn't available right now: {exc}")
+            return
+        await respond(as_plain_text(answer))
 
     return app
 

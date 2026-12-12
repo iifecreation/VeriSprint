@@ -146,3 +146,16 @@ export function TrustBadgeRow({ items }: { items: string[] }) {
     </div>
   );
 }
+
+/** R17: every product mockup with figures says it's example data, so no
+ * reader takes a sample score or hour count as a customer result. */
+export function ExampleBadge({ className = "", tone = "light" }: { className?: string; tone?: "light" | "dark" }) {
+  const colours = tone === "dark" ? "border-white/20 bg-white/10 text-white/80" : "border-[#e7e9f0] bg-white text-[var(--text-dim)]";
+  return (
+    <span
+      className={`inline-flex items-center rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${colours} ${className}`}
+    >
+      Example data
+    </span>
+  );
+}

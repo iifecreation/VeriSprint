@@ -68,7 +68,8 @@ async def _record_refresh_token(
 async def issue_user_token_pair(
     db: AsyncSession, user: User, *, family_id: uuid.UUID | None = None
 ) -> dict[str, Any]:
-    """Create a token pair for `user` and register its refresh `jti` in `db`."""
+    """Create a token pair for `user` after a sign-in and register its refresh
+    `jti` in `db`. Every caller is a fresh sign-in, so auth_time is now."""
     fid = family_id or uuid.uuid4()
     jti = str(uuid.uuid4())
     await _record_refresh_token(db, jti=jti, family_id=fid, subject_type="user", subject_id=user.id)
@@ -79,6 +80,7 @@ async def issue_user_token_pair(
         token_version=user.token_version,
         refresh_jti=jti,
         family_id=fid,
+        auth_time=int(datetime.now(timezone.utc).timestamp()),
     )
 
 
@@ -113,8 +115,16 @@ async def revoke_subject_refresh_tokens(
     )
 
 
+# How long after rotation the previous refresh token may be presented again
+# as a retry (see _consume_and_rotate). Short, only while its replacement is
+# unused, and only for customer users; operator (admin) tokens stay strict.
+# Any other replay still revokes the whole family.
+REUSE_GRACE = timedelta(seconds=20)
+
+
 async def _consume_and_rotate(
-    db: AsyncSession, *, claims: dict[str, Any], subject_type: str, subject_id: uuid.UUID
+    db: AsyncSession, *, claims: dict[str, Any], subject_type: str, subject_id: uuid.UUID,
+    allow_retry: bool = False,
 ) -> tuple[uuid.UUID, str]:
     jti = claims.get("jti")
     if not jti:
@@ -130,6 +140,19 @@ async def _consume_and_rotate(
 
     if row is None or row.revoked_at is not None or row.expires_at <= now:
         raise HTTPException(status_code=401, detail="Refresh token has been revoked")
+
+    if allow_retry and row.used_at is not None and row.replaced_by_jti and now - row.used_at <= REUSE_GRACE:
+        # A client retry, not theft: the browser dropped the previous response
+        # (e.g. the page reloaded mid-refresh) so it never stored the new cookie.
+        # Allowed only while the replacement has never been used; the unused
+        # replacement is revoked so a single live token remains.
+        successor = (await db.execute(
+            select(RefreshToken).where(RefreshToken.jti == row.replaced_by_jti).with_for_update())).scalar_one_or_none()
+        if successor is not None and successor.used_at is None and successor.revoked_at is None:
+            successor.revoked_at = now
+            new_jti = str(uuid.uuid4())
+            row.replaced_by_jti = new_jti
+            return row.family_id, new_jti
 
     if row.used_at is not None:
         # Replay of an already-rotated token: revoke the entire token family.
@@ -157,7 +180,8 @@ async def rotate_user_refresh_token(db: AsyncSession, refresh_token: str) -> tup
     if user is None or claims.get("tv") != user.token_version:
         raise HTTPException(status_code=401, detail="Refresh token has been revoked")
 
-    family_id, new_jti = await _consume_and_rotate(db, claims=claims, subject_type="user", subject_id=user.id)
+    family_id, new_jti = await _consume_and_rotate(db, claims=claims, subject_type="user", subject_id=user.id,
+                                                   allow_retry=True)
     await _record_refresh_token(db, jti=new_jti, family_id=family_id, subject_type="user", subject_id=user.id)
     await db.commit()
     pair = create_token_pair(
@@ -167,6 +191,7 @@ async def rotate_user_refresh_token(db: AsyncSession, refresh_token: str) -> tup
         token_version=user.token_version,
         refresh_jti=new_jti,
         family_id=family_id,
+        auth_time=claims.get("auth_time"),  # a refresh is not a sign-in
     )
     return user, pair
 

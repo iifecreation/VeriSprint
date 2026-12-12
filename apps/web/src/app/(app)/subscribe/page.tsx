@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { api, type PricingPlan, type Subscription } from "@/lib/api";
+import { apiErrorDetail, api, type PricingPlan, type Subscription } from "@/lib/api";
 import { logout } from "@/lib/auth";
 import { MARKETING_URL } from "@/lib/config";
 import { PanelGridSkeleton } from "@/components/Skeletons";
@@ -81,7 +81,7 @@ export default function SubscribePage() {
       });
       window.location.assign(checkout_url);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't start checkout — try again in a moment.");
+      setError(apiErrorDetail(e, "Couldn't start checkout — try again in a moment."));
       setBusyTier(null);
     }
   }

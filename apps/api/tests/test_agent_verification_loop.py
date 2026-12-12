@@ -5,6 +5,7 @@ from uuid import uuid4
 import pytest
 from fastapi import HTTPException
 
+from app.auth.security import hash_api_token
 from app.cli_verify import main as cli_main
 from app.cli_verify import verify_diff_locally
 from app.db.models import AssuranceFinding, Commit, EvidenceItem, EvidenceKind
@@ -16,8 +17,8 @@ from app.schemas import AgentCheckRequest
 async def test_mcp_submit_claim_get_verification_and_list_gaps(db, workspace, other_workspace, repo):
     token = f"mcp-test-{uuid4().hex}"
     other_token = f"mcp-other-{uuid4().hex}"
-    workspace.mcp_token = token
-    other_workspace.mcp_token = other_token
+    workspace.mcp_token_hash = hash_api_token(token)
+    other_workspace.mcp_token_hash = hash_api_token(other_token)
 
     now = datetime.now(UTC)
     commit = Commit(
@@ -131,7 +132,7 @@ async def test_mcp_submit_claim_get_verification_and_list_gaps(db, workspace, ot
 
 async def test_agent_assurance_check_endpoint_validates_token_claims_and_diff(db, workspace, repo):
     token = f"agent-tok-{uuid4().hex}"
-    workspace.mcp_token = token
+    workspace.mcp_token_hash = hash_api_token(token)
     await db.commit()
 
     with pytest.raises(HTTPException) as missing_tok:
@@ -163,7 +164,8 @@ async def test_agent_assurance_check_endpoint_validates_token_claims_and_diff(db
     assert blocked.passed is False
     assert blocked.requires_human_approval is True
     assert len(blocked.diff_findings) == 2
-    assert blocked.claim_results[0].status == "missing"
+    # No indexed history: absence can't be established (ADR-0002), so not "missing".
+    assert blocked.claim_results[0].status == "inconclusive"
 
     clean = await agent_assurance_check(
         payload=AgentCheckRequest(

@@ -26,7 +26,7 @@ from datetime import datetime, timezone
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import RedirectResponse
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.audit import record_audit, record_audit_for_user
@@ -54,6 +54,7 @@ from app.auth.security import (
 from app.config import get_settings, is_production_like
 from app.db.models import User, UserRole, Workspace
 from app.db.session import get_db
+from app.public_errors import unavailable
 from app.integrations.email_client import send_email
 from app.schemas import (
     ChangeRoleRequest,
@@ -71,7 +72,7 @@ settings = get_settings()
 logger = logging.getLogger(__name__)
 
 GITHUB_AUTHORIZE_URL = "https://github.com/login/oauth/authorize"
-GITHUB_TOKEN_URL = "https://github.com/login/oauth/access_token"
+GITHUB_TOKEN_URL = "https://github.com/login/oauth/access_token"  # noqa: S105
 GITHUB_USER_URL = "https://api.github.com/user"
 GITHUB_ORGS_URL = "https://api.github.com/user/orgs"
 GITHUB_OAUTH_STATE_COOKIE = "verisprint_gh_oauth_state"
@@ -98,7 +99,7 @@ async def _link_workspace_if_possible(db: AsyncSession, user: User, github_acces
     workspace = result.scalar_one_or_none()
     if workspace is not None:
         user.workspace_id = workspace.id
-        user.role = UserRole.WORKSPACE_ADMIN if workspace.installed_by_user_id in (None, user.id) else UserRole.MANAGER
+        user.role = UserRole.OWNER if workspace.installed_by_user_id in (None, user.id) else UserRole.MANAGER
         return
 
     try:
@@ -322,6 +323,32 @@ async def me(user: User = Depends(get_current_user)) -> UserOut:
     return UserOut.model_validate(user)
 
 
+async def _ensure_owner_rules(
+    db: AsyncSession, *, actor: User, target: User | None, new_role: UserRole | None, removing: bool = False
+) -> None:
+    """Owner protections (2.0 roles): only an owner may grant, change or
+    remove the owner role or act on an owner, and a workspace must always keep
+    at least one owner. 403 for permission, 409 for the last-owner state."""
+    touches_owner = new_role == UserRole.OWNER or (target is not None and target.role == UserRole.OWNER)
+    if touches_owner and actor.role != UserRole.OWNER:
+        raise HTTPException(status_code=403, detail="Only a workspace owner can grant, change or remove the owner role")
+    losing_owner = (
+        target is not None
+        and target.role == UserRole.OWNER
+        and target.workspace_id is not None
+        and (removing or (new_role is not None and new_role != UserRole.OWNER))
+    )
+    if losing_owner and target is not None:
+        workspace_id = target.workspace_id
+        owners = await db.execute(
+            select(func.count()).select_from(User).where(User.workspace_id == workspace_id, User.role == UserRole.OWNER)
+        )
+        if owners.scalar_one() <= 1:
+            raise HTTPException(
+                status_code=409, detail="A workspace must keep at least one owner. Make someone else owner first."
+            )
+
+
 @router.post("/invite")
 async def invite_user(
     payload: InviteUserRequest,
@@ -339,6 +366,8 @@ async def invite_user(
 
     result = await db.execute(select(User).where(User.email == payload.email))
     invitee = result.scalar_one_or_none()
+    same_workspace_member = invitee is not None and invitee.workspace_id == inviter.workspace_id
+    await _ensure_owner_rules(db, actor=inviter, target=invitee if same_workspace_member else None, new_role=role)
     if invitee is not None:
         if invitee.workspace_id is not None and invitee.workspace_id != inviter.workspace_id:
             raise HTTPException(status_code=409, detail="This person already belongs to another workspace")
@@ -360,7 +389,7 @@ async def invite_user(
             text=f"{inviter.name or inviter.github_login or inviter.email} invited you to their VeriSprint workspace.\n\nAccept: {invite_url}\n\nThis link expires in 7 days.",
         )
     except RuntimeError as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+        raise unavailable("Invitation email", exc) from exc
     await record_audit_for_user(
         db, user=inviter, action="user.invited", entity_type="user", entity_id=str(invitee.id),
         after={"email": payload.email, "role": role.value},
@@ -399,6 +428,7 @@ async def change_user_role(
         raise HTTPException(status_code=403, detail="Super Admin accounts can't be granted this way")
     if target.id == admin.id and new_role != admin.role:
         raise HTTPException(status_code=400, detail="You can't change your own role")
+    await _ensure_owner_rules(db, actor=admin, target=target, new_role=new_role)
 
     before = {"role": target.role.value}
     target.role = new_role
@@ -425,6 +455,7 @@ async def remove_user_from_workspace(
     ensure_workspace_access(admin, target.workspace_id)
     if target.id == admin.id:
         raise HTTPException(status_code=400, detail="You can't remove yourself")
+    await _ensure_owner_rules(db, actor=admin, target=target, new_role=None, removing=True)
 
     before = {"workspace_id": str(target.workspace_id), "role": target.role.value}
     target.workspace_id = None
@@ -470,6 +501,12 @@ async def request_password_reset(payload: RequestPasswordResetRequest, request: 
     await enforce_rate_limit(key=f"ratelimit:pwreset:ip:{client_ip(request)}", max_attempts=5, window_seconds=3600)
     await enforce_rate_limit(key=f"ratelimit:pwreset:email:{payload.email.lower()}", max_attempts=3, window_seconds=3600)
 
+    # A06: with no email provider configured nothing can be sent to anyone, so
+    # say so instead of claiming a link went out. This is a server-wide fact and
+    # reveals nothing about whether the address has an account.
+    if not settings.resend_api_key:
+        raise HTTPException(status_code=503, detail="Password reset by email isn't available on this server yet. "
+                                                    "Ask your workspace admin to reset your access.")
     result = await db.execute(select(User).where(User.email == payload.email))
     user = result.scalar_one_or_none()
     if user is not None:

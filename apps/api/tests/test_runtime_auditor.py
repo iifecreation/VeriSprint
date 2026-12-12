@@ -40,7 +40,7 @@ def test_validate_staging_url_blocks_ssrf_and_invalid_schemes(bad_url: str):
 
 
 def test_validate_staging_url_blocks_private_dns_resolution():
-    with pytest.raises(StagingUrlError, match="blocked IP"):
+    with pytest.raises(StagingUrlError, match="private or reserved address"):
         validate_staging_url(
             "https://staging.example.com",
             resolve_host=lambda _h, _p: ["192.168.1.42"],

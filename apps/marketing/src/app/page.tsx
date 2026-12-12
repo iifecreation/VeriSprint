@@ -5,7 +5,7 @@ import { VisualShowcaseBand, SectionHeader } from "@/components/PageBlocks";
 import { GsapParallaxFrame } from "@/components/GsapMotion";
 import { RoleShowcaseSection } from "@/components/RoleShowcaseSection";
 import { Reveal, RevealGroup, RevealItem, FadeInOnLoad } from "@/components/Reveal";
-import { KineticHeading, AnimatedMetric } from "@/components/KineticText";
+import { KineticHeading } from "@/components/KineticText";
 import { StickyShowcaseStack, type ShowcaseFeatureItem } from "@/components/StickyShowcaseStack";
 import { ProblemGraphic } from "@/components/ProblemIllustrations";
 import { HeroParallax } from "@/components/HeroParallax";
@@ -96,47 +96,31 @@ const FEATURES: ShowcaseFeatureItem[] = [
   {
     iconKey: "verification",
     title: "The Verification Engine",
-    eyebrow: "Product 1 of 6 • Foundation",
+    eyebrow: "Product 1 of 4 • Foundation",
     body: "Turns raw commits into an inspectable Evidence Ledger, deterministic 0–100 Confidence Scores, Code Health Signals, Code Provenance, and constructive Claimed vs. Shipped reconciliation.",
     highlights: ["Evidence Ledger", "Confidence Score", "Claimed vs. Shipped", "Code Provenance", "Code Health"],
     href: "/platform/verification-engine",
   },
   {
-    iconKey: "intelligence",
-    title: "Team Intelligence",
-    eyebrow: "Product 2 of 6 • Metrics & Forecasting",
-    body: "The DORA, Git efficiency, investment allocation, OKR goals, cost capitalization, AI tool spend ROI, and delivery forecast engine — computed from the exact same verified commits.",
-    highlights: ["DORA Panel", "Git Efficiency", "Investment Allocation", "Cost Capitalization", "Delivery Forecast", "Team Goals"],
-    href: "/platform/team-intelligence",
-  },
-  {
     iconKey: "risk",
     title: "Risk & Automation",
-    eyebrow: "Product 3 of 6 • Early Warning & PR Workflows",
-    body: "Surfaces silent scope creep, unlinked orphan commits, stalled PR reviews, and anomalous activity drops — plus safe PR labeling, auto-approval on trivial docs/tests, and file-history reviewer routing.",
+    eyebrow: "Product 2 of 4 • Early Warning & PR Workflows",
+    body: "Surfaces silent scope creep, unlinked orphan commits, stalled PR reviews, and anomalous activity drops — plus PR labeling and file-history reviewer routing. It never approves a PR for you.",
     highlights: ["Ticket Drift Detector", "Orphan Commits", "Risk Radar", "Blocker Nudge Bot", "PR AutoRoute", "PR Workflow Automation"],
     href: "/platform/risk-automation",
   },
   {
     iconKey: "reporting",
     title: "Communication & Reporting",
-    eyebrow: "Product 4 of 6 • AI Chat, MCP & Portals",
+    eyebrow: "Product 3 of 4 • AI Chat, MCP & Portals",
     body: "The single Evidence Ledger translated for every stakeholder: AI Repo Chat with diff citations, Claude & Cursor MCP server, Client Proof-of-Work Portals, standup drafts, and investor updates.",
     highlights: ["AI Repo Chat", "MCP Server", "Client Proof Portal", "Auto Standups", "Investor Updates", "Onboarding Docs"],
     href: "/platform/reporting",
   },
   {
-    iconKey: "health",
-    title: "Team Health",
-    eyebrow: "Product 5 of 6 • Developer Experience",
-    body: "Short, strictly anonymous pulse surveys paired with team-authored Working Agreements (PR size caps, review SLAs) tracked automatically against real delivery telemetry.",
-    highlights: ["Anonymous Pulse Surveys", "Working Agreements", "Friction Correlation"],
-    href: "/platform/team-health",
-  },
-  {
     iconKey: "enterprise",
     title: "Enterprise & Compliance",
-    eyebrow: "Product 6 of 6 • Governance & Private AI",
+    eyebrow: "Product 4 of 4 • Governance & Private AI",
     body: "Built for strict security reviews with OIDC SSO & SCIM provisioning, 5-role RBAC, exportable audit logs, open integration scaffolding, and private VPC / on-premise LLM routing.",
     highlights: ["OIDC SSO + SCIM", "Audit Trail Exports", "5-Role RBAC", "Private / On-Prem LLM", "Open Integrations"],
     href: "/platform/enterprise",
@@ -239,13 +223,9 @@ export default function HomePage() {
           <div className="relative z-10 mx-auto max-w-5xl">
             <div className="mb-6 flex flex-wrap items-center justify-between gap-3 text-white/90">
               <p className="font-mono text-xs uppercase tracking-widest">Independent Verification Workbench</p>
-              <div className="flex items-center gap-6 font-mono text-xs text-white/80">
-                <span>
-                  <AnimatedMetric value={100} suffix="%" className="font-bold text-white" /> commit-linked
-                </span>
-                <span>
-                  <AnimatedMetric value={0} suffix=" B" className="font-bold text-white" /> model training
-                </span>
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-1 font-mono text-xs text-white/80">
+                <span className="font-bold text-white">Commit-linked</span>
+                <span className="font-bold text-white">No model training</span>
                 <span className="font-bold text-white">Tenant-isolated</span>
               </div>
             </div>
@@ -301,14 +281,14 @@ export default function HomePage() {
         </RevealGroup>
       </Section>
 
-      {/* High-Contrast Charcoal Sticky-Stacking Feature Showcase (All 6 Products) */}
+      {/* High-Contrast Charcoal Sticky-Stacking Feature Showcase (All 4 Products) */}
       <Section variant="dark" allowSticky className="bg-[#181a20] text-white">
         <Reveal className="mx-auto max-w-3xl text-center mb-16">
           <p className="text-xs font-semibold uppercase tracking-widest font-mono text-[#5ed0dc] mb-3">
-            Core Capabilities • Six Products
+            Core Capabilities • Four Products
           </p>
           <KineticHeading
-            text="All six platform pillars, powered by one"
+            text="Four product areas, powered by one"
             accentText="Evidence Ledger."
             accentClassName="text-[#5ed0dc]"
             className="text-3xl font-semibold tracking-[-0.03em] text-white sm:text-5xl"
@@ -545,8 +525,8 @@ export default function HomePage() {
                 answer: "30 days with one connected repo, the full Evidence Ledger and Confidence Score pipeline, claimed-vs-shipped reconciliation, auto-drafted standups, and the Client Proof-of-Work Portal — no credit card to start. See Pricing for what each paid tier adds after the trial ends.",
               },
               {
-                question: "How is this different from Jellyfish, LinearB, GitClear, Swarmia, or Allstacks?",
-                answer: "Those tools aggregate Git metrics into dashboards that track activity and velocity. VeriSprint inspects diffs to verify whether the work is functionally complete — then reconciles that against what was claimed in a ticket or standup.",
+                question: "How is this different from an engineering-metrics dashboard?",
+                answer: "Metrics dashboards count activity: commits, cycle time, review speed. VeriSprint answers a different question: is the work that was claimed actually in the code? It inspects diffs against the requirement or ticket and shows the evidence for every verdict.",
               },
             ]}
           />

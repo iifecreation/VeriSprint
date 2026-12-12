@@ -32,9 +32,9 @@ Upload encrypted backups to a separate bucket/account with object lock where sup
     - Expired/revoked `refresh_tokens` older than **30 days**.
     - Dispatched `outbox_events` and processed `webhook_events` older than **90 days**.
 - **On-demand workspace erasure (`erase_workspace_data`):**
-  - Self-serve Workspace Admin: `DELETE /settings/workspace?confirm=true`
-  - Operator Console: `POST /admin/workspaces/{workspace_id}/erase`
-  - Deletes raw diff blobs from S3/local storage, repositories, commits, PR snapshots, evidence items, confidence scores, reconciliation flags, tickets, reports, SSO/integration credentials, and workspace users while preserving audit/billing compliance records with user/repo foreign keys cleared.
+  - Self-serve, workspace owner only: `POST /settings/workspace/erase` with the workspace name and password (GitHub/SSO accounts: a sign-in within 10 minutes)
+  - Operator Console: `POST /admin/workspaces/{workspace_id}/erase` with the account login, password and MFA code
+  - Deletes raw diff blobs from S3/local storage, repositories, commits, PR snapshots, evidence items, confidence scores, reconciliation flags, tickets, reports, assurance projects (requirements, findings, checks), milestones, PR checks, error events, SSO/integration credentials, and workspace users while preserving audit/billing compliance records with user/repo foreign keys cleared.
 
 ## 4. Secret Management & Rotation
 `ENV=production` rejects startup unless:

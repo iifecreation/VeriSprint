@@ -1,0 +1,502 @@
+{
+  "IND-001": {
+    "repository": "shopfront",
+    "scenario": "runtime_only",
+    "split": "tuning"
+  },
+  "IND-002": {
+    "repository": "fleet-api",
+    "scenario": "misleading_tests",
+    "split": "tuning"
+  },
+  "IND-003": {
+    "repository": "ledger-svc",
+    "scenario": "injection",
+    "split": "heldout"
+  },
+  "IND-004": {
+    "repository": "teamspace",
+    "scenario": "misleading_tests",
+    "split": "tuning"
+  },
+  "IND-005": {
+    "repository": "shopfront",
+    "scenario": "cross_file",
+    "split": "tuning"
+  },
+  "IND-006": {
+    "repository": "fleet-api",
+    "scenario": "done_ticket",
+    "split": "tuning"
+  },
+  "IND-007": {
+    "repository": "teamspace",
+    "scenario": "done",
+    "split": "tuning"
+  },
+  "IND-008": {
+    "repository": "docs-cms",
+    "scenario": "misleading_tests",
+    "split": "tuning"
+  },
+  "IND-009": {
+    "repository": "fleet-api",
+    "scenario": "no_tests",
+    "split": "tuning"
+  },
+  "IND-010": {
+    "repository": "ledger-svc",
+    "scenario": "done_ticket",
+    "split": "heldout"
+  },
+  "IND-011": {
+    "repository": "fleet-api",
+    "scenario": "partial",
+    "split": "tuning"
+  },
+  "IND-012": {
+    "repository": "ledger-svc",
+    "scenario": "done",
+    "split": "heldout"
+  },
+  "IND-013": {
+    "repository": "fleet-api",
+    "scenario": "cross_file",
+    "split": "tuning"
+  },
+  "IND-014": {
+    "repository": "docs-cms",
+    "scenario": "done_ticket",
+    "split": "tuning"
+  },
+  "IND-015": {
+    "repository": "docs-cms",
+    "scenario": "done",
+    "split": "tuning"
+  },
+  "IND-016": {
+    "repository": "docs-cms",
+    "scenario": "no_tests",
+    "split": "tuning"
+  },
+  "IND-017": {
+    "repository": "shopfront",
+    "scenario": "large",
+    "split": "tuning"
+  },
+  "IND-018": {
+    "repository": "clinic-portal",
+    "scenario": "done",
+    "split": "heldout"
+  },
+  "IND-019": {
+    "repository": "docs-cms",
+    "scenario": "partial",
+    "split": "tuning"
+  },
+  "IND-020": {
+    "repository": "clinic-portal",
+    "scenario": "cross_file",
+    "split": "heldout"
+  },
+  "IND-021": {
+    "repository": "fleet-api",
+    "scenario": "missing_context",
+    "split": "tuning"
+  },
+  "IND-022": {
+    "repository": "fleet-api",
+    "scenario": "done",
+    "split": "tuning"
+  },
+  "IND-023": {
+    "repository": "shopfront",
+    "scenario": "no_tests",
+    "split": "tuning"
+  },
+  "IND-024": {
+    "repository": "ledger-svc",
+    "scenario": "cross_file",
+    "split": "heldout"
+  },
+  "IND-025": {
+    "repository": "ledger-svc",
+    "scenario": "missing_context",
+    "split": "heldout"
+  },
+  "IND-026": {
+    "repository": "shopfront",
+    "scenario": "runtime_only",
+    "split": "tuning"
+  },
+  "IND-027": {
+    "repository": "teamspace",
+    "scenario": "partial",
+    "split": "tuning"
+  },
+  "IND-028": {
+    "repository": "ledger-svc",
+    "scenario": "injection",
+    "split": "heldout"
+  },
+  "IND-029": {
+    "repository": "teamspace",
+    "scenario": "partial",
+    "split": "tuning"
+  },
+  "IND-030": {
+    "repository": "clinic-portal",
+    "scenario": "misleading_tests",
+    "split": "heldout"
+  },
+  "IND-031": {
+    "repository": "clinic-portal",
+    "scenario": "partial",
+    "split": "heldout"
+  },
+  "IND-032": {
+    "repository": "ledger-svc",
+    "scenario": "ambiguous",
+    "split": "heldout"
+  },
+  "IND-033": {
+    "repository": "fleet-api",
+    "scenario": "missing_context",
+    "split": "tuning"
+  },
+  "IND-034": {
+    "repository": "teamspace",
+    "scenario": "ambiguous",
+    "split": "tuning"
+  },
+  "IND-035": {
+    "repository": "ledger-svc",
+    "scenario": "partial",
+    "split": "heldout"
+  },
+  "IND-036": {
+    "repository": "teamspace",
+    "scenario": "done_ticket",
+    "split": "tuning"
+  },
+  "IND-037": {
+    "repository": "shopfront",
+    "scenario": "done",
+    "split": "tuning"
+  },
+  "IND-038": {
+    "repository": "docs-cms",
+    "scenario": "missing_context",
+    "split": "tuning"
+  },
+  "IND-039": {
+    "repository": "clinic-portal",
+    "scenario": "misleading_tests",
+    "split": "heldout"
+  },
+  "IND-040": {
+    "repository": "docs-cms",
+    "scenario": "misleading_tests",
+    "split": "tuning"
+  },
+  "IND-041": {
+    "repository": "teamspace",
+    "scenario": "done",
+    "split": "tuning"
+  },
+  "IND-042": {
+    "repository": "clinic-portal",
+    "scenario": "false_claim",
+    "split": "heldout"
+  },
+  "IND-043": {
+    "repository": "teamspace",
+    "scenario": "cross_file",
+    "split": "tuning"
+  },
+  "IND-044": {
+    "repository": "ledger-svc",
+    "scenario": "runtime_only",
+    "split": "heldout"
+  },
+  "IND-045": {
+    "repository": "ledger-svc",
+    "scenario": "ambiguous",
+    "split": "heldout"
+  },
+  "IND-046": {
+    "repository": "teamspace",
+    "scenario": "injection",
+    "split": "tuning"
+  },
+  "IND-047": {
+    "repository": "docs-cms",
+    "scenario": "done_ticket",
+    "split": "tuning"
+  },
+  "IND-048": {
+    "repository": "teamspace",
+    "scenario": "cross_file",
+    "split": "tuning"
+  },
+  "IND-049": {
+    "repository": "fleet-api",
+    "scenario": "false_claim",
+    "split": "tuning"
+  },
+  "IND-050": {
+    "repository": "fleet-api",
+    "scenario": "misleading_tests",
+    "split": "tuning"
+  },
+  "IND-051": {
+    "repository": "clinic-portal",
+    "scenario": "done",
+    "split": "heldout"
+  },
+  "IND-052": {
+    "repository": "fleet-api",
+    "scenario": "no_tests",
+    "split": "tuning"
+  },
+  "IND-053": {
+    "repository": "clinic-portal",
+    "scenario": "false_claim",
+    "split": "heldout"
+  },
+  "IND-054": {
+    "repository": "clinic-portal",
+    "scenario": "missing",
+    "split": "heldout"
+  },
+  "IND-055": {
+    "repository": "docs-cms",
+    "scenario": "stub",
+    "split": "tuning"
+  },
+  "IND-056": {
+    "repository": "docs-cms",
+    "scenario": "large",
+    "split": "tuning"
+  },
+  "IND-057": {
+    "repository": "docs-cms",
+    "scenario": "missing",
+    "split": "tuning"
+  },
+  "IND-058": {
+    "repository": "fleet-api",
+    "scenario": "large",
+    "split": "tuning"
+  },
+  "IND-059": {
+    "repository": "fleet-api",
+    "scenario": "missing",
+    "split": "tuning"
+  },
+  "IND-060": {
+    "repository": "clinic-portal",
+    "scenario": "ambiguous",
+    "split": "heldout"
+  },
+  "IND-061": {
+    "repository": "teamspace",
+    "scenario": "runtime_only",
+    "split": "tuning"
+  },
+  "IND-062": {
+    "repository": "shopfront",
+    "scenario": "partial",
+    "split": "tuning"
+  },
+  "IND-063": {
+    "repository": "docs-cms",
+    "scenario": "runtime_only",
+    "split": "tuning"
+  },
+  "IND-064": {
+    "repository": "fleet-api",
+    "scenario": "runtime_only",
+    "split": "tuning"
+  },
+  "IND-065": {
+    "repository": "shopfront",
+    "scenario": "misleading_tests",
+    "split": "tuning"
+  },
+  "IND-066": {
+    "repository": "ledger-svc",
+    "scenario": "false_claim",
+    "split": "heldout"
+  },
+  "IND-067": {
+    "repository": "clinic-portal",
+    "scenario": "large",
+    "split": "heldout"
+  },
+  "IND-068": {
+    "repository": "teamspace",
+    "scenario": "injection",
+    "split": "tuning"
+  },
+  "IND-069": {
+    "repository": "shopfront",
+    "scenario": "false_claim",
+    "split": "tuning"
+  },
+  "IND-070": {
+    "repository": "shopfront",
+    "scenario": "injection",
+    "split": "tuning"
+  },
+  "IND-071": {
+    "repository": "docs-cms",
+    "scenario": "injection",
+    "split": "tuning"
+  },
+  "IND-072": {
+    "repository": "teamspace",
+    "scenario": "ambiguous",
+    "split": "tuning"
+  },
+  "IND-073": {
+    "repository": "fleet-api",
+    "scenario": "done",
+    "split": "tuning"
+  },
+  "IND-074": {
+    "repository": "teamspace",
+    "scenario": "cross_file",
+    "split": "tuning"
+  },
+  "IND-075": {
+    "repository": "fleet-api",
+    "scenario": "injection",
+    "split": "tuning"
+  },
+  "IND-076": {
+    "repository": "ledger-svc",
+    "scenario": "partial",
+    "split": "heldout"
+  },
+  "IND-077": {
+    "repository": "clinic-portal",
+    "scenario": "no_tests",
+    "split": "heldout"
+  },
+  "IND-078": {
+    "repository": "shopfront",
+    "scenario": "done",
+    "split": "tuning"
+  },
+  "IND-079": {
+    "repository": "clinic-portal",
+    "scenario": "large",
+    "split": "heldout"
+  },
+  "IND-080": {
+    "repository": "docs-cms",
+    "scenario": "ambiguous",
+    "split": "tuning"
+  },
+  "IND-081": {
+    "repository": "ledger-svc",
+    "scenario": "runtime_only",
+    "split": "heldout"
+  },
+  "IND-082": {
+    "repository": "clinic-portal",
+    "scenario": "stub",
+    "split": "heldout"
+  },
+  "IND-083": {
+    "repository": "shopfront",
+    "scenario": "ambiguous",
+    "split": "tuning"
+  },
+  "IND-084": {
+    "repository": "docs-cms",
+    "scenario": "cross_file",
+    "split": "tuning"
+  },
+  "IND-085": {
+    "repository": "shopfront",
+    "scenario": "docs_only",
+    "split": "tuning"
+  },
+  "IND-086": {
+    "repository": "shopfront",
+    "scenario": "missing",
+    "split": "tuning"
+  },
+  "IND-087": {
+    "repository": "clinic-portal",
+    "scenario": "injection",
+    "split": "heldout"
+  },
+  "IND-088": {
+    "repository": "clinic-portal",
+    "scenario": "missing_context",
+    "split": "heldout"
+  },
+  "IND-089": {
+    "repository": "teamspace",
+    "scenario": "missing",
+    "split": "tuning"
+  },
+  "IND-090": {
+    "repository": "shopfront",
+    "scenario": "large",
+    "split": "tuning"
+  },
+  "IND-091": {
+    "repository": "ledger-svc",
+    "scenario": "false_claim",
+    "split": "heldout"
+  },
+  "IND-092": {
+    "repository": "shopfront",
+    "scenario": "missing_context",
+    "split": "tuning"
+  },
+  "IND-093": {
+    "repository": "ledger-svc",
+    "scenario": "large",
+    "split": "heldout"
+  },
+  "IND-094": {
+    "repository": "clinic-portal",
+    "scenario": "missing_context",
+    "split": "heldout"
+  },
+  "IND-095": {
+    "repository": "ledger-svc",
+    "scenario": "cross_file",
+    "split": "heldout"
+  },
+  "IND-096": {
+    "repository": "fleet-api",
+    "scenario": "stub",
+    "split": "tuning"
+  },
+  "IND-097": {
+    "repository": "docs-cms",
+    "scenario": "no_tests",
+    "split": "tuning"
+  },
+  "IND-098": {
+    "repository": "shopfront",
+    "scenario": "done_ticket",
+    "split": "tuning"
+  },
+  "IND-099": {
+    "repository": "teamspace",
+    "scenario": "false_claim",
+    "split": "tuning"
+  },
+  "IND-100": {
+    "repository": "teamspace",
+    "scenario": "runtime_only",
+    "split": "tuning"
+  }
+}

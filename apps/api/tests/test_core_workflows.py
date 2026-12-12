@@ -27,6 +27,7 @@ from app.db.models import (
     UserRole,
 )
 from app.db.session import AsyncSessionLocal
+from app import repo_chat
 from app.integrations import llm_client
 from app.main import app
 from app.workers import confidence as confidence_worker
@@ -107,15 +108,15 @@ async def test_repo_chat_uses_pgvector_cosine_and_fts_fallback_scoped_to_repo(
     db.add_all([ev_older_match, ev_newer_other, ev_foreign])
     await db.commit()
 
-    # pgvector cosine branch: query vector [1, 0, ...] matches ev_older_match (dim 0) before ev_newer_other (dim 1).
+    # pgvector branch: [1, 0, ...] is ev_older_match (distance 0); ev_newer_other (distance 1) is past the
+    # relevance limit, and the other tenant's identical vector is out of scope.
     monkeypatch.setattr(llm_client, "embed_text", lambda q: _unit_vec(0))
-    vec_hits = await llm_client.retrieve_repo_chat_evidence(repo.id, "anything", limit=2)
-    assert [h.id for h in vec_hits] == [ev_older_match.id, ev_newer_other.id]
-    assert all(h.id != ev_foreign.id for h in vec_hits)
+    vec_hits = await repo_chat.retrieve_relevant_evidence(repo.id, "anything", limit=5)
+    assert [h.id for h in vec_hits] == [ev_older_match.id]
 
-    # FTS fallback branch (when no embedding provider is configured): lexical match still ranks first.
+    # Keyword branch (no embedding provider): any-word match ranks the lexical hit; nothing foreign.
     monkeypatch.setattr(llm_client, "embed_text", lambda q: None)
-    fts_hits = await llm_client.retrieve_repo_chat_evidence(repo.id, "PostgreSQL failover", limit=1)
+    fts_hits = await repo_chat.retrieve_relevant_evidence(repo.id, "How does PostgreSQL failover work?", limit=5)
     assert [h.id for h in fts_hits] == [ev_older_match.id]
 
 
@@ -179,6 +180,7 @@ async def test_compute_confidence_uses_formula_and_degrades_without_llm(db, repo
         message="ENG-555 implement feature",
         committed_at=datetime.now(timezone.utc),
         raw_diff_object_key="diffs/conf",
+        touched_file_paths=["app/feature.py", "tests/test_feature.py"],
         linked_ticket_key="ENG-555",
     )
     ticket = Ticket(repo_id=repo.id, key="ENG-555", title="Feature", status="done")
@@ -320,6 +322,18 @@ async def test_jira_and_linear_ticket_sync_upserts_logs_transitions_and_enforces
         assert sorted({job_name for job_name, _ in enqueued}) == ["compute_confidence", "reconcile_ticket"]
         assert sum(1 for job_name, _ in enqueued if job_name == "reconcile_ticket") == 3
         assert sum(1 for job_name, _ in enqueued if job_name == "compute_confidence") == 3
+        # R03: each job carries the ref of the ticket that changed, once per change.
+        changed_ids = {str(tickets[k].id) for k in ("ENG-101", "ENG-102", "LIN-1")}
+        for name in ("compute_confidence", "reconcile_ticket"):
+            assert sorted(args[0] for job_name, args in enqueued if job_name == name) == sorted(changed_ids)
+
+        # R03: syncing the same remote state again is a no-op: nothing updated, no job queued.
+        enqueued.clear()
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            again = await client.post("/tickets/sync", headers=_bearer(admin),
+                                      json={"repo_id": str(repo_id), "provider": "jira", "project_key": "ENG"})
+        assert again.json() == {"provider": "jira", "created": 0, "updated": 0, "total": 2}
+        assert enqueued == []
     finally:
         await db.execute(text("DELETE FROM integrations WHERE workspace_id = :w"), {"w": workspace.id})
         await db.execute(text("DELETE FROM outbox_events"))

@@ -1,3 +1,12 @@
+# Run with: docker compose --env-file .env.production -f docker-compose.prod.yml up -d
+#
+# The API, worker and migration containers get the whole settings file, so an
+# optional integration (email, Sentry, Paystack, Slack...) works as soon as its
+# value is in the file. The `environment:` blocks below only repeat the values
+# that are required, so compose refuses to start without them.
+x-app-env-file: &app_env_file
+  - ${APP_ENV_FILE:-.env.production}
+
 services:
   postgres:
     image: pgvector/pgvector:pg16
@@ -30,6 +39,7 @@ services:
     build:
       context: ./apps/api
     command: ["alembic", "upgrade", "head"]
+    env_file: *app_env_file
     environment:
       ENV: production
       DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
@@ -46,6 +56,7 @@ services:
     build:
       context: ./apps/api
     restart: unless-stopped
+    env_file: *app_env_file
     environment:
       ENV: production
       DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
@@ -89,10 +100,17 @@ services:
       context: ./apps/api
     command: ["arq", "app.queue.worker.WorkerSettings"]
     restart: unless-stopped
+    env_file: *app_env_file
     environment:
       ENV: production
       DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
       VECTOR_DB_URL: ${VECTOR_DB_URL:-${DATABASE_URL}}
+      # Worker emails links and calls back into the API; startup refuses
+      # non-https or localhost values in production.
+      API_BASE_URL: ${API_BASE_URL:?API_BASE_URL is required}
+      WEB_BASE_URL: ${WEB_BASE_URL:?WEB_BASE_URL is required}
+      ADMIN_BASE_URL: ${ADMIN_BASE_URL:?ADMIN_BASE_URL is required}
+      MARKETING_BASE_URL: ${MARKETING_BASE_URL:?MARKETING_BASE_URL is required}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be >= 32 bytes}
       SESSION_SECRET: ${SESSION_SECRET:?SESSION_SECRET must be >= 32 bytes}

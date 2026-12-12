@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { ModuleGate } from "@/components/ModuleGate";
 import Link from "next/link";
 import { Clock, DollarSign, FileCheck2, TrendingUp, Users } from "lucide-react";
 import { api, type ROISummary } from "@/lib/api";
@@ -20,7 +21,7 @@ function daysAgoISO(days: number) {
 }
 
 /** Async Standup Replacement ROI / Time-Saved Calculator (spec Section 5.4). */
-export default function RoiPage() {
+function RoiPageContent() {
   const [repoId, setRepoId] = useState<string | null>(null);
   const [start, setStart] = useState(daysAgoISO(30));
   const [end, setEnd] = useState(todayISO());
@@ -159,5 +160,13 @@ export default function RoiPage() {
         </div>
       )}
     </PageContainer>
+  );
+}
+
+export default function RoiPage() {
+  return (
+    <ModuleGate href="/roi" feature="Time & ROI">
+      <RoiPageContent />
+    </ModuleGate>
   );
 }

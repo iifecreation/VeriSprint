@@ -6,10 +6,8 @@ import { motion, useReducedMotion } from "framer-motion";
 import { PRODUCTS } from "@/lib/products";
 import {
   ShieldCheck,
-  BarChart3,
   Radar,
   MessagesSquare,
-  HeartHandshake,
   KeyRound,
   LayoutGrid,
   ChevronRight,
@@ -19,10 +17,8 @@ import {
 const NAV_ITEMS = [
   { href: "/platform", label: "Platform Hub", icon: LayoutGrid, short: "Overview" },
   { href: "/platform/verification-engine", label: "Verification Engine", icon: ShieldCheck, short: "Verification" },
-  { href: "/platform/team-intelligence", label: "Team Intelligence", icon: BarChart3, short: "Intelligence" },
   { href: "/platform/risk-automation", label: "Risk & Automation", icon: Radar, short: "Risk" },
   { href: "/platform/reporting", label: "Communication & Reporting", icon: MessagesSquare, short: "Reporting" },
-  { href: "/platform/team-health", label: "Team Health", icon: HeartHandshake, short: "Health" },
   { href: "/platform/enterprise", label: "Enterprise & Compliance", icon: KeyRound, short: "Enterprise" },
 ];
 

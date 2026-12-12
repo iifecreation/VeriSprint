@@ -1,7 +1,7 @@
 "use client";
 
 import { use, useCallback, useEffect, useState } from "react";
-import { Printer } from "lucide-react";
+import { Download, Printer } from "lucide-react";
 import { api, type PublicPortalReport } from "@/lib/api";
 import { PanelGridSkeleton } from "@/components/Skeletons";
 import { RichText } from "@/components/RichText";
@@ -58,21 +58,25 @@ export default function PublicPortalPage({ params }: { params: Promise<{ token: 
       <header className="border-b border-[var(--line)] bg-[var(--surface)] px-6 py-5 print:border-b-0 print:py-3" style={{ borderTopColor: accent, borderTopWidth: 4 }}>
         <div className="mx-auto flex max-w-2xl items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            {report.branding.logo_url && (
+            {report.branding.logo_url?.startsWith("https://") && (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={report.branding.logo_url} alt={report.branding.name} className="h-8 w-8 rounded-lg object-cover" />
             )}
             <span className="font-bold text-[var(--foreground)]">{report.branding.name}</span>
           </div>
           {report.status === "ready" && (
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--line-strong)] bg-white px-3.5 py-1.5 text-xs font-semibold text-[var(--foreground)] shadow-xs transition-colors hover:bg-[var(--surface-raised)] cursor-pointer print:hidden"
-            >
-              <Printer className="h-3.5 w-3.5" aria-hidden />
-              Download / Print PDF
-            </button>
+            <div className="flex gap-2 print:hidden">
+              {report.pdf_available && (
+                <a href={api.publicPortalPdfUrl(token)} className="inline-flex items-center gap-1.5 rounded-full border border-[var(--line-strong)] bg-white px-3.5 py-1.5 text-xs font-semibold text-[var(--foreground)] shadow-xs transition-colors hover:bg-[var(--surface-raised)] cursor-pointer print:hidden">
+                  <Download className="h-3.5 w-3.5" aria-hidden />
+                  Download PDF
+                </a>
+              )}
+              <button type="button" onClick={() => window.print()} className="inline-flex items-center gap-1.5 rounded-full border border-[var(--line-strong)] bg-white px-3.5 py-1.5 text-xs font-semibold text-[var(--foreground)] shadow-xs transition-colors hover:bg-[var(--surface-raised)] cursor-pointer print:hidden">
+                <Printer className="h-3.5 w-3.5" aria-hidden />
+                Print
+              </button>
+            </div>
           )}
         </div>
       </header>
@@ -105,7 +109,7 @@ export default function PublicPortalPage({ params }: { params: Promise<{ token: 
         </FadeIn>
 
         <p className="mt-8 text-center text-xs text-[var(--text-dim)]">
-          Verified by {report.branding.name} — proof of work, not a claim. Powered by VeriSprint.
+          Prepared by {report.branding.name} with VeriSprint. The status above is the report&apos;s verdict; it isn&apos;t an endorsement.
         </p>
       </main>
     </div>
