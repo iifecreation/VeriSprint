@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, CreditCard, GitBranch, KeyRound, Palette, Plug, Settings, ShieldAlert, Users } from "lucide-react";
 import {
+  apiErrorDetail,
   api,
   type CurrentUser,
   type Integration,
@@ -262,7 +263,7 @@ function BillingSection({ isWorkspaceAdmin }: { isWorkspaceAdmin: boolean }) {
       });
       window.location.assign(checkout_url);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't start checkout — try again in a moment.");
+      setError(apiErrorDetail(e, "Couldn't start checkout — try again in a moment."));
     } finally {
       setBusyTier(null);
     }
@@ -274,7 +275,7 @@ function BillingSection({ isWorkspaceAdmin }: { isWorkspaceAdmin: boolean }) {
       const { portal_url } = await api.createBillingPortal(`${window.location.origin}/settings`);
       window.location.assign(portal_url);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't open the billing portal.");
+      setError(apiErrorDetail(e, "Couldn't open the billing portal."));
     }
   }
 
@@ -371,21 +372,6 @@ function BillingSection({ isWorkspaceAdmin }: { isWorkspaceAdmin: boolean }) {
       )}
     </Card>
   );
-}
-
-/** The API's `detail` text (written for users) from an apiFetch error, never the raw body. */
-function apiErrorDetail(err: unknown, fallback: string): string {
-  const message = err instanceof Error ? err.message : "";
-  const match = message.match(/\{[\s\S]*\}$/);
-  if (match) {
-    try {
-      const detail = (JSON.parse(match[0]) as { detail?: unknown }).detail;
-      if (typeof detail === "string" && detail.length > 0) return detail;
-    } catch {
-      // not JSON — fall through to the generic message
-    }
-  }
-  return fallback;
 }
 
 function TeamSection() {
@@ -756,7 +742,7 @@ function IntegrationsSection({ workspaceId, isWorkspaceAdmin }: { workspaceId: s
       });
       setSyncResult(res);
     } catch (e) {
-      setSyncError(e instanceof Error ? e.message : "Ticket sync failed");
+      setSyncError(apiErrorDetail(e, "Ticket sync failed"));
     } finally {
       setSyncing(false);
     }
@@ -1088,7 +1074,7 @@ function DangerZoneSection({ workspaceName }: { workspaceName: string }) {
       clearTokens();
       router.push("/login");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Workspace erasure failed");
+      setError(apiErrorDetail(e, "Workspace erasure failed"));
       setErasing(false);
     }
   }
@@ -1101,7 +1087,7 @@ function DangerZoneSection({ workspaceName }: { workspaceName: string }) {
           <h2 className="font-semibold">Danger Zone — Erase Workspace Data</h2>
         </div>
         <p className="mt-1 text-xs text-rose-800/80">
-          Permanently deletes repositories, raw diff blobs, commits, evidence items, tickets, reports, SSO/integration secrets,
+          Permanently deletes repositories, raw diff blobs, commits, evidence items, tickets, reports, assurance projects, milestones, SSO/integration secrets,
           and workspace user accounts. This can&apos;t be undone. Only the workspace owner can do this.
         </p>
       </div>

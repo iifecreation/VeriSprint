@@ -2,11 +2,13 @@
 
     python scripts/e2e_seed.py seed  <state.json>
     python scripts/e2e_seed.py clean <state.json>
+    python scripts/e2e_seed.py reset-login-limits <state.json>
 
 Creates two workspaces on the database in DATABASE_URL: A with an owner,
 viewer, reviewer, developer and client, a repository with one ingested commit
 and one project with one requirement; B with its own owner and project (the
-other tenant). Passwords are random per run and are
+other tenant); C, which the suite erases, with an owner, an admin, a project
+and a history import that failed partway. Passwords are random per run and are
 written only to <state.json>, which must live outside the repository. Refuses
 to run unless DATABASE_URL names a database containing "test", so it can
 never touch real customer data.
@@ -76,9 +78,13 @@ async def seed(state: Path) -> None:
     async with AsyncSessionLocal() as db:
         ws_a, repo_a = await _workspace(db, "Alpha", now)
         ws_b, repo_b = await _workspace(db, "Beta", now)
+        ws_c, repo_c = await _workspace(db, "Gamma", now)
+        repo_c.import_status, repo_c.import_error = "failed", "GitHub stopped answering"
+        repo_c.import_done, repo_c.import_total = 10, 25
         for key, ws, role in (("owner", ws_a, m.UserRole.OWNER), ("viewer", ws_a, m.UserRole.VIEWER),
                               ("reviewer", ws_a, m.UserRole.REVIEWER), ("developer", ws_a, m.UserRole.DEVELOPER),
-                              ("client", ws_a, m.UserRole.CLIENT), ("other_owner", ws_b, m.UserRole.OWNER)):
+                              ("client", ws_a, m.UserRole.CLIENT), ("other_owner", ws_b, m.UserRole.OWNER),
+                              ("erase_owner", ws_c, m.UserRole.OWNER), ("erase_admin", ws_c, m.UserRole.WORKSPACE_ADMIN)):
             pw = secrets.token_urlsafe(18)
             u = _user(ws, role, key.replace("_", "-"), pw)
             db.add(u)
@@ -86,12 +92,14 @@ async def seed(state: Path) -> None:
         proj_a = m.AssuranceProject(workspace_id=ws_a.id, repo_id=repo_a.id, name="Alpha checkout",
                                     last_audited_at=now - timedelta(minutes=10))
         proj_b = m.AssuranceProject(workspace_id=ws_b.id, repo_id=repo_b.id, name="Beta private project")
-        db.add_all([proj_a, proj_b])
+        proj_c = m.AssuranceProject(workspace_id=ws_c.id, repo_id=repo_c.id, name="Gamma project")
+        db.add_all([proj_a, proj_b, proj_c])
         await db.flush()
         db.add(m.ProjectRequirement(project_id=proj_a.id, key="REQ-1", title="Card payments at checkout",
                                     description="Shoppers pay by card"))
         db.add(m.ProjectRequirement(project_id=proj_b.id, key="REQ-1", title="Beta secret roadmap item",
                                     description="Only Beta may see this"))
+        db.add(m.ProjectRequirement(project_id=proj_c.id, key="REQ-1", title="Gamma item", description="Erased"))
         delivery_sha = secrets.token_hex(20)
         db.add(m.Commit(repo_id=repo_a.id, sha=delivery_sha, author_github_login="e2e-developer",
                         message="Card payments at checkout", committed_at=now - timedelta(hours=1),
@@ -108,8 +116,9 @@ async def seed(state: Path) -> None:
                               stripe_customer_id=stripe_cus))
         await db.commit()
         out["stripe_subscription_id"], out["stripe_customer_id"] = stripe_sub, stripe_cus
-        out.update({"workspaces": [str(ws_a.id), str(ws_b.id)], "project_a": str(proj_a.id),
-                    "project_b": str(proj_b.id), "repo_a": repo_a.full_name})
+        out.update({"workspaces": [str(ws_a.id), str(ws_b.id), str(ws_c.id)], "project_a": str(proj_a.id),
+                    "project_b": str(proj_b.id), "repo_a": repo_a.full_name, "repo_c": repo_c.full_name,
+                    "workspace_c": str(ws_c.id)})
     await _reset_login_limits()
     state.write_text(json.dumps(out, indent=2))
     os.chmod(state, 0o600)
@@ -148,14 +157,15 @@ async def clean(state: Path) -> None:
 
 
 def main() -> int:
-    if len(sys.argv) != 3 or sys.argv[1] not in ("seed", "clean"):
+    if len(sys.argv) != 3 or sys.argv[1] not in ("seed", "clean", "reset-login-limits"):
         print(__doc__)
         return 2
     _guard()
     state = Path(sys.argv[2]).resolve()
     if ROOT.parent.parent in state.parents:
         sys.exit("The state file holds passwords: put it outside the repository.")
-    asyncio.run(seed(state) if sys.argv[1] == "seed" else clean(state))
+    action = {"seed": lambda: seed(state), "clean": lambda: clean(state), "reset-login-limits": _reset_login_limits}
+    asyncio.run(action[sys.argv[1]]())
     return 0
 
 

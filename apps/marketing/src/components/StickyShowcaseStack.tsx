@@ -302,7 +302,6 @@ function DeckCard({
           aria-hidden
           className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-[#5ed0dc]/40 to-transparent"
         />
-        <ExampleBadge tone="dark" className="absolute right-6 top-6 z-10" />
 
         {!prefersReduced && (
           <motion.div
@@ -352,6 +351,7 @@ function DeckCard({
           </div>
 
           <div className="lg:col-span-6">
+            <div className="mb-2 flex justify-end"><ExampleBadge tone="dark" /></div>
             <CardVisual item={item} />
           </div>
         </div>

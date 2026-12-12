@@ -1,0 +1,48 @@
+# Staging: the production stack plus HTTPS, kept apart from production by its
+# own project name (so its own volumes), ENV=staging and its own settings file.
+#
+#   docker compose --env-file .env.staging -p verisprint-staging \
+#     -f docker-compose.prod.yml -f docker-compose.staging.yml up -d --build
+#
+# See docs/transformation/runbooks/staging.md.
+services:
+  migrate:
+    environment:
+      ENV: staging
+  api:
+    environment:
+      ENV: staging
+    ports: !reset []  # reached only through Caddy
+  worker:
+    environment:
+      ENV: staging
+
+  web:
+    ports: !reset []
+  admin:
+    ports: !reset []
+  marketing:
+    ports: !reset []
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "${STAGING_HTTP_PORT:-80}:80"
+      - "${STAGING_HTTPS_PORT:-443}:443"
+    environment:
+      API_BASE_URL: ${API_BASE_URL:?API_BASE_URL is required}
+      WEB_BASE_URL: ${WEB_BASE_URL:?WEB_BASE_URL is required}
+      ADMIN_BASE_URL: ${ADMIN_BASE_URL:?ADMIN_BASE_URL is required}
+      MARKETING_BASE_URL: ${MARKETING_BASE_URL:?MARKETING_BASE_URL is required}
+      # "acme" gets public certificates; "internal" self-signs, for a local trial.
+      STAGING_TLS_ISSUER: ${STAGING_TLS_ISSUER:-acme}
+    volumes:
+      - ./infra/Caddyfile.staging:/etc/caddy/Caddyfile:ro
+      - verisprint_caddy_data:/data
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  verisprint_caddy_data:

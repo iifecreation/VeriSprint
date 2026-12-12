@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.audit import record_audit
 from app.db.models import (
     AIToolSubscription,
+    AssuranceProject,
     AuditLogEntry,
     ChatQuery,
     ClientPortalLink,
@@ -28,9 +29,12 @@ from app.db.models import (
     ConfidenceScore,
     ContactMessage,
     Deployment,
+    ErrorEvent,
     EvidenceItem,
     Integration,
+    Milestone,
     OutboxEvent,
+    PrCheckRun,
     PricingPlan,
     PullRequest,
     PullRequestReview,
@@ -63,6 +67,11 @@ logger = logging.getLogger(__name__)
 CONTACT_RETENTION_DAYS = 730  # 24 months after resolution (Privacy Policy Section 7)
 AUTH_TOKEN_RETENTION_DAYS = 30
 OPERATIONAL_LOG_RETENTION_DAYS = 90
+
+# Tables whose rows outlive an erasure: the audit trail, billing records and
+# bare numbers. Every other table with a workspace_id must be empty for the
+# workspace afterwards (enforced by tests/test_erasure_complete.py).
+KEPT_AFTER_ERASURE = frozenset({"audit_log_entries", "subscriptions", "usage_ledger", "system_metrics"})
 
 
 async def erase_workspace_data(
@@ -149,6 +158,15 @@ async def erase_workspace_data(
         await db.execute(delete(Sprint).where(Sprint.repo_id.in_(repo_ids)))
 
     await db.execute(delete(ClientPortalLink).where(ClientPortalLink.workspace_id == workspace_id))
+    # VeriSprint 2.0 data. Milestones go before the reports their checks cite;
+    # deleting a milestone or a project cascades to everything under it
+    # (submissions, checks, events, client access; requirements, baselines,
+    # verifications, findings, history, snapshots, runs, alerts).
+    await db.execute(delete(Milestone).where(Milestone.workspace_id == workspace_id))
+    await db.execute(delete(PrCheckRun).where(PrCheckRun.workspace_id == workspace_id))
+    await db.execute(delete(AssuranceProject).where(AssuranceProject.workspace_id == workspace_id))
+    # Error messages can quote customer content.
+    await db.execute(delete(ErrorEvent).where(ErrorEvent.workspace_id == workspace_id))
     if repo_ids:
         await db.execute(delete(ReportDocument).where(ReportDocument.repo_id.in_(repo_ids)))
 

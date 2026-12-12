@@ -5,7 +5,7 @@ import { VisualShowcaseBand, SectionHeader } from "@/components/PageBlocks";
 import { GsapParallaxFrame } from "@/components/GsapMotion";
 import { RoleShowcaseSection } from "@/components/RoleShowcaseSection";
 import { Reveal, RevealGroup, RevealItem, FadeInOnLoad } from "@/components/Reveal";
-import { KineticHeading, AnimatedMetric } from "@/components/KineticText";
+import { KineticHeading } from "@/components/KineticText";
 import { StickyShowcaseStack, type ShowcaseFeatureItem } from "@/components/StickyShowcaseStack";
 import { ProblemGraphic } from "@/components/ProblemIllustrations";
 import { HeroParallax } from "@/components/HeroParallax";
@@ -223,13 +223,9 @@ export default function HomePage() {
           <div className="relative z-10 mx-auto max-w-5xl">
             <div className="mb-6 flex flex-wrap items-center justify-between gap-3 text-white/90">
               <p className="font-mono text-xs uppercase tracking-widest">Independent Verification Workbench</p>
-              <div className="flex items-center gap-6 font-mono text-xs text-white/80">
-                <span>
-                  <AnimatedMetric value={100} suffix="%" className="font-bold text-white" /> commit-linked
-                </span>
-                <span>
-                  <AnimatedMetric value={0} suffix=" B" className="font-bold text-white" /> model training
-                </span>
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-1 font-mono text-xs text-white/80">
+                <span className="font-bold text-white">Commit-linked</span>
+                <span className="font-bold text-white">No model training</span>
                 <span className="font-bold text-white">Tenant-isolated</span>
               </div>
             </div>

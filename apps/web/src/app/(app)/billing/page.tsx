@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Calendar, CheckCircle2, CreditCard, DollarSign, ExternalLink, Lock, RefreshCw, ShieldCheck, Sparkles } from "lucide-react";
-import { api, type PricingPlan, type Subscription } from "@/lib/api";
+import { apiErrorDetail, api, type PricingPlan, type Subscription } from "@/lib/api";
 import { useAccessTokenClaims, isWorkspaceAdminRole } from "@/lib/auth";
 import { PanelGridSkeleton, StatGridSkeleton } from "@/components/Skeletons";
 import { StaggerGroup, StaggerItem } from "@/components/Reveal";
@@ -97,7 +97,7 @@ export default function BillingPage() {
       });
       window.location.assign(checkout_url);
     } catch (e) {
-      setActionError(e instanceof Error ? e.message : "Couldn't start checkout — try again in a moment.");
+      setActionError(apiErrorDetail(e, "Couldn't start checkout — try again in a moment."));
       setBusyTier(null);
     }
   }
@@ -108,7 +108,7 @@ export default function BillingPage() {
       const { portal_url } = await api.createBillingPortal(`${window.location.origin}/billing`);
       window.location.assign(portal_url);
     } catch (e) {
-      setActionError(e instanceof Error ? e.message : "Couldn't open the billing portal.");
+      setActionError(apiErrorDetail(e, "Couldn't open the billing portal."));
     }
   }
 

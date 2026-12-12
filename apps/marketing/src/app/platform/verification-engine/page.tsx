@@ -78,7 +78,7 @@ export default function VerificationEnginePage() {
         <SectionHeader
           eyebrow="Inspectable Ground Truth"
           title="Inside the Evidence Ledger"
-          subtitle="Click through real ticket specimens to inspect their Evidence Ledger. Every judgment links to a file, line range, and cited rationale."
+          subtitle="Click through example tickets to inspect their Evidence Ledger. Every judgment links to a file, line range, and cited rationale."
         />
 
         <InteractiveEvidenceLedger />

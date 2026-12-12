@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { API_BASE_URL, api } from "@/lib/api";
+import { API_BASE_URL, api, apiErrorDetail } from "@/lib/api";
 import { decodeAccessTokenClaims, homePathForRole, setAccessToken } from "@/lib/auth";
 import { Input, PrimaryButton } from "@/components/ui";
 
@@ -36,8 +36,11 @@ export default function LoginPage() {
       const pair = await api.login(email, password);
       setAccessToken(pair.access_token);
       router.push(homePathForRole(decodeAccessTokenClaims()?.role));
-    } catch {
-      setError("Invalid email or password.");
+    } catch (err) {
+      // Only a 401 means wrong credentials. A locked-out or offline user told
+      // "invalid password" would reset a password that was right.
+      const wrong = err instanceof Error && /failed: 401/.test(err.message);
+      setError(wrong ? "Invalid email or password." : apiErrorDetail(err, "Couldn't sign you in. Check your connection and try again."));
     } finally {
       setLoading(false);
     }
@@ -84,7 +87,7 @@ export default function LoginPage() {
                 onChange={(e) => setPassword(e.target.value)}
               />
             </div>
-            {error && <p className="text-sm text-rose-600">{error}</p>}
+            {error && <p role="alert" className="text-sm text-rose-600">{error}</p>}
             <PrimaryButton type="submit" disabled={loading} className="w-full">
               {loading ? "Signing in…" : "Sign in"}
             </PrimaryButton>

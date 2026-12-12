@@ -82,15 +82,15 @@ export default function HowItWorksPage() {
         </div>
       </Section>
 
-      {/* Proof of mechanism — a real example, not decoration. Shows the
+      {/* Proof of mechanism, with example values. Shows the
           actual shape of an Evidence Item and how it rolls up into a score,
           the single highest-leverage visual for an evidence-first pitch. */}
       <Section variant="sky" className="border-y border-[var(--line)]">
         <SectionHeader
-          eyebrow="A real example"
+          eyebrow="An example"
           title="One ticket, from"
           accentText="commit to score"
-          subtitle="Not a mockup of made-up numbers — this is the actual shape of the data at each stage."
+          subtitle="The ticket and numbers are example data; the shape at each stage is what VeriSprint stores."
         />
         <Reveal className="mx-auto max-w-3xl">
           <div className="rounded-3xl border border-[#e7e9f0] bg-[#181a20] shadow-[0_24px_60px_-16px_rgba(17,24,39,0.2)] overflow-hidden font-mono text-sm">

@@ -329,7 +329,7 @@ export default function AssurancePage() {
       setDetail(updated);
       setProjects((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Runtime staging probe failed.");
+      setActionError(apiErrorDetail(err, "Runtime staging probe failed."));
     } finally {
       setRuntimeAuditing(false);
     }
