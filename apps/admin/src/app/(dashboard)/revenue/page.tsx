@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api, type AdminRevenue } from "@/lib/api";
+import { gatewayLine } from "@/lib/gateway";
 import { AdminPageHeader, ServerConnectionAlert } from "@/components/AdminShell";
 import { EmptyState, ListSkeleton, StatGridSkeleton } from "@/components/Skeletons";
 import { Card, StatCard, PrimaryButton } from "@/components/ui";
@@ -93,7 +94,10 @@ export default function RevenueOperationsPage() {
             sublabel={
               !data
                 ? undefined
-                : [data.stripe_configured ? "Stripe ✓" : "Stripe ✗", data.paystack_configured ? "Paystack ✓" : "Paystack ✗"].join(" · ")
+                : [
+                    gatewayLine("Stripe", data.stripe_configured, data.stripe_last_webhook_at, data.stripe_failed_webhooks_24h),
+                    gatewayLine("Paystack", data.paystack_configured, data.paystack_last_webhook_at, data.paystack_failed_webhooks_24h),
+                  ].join(" · ")
             }
             icon={<CreditCard className="h-4 w-4" />}
           />

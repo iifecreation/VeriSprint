@@ -566,6 +566,12 @@ class RevenueSummary(BaseModel):
     # provider can create checkouts *and* verify its webhooks.
     stripe_configured: bool = False
     paystack_configured: bool = False
+    # Observed, not claimed (R15): when each provider last reached our
+    # webhook, and how many of its events failed in the past 24 hours.
+    stripe_last_webhook_at: datetime | None = None
+    paystack_last_webhook_at: datetime | None = None
+    stripe_failed_webhooks_24h: int = 0
+    paystack_failed_webhooks_24h: int = 0
 
 
 class FeatureFlagOut(BaseModel):
@@ -1678,6 +1684,8 @@ class OnboardingRepoOut(BaseModel):
     import_error: str | None = None
     import_finished_at: datetime | None = None
     commit_count: int
+    import_done: int = 0
+    import_total: int | None = None
 
 
 class OnboardingBudgetOut(BaseModel):

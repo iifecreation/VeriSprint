@@ -244,6 +244,10 @@ class Repo(Base):
     import_status: Mapped[str] = mapped_column(String(16), default="not_started", server_default="not_started")
     import_error: Mapped[str | None] = mapped_column(String(255))
     import_finished_at: Mapped[datetime | None]
+    # R06: commits in this import run and how many are stored so far. Each
+    # batch commits on its own, so a retried import resumes where it stopped.
+    import_total: Mapped[int | None]
+    import_done: Mapped[int] = mapped_column(default=0, server_default="0")
     # Set via PATCH /repos/{id} — when present, the daily digest cron job
     # posts here. Left unset, no Slack digest is sent for this repo (we never
     # guess a channel).

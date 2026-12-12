@@ -352,6 +352,9 @@ export type OnboardingRepo = {
   import_error: string | null;
   import_finished_at: string | null;
   commit_count: number;
+  /** Commits stored so far in the current import, and how many it covers. */
+  import_done: number;
+  import_total: number | null;
 };
 /** Onboarding checklist (VS-01), computed on the server from stored state. */
 export type Onboarding = {
@@ -1105,8 +1108,13 @@ export const api = {
     apiFetch<Integration>(`/integrations/${integrationId}/disconnect`, { method: "POST" }),
   syncTickets: (payload: { repo_id: string; provider: "jira" | "linear"; project_key?: string | null }) =>
     apiFetch<TicketSyncResult>("/tickets/sync", { method: "POST", body: JSON.stringify(payload) }),
-  eraseWorkspace: () =>
-    apiFetch<{ erased: boolean; workspace_id: string }>("/settings/workspace?confirm=true", { method: "DELETE" }),
+  /** Owner only. The server checks the typed name and re-authenticates:
+   * the password, or for GitHub/SSO accounts a sign-in within 10 minutes. */
+  eraseWorkspace: (confirmWorkspaceName: string, password: string | null) =>
+    apiFetch<{ erased: boolean; workspace_id: string }>("/settings/workspace/erase", {
+      method: "POST",
+      body: JSON.stringify({ confirm_workspace_name: confirmWorkspaceName, password: password || null }),
+    }),
 
   // --- Workspace SSO / SCIM config ---
   getSSOConfig: () => apiFetch<WorkspaceSSOConfig | null>("/sso-config"),

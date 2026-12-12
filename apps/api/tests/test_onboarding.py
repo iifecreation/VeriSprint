@@ -196,3 +196,59 @@ async def test_onboarding_timestamps_are_timestamptz(db):
     ))).all()
     assert dict(rows) == {"workspaces.import_confirmed_at": "timestamp with time zone",
                           "repos.import_finished_at": "timestamp with time zone"}
+
+
+async def test_history_import_is_batched_and_resumes_after_failure(db, workspace, repo, captured, monkeypatch):
+    """R06: bounded import with visible progress; a failure keeps finished
+    batches and a retry imports only what's missing (no duplicates)."""
+    from app.db.models import Commit
+    workspace.github_installation_id = workspace.github_installation_id or unique_int()
+    workspace.import_confirmed_at = datetime.now(timezone.utc)
+    await db.commit()
+    n = 25
+    remote = [{"id": f"{i:040x}", "message": f"Change {i}", "timestamp": f"2026-11-{1 + i % 28:02d}T10:00:00+00:00",
+               "author": {"username": "dev"}} for i in range(n)]
+    monkeypatch.setattr(ingestion, "list_recent_commits", lambda *a, **k: list(reversed(remote)))  # newest first, like GitHub
+    monkeypatch.setattr(ingestion, "put_raw_diff", lambda key, diff: None)
+    fetched: list[str] = []
+
+    def details(installation_id, full_name, sha, fail_at=None):
+        if sha == remote[17]["id"] and fail_now["on"]:
+            raise RuntimeError("GitHub 502")
+        fetched.append(sha)
+        return {"diff": "", "file_paths": ["a.py"], "additions": 1, "deletions": 0}
+
+    fail_now = {"on": True}
+    monkeypatch.setattr(ingestion, "fetch_commit_details", details)
+    repo_id = repo.id
+    try:
+        with pytest.raises(RuntimeError):
+            await ingestion.backfill_repo_history({}, str(repo_id))
+        r = (await db.execute(select(Repo).where(Repo.id == repo_id).execution_options(populate_existing=True))).scalar_one()
+        assert r.import_status == "failed" and r.import_total == n and r.import_done == 10  # first batch kept
+        stored = (await db.execute(select(Commit.sha).where(Commit.repo_id == repo_id))).scalars().all()
+        assert sorted(stored) == sorted(c["id"] for c in remote[:10])
+        kept_ids = {str(i) for i in (await db.execute(select(Commit.id).where(Commit.repo_id == repo_id))).scalars()}
+        analysis = [e for e in (await db.execute(select(OutboxEvent).where(OutboxEvent.job_name == "analyze_commit"))).scalars()
+                    if e.payload_json["args"][0] in kept_ids]
+        assert len(analysis) == 10  # analysis queued (and committed) for every kept commit
+
+        fail_now["on"] = False
+        fetched.clear()
+        result = await ingestion.backfill_repo_history({}, str(repo_id))
+        assert result == {"imported": n - 10}
+        assert fetched == [c["id"] for c in remote[10:]]  # resumed: nothing re-fetched
+        r = (await db.execute(select(Repo).where(Repo.id == repo_id).execution_options(populate_existing=True))).scalar_one()
+        assert r.import_status == "done" and r.import_done == r.import_total == n
+        assert (await db.execute(select(Commit.sha).where(Commit.repo_id == repo_id))).scalars().all().__len__() == n
+
+        # Onboarding shows the counts.
+        admin = _user(workspace, UserRole.OWNER)
+        db.add(admin)
+        await db.commit()
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+            row = next(x for x in (await c.get("/onboarding", headers=_bearer(admin))).json()["repos"] if x["id"] == str(repo_id))
+        assert row["import_done"] == row["import_total"] == n
+    finally:
+        await db.execute(delete(OutboxEvent).where(OutboxEvent.job_name.in_(["analyze_commit", "classify_code_provenance"])))
+        await db.commit()

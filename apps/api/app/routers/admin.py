@@ -7,7 +7,7 @@ token type deliberately separate from the customer `users` table (see
 AdminAccount's docstring in app/db/models.py) — never by a customer `User`'s
 role, so there's no per-workspace scoping to apply here by design.
 """
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -420,10 +420,20 @@ async def get_revenue_summary(
         total_mrr += mrr
 
     cfg = get_settings()
+    last = dict((await db.execute(
+        select(WebhookEvent.provider, func.max(WebhookEvent.received_at))
+        .where(WebhookEvent.provider.in_(["stripe", "paystack"])).group_by(WebhookEvent.provider))).all())
+    since = datetime.now(timezone.utc) - timedelta(hours=24)
+    failed = dict((await db.execute(
+        select(WebhookEvent.provider, func.count())
+        .where(WebhookEvent.provider.in_(["stripe", "paystack"]), WebhookEvent.status == "failed",
+               WebhookEvent.received_at >= since).group_by(WebhookEvent.provider))).all())
     return RevenueSummary(
         total_mrr=total_mrr, workspace_count=len(rows), by_plan_tier=by_plan_tier, by_status=by_status,
         stripe_configured=bool(cfg.stripe_secret_key and cfg.stripe_webhook_secret),
         paystack_configured=bool(cfg.paystack_secret_key),
+        stripe_last_webhook_at=last.get("stripe"), paystack_last_webhook_at=last.get("paystack"),
+        stripe_failed_webhooks_24h=failed.get("stripe", 0), paystack_failed_webhooks_24h=failed.get("paystack", 0),
     )
 
 
@@ -647,6 +657,9 @@ class AdminEraseRequest(BaseModel):
     # confirmation, so a misclick, script bug or stolen session can't wipe
     # a customer with one empty POST.
     confirm_account_login: str = Field(min_length=1, max_length=255)
+    # R10: re-authentication at the moment of erasure, not just a live session.
+    password: str = Field(min_length=1, max_length=1024)
+    mfa_code: str | None = Field(default=None, max_length=64)
 
 
 @router.post("/workspaces/{workspace_id}/erase")
@@ -663,6 +676,15 @@ async def admin_erase_workspace(
         raise HTTPException(status_code=404, detail="Workspace not found")
     if payload.confirm_account_login.strip() != (workspace.account_login or ""):
         raise HTTPException(status_code=400, detail="Type the workspace's account name exactly to confirm erasure")
+    from app.auth import operator_mfa
+    from app.auth.security import verify_password as _verify_password
+    reauth_ok = _verify_password(payload.password, admin.password_hash) and (
+        not operator_mfa.has_mfa(admin) or operator_mfa.verify_second_factor(admin, payload.mfa_code or "") is not None)
+    if not reauth_ok:
+        await record_audit(db, actor=admin.email, action="admin.workspace_erase_denied", entity_type="workspace",
+                           entity_id=str(workspace_id), workspace_id=workspace_id, after={"reason": "reauth_failed"})
+        await db.commit()
+        raise HTTPException(status_code=403, detail="Password or authenticator code is incorrect.")
     try:
         summary = await erase_workspace_data(db, workspace_id=workspace_id, actor=admin.email)
     except ValueError as exc:

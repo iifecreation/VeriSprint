@@ -7,6 +7,7 @@ import { Flip } from "gsap/Flip";
 import { PRODUCTS } from "@/lib/products";
 import { cardAccent } from "@/lib/palette";
 import { KineticArrow } from "@/components/ui";
+import { ExampleBadge } from "@/components/ui";
 
 const ALL_CAPABILITIES = PRODUCTS.flatMap((product, productIdx) =>
   product.features.map((feature, featIdx) => ({
@@ -85,6 +86,7 @@ export function InteractivePlatformExplorer({
 
   return (
     <div className="mx-auto max-w-6xl">
+      <div className="mb-3 flex justify-end"><ExampleBadge /></div>
       {/* Filter Pill Bar */}
       <div className="mb-8 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#e7e9f0] bg-white p-3 shadow-xs">
         <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Filter platform capabilities by product">

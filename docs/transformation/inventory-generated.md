@@ -3,7 +3,7 @@
 Produced by `apps/api/scripts/generate_inventory.py` from the live route table, worker registry,
 ORM metadata and Settings model. Dispositions come from `MODULE_DISPOSITION` in that script.
 
-- API routes: **213** across 52 modules
+- API routes: **214** across 52 modules
 - Worker jobs: **28**, cron jobs: **3**
 - Database tables: **55**
 - Settings / environment variables: **63**
@@ -53,7 +53,7 @@ ORM metadata and Settings model. Dispositions come from `MODULE_DISPOSITION` in 
 | `roi` | hide | ROI estimates; risk of unsupported numbers. | 1 |
 | `scim` | refactor | SCIM token stored in plaintext: hash it (Phase 1). | 5 |
 | `services` | keep | Service catalogue for multi-repo projects. | 3 |
-| `settings` | keep | Workspace settings. | 3 |
+| `settings` | keep | Workspace settings. | 4 |
 | `slack` | keep | Optional notifications. | 1 |
 | `sprints` | investigate | Sprint views; keep only if tied to verification. | 5 |
 | `sso` | keep | Optional enterprise; behind workspace_sso flag. | 2 |
@@ -250,7 +250,8 @@ ORM metadata and Settings model. Dispositions come from `MODULE_DISPOSITION` in 
 | DELETE | `/services/{service_id}` | services | _service_for_user, get_current_user, get_internal_user, require_active_access |
 | GET | `/settings` | settings | get_current_user, get_internal_user, get_workspace_for_user |
 | PUT | `/settings` | settings | get_current_user, get_internal_user, get_workspace_for_user |
-| DELETE | `/settings/workspace` | settings | get_current_user |
+| DELETE | `/settings/workspace` | settings | **NO AUTH DEPENDENCY: investigate** |
+| POST | `/settings/workspace/erase` | settings | get_current_user |
 | POST | `/slack/events` | slack | public by design |
 | GET | `/sprints` | sprints | get_current_user, get_internal_user, get_repo_for_user, require_active_access |
 | POST | `/sprints` | sprints | get_current_user, get_internal_user, require_active_access |
@@ -358,7 +359,7 @@ ORM metadata and Settings model. Dispositions come from `MODULE_DISPOSITION` in 
 | `reconciliation_flags` | 11 | yes |
 | `refresh_tokens` | 10 | no |
 | `report_documents` | 17 | yes |
-| `repos` | 13 | yes |
+| `repos` | 15 | yes |
 | `requirement_baselines` | 15 | yes |
 | `requirement_verifications` | 12 | yes |
 | `services` | 4 | yes |

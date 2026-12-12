@@ -72,3 +72,47 @@ async def test_list_subscriptions_returns_workspace_metadata_and_filters(db, wor
 
     searched = await list_subscriptions(search=other_workspace.account_login, admin=admin, db=db)
     assert any(r.workspace_id == other_workspace.id for r in searched)
+
+
+async def test_gateway_status_is_observed_not_hardcoded(db, monkeypatch):
+    """R15: configured follows the real keys, and the card can show when each
+    provider last reached us and how many of its events failed recently."""
+    from datetime import datetime, timedelta, timezone
+
+    from sqlalchemy import delete
+
+    from app.db.models import WebhookEvent
+    from app.routers import admin as admin_router
+
+    admin = AdminAccount(email=f"gw-{unique_int()}@example.com", password_hash="x")
+    cfg = admin_router.get_settings()
+    monkeypatch.setattr(cfg, "stripe_secret_key", "")
+    monkeypatch.setattr(cfg, "stripe_webhook_secret", "")
+    monkeypatch.setattr(cfg, "paystack_secret_key", "")
+    n = unique_int()
+    now = datetime.now(timezone.utc)
+    rows = [
+        WebhookEvent(provider="stripe", event_id=f"evt_gw_{n}_1", event_type="invoice.paid", payload={}, status="processed",
+                     received_at=now - timedelta(hours=2)),
+        WebhookEvent(provider="stripe", event_id=f"evt_gw_{n}_2", event_type="invoice.paid", payload={}, status="failed",
+                     received_at=now - timedelta(minutes=5)),
+        WebhookEvent(provider="stripe", event_id=f"evt_gw_{n}_3", event_type="invoice.paid", payload={}, status="failed",
+                     received_at=now - timedelta(days=3)),  # outside the 24h window
+    ]
+    await db.execute(delete(WebhookEvent).where(WebhookEvent.provider.in_(["stripe", "paystack"])))
+    db.add_all(rows)
+    await db.commit()
+    try:
+        s = await get_revenue_summary(admin=admin, db=db)
+        assert s.stripe_configured is False and s.paystack_configured is False  # no keys: never "connected"
+        assert abs((s.stripe_last_webhook_at - (now - timedelta(minutes=5))).total_seconds()) < 2
+        assert s.stripe_failed_webhooks_24h == 1
+        assert s.paystack_last_webhook_at is None and s.paystack_failed_webhooks_24h == 0
+
+        monkeypatch.setattr(cfg, "stripe_secret_key", "sk_test_fake")
+        assert (await get_revenue_summary(admin=admin, db=db)).stripe_configured is False  # webhook secret still missing
+        monkeypatch.setattr(cfg, "stripe_webhook_secret", "whsec_configured")
+        assert (await get_revenue_summary(admin=admin, db=db)).stripe_configured is True
+    finally:
+        await db.execute(delete(WebhookEvent).where(WebhookEvent.event_id.like(f"evt_gw_{n}_%")))
+        await db.commit()

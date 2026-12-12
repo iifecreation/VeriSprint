@@ -58,6 +58,8 @@ class RepoState:
     import_error: str | None
     import_finished_at: datetime | None
     commit_count: int
+    import_done: int = 0
+    import_total: int | None = None
 
 
 @dataclass
@@ -112,6 +114,7 @@ async def build_onboarding(db: AsyncSession, workspace: Workspace) -> Onboarding
             in_plan=r.analysis_enabled and (allowed is None or r.id in allowed),
             import_status=r.import_status, import_error=r.import_error,
             import_finished_at=r.import_finished_at, commit_count=counts.get(r.id, 0),
+            import_done=r.import_done or 0, import_total=r.import_total,
         )
         for r in repos
     ]

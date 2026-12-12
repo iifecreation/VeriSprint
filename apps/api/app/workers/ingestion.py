@@ -212,6 +212,9 @@ async def queue_history_imports(db, workspace: Workspace, repos: list[Repo]) -> 
     return events
 
 
+IMPORT_BATCH_SIZE = 10
+
+
 async def backfill_repo_history(ctx, repo_id: str) -> dict[str, int]:
     """arq job: import the last BACKFILL_DAYS of default-branch commits (up to
     BACKFILL_MAX_COMMITS) so a newly connected repo has evidence on day one.
@@ -229,6 +232,7 @@ async def backfill_repo_history(ctx, repo_id: str) -> dict[str, int]:
         repo.import_error = None
         await db.commit()
         installation_id, full_name = workspace.github_installation_id, repo.full_name
+        outbox_events: list = []
         try:
             since = datetime.now(timezone.utc) - timedelta(days=settings.backfill_days)
             commits = await asyncio.to_thread(
@@ -241,7 +245,22 @@ async def backfill_repo_history(ctx, repo_id: str) -> dict[str, int]:
                     list_recent_commits, installation_id, full_name, None, min(20, settings.backfill_max_commits),
                 )
             # Oldest first, so evidence accumulates in the order the work happened.
-            outbox_events = await _ingest_commits(db, repo, installation_id, list(reversed(commits)))
+            ordered = list(reversed(commits))
+            known = set((await db.execute(select(Commit.sha).where(
+                Commit.repo_id == repo.id, Commit.sha.in_([c["id"] for c in ordered])))).scalars())
+            repo.import_total = len(ordered)
+            repo.import_done = sum(1 for c in ordered if c["id"] in known)  # resumed: already stored
+            await db.commit()
+            # R06: store in batches, each committed with its analysis jobs, so
+            # progress is visible and a failure keeps every finished batch.
+            todo = [c for c in ordered if c["id"] not in known]
+            for start in range(0, len(todo), IMPORT_BATCH_SIZE):
+                batch = todo[start:start + IMPORT_BATCH_SIZE]
+                events = await _ingest_commits(db, repo, installation_id, batch)
+                repo.import_done += len(batch)
+                await db.commit()
+                await flush_outbox_events(db, events)
+                outbox_events.extend(events)
             repo.import_status = "done"
             repo.import_finished_at = datetime.now(timezone.utc)
             await db.commit()
@@ -254,7 +273,6 @@ async def backfill_repo_history(ctx, repo_id: str) -> dict[str, int]:
                 failed.import_error = f"Import failed ({type(exc).__name__}). Retry, or check the GitHub App's access."
                 await db.commit()
             raise
-        await flush_outbox_events(db, outbox_events)
         return {"imported": len(outbox_events) // 2}
 
 

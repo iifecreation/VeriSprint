@@ -49,10 +49,19 @@ def classify(ticket: Ticket) -> str | None:
     return None
 
 
-# Match keywords at the start of a word, so "fix" doesn't fire on "prefix"
-# while stems like "optimi" still catch "optimize"/"optimization".
+# Whole words with ordinary endings (R20): "fix" matches fix/fixes/fixed/
+# fixing but not "prefix" or "fixture"; "launch" not "launcher". Keywords
+# that are deliberate stems (e.g. "optimi") match any continuation.
+_STEMS = frozenset({"optimi"})
+_ENDINGS = r"(?:s|es|ed|d|ing|ment|ments)?"
+
+
+def _keyword_pattern(kw: str) -> str:
+    return re.escape(kw) + (r"\w*" if kw in _STEMS else _ENDINGS + r"\b")
+
+
 _CATEGORY_PATTERNS = {
-    category: re.compile(r"\b(?:" + "|".join(re.escape(kw) for kw in keywords) + ")")
+    category: re.compile(r"\b(?:" + "|".join(_keyword_pattern(kw) for kw in keywords) + ")")
     for category, keywords in CATEGORY_KEYWORDS.items()
 }
 

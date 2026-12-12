@@ -226,9 +226,9 @@ export default function SettingsPage() {
           <MCPConfigSection />
         </div>
       )}
-      {isWorkspaceAdmin && (
+      {role === "owner" && settings && (
         <div id="danger-zone" className="scroll-mt-20">
-          <DangerZoneSection />
+          <DangerZoneSection workspaceName={settings.name} />
         </div>
       )}
     </PageContainer>
@@ -1071,18 +1071,20 @@ function MCPConfigSection() {
   );
 }
 
-function DangerZoneSection() {
+function DangerZoneSection({ workspaceName }: { workspaceName: string }) {
   const router = useRouter();
   const [confirmText, setConfirmText] = useState("");
+  const [password, setPassword] = useState("");
   const [erasing, setErasing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const nameMatches = confirmText.trim() !== "" && confirmText.trim() === workspaceName.trim();
 
   async function handleErase() {
-    if (confirmText !== "DELETE") return;
+    if (!nameMatches) return;
     setErasing(true);
     setError(null);
     try {
-      await api.eraseWorkspace();
+      await api.eraseWorkspace(confirmText.trim(), password || null);
       clearTokens();
       router.push("/login");
     } catch (e) {
@@ -1100,25 +1102,28 @@ function DangerZoneSection() {
         </div>
         <p className="mt-1 text-xs text-rose-800/80">
           Permanently deletes repositories, raw diff blobs, commits, evidence items, tickets, reports, SSO/integration secrets,
-          and workspace user accounts. Type <code className="font-mono font-semibold">DELETE</code> to confirm.
+          and workspace user accounts. This can&apos;t be undone. Only the workspace owner can do this.
         </p>
       </div>
-      <div className="flex flex-wrap items-center gap-3">
-        <Input
-          value={confirmText}
-          onChange={(e) => setConfirmText(e.target.value)}
-          placeholder="Type DELETE to confirm"
-          className="max-w-xs"
-        />
+      <div className="grid max-w-md gap-3">
+        <Field label={`Type the workspace name (${workspaceName}) to confirm`}>
+          <Input value={confirmText} onChange={(e) => setConfirmText(e.target.value)} autoComplete="off" />
+        </Field>
+        <Field label="Your password">
+          <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
+        </Field>
+        <p className="text-[11px] text-rose-800/80">
+          Signed in with GitHub or SSO? Leave the password empty; you need to have signed in within the last 10 minutes.
+        </p>
         <SecondaryButton
-          disabled={confirmText !== "DELETE" || erasing}
+          disabled={!nameMatches || erasing}
           onClick={handleErase}
-          className="border-rose-300 text-rose-800 hover:bg-rose-100"
+          className="w-fit border-rose-300 text-rose-800 hover:bg-rose-100"
         >
           {erasing ? "Erasing Workspace…" : "Permanently Erase Workspace"}
         </SecondaryButton>
       </div>
-      {error && <p className="text-xs text-rose-700">{error}</p>}
+      {error && <p role="alert" className="text-xs text-rose-700">{error}</p>}
     </Card>
   );
 }

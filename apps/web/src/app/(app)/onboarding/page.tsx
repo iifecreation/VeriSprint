@@ -215,6 +215,11 @@ export default function OnboardingPage() {
                           <span className="truncate font-mono text-xs text-[var(--foreground)]">{r.full_name}</span>
                         </label>
                         {r.selected && <Badge tone={label.tone}>{label.text}</Badge>}
+                        {(r.import_status === "running" || r.import_status === "failed") && r.import_total ? (
+                          <span className="font-mono text-[11px] text-[var(--text-dim)]">
+                            {r.import_done} of {r.import_total} commits{r.import_status === "failed" ? " kept" : ""}
+                          </span>
+                        ) : null}
                         {r.import_status === "done" && (
                           <span className="font-mono text-[11px] text-[var(--text-dim)]">{r.commit_count} commits</span>
                         )}

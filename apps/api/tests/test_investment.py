@@ -74,3 +74,25 @@ async def test_empty_period_returns_zero_everything_not_none(db, repo):
 async def test_no_repo_ids_returns_empty_profile(db):
     profile = await compute_investment_profile(db, [], BASE, BASE + timedelta(days=1))
     assert sum(profile.lines_by_category.values()) == 0
+
+
+def test_classifier_matches_whole_words_only():
+    """R20: keywords match whole words (with ordinary endings), never inside
+    other words, and nothing is guessed when no keyword matches."""
+    from types import SimpleNamespace
+
+    from app.investment import classify
+
+    def c(title: str, description: str = "") -> str | None:
+        return classify(SimpleNamespace(title=title, description=description))
+
+    assert c("Fix login redirect") == c("Fixes flaky redirect") == c("Fixed crash on save") == "keeping_the_lights_on"
+    assert c("Bugs in checkout") == "keeping_the_lights_on"
+    assert c("Add test fixtures for orders") is None          # not "fix"
+    assert c("Rename prefix helper") is None                   # not "fix"
+    assert c("Debugger panel layout") is None                  # not "bug"
+    assert c("Launcher icon colours") is None                  # not "launch"
+    assert c("Launch the billing page") == "new_value"
+    assert c("Performance optimization for search") == "feature_enhancements"  # stem "optimi"
+    assert c("Enhancements to export") == c("Improves sorting") == "feature_enhancements"
+    assert c("Write the quarterly letter") is None             # no guess

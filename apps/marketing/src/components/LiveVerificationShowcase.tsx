@@ -15,6 +15,7 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
+import { ExampleBadge } from "@/components/ui";
 
 type ShowcaseTabId = "ledger" | "reconcile" | "chat" | "portal";
 
@@ -58,7 +59,9 @@ export function LiveVerificationShowcase() {
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       className="group relative rounded-2xl border border-black/10 bg-white text-[#111111] shadow-[0_32px_90px_-16px_rgba(1,22,30,0.45)] overflow-hidden"
+      aria-label="Example data: illustrative verification results"
     >
+      <ExampleBadge className="absolute right-3 top-3 z-10" />
       {/* Clean Workspace Chrome + Mode Switcher */}
       <div className="flex flex-col gap-3 border-b border-[#e7e9f0] bg-[#f7f8fb] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">

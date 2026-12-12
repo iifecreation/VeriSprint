@@ -127,15 +127,17 @@ export function GhostButton({
   onClick,
   className = "",
   disabled = false,
+  type = "button",
 }: {
   children: ReactNode;
   onClick?: () => void;
   className?: string;
   disabled?: boolean;
+  type?: "button" | "submit";
 }) {
   return (
     <button
-      type="button"
+      type={type}
       onClick={onClick}
       disabled={disabled}
       className={`inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface)]/60 px-3.5 py-1.5 text-xs font-semibold text-[var(--foreground)] transition-all hover:border-[var(--accent-neon)]/40 hover:bg-[var(--line)]/50 active:scale-[0.98] disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed ${className}`}

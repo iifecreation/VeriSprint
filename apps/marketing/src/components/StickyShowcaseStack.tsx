@@ -19,6 +19,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { KineticArrow } from "@/components/ui";
+import { ExampleBadge } from "@/components/ui";
 
 export type ShowcaseFeatureItem = {
   iconKey: "verification" | "intelligence" | "risk" | "reporting" | "health" | "enterprise";
@@ -301,6 +302,7 @@ function DeckCard({
           aria-hidden
           className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-[#5ed0dc]/40 to-transparent"
         />
+        <ExampleBadge tone="dark" className="absolute right-6 top-6 z-10" />
 
         {!prefersReduced && (
           <motion.div

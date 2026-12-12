@@ -130,6 +130,10 @@ export type AdminRevenue = {
   by_status: Record<string, number>;
   stripe_configured: boolean;
   paystack_configured: boolean;
+  stripe_last_webhook_at: string | null;
+  paystack_last_webhook_at: string | null;
+  stripe_failed_webhooks_24h: number;
+  paystack_failed_webhooks_24h: number;
 };
 
 export type AdminFeatureFlag = {
@@ -347,10 +351,12 @@ export const api = {
     apiFetch<AdminWebhookEvent[]>(`/admin/webhooks${status ? `?status=${encodeURIComponent(status)}` : ""}`),
   adminReplayWebhook: (webhookEventId: string) =>
     apiFetch<AdminWebhookEvent>(`/admin/webhooks/${webhookEventId}/replay`, { method: "POST" }),
-  adminEraseWorkspace: (workspaceId: string, confirmAccountLogin: string) =>
+  /** R10: typed account name plus re-authentication (password, and the
+   * authenticator or recovery code when MFA is on). */
+  adminEraseWorkspace: (workspaceId: string, confirmAccountLogin: string, password: string, mfaCode: string | null) =>
     apiFetch<{ erased: boolean; workspace_id: string }>(`/admin/workspaces/${workspaceId}/erase`, {
       method: "POST",
-      body: JSON.stringify({ confirm_account_login: confirmAccountLogin }),
+      body: JSON.stringify({ confirm_account_login: confirmAccountLogin, password, mfa_code: mfaCode || null }),
     }),
 };
 

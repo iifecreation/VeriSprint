@@ -75,6 +75,7 @@ def create_access_token(
     role: str,
     token_version: int,
     impersonated_by: uuid.UUID | None = None,
+    auth_time: int | None = None,
 ) -> str:
     now = datetime.now(timezone.utc)
     claims = {
@@ -94,6 +95,11 @@ def create_access_token(
     # marker, carried into every audit entry the impersonated session writes.
     if impersonated_by is not None:
         claims["impersonated_by"] = str(impersonated_by)
+    # When the person last proved who they are (password, GitHub, SSO), in
+    # epoch seconds. Carried unchanged through refreshes, so destructive
+    # actions can ask for a recent sign-in (R10).
+    if auth_time is not None:
+        claims["auth_time"] = int(auth_time)
     return _encode(claims)
 
 
@@ -103,6 +109,7 @@ def create_refresh_token(
     token_version: int,
     jti: str | None = None,
     family_id: uuid.UUID | None = None,
+    auth_time: int | None = None,
 ) -> str:
     now = datetime.now(timezone.utc)
     claims = {
@@ -115,6 +122,8 @@ def create_refresh_token(
         "iat": now,
         "exp": now + timedelta(days=settings.jwt_refresh_ttl_days),
     }
+    if auth_time is not None:
+        claims["auth_time"] = int(auth_time)
     return _encode(claims)
 
 
@@ -126,11 +135,13 @@ def create_token_pair(
     token_version: int,
     refresh_jti: str | None = None,
     family_id: uuid.UUID | None = None,
+    auth_time: int | None = None,
 ) -> dict[str, Any]:
     return {
-        "access_token": create_access_token(user_id=user_id, workspace_id=workspace_id, role=role, token_version=token_version),
+        "access_token": create_access_token(user_id=user_id, workspace_id=workspace_id, role=role,
+                                            token_version=token_version, auth_time=auth_time),
         "refresh_token": create_refresh_token(
-            user_id=user_id, token_version=token_version, jti=refresh_jti, family_id=family_id
+            user_id=user_id, token_version=token_version, jti=refresh_jti, family_id=family_id, auth_time=auth_time
         ),
         "token_type": "bearer",
         "expires_in": settings.jwt_access_ttl_minutes * 60,

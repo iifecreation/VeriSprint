@@ -372,7 +372,7 @@ export default function PlatformOverviewPage() {
               </li>
               <li className="flex items-start gap-2.5">
                 <Check className="h-4 w-4 text-brand mt-0.5 shrink-0" />
-                <span><strong>Early risk radar:</strong> Scope creep and drift flagged 10 days before sprint deadline misses.</span>
+                <span><strong>Early risk radar:</strong> Scope creep and drift flagged while the sprint is still running, not after the deadline.</span>
               </li>
               <li className="flex items-start gap-2.5">
                 <Check className="h-4 w-4 text-brand mt-0.5 shrink-0" />

@@ -195,3 +195,29 @@ describe("VeriSprint 2.0 positioning (finding C1)", () => {
     }
   });
 });
+
+describe("example data and statistics (R17)", () => {
+  it("labels every product mockup with figures as example data", () => {
+    for (const C of [LiveVerificationShowcase, InteractivePlatformExplorer, InteractiveEvidenceLedger]) {
+      const { unmount } = render(<C />);
+      expect(screen.getAllByText("Example data").length).toBeGreaterThan(0);
+      unmount();
+    }
+  });
+
+  it("labels the homepage showcase cards and the features mock panels", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const read = (p: string) => readFileSync(join(process.cwd(), "src", p), "utf8");
+    // Every DeckCard (one per homepage showcase item) and every features mock panel renders the badge.
+    expect(read("components/StickyShowcaseStack.tsx")).toMatch(/<ExampleBadge[^>]*\/>/);
+    expect(read("app/features/page.tsx")).toMatch(/f\.mock\.label[\s\S]{0,200}<ExampleBadge/);
+  });
+
+  it("makes no unsourced timing or outcome statistic on served pages", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const platform = readFileSync(join(process.cwd(), "src/app/platform/page.tsx"), "utf8");
+    expect(platform).not.toMatch(/\d+\s+days before/);
+  });
+});

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Section } from "@/components/ui";
+import { ExampleBadge, Section } from "@/components/ui";
 import { EditorialPageHero, SectionHeader, FAQBand, ClosingCTABanner } from "@/components/PageBlocks";
 import { InteractivePlatformExplorer } from "@/components/InteractivePlatformExplorer";
 import { INSTALL_URL } from "@/lib/config";
@@ -106,6 +106,7 @@ export default function FeaturesPage() {
                         <div className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
                       </div>
                       <span className="text-xs text-[#7ce0eb] ml-2">{f.mock.label}</span>
+                      <ExampleBadge tone="dark" className="ml-auto" />
                     </div>
                     <div className="p-5 space-y-1.5 text-sm text-[#d4d8e4]">
                       {f.mock.lines.map((line, li) => (

@@ -68,7 +68,8 @@ async def _record_refresh_token(
 async def issue_user_token_pair(
     db: AsyncSession, user: User, *, family_id: uuid.UUID | None = None
 ) -> dict[str, Any]:
-    """Create a token pair for `user` and register its refresh `jti` in `db`."""
+    """Create a token pair for `user` after a sign-in and register its refresh
+    `jti` in `db`. Every caller is a fresh sign-in, so auth_time is now."""
     fid = family_id or uuid.uuid4()
     jti = str(uuid.uuid4())
     await _record_refresh_token(db, jti=jti, family_id=fid, subject_type="user", subject_id=user.id)
@@ -79,6 +80,7 @@ async def issue_user_token_pair(
         token_version=user.token_version,
         refresh_jti=jti,
         family_id=fid,
+        auth_time=int(datetime.now(timezone.utc).timestamp()),
     )
 
 
@@ -189,6 +191,7 @@ async def rotate_user_refresh_token(db: AsyncSession, refresh_token: str) -> tup
         token_version=user.token_version,
         refresh_jti=new_jti,
         family_id=family_id,
+        auth_time=claims.get("auth_time"),  # a refresh is not a sign-in
     )
     return user, pair
 

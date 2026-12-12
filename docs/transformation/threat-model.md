@@ -37,6 +37,7 @@ the code on `claude/verisprint-2` at Phase 0.
 | T17 | Brute force on login/reset | 1 | Rate limiter module exists | Verify per-IP + per-account limits on every auth route | 1 |
 | T18 | Stored XSS / CSS injection via workspace branding on the public client portal | 1 | React escapes text; nonce CSP blocks injected script | Logo URL https-only and color `#rrggbb` validated on save and re-checked when the portal is served (R18, `test_rendered_input_safety.py`) | 1 |
 | T19 | Configuration and provider internals in customer error messages (setting names, Stripe request IDs, resolved internal IPs) | 1 | Generic 500 handler | `app/public_errors.py`: plain customer text, detail only in the server log; staging-URL errors omit resolved addresses (R19) | 2 |
+| T20 | Workspace erasure from a stolen or idle session, or by a support operator impersonating the owner | 1 | Typed workspace name | Owner only; password re-check, or a sign-in within 10 minutes (`auth_time` claim) for GitHub-only accounts; impersonated sessions refused; operator erase needs password and MFA code; every denial audited (R10) | 1 |
 
 ## Highest-priority items before any paying customer
 

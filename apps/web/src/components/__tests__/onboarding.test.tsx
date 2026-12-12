@@ -32,8 +32,8 @@ function state(over: Partial<Onboarding> = {}): Onboarding {
     use_cases: { verify_claims: "Check that work marked done is really done", audit_requirements: "Audit a delivery" },
     steps: [step("use_case", "todo"), step("github", "done"), step("repos", "todo"), step("budget", "todo"), step("import", "blocked")] as Onboarding["steps"],
     repos: [
-      { id: "r1", full_name: "org/one", selected: true, in_plan: true, import_status: "not_started", import_error: null, import_finished_at: null, commit_count: 0 },
-      { id: "r2", full_name: "org/two", selected: true, in_plan: false, import_status: "not_started", import_error: null, import_finished_at: null, commit_count: 0 },
+      { id: "r1", full_name: "org/one", selected: true, in_plan: true, import_status: "not_started", import_error: null, import_finished_at: null, commit_count: 0, import_done: 0, import_total: null },
+      { id: "r2", full_name: "org/two", selected: true, in_plan: false, import_status: "not_started", import_error: null, import_finished_at: null, commit_count: 0, import_done: 0, import_total: null },
     ],
     budget: { plan_tier: "free", max_repos: 1, selected_count: 2, history_days: 30, max_commits_per_repo: 100, confirmed_at: null },
     completed: 1,
@@ -72,7 +72,7 @@ describe("Setup page", () => {
     const importing = { ...ready, budget: { ...ready.budget, confirmed_at: "2026-12-11T10:00:00+00:00" },
       repos: [{ ...ready.repos[0], import_status: "queued" as const }, ready.repos[1]] };
     mocks.confirmOnboardingImport.mockResolvedValue(importing);
-    const failed = { ...importing, repos: [{ ...ready.repos[0], import_status: "failed" as const, import_error: "Import failed (RuntimeError)." }, ready.repos[1]] };
+    const failed = { ...importing, repos: [{ ...ready.repos[0], import_status: "failed" as const, import_error: "Import failed (RuntimeError).", import_done: 10, import_total: 25 }, ready.repos[1]] };
     mocks.getOnboarding.mockResolvedValue(failed);
 
     vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -83,6 +83,7 @@ describe("Setup page", () => {
       await vi.advanceTimersByTimeAsync(5000);
     });
     expect(await screen.findByText("Import failed (RuntimeError).")).toBeInTheDocument();
+    expect(screen.getByText("10 of 25 commits kept")).toBeInTheDocument();  // R06: progress survives a failure
     mocks.retryOnboardingImport.mockResolvedValue(importing);
     fireEvent.click(screen.getByRole("button", { name: /Retry/ }));
     expect(mocks.retryOnboardingImport).toHaveBeenCalledWith("r1");

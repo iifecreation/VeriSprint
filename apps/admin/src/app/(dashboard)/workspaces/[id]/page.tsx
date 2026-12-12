@@ -42,6 +42,10 @@ export default function WorkspaceDetailPage({ params }: { params: Promise<{ id: 
   const [savedJustNow, setSavedJustNow] = useState(false);
   const [impersonating, setImpersonating] = useState(false);
   const [erasing, setErasing] = useState(false);
+  const [eraseOpen, setEraseOpen] = useState(false);
+  const [eraseName, setEraseName] = useState("");
+  const [erasePassword, setErasePassword] = useState("");
+  const [eraseCode, setEraseCode] = useState("");
   const [impersonateError, setImpersonateError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -111,22 +115,16 @@ export default function WorkspaceDetailPage({ params }: { params: Promise<{ id: 
   }
 
   async function handleEraseWorkspace() {
-    if (!ws) return;
-    const typed = window.prompt(
-      `This permanently erases every repository, diff, commit, ticket and user account for "${ws.name}". It cannot be undone.\n\nType the account name "${ws.account_login}" to confirm:`,
-    );
-    if (typed === null) return;
-    if (typed.trim() !== ws.account_login) {
-      setActionError("The account name didn't match — nothing was erased.");
-      return;
-    }
+    if (!ws || eraseName.trim() !== ws.account_login || !erasePassword) return;
     setErasing(true);
     setActionError(null);
     try {
-      await api.adminEraseWorkspace(id, typed.trim());
+      await api.adminEraseWorkspace(id, eraseName.trim(), erasePassword, eraseCode.trim() || null);
       router.push("/workspaces");
     } catch (err: unknown) {
       setActionError(err instanceof Error ? err.message : "Failed to erase workspace data");
+      setErasePassword("");
+      setEraseCode("");
       setErasing(false);
     }
   }
@@ -403,14 +401,53 @@ export default function WorkspaceDetailPage({ params }: { params: Promise<{ id: 
               while preserving anonymized audit/billing records.
             </p>
           </div>
-          <GhostButton
-            onClick={handleEraseWorkspace}
-            disabled={erasing || !ws}
-            className="shrink-0 border-rose-200 bg-white text-rose-800 hover:bg-rose-100 text-xs py-2 px-4"
-          >
-            {erasing ? "Erasing Workspace…" : "Erase Workspace Data"}
-          </GhostButton>
+          {!eraseOpen && (
+            <GhostButton
+              onClick={() => setEraseOpen(true)}
+              disabled={!ws}
+              className="shrink-0 border-rose-200 bg-white text-rose-800 hover:bg-rose-100 text-xs py-2 px-4"
+            >
+              Erase Workspace Data
+            </GhostButton>
+          )}
         </div>
+        {eraseOpen && ws && (
+          <form
+            className="mt-4 grid max-w-md gap-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void handleEraseWorkspace();
+            }}
+          >
+            <p className="text-xs font-semibold text-rose-800">
+              This permanently erases every repository, diff, commit, ticket and user account for &quot;{ws.name}&quot;. It
+              can&apos;t be undone.
+            </p>
+            <label className="text-xs text-[var(--text-dim)]">
+              Type the account name <code className="font-mono">{ws.account_login}</code>
+              <input className="mt-1 w-full rounded-md border border-[var(--line)] bg-white px-2 py-1.5 font-mono text-sm" value={eraseName}
+                onChange={(e) => setEraseName(e.target.value)} autoComplete="off" />
+            </label>
+            <label className="text-xs text-[var(--text-dim)]">
+              Your password
+              <input type="password" className="mt-1 w-full rounded-md border border-[var(--line)] bg-white px-2 py-1.5 text-sm"
+                value={erasePassword} onChange={(e) => setErasePassword(e.target.value)} autoComplete="current-password" />
+            </label>
+            <label className="text-xs text-[var(--text-dim)]">
+              Authenticator or recovery code (if MFA is on)
+              <input className="mt-1 w-full rounded-md border border-[var(--line)] bg-white px-2 py-1.5 font-mono text-sm" value={eraseCode}
+                onChange={(e) => setEraseCode(e.target.value)} autoComplete="one-time-code" inputMode="numeric" />
+            </label>
+            <div className="flex gap-2">
+              <GhostButton type="submit" disabled={erasing || eraseName.trim() !== ws.account_login || !erasePassword}
+                className="border-rose-300 bg-white text-rose-800 hover:bg-rose-100 text-xs py-2 px-4">
+                {erasing ? "Erasing Workspace…" : "Permanently erase"}
+              </GhostButton>
+              <GhostButton type="button" onClick={() => { setEraseOpen(false); setErasePassword(""); setEraseCode(""); }}
+                className="text-xs py-2 px-4">Cancel</GhostButton>
+            </div>
+          </form>
+        )}
       </Card>
         </>
       )}

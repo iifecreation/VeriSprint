@@ -225,15 +225,18 @@ describe("new settings & ticket sync API helpers", () => {
     expect(JSON.parse(init.body)).toEqual({ repo_id: "repo-1", provider: "linear", project_key: "ENG" });
   });
 
-  it("sends DELETE /settings/workspace?confirm=true on eraseWorkspace", async () => {
-    (fetch as ReturnType<typeof vi.fn>).mockResolvedValue(
+  it("posts the typed name and password to /settings/workspace/erase (R10)", async () => {
+    (fetch as ReturnType<typeof vi.fn>).mockImplementation(async () =>
       new Response(JSON.stringify({ erased: true, workspace_id: "ws-1" }), { status: 200 }),
     );
-    const res = await api.eraseWorkspace();
+    const res = await api.eraseWorkspace("Acme", "pw");
     expect(res.erased).toBe(true);
     const [url, init] = (fetch as ReturnType<typeof vi.fn>).mock.calls[0];
-    expect(url).toBe("http://localhost:8000/settings/workspace?confirm=true");
-    expect(init.method).toBe("DELETE");
+    expect(url).toBe("http://localhost:8000/settings/workspace/erase");
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(init.body)).toEqual({ confirm_workspace_name: "Acme", password: "pw" });
+    await api.eraseWorkspace("Acme", "");  // GitHub/SSO accounts send no password
+    expect(JSON.parse((fetch as ReturnType<typeof vi.fn>).mock.calls[1][1].body).password).toBeNull();
   });
 });
 
