@@ -17,11 +17,22 @@ records attached to a ticket:
 `blend_with_claim_match` then averages this evidence score with the LLM's
 0-100 judgment of whether the ticket's *claim* is met, when one is available.
 Both numbers are kept in the rationale and audit record.
+
+`cap_without_code_change` then limits the result when GitHub's own file lists
+show that nothing but commit messages or documentation stands behind a ticket
+(A02: "Stripe done" without an implementation). The AI's reading can't lift it.
 """
+import re
 from collections import Counter
 from dataclasses import dataclass
 
+from app.assurance import is_documentation
 from app.db.models import EvidenceItem, EvidenceKind
+
+# Below the reconciliation LOW_CONFIDENCE_THRESHOLD (50), so a ticket marked
+# done on claims alone is always questioned and never counted as shipped.
+NO_CODE_CHANGE_CAP = 40
+_DOCS_TICKET = re.compile(r"\b(docs?|documentation|readme|changelog|runbook)\b", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -97,3 +108,23 @@ def blend_with_claim_match(evidence: DeterministicConfidence, claim_match_score:
     claim = max(0, min(100, int(claim_match_score)))
     final = round((evidence.score + claim) / 2)
     return final, f"{final}/100 = average of evidence formula {evidence.score} and claim-match review {claim}. {evidence.rationale}"
+
+
+def cap_without_code_change(
+    score: int, rationale: str, *, ticket_title: str, path_lists: list[list[str] | None]
+) -> tuple[int, str]:
+    """`path_lists` holds the files changed by each commit or PR behind the
+    ticket; None means GitHub's list wasn't recorded, so no conclusion is
+    drawn. A documentation ticket is satisfied by a documentation change."""
+    if not path_lists or score <= NO_CODE_CHANGE_CAP or any(paths is None for paths in path_lists):
+        return score, rationale
+    changed = [path for paths in path_lists if paths for path in paths]
+    if any(not is_documentation(path) for path in changed):
+        return score, rationale
+    if changed and _DOCS_TICKET.search(ticket_title or ""):
+        return score, rationale
+    what = "only documentation changed" if changed else "the linked commits changed no files"
+    return NO_CODE_CHANGE_CAP, (
+        f"{NO_CODE_CHANGE_CAP}/100: {what}, so the work is claimed but not shown in code "
+        f"(limited from {score}). {rationale}"
+    )

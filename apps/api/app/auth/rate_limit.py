@@ -6,11 +6,13 @@ actual target for brute-force/credential-stuffing, not the RBAC-protected
 routers everything else sits behind.
 
 Backed by the same Redis instance the arq queue already uses — no new
-infra. Fails *open* on a Redis outage: a rate limiter that's down shouldn't
-also take down login, it just stops limiting until Redis recovers, and that
-gap is logged so it's visible on the Super-Admin Dashboard's error feed.
+infra. During a Redis outage it neither fails open (unlimited password
+guessing) nor closed (nobody can sign in): each API process keeps its own
+fixed window until Redis recovers. The limit is then per process rather than
+global, so it is looser by the number of processes, and the outage is logged.
 """
 import logging
+import time
 
 import redis.asyncio as redis
 from fastapi import HTTPException, Request
@@ -27,6 +29,28 @@ def _client() -> redis.Redis:
     if _redis_client is None:
         _redis_client = redis.from_url(get_settings().redis_url, decode_responses=True)
     return _redis_client
+
+
+# key -> (window end on the monotonic clock, hits). Used only while Redis is down.
+_local_windows: dict[str, tuple[float, int]] = {}
+_LOCAL_MAX_KEYS = 10_000
+
+
+def _local_hit(key: str, window_seconds: int) -> tuple[int, int]:
+    """Count a hit in this process; returns (hits, seconds left)."""
+    now = time.monotonic()
+    if key not in _local_windows and len(_local_windows) >= _LOCAL_MAX_KEYS:
+        for stale in [k for k, (end, _) in _local_windows.items() if end <= now]:
+            del _local_windows[stale]
+        if len(_local_windows) >= _LOCAL_MAX_KEYS:
+            # Bounded memory: drop the window that ends soonest.
+            del _local_windows[min(_local_windows, key=lambda k: _local_windows[k][0])]
+    end, hits = _local_windows.get(key, (0.0, 0))
+    if end <= now:
+        end, hits = now + window_seconds, 0
+    hits += 1
+    _local_windows[key] = (end, hits)
+    return hits, max(1, int(end - now))
 
 
 def client_ip(request: Request) -> str:
@@ -49,13 +73,11 @@ async def enforce_rate_limit(*, key: str, max_attempts: int, window_seconds: int
         count = await client.incr(key)
         if count == 1:
             await client.expire(key, window_seconds)
-    except HTTPException:
-        raise
+        ttl = await client.ttl(key) if count > max_attempts else None
     except Exception:
-        logger.warning("Rate limiter Redis call failed — failing open for key=%s", key, exc_info=True)
-        return
+        logger.warning("Rate limiter Redis call failed; limiting in this process for key=%s", key, exc_info=True)
+        count, ttl = _local_hit(key, window_seconds)
 
     if count > max_attempts:
-        ttl = await client.ttl(key)
         retry_after = ttl if ttl and ttl > 0 else window_seconds
         raise HTTPException(status_code=429, detail=f"Too many attempts. Try again in {retry_after} seconds.")

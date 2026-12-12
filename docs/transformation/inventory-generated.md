@@ -352,7 +352,7 @@ ORM metadata and Settings model. Dispositions come from `MODULE_DISPOSITION` in 
 | `pricing_plans` | 11 | no |
 | `project_requirements` | 16 | yes |
 | `pull_request_reviews` | 8 | yes |
-| `pull_request_snapshots` | 12 | yes |
+| `pull_request_snapshots` | 13 | yes |
 | `pull_requests` | 21 | yes |
 | `pulse_survey_responses` | 7 | yes |
 | `pulse_surveys` | 6 | yes |

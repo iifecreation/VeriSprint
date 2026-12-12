@@ -15,7 +15,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import func, select
 
 from app.audit import record_audit
-from app.db.models import Commit, PullRequest, Repo, Workspace
+from app.db.models import Commit, PullRequest, Workspace
 from app.db.session import AsyncSessionLocal
 from app.feature_flags import is_feature_enabled
 from app.integrations.github_client import (
@@ -24,6 +24,7 @@ from app.integrations.github_client import (
     request_reviewers,
 )
 from app.pr_policy import classify_pull_request
+from app.workers.ingestion import repo_for_event
 
 LOOKBACK_REVIEWERS_PER_FILE = 3
 REVIEWER_HISTORY_LOOKBACK_DAYS = 180
@@ -41,8 +42,7 @@ async def apply_pr_policy(ctx, payload: dict) -> None:
     author = pr_payload["user"]["login"]
 
     async with AsyncSessionLocal() as db:
-        repo_result = await db.execute(select(Repo).where(Repo.full_name == repo_full_name))
-        repo = repo_result.scalar_one_or_none()
+        repo = await repo_for_event(db, payload)
         if repo is None:
             return
         workspace = await db.get(Workspace, repo.workspace_id)

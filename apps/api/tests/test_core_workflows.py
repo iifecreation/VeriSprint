@@ -180,6 +180,7 @@ async def test_compute_confidence_uses_formula_and_degrades_without_llm(db, repo
         message="ENG-555 implement feature",
         committed_at=datetime.now(timezone.utc),
         raw_diff_object_key="diffs/conf",
+        touched_file_paths=["app/feature.py", "tests/test_feature.py"],
         linked_ticket_key="ENG-555",
     )
     ticket = Ticket(repo_id=repo.id, key="ENG-555", title="Feature", status="done")

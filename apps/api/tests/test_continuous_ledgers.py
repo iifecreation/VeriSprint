@@ -163,6 +163,7 @@ async def test_pr_check_is_tied_to_head_sha_and_goes_stale(db, workspace, repo):
                                     "head": {"sha": head2}, "additions": 1, "deletions": 0, "changed_files": 1}}
         # Never reach GitHub from tests: the diff fetch and object store are stubbed.
         with patch("app.workers.ingestion.fetch_pull_request_diff", return_value=LEAK), \
+             patch("app.workers.ingestion.fetch_pull_request_files", return_value=["app/feature.py"]), \
                 patch("app.workers.ingestion.put_raw_diff"), \
                 patch("app.workers.ingestion.flush_outbox_events", new=AsyncMock()):
             await ingest_pull_request(None, payload)

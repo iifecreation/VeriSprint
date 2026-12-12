@@ -165,7 +165,7 @@ _DOC_SUFFIXES = (".md", ".mdx", ".rst", ".txt", ".adoc")
 _DOC_NAMES = frozenset({"readme", "changelog", "license", "contributing", "authors"})
 
 
-def _is_documentation(path: str) -> bool:
+def is_documentation(path: str) -> bool:
     """Docs describe the work; like commit messages they are claims, not proof."""
     p = path.lower()
     name = p.rsplit("/", 1)[-1].split(".", 1)[0]
@@ -277,7 +277,7 @@ def verify_requirement_against_evidence(
         )
 
     proof = [e for e in matched_evidence
-             if e.kind not in _NON_PROOF_KINDS and e.file_path and not _is_documentation(e.file_path)]
+             if e.kind not in _NON_PROOF_KINDS and e.file_path and not is_documentation(e.file_path)]
     tests = [e for e in proof if e.kind == EvidenceKind.TEST_ADDED]
     contradicting = [e for e in matched_evidence if e.kind in _CONTRADICTING_KINDS]
     contra_findings = [

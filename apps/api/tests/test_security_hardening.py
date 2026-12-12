@@ -603,6 +603,7 @@ async def test_ingest_push_commits_before_enqueue_and_pr_snapshot_does_not_colli
             "deletions": 2,
         },
     )
+    monkeypatch.setattr(ingestion_worker, "fetch_pull_request_files", lambda *a: ["app/feature.py"])
     monkeypatch.setattr(
         ingestion_worker,
         "fetch_pull_request_diff",

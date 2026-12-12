@@ -4,6 +4,7 @@ commit/PR diff + surrounding context, stores the raw diff in object storage,
 persists Commit/PullRequest rows, then hands off to the analysis job.
 """
 import asyncio
+import logging
 import re
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
@@ -26,12 +27,15 @@ from app.db.session import AsyncSessionLocal
 from app.integrations.github_client import (
     fetch_commit_details,
     fetch_pull_request_diff,
+    fetch_pull_request_files,
     list_installation_repos,
     list_recent_commits,
 )
 from app.integrations.object_storage import put_raw_diff
 from app.pr_checks import mark_superseded
 from app.queue.outbox import flush_outbox_events, queue_job
+
+logger = logging.getLogger(__name__)
 
 TICKET_KEY_RE = re.compile(r"\b([A-Z][A-Z0-9]+-\d+)\b")
 
@@ -124,14 +128,30 @@ async def _ingest_commits(db, repo: Repo, installation_id: int, commit_payloads:
     return outbox_events
 
 
+async def repo_for_event(db, payload: dict) -> Repo | None:
+    """R11: find the repo a GitHub event is about, scoped to the installation
+    that sent it. A repo name alone isn't unique: after an uninstall and
+    reinstall, or when two customers connect the same repo, an unscoped
+    lookup either fails on two rows or routes events to the wrong workspace."""
+    installation_id = (payload.get("installation") or {}).get("id")
+    full_name = (payload.get("repository") or {}).get("full_name")
+    if installation_id is None or full_name is None:
+        return None
+    return (
+        await db.execute(
+            select(Repo)
+            .join(Workspace, Workspace.id == Repo.workspace_id)
+            .where(Workspace.github_installation_id == installation_id, Repo.full_name == full_name)
+        )
+    ).scalar_one_or_none()
+
+
 async def ingest_push(ctx, payload: dict) -> None:
     """arq job: handle a GitHub `push` webhook event."""
-    repo_full_name = payload["repository"]["full_name"]
     installation_id = payload["installation"]["id"]
 
     async with AsyncSessionLocal() as db:
-        result = await db.execute(select(Repo).where(Repo.full_name == repo_full_name))
-        repo = result.scalar_one_or_none()
+        repo = await repo_for_event(db, payload)
         if repo is None:
             return  # repo not yet registered (installation webhook lagging)
         if not await repo_within_plan(db, repo):
@@ -160,6 +180,18 @@ async def sync_installation_repos(ctx, installation_id: int) -> dict[str, int]:
         if workspace is None:
             return {"created": 0}
         visible = await asyncio.to_thread(list_installation_repos, installation_id)
+        # One discovery run at a time per workspace (R08): two racing runs
+        # would both insert the same repos and one would fail. Locked after
+        # the GitHub call, so the lock is short; re-read in case a reinstall
+        # moved the workspace to another installation meanwhile (R11).
+        locked = (
+            await db.execute(
+                select(Workspace).where(Workspace.id == workspace.id).with_for_update()
+                .execution_options(populate_existing=True)
+            )
+        ).scalar_one_or_none()
+        if locked is None or locked.github_installation_id != installation_id:
+            return {"created": 0}
         existing = {
             r.github_repo_id: r
             for r in (await db.execute(select(Repo).where(Repo.workspace_id == workspace.id))).scalars().all()
@@ -173,7 +205,16 @@ async def sync_installation_repos(ctx, installation_id: int) -> dict[str, int]:
                 repo = Repo(workspace_id=workspace.id, github_repo_id=item["id"], full_name=item["full_name"])
                 db.add(repo)
                 created += 1
+            else:
+                # Back after a reinstall (R11), or renamed on GitHub.
+                repo.is_active = True
+                repo.full_name = item["full_name"]
             repos.append(repo)
+        # Repos this installation can no longer see stop receiving work.
+        visible_ids = {item["id"] for item in visible}
+        for gh_id, repo in existing.items():
+            if gh_id not in visible_ids:
+                repo.is_active = False
         await db.flush()
         # Decide the plan once, after every row exists. Deciding inside the
         # loop let each newly inserted repo briefly rank "first" (rows from one
@@ -287,8 +328,7 @@ async def ingest_pull_request(ctx, payload: dict) -> None:
     pr_payload = payload["pull_request"]
 
     async with AsyncSessionLocal() as db:
-        result = await db.execute(select(Repo).where(Repo.full_name == repo_full_name))
-        repo = result.scalar_one_or_none()
+        repo = await repo_for_event(db, payload)
         if repo is None or not await repo_within_plan(db, repo):
             return
 
@@ -369,6 +409,14 @@ async def ingest_pull_request(ctx, payload: dict) -> None:
                 diff = await asyncio.to_thread(
                     fetch_pull_request_diff, installation_id, repo_full_name, pr_payload["number"]
                 )
+                touched: list[str] | None
+                try:
+                    touched = await asyncio.to_thread(
+                        fetch_pull_request_files, installation_id, repo_full_name, pr_payload["number"]
+                    )
+                except Exception:  # unknown, not empty: scoring then draws no conclusion (A02)
+                    logger.warning("No file list for PR %s#%s", repo_full_name, pr_payload["number"], exc_info=True)
+                    touched = None
                 object_key = f"{repo.id}/pr-{pr_payload['number']}-{head_sha}.diff"
                 await asyncio.to_thread(put_raw_diff, object_key, diff)
                 # PR-level diffs live in PullRequestSnapshot rather than Commit so
@@ -382,6 +430,7 @@ async def ingest_pull_request(ctx, payload: dict) -> None:
                     title=title,
                     body=body,
                     raw_diff_object_key=object_key,
+                    touched_file_paths=touched,
                     linked_ticket_key=ticket_key,
                     status="ingested",
                 )
@@ -401,13 +450,11 @@ async def ingest_pull_request_review(ctx, payload: dict) -> None:
     if payload.get("action") != "submitted":
         return
 
-    repo_full_name = payload["repository"]["full_name"]
     review_payload = payload["review"]
     pr_payload = payload["pull_request"]
 
     async with AsyncSessionLocal() as db:
-        repo_result = await db.execute(select(Repo).where(Repo.full_name == repo_full_name))
-        repo = repo_result.scalar_one_or_none()
+        repo = await repo_for_event(db, payload)
         if repo is None:
             return
 
@@ -442,14 +489,12 @@ async def ingest_deployment_status(ctx, payload: dict) -> None:
     app/benchmarks.py, app/metrics.py). Only fires for repos that actually
     use the GitHub Deployments API (Actions/Releases-based deploys); repos
     that don't simply never populate this table."""
-    repo_full_name = payload["repository"]["full_name"]
     deployment_payload = payload["deployment"]
     status_payload = payload["deployment_status"]
     state = status_payload["state"]  # pending | success | failure | error | ...
 
     async with AsyncSessionLocal() as db:
-        repo_result = await db.execute(select(Repo).where(Repo.full_name == repo_full_name))
-        repo = repo_result.scalar_one_or_none()
+        repo = await repo_for_event(db, payload)
         if repo is None:
             return
 

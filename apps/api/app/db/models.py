@@ -89,7 +89,7 @@ class User(Base):
     email: Mapped[str | None] = mapped_column(String(255), unique=True, index=True)
     # GitHub OAuth is the primary sign-in path; nullable so an invited
     # email/password or SSO user doesn't need one.
-    github_id: Mapped[int | None] = mapped_column(unique=True, index=True)
+    github_id: Mapped[int | None] = mapped_column(BigInteger, unique=True, index=True)
     github_login: Mapped[str | None] = mapped_column(String(255), index=True)
     name: Mapped[str | None] = mapped_column(String(255))
     avatar_url: Mapped[str | None] = mapped_column(String(1024))
@@ -185,7 +185,7 @@ class Workspace(Base):
 
     id: Mapped[uuid.UUID] = _uuid_pk()
     name: Mapped[str] = mapped_column(String(255))
-    github_installation_id: Mapped[int] = mapped_column(unique=True, index=True)
+    github_installation_id: Mapped[int] = mapped_column(BigInteger, unique=True, index=True)
     account_login: Mapped[str] = mapped_column(String(255))
     installed_by_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", use_alter=True))
     plan_tier: Mapped[WorkspacePlanTier] = mapped_column(Enum(WorkspacePlanTier), default=WorkspacePlanTier.FREE)
@@ -233,7 +233,7 @@ class Repo(Base):
 
     id: Mapped[uuid.UUID] = _uuid_pk()
     workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspaces.id"), index=True)
-    github_repo_id: Mapped[int] = mapped_column(index=True)
+    github_repo_id: Mapped[int] = mapped_column(BigInteger, index=True)
     full_name: Mapped[str] = mapped_column(String(512))  # e.g. "org/repo"
     default_branch: Mapped[str] = mapped_column(String(255), default="main")
     is_active: Mapped[bool] = mapped_column(default=True)
@@ -391,6 +391,9 @@ class PullRequestSnapshot(Base):
     title: Mapped[str] = mapped_column(Text)
     body: Mapped[str | None] = mapped_column(Text)
     raw_diff_object_key: Mapped[str] = mapped_column(String(1024))
+    # Files the PR changes, from GitHub. NULL = not recorded (older snapshots,
+    # or GitHub didn't answer), which is different from an empty list.
+    touched_file_paths: Mapped[list[str] | None] = mapped_column(JSON(none_as_null=True))
     linked_ticket_key: Mapped[str | None] = mapped_column(String(64), index=True)
     status: Mapped[str] = mapped_column(String(32), default="ingested")
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
@@ -444,7 +447,7 @@ class PullRequestReview(Base):
     # a write naming a different workspace than the parent's is rejected.
     workspace_id: Mapped[uuid.UUID | None] = _tenant_workspace_id()
     pull_request_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("pull_requests.id"), index=True)
-    github_review_id: Mapped[int]
+    github_review_id: Mapped[int] = mapped_column(BigInteger)
     reviewer_github_login: Mapped[str] = mapped_column(String(255))
     state: Mapped[str] = mapped_column(String(32))  # approved | changes_requested | commented
     submitted_at: Mapped[datetime]
@@ -472,7 +475,7 @@ class Deployment(Base):
     # a write naming a different workspace than the parent's is rejected.
     workspace_id: Mapped[uuid.UUID | None] = _tenant_workspace_id()
     repo_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("repos.id"), index=True)
-    github_deployment_id: Mapped[int]
+    github_deployment_id: Mapped[int] = mapped_column(BigInteger)
     environment: Mapped[str] = mapped_column(String(128), default="production")
     sha: Mapped[str] = mapped_column(String(40), index=True)
     # pending -> success | failure | error (terminal states only count toward CFR/MTTR)

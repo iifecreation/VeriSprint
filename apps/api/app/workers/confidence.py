@@ -3,14 +3,33 @@ import asyncio
 import logging
 from uuid import UUID
 
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from app.audit import record_audit
-from app.confidence_formula import blend_with_claim_match, compute_deterministic_confidence
+from app.confidence_formula import blend_with_claim_match, cap_without_code_change, compute_deterministic_confidence
 from app.db.evidence_queries import select_evidence_for_ticket
-from app.db.models import ConfidenceScore, Ticket
+from app.db.models import Commit, ConfidenceScore, EvidenceItem, PullRequestSnapshot, Ticket
 from app.db.session import AsyncSessionLocal
 from app.integrations.llm_client import score_ticket_confidence
+
+
+async def _changed_paths(db, evidence_items: list[EvidenceItem]) -> list[list[str] | None]:
+    """Files changed by each commit or PR the evidence came from."""
+    commit_ids = {e.commit_id for e in evidence_items if e.commit_id}
+    snapshot_ids = {e.pull_request_snapshot_id for e in evidence_items if e.pull_request_snapshot_id}
+    paths: list[list[str] | None] = []
+    for touched, additions, deletions in await db.execute(
+        select(Commit.touched_file_paths, Commit.additions, Commit.deletions).where(Commit.id.in_(commit_ids))
+    ):
+        # Lines changed but no file list: the list is missing, not empty.
+        paths.append(None if not touched and (additions or deletions) else touched or [])
+    paths.extend(
+        (await db.execute(
+            select(PullRequestSnapshot.touched_file_paths).where(PullRequestSnapshot.id.in_(snapshot_ids))
+        )).scalars()
+    )
+    return paths
 
 
 async def compute_confidence(ctx, ticket_id: str) -> None:
@@ -47,6 +66,10 @@ async def compute_confidence(ctx, ticket_id: str) -> None:
             # Degrade cleanly when no LLM key is configured — the deterministic
             # evidence score and breakdown remain authoritative either way.
             logging.getLogger(__name__).debug("Optional LLM rationale synthesis skipped for ticket %s", ticket.key, exc_info=True)
+
+        score_value, rationale = cap_without_code_change(
+            score_value, rationale, ticket_title=ticket.title, path_lists=await _changed_paths(db, evidence_items)
+        )
 
         confidence = ConfidenceScore(
             ticket_id=ticket.id,
