@@ -41,6 +41,31 @@
   --dark-foreground: #ffffff;
   --dark-text-muted: #a1a7b8;
   --dark-line: rgba(255, 255, 255, 0.1);
+
+  /* Fluid typography scale (clamp) */
+  --text-hero: clamp(2.25rem, 4.5vw + 1rem, 5rem);
+  --text-page: clamp(2rem, 3.2vw + 1rem, 4rem);
+  --text-section: clamp(1.75rem, 2.2vw + 1rem, 3rem);
+  --text-subheading: clamp(1.375rem, 1.2vw + 1rem, 2rem);
+  --text-card: clamp(1.125rem, 0.6vw + 1rem, 1.5rem);
+  --text-body-lg: clamp(1rem, 0.4vw + 0.9rem, 1.25rem);
+  --text-body: 1rem;
+  --text-caption: clamp(0.8125rem, 0.2vw + 0.78rem, 0.875rem);
+
+  /* Layout, spacing, radius, shadows & motion tokens */
+  --container-max: 1440px;
+  --container-main: 1280px;
+  --container-article: 760px;
+  --section-space: clamp(3.5rem, 6vw, 9rem);
+  --page-gutter: clamp(1.25rem, 3.5vw, 4rem);
+  --btn-height: 2.875rem;
+  --radius-card: 1rem;
+  --radius-showcase: 1.75rem;
+  --shadow-soft: 0 2px 6px rgba(170, 169, 193, 0.08), 0 14px 32px -12px rgba(170, 169, 193, 0.18);
+  --duration-fast: 150ms;
+  --duration-base: 260ms;
+  --duration-slow: 480ms;
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @theme inline {
@@ -49,7 +74,8 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-accent: var(--accent-neon);
-  --font-sans: var(--font-dm-sans);
+  --font-heading: var(--font-heading);
+  --font-sans: var(--font-inter);
   --font-mono: var(--font-geist-mono);
 
   --animate-border-beam: border-beam calc(var(--duration)*1s) infinite linear;
@@ -70,6 +96,17 @@ body {
   overflow-x: clip;
   color-scheme: light;
   -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+.font-heading {
+  font-family: var(--font-heading), var(--font-sans), sans-serif;
+}
+
+.font-tabular {
+  font-variant-numeric: tabular-nums;
 }
 
 /* Crisp Swiss/Oxnod architectural hairline grid on studio paper */

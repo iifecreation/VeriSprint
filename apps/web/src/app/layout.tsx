@@ -1,13 +1,19 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
-import { Geist_Mono, Nunito } from "next/font/google";
+import { Geist_Mono, Inter, Manrope } from "next/font/google";
 import { AppShell } from "@/components/AppShell";
 import "./globals.css";
 
-const nunito = Nunito({
+const manrope = Manrope({
+  variable: "--font-heading",
+  subsets: ["latin"],
+  weight: ["500", "600", "700", "800"],
+});
+
+const inter = Inter({
   variable: "--font-sans",
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
+  weight: ["400", "500", "600", "700"],
 });
 
 const geistMono = Geist_Mono({
@@ -26,7 +32,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${nunito.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${manrope.variable} ${inter.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-[var(--background)] text-[var(--foreground)]">
         <AppShell>{children}</AppShell>
