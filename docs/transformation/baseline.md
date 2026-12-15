@@ -124,3 +124,17 @@ EOF
 | Jira / Linear | OAuth app credentials | VS-02 sync |
 | Staging host | A staging server or account separate from production, with its own database and keys | Runtime auditor, DAST, smoke tests, A13, A19 |
 | Object storage | Bucket + credentials for encrypted evidence artifacts | VS-03 evidence artifacts, report exports |
+
+## Re-verification on `99b0bcf` (2026-12-15, local macOS, isolated pgvector:pg16 + redis:7)
+
+| Suite | Result |
+|---|---|
+| `pip check`, `ruff` (CI rules) | pass |
+| `mypy app` | **7 errors found** (regression after the Phase 0 baseline); fixed, now clean on 137 files |
+| `alembic upgrade head` on empty DB | pass |
+| `pytest -q` | 337 passed. One teardown error in `test_portal_drops_unsafe_branding_saved_before_validation` (test left dirty ORM state); fixed in the test, re-run 337 passed, 0 errors |
+| Engine eval harness | pass (see finding E1: does not measure the real engine) |
+| Web / Admin / Marketing | typecheck, lint, tests pass: 112 / 19 / 24 tests |
+| F21 competitor names | no longer present in marketing source (only the banned-word test regex) |
+
+Local venv was stale (Python 3.14, missing `reportlab`); CI uses 3.12. Blocked gates listed above are unchanged: no live GitHub, email, payment, staging or runner access was available.

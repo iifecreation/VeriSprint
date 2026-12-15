@@ -104,9 +104,8 @@ async def build_onboarding(db: AsyncSession, workspace: Workspace) -> Onboarding
     repo_ids = [r.id for r in repos]
     counts: dict[UUID, int] = {}
     if repo_ids:
-        counts = dict(
-            (await db.execute(select(Commit.repo_id, func.count()).where(Commit.repo_id.in_(repo_ids)).group_by(Commit.repo_id))).all()
-        )
+        rows = (await db.execute(select(Commit.repo_id, func.count()).where(Commit.repo_id.in_(repo_ids)).group_by(Commit.repo_id))).all()
+        counts = {r[0]: r[1] for r in rows}
     allowed = await plan_allowed_repo_ids(db, workspace)
     repo_states = [
         RepoState(

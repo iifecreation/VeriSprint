@@ -56,6 +56,7 @@ async def test_portal_drops_unsafe_branding_saved_before_validation(db, workspac
     workspace.logo_url = "https://cdn.example/" + secrets.token_hex(4) + ".png"
     workspace.primary_color_hex = "#00aa11"
     assert _branding(workspace).logo_url == workspace.logo_url and _branding(workspace).primary_color_hex == "#00aa11"
+    await db.rollback()  # discard the unsaved edits so fixture teardown doesn't flush a stale UPDATE
 
 
 async def test_provider_and_config_errors_reach_customers_without_internals(db, workspace, repo, monkeypatch, caplog):

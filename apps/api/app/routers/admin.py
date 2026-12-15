@@ -420,14 +420,16 @@ async def get_revenue_summary(
         total_mrr += mrr
 
     cfg = get_settings()
-    last = dict((await db.execute(
+    last_rows = (await db.execute(
         select(WebhookEvent.provider, func.max(WebhookEvent.received_at))
-        .where(WebhookEvent.provider.in_(["stripe", "paystack"])).group_by(WebhookEvent.provider))).all())
+        .where(WebhookEvent.provider.in_(["stripe", "paystack"])).group_by(WebhookEvent.provider))).all()
+    last = {r[0]: r[1] for r in last_rows}
     since = datetime.now(timezone.utc) - timedelta(hours=24)
-    failed = dict((await db.execute(
+    failed_rows = (await db.execute(
         select(WebhookEvent.provider, func.count())
         .where(WebhookEvent.provider.in_(["stripe", "paystack"]), WebhookEvent.status == "failed",
-               WebhookEvent.received_at >= since).group_by(WebhookEvent.provider))).all())
+               WebhookEvent.received_at >= since).group_by(WebhookEvent.provider))).all()
+    failed = {r[0]: r[1] for r in failed_rows}
     return RevenueSummary(
         total_mrr=total_mrr, workspace_count=len(rows), by_plan_tier=by_plan_tier, by_status=by_status,
         stripe_configured=bool(cfg.stripe_secret_key and cfg.stripe_webhook_secret),

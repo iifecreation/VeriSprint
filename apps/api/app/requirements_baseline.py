@@ -420,7 +420,7 @@ async def confirm(
     return result
 
 
-def active_requirements(project_id: uuid.UUID) -> Select[ProjectRequirement]:
+def active_requirements(project_id: uuid.UUID) -> Select[tuple[ProjectRequirement]]:
     """Live requirements of a project: retired rows are excluded."""
     return select(ProjectRequirement).where(ProjectRequirement.project_id == project_id,
                                             ProjectRequirement.retired_at.is_(None))
