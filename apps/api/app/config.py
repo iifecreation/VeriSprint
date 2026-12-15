@@ -143,6 +143,9 @@ class Settings(BaseSettings):
 
     # Email digests
     resend_api_key: str = Field(default="", alias="RESEND_API_KEY")
+    # From address for every outgoing email. Must be on a domain verified in
+    # Resend; empty falls back to the built-in default (digests@verisprint.dev).
+    email_from: str = Field(default="", alias="EMAIL_FROM")
     # Where the marketing site's Contact form notifies on a new submission —
     # the message itself is always saved regardless (see routers/contact.py),
     # this only controls the best-effort email on top of that.

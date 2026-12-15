@@ -1,0 +1,35 @@
+{
+  "case_count": 100,
+  "verdict_counts": {
+    "contradicted": 32,
+    "partial": 36,
+    "verified": 12,
+    "inconclusive": 8,
+    "unverifiable": 7,
+    "missing": 5
+  },
+  "critical_counts": {
+    "y": 72,
+    "n": 28
+  },
+  "split_verdict_counts": {
+    "tuning": {
+      "contradicted": 20,
+      "partial": 25,
+      "verified": 9,
+      "inconclusive": 5,
+      "unverifiable": 4,
+      "missing": 4
+    },
+    "heldout": {
+      "contradicted": 12,
+      "verified": 3,
+      "partial": 11,
+      "inconclusive": 3,
+      "unverifiable": 3,
+      "missing": 1
+    }
+  },
+  "cases_sha256": "64bfdf82fbb0b6d5e755f36814da99881e725a0051f25bca2eb42263d884f3f3",
+  "status": "AI-assisted draft only; engine not executed; human labels required"
+}

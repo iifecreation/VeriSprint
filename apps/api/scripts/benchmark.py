@@ -411,7 +411,7 @@ def _score(rows: list[dict]) -> dict:
             "abstention": {"count": ab, "of": len(rows), "rate_ci95": wilson(ab, len(rows))}}
 
 
-def independent_evaluation(directory: Path) -> dict | None:
+def independent_evaluation(directory: Path, use_design_key: bool = False) -> dict | None:
     """Score the engine against human labels in evals/independent; None if no case is labelled."""
     spec = importlib.util.spec_from_file_location("independent_eval", Path(__file__).resolve().parent / "independent_eval.py")
     assert spec and spec.loader
@@ -420,8 +420,10 @@ def independent_evaluation(directory: Path) -> dict | None:
     spec.loader.exec_module(ie)
     cases = ie.load_cases(directory)
     labels = ie.load_labels(directory)
+    # The design key is the case designer's answer sheet. It only labels the
+    # per-scenario breakdown, never the score, and is read only on request.
     key_path = directory / "design-key.json"
-    key = json.loads(key_path.read_text()) if key_path.exists() else {}
+    key = json.loads(key_path.read_text()) if use_design_key and key_path.exists() else {}
     rows, cited, valid = [], 0, 0
     for case in cases:
         lab = labels.final.get(case["id"])
