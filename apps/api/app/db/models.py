@@ -1356,6 +1356,8 @@ class RequirementVerification(Base):
     evidence_item_ids: Mapped[list] = mapped_column(JSON, default=list)
     matched_files: Mapped[list] = mapped_column(JSON, default=list)
     gaps: Mapped[list] = mapped_column(JSON, default=list)
+    engine_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    verdict_details_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     verified_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 

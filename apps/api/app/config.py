@@ -146,6 +146,9 @@ class Settings(BaseSettings):
     # From address for every outgoing email. Must be on a domain verified in
     # Resend; empty falls back to the built-in default (digests@verisprint.dev).
     email_from: str = Field(default="", alias="EMAIL_FROM")
+    # Verification engine version: "v1" (default baseline) or "v2" (hybrid engine, ADR-0007).
+    verification_engine_version: str = Field(default="v1", alias="VERIFICATION_ENGINE_VERSION")
+    verification_use_ai_judge: bool = Field(default=False, alias="VERIFICATION_USE_AI_JUDGE")
     # Where the marketing site's Contact form notifies on a new submission —
     # the message itself is always saved regardless (see routers/contact.py),
     # this only controls the best-effort email on top of that.

@@ -895,12 +895,26 @@ async def verify_assurance_project(
                 .order_by(RequirementVerification.verified_at.asc()))).all():
             previous[rid] = st  # ascending, so the last write is the latest verdict
     verdict_changes: list[dict] = []
+    from app.config import get_settings as _get_settings
+    from app.verification.adapter import verify_requirement_v2
+    _cfg = _get_settings()
+    _use_v2 = _cfg.verification_engine_version.lower() == "v2"
     for req in req_rows:
         if not meter.can_start_item():
             skipped.append(req.key)
             continue
-        outcome = verify_requirement_against_evidence(req, commits, evidence_items, tickets, open_findings,
-                                                      unanalysed_commits=unanalysed)
+        verdict_details: dict | None = None
+        engine_ver = "1.0.0"
+        if _use_v2:
+            outcome, v2 = verify_requirement_v2(
+                req, commits, evidence_items, tickets,
+                use_ai_judge=_cfg.verification_use_ai_judge,
+            )
+            engine_ver = v2.engine_version
+            verdict_details = v2.to_dict()
+        else:
+            outcome = verify_requirement_against_evidence(req, commits, evidence_items, tickets, open_findings,
+                                                          unanalysed_commits=unanalysed)
         meter.item_done()
         if previous.get(req.id) != outcome.status:
             verdict_changes.append({"key": req.key, "from": previous.get(req.id, "pending"), "to": outcome.status,
@@ -916,6 +930,8 @@ async def verify_assurance_project(
                 evidence_item_ids=outcome.evidence_item_ids,
                 matched_files=outcome.matched_files,
                 gaps=outcome.gaps,
+                engine_version=engine_ver,
+                verdict_details_json=verdict_details,
             )
         )
 
