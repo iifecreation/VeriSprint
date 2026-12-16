@@ -60,20 +60,37 @@ test.describe("54-route production build crawl, SEO, security headers & redirect
   });
 });
 
-test.describe("WCAG 2.2 AA accessibility (axe-core), keyboard nav, and responsive reflow", () => {
-  const KEY_ROUTES = ["/", "/product", "/how-it-works", "/pricing", "/demo", "/contact", "/sample-report", "/status", "/trust", "/docs/quickstart", "/legal/privacy"];
-
-  for (const route of KEY_ROUTES) {
-    test(`axe-core WCAG 2.2 AA clean on ${route}`, async ({ page }) => {
+test.describe("WCAG 2.2 AA accessibility (axe-core), keyboard nav, no-JS, reduced motion, and responsive reflow", () => {
+  test("axe-core WCAG 2.2 AA clean and zero 320px/1440px overflow across ALL 54 routes", async ({ page }) => {
+    test.setTimeout(180_000);
+    for (const spec of ALL_PAGES) {
       await page.setViewportSize({ width: 1440, height: 900 });
-      await page.goto(route, { waitUntil: "networkidle" });
+      await page.goto(spec.route, { waitUntil: "domcontentloaded" });
       const results = await new AxeBuilder({ page })
         .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
         .analyze();
       const serious = results.violations.filter((v) => v.impact === "critical" || v.impact === "serious");
-      expect(serious, JSON.stringify(serious, null, 2)).toEqual([]);
-    });
-  }
+      expect(serious, `axe violations on ${spec.route}: ${JSON.stringify(serious, null, 2)}`).toEqual([]);
+
+      const overflow1440 = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
+      expect(overflow1440, `1440px overflow on ${spec.route}`).toBe(false);
+
+      await page.setViewportSize({ width: 320, height: 844 });
+      const overflow320 = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
+      expect(overflow320, `320px overflow on ${spec.route}`).toBe(false);
+    }
+  });
+
+  test("essential content readable with JavaScript disabled and prefers-reduced-motion", async ({ browser, baseURL }) => {
+    const noJsCtx = await browser.newContext({ javaScriptEnabled: false, reducedMotion: "reduce" });
+    const page = await noJsCtx.newPage();
+    for (const route of ["/", "/product", "/how-it-works", "/docs/quickstart", "/trust", "/sample-report"]) {
+      await page.goto(`${baseURL}${route}`, { waitUntil: "domcontentloaded" });
+      await expect(page.locator("h1")).toBeVisible();
+      await expect(page.locator("main")).toBeVisible();
+    }
+    await noJsCtx.close();
+  });
 
   test("zero horizontal overflow across 320, 390, 768, 1024, 1440px on key routes", async ({ page }) => {
     const widths = [320, 390, 768, 1024, 1440];

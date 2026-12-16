@@ -195,9 +195,9 @@ export function CookieConsent() {
         <div className="p-6">
           <div className="flex items-start justify-between gap-4 border-b border-[#e7e9f0] pb-4">
             <div>
-              <h1 id={headingId} className="text-base font-bold text-[#111111]">
+              <h2 id={headingId} className="text-base font-bold text-[#111111]">
                 Cookie &amp; privacy preferences
-              </h1>
+              </h2>
               <p className="mt-1 text-xs text-[#52576b]">
                 Manage which optional categories VeriSprint may store in this browser. You can change or withdraw
                 consent at any time.
