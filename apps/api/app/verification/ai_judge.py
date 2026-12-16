@@ -86,7 +86,11 @@ def _default_anthropic_call(system: str, user: str, schema: dict[str, Any]) -> t
     settings = get_settings()
     if not settings.anthropic_api_key:
         raise RuntimeError("ANTHROPIC_API_KEY is not configured")
-    client = anthropic.Anthropic(api_key=settings.anthropic_api_key, timeout=30.0)
+    client = anthropic.Anthropic(
+        api_key=settings.anthropic_api_key,
+        base_url=settings.anthropic_base_url or "https://api.anthropic.com",
+        timeout=30.0,
+    )
     resp = client.messages.create(
         model=settings.anthropic_model,
         max_tokens=2048,

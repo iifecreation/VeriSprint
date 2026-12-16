@@ -24,6 +24,7 @@ import subprocess
 import sys
 import time
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -162,9 +163,14 @@ def main() -> int:
     ap.add_argument("--mode", choices=["exploratory", "official"], default="exploratory")
     ap.add_argument("--labels", type=Path, default=DEFAULT_DRAFT_LABELS)
     ap.add_argument("--ai-judge", action="store_true", help="Enable bounded AI semantic judge (makes live LLM calls)")
+    ap.add_argument("--workers", type=int, default=1, help="Concurrent workers for --ai-judge runs")
     ap.add_argument("--repeats", type=int, default=5, help="Repeats per case for latency (forced to 1 with --ai-judge)")
     ap.add_argument("--out", type=Path, default=None)
     args = ap.parse_args()
+
+    if args.ai_judge:
+        from dotenv import load_dotenv
+        load_dotenv(ROOT / ".env", override=False)
 
     cases = json.loads((INDEP / "cases.json").read_text())
     ids = [c["id"] for c in cases]
@@ -192,10 +198,10 @@ def main() -> int:
     total_cost_usd = 0.0
     total_in_tok = total_out_tok = 0
 
-    for case in cases:
+    def _eval_one(case: dict):
         lab = labels.get(case["id"])
         if lab is None:
-            continue
+            return None
         inp = _build_input(case)
         try:
             times = []
@@ -205,11 +211,25 @@ def main() -> int:
                 verdict = verify_v2(inp, use_ai_judge=args.ai_judge)
                 times.append((time.perf_counter() - t0) * 1000)
             assert verdict is not None
+            return (case, lab, verdict, statistics.median(times), None)
         except Exception as exc:
-            run_errors.append({"id": case["id"], "error": f"{type(exc).__name__}: {exc}"})
+            return (case, lab, None, 0.0, f"{type(exc).__name__}: {exc}")
+
+    if args.workers > 1:
+        with ThreadPoolExecutor(max_workers=args.workers) as pool:
+            eval_results = list(pool.map(_eval_one, cases))
+    else:
+        eval_results = [_eval_one(c) for c in cases]
+
+    for item in eval_results:
+        if item is None:
+            continue
+        case, lab, verdict, med_ms, err = item
+        if err is not None or verdict is None:
+            run_errors.append({"id": case["id"], "error": err})
             continue
 
-        latencies.append(statistics.median(times))
+        latencies.append(med_ms)
         total_cost_usd += float(verdict.judge_usage.get("cost_usd", 0.0) or 0.0)
         total_in_tok += int(verdict.judge_usage.get("input_tokens", 0) or 0)
         total_out_tok += int(verdict.judge_usage.get("output_tokens", 0) or 0)
@@ -218,7 +238,6 @@ def main() -> int:
         for a in verdict.criteria:
             for cit in a.citations:
                 cited_total += 1
-                # Verify citation validity against actual diff text
                 if cit.path in diff_text and (not cit.snippet or cit.snippet[:40] in diff_text):
                     cited_valid += 1
                 if cit.supports:
@@ -232,6 +251,8 @@ def main() -> int:
             "critical": lab["critical"],
             "rule_trace": verdict.rule_trace,
             "needs_human_review": verdict.needs_human_review,
+            "judge_used": verdict.judge_used,
+            "judge_error": verdict.judge_usage.get("error"),
         })
 
     all_s = _score(rows)
@@ -298,7 +319,10 @@ def main() -> int:
 
     if args.out:
         args.out.mkdir(parents=True, exist_ok=True)
-        fname = "exploratory-v2-ai-draft.json" if args.mode == "exploratory" else "official-v2-benchmark.json"
+        if args.mode == "exploratory":
+            fname = "exploratory-v2-hybrid-ai-draft.json" if args.ai_judge else "exploratory-v2-ai-draft.json"
+        else:
+            fname = "official-v2-hybrid-benchmark.json" if args.ai_judge else "official-v2-benchmark.json"
         (args.out / fname).write_text(json.dumps(out, indent=2, default=str) + "\n")
 
     print(json.dumps(out, indent=2, default=str))
