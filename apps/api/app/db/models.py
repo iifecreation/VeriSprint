@@ -1361,6 +1361,35 @@ class RequirementVerification(Base):
     verified_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
+class VerdictReview(Base):
+    """
+    Append-only human review of one requirement verdict (VS-07 / spec §18).
+
+    A reviewer confirms the engine's verdict, overrides it with a written
+    reason, or asks for a recheck. Rows are never updated or deleted: an
+    override also writes a new `manual` RequirementVerification so the history
+    shows both the engine's result and the human decision. The engine and AI
+    models can never create these rows; only an authenticated human can.
+    """
+
+    __tablename__ = "verdict_reviews"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    verification_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("requirement_verifications.id", ondelete="CASCADE"), index=True
+    )
+    requirement_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("project_requirements.id", ondelete="CASCADE"), index=True
+    )
+    reviewer_user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
+    decision: Mapped[str] = mapped_column(String(24))  # confirm | override | request_recheck
+    original_status: Mapped[str] = mapped_column(String(32))
+    final_status: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    reason: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
 class AssuranceFinding(Base):
     """
     Phase 3a Static Application Auditor finding scoped to an AssuranceProject.

@@ -164,6 +164,8 @@ async def erase_workspace_data(
     # verifications, findings, history, snapshots, runs, alerts).
     await db.execute(delete(Milestone).where(Milestone.workspace_id == workspace_id))
     await db.execute(delete(PrCheckRun).where(PrCheckRun.workspace_id == workspace_id))
+    from app.db.models import VerdictReview
+    await db.execute(delete(VerdictReview).where(VerdictReview.workspace_id == workspace_id))
     await db.execute(delete(AssuranceProject).where(AssuranceProject.workspace_id == workspace_id))
     # Error messages can quote customer content.
     await db.execute(delete(ErrorEvent).where(ErrorEvent.workspace_id == workspace_id))

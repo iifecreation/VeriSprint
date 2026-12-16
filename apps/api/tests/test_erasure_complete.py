@@ -33,6 +33,8 @@ def _workspace_tables() -> list[sa.Table]:
 
 
 def _value(col: sa.Column):
+    if col.table.name == "verdict_reviews" and col.name == "decision":
+        return "confirm"
     t, n = col.type, unique_int()
     if isinstance(t, sa.Enum):
         return next(iter(t.enum_class))

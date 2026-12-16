@@ -31,6 +31,7 @@ from app.routers import (
     chat,
     client_portal,
     code_health,
+    verdict_reviews,
     code_provenance,
     contact,
     contributions,
@@ -227,6 +228,7 @@ app.include_router(ai_cost.router)
 app.include_router(pricing.router)
 app.include_router(assurance.router)
 app.include_router(assurance.agent_router)
+app.include_router(verdict_reviews.router)
 app.include_router(milestones.router)
 app.include_router(milestones.client_router)
 app.include_router(onboarding.router)
