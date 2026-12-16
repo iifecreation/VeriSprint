@@ -1,55 +1,55 @@
-route,name,priority,template,publication_status,noindex,build_ssg,unit_tested,live_browser_a11y,blockers
-/,Home,P0,home,published,no,pass,pass,not_run,Live browser/Lighthouse/responsive screenshots pending staging
-/product,Platform overview,P0,feature,published,no,pass,pass,not_run,Live browser/Lighthouse/responsive screenshots pending staging
-/how-it-works,How it works,P0,feature,published,no,pass,pass,not_run,Live browser/Lighthouse/responsive screenshots pending staging
-/product/application-auditor,Application auditor,P0,feature,published,no,pass,pass,not_run,Live browser/Lighthouse/responsive screenshots pending staging
-/product/requirements-verification,Requirements verification,P0,feature,published,no,pass,pass,not_run,Live browser/Lighthouse/responsive screenshots pending staging
-/product/pull-request-verification,Pull request verification,P1,feature,gated_p1,yes,pass,pass,not_run,Pending capability/benchmark release gate
-/product/ai-agent-verification,AI agent verification,P1,feature,gated_p1,yes,pass,pass,not_run,Pending capability/benchmark release gate
-/product/continuous-assurance,Continuous assurance,P1,feature,gated_p1,yes,pass,pass,not_run,Pending capability/benchmark release gate
-/product/delivery-verification,Delivery verification,P0,feature,published,no,pass,pass,not_run,Live browser/Lighthouse/responsive screenshots pending staging
-/product/evidence-reports,Evidence and reports,P0,feature,published,no,pass,pass,not_run,Live browser/Lighthouse/responsive screenshots pending staging
-/product/production-readiness,Production readiness,P0,feature,published,no,pass,pass,not_run,Live browser/Lighthouse/responsive screenshots pending staging
-/solutions,Solutions,P0,hub,published,no,pass,pass,not_run,Live browser/Lighthouse/responsive screenshots pending staging
-/solutions/ai-builders,AI builders,P0,solution,published,no,pass,pass,not_run,Live browser/Lighthouse/responsive screenshots pending staging
-/solutions/agencies,Software agencies,P0,solution,published,no,pass,pass,not_run,Live browser/Lighthouse/responsive screenshots pending staging
-/solutions/founders,Founders,P0,solution,published,no,pass,pass,not_run,Live browser/Lighthouse/responsive screenshots pending staging
-/solutions/engineering-teams,Engineering teams,P1,solution,gated_p1,yes,pass,pass,not_run,Pending capability/benchmark release gate
-/solutions/procurement,Procurement and vendor teams,P2,solution,gated_p2,yes,pass,pass,not_run,Pending capability/benchmark release gate
-/pricing,Pricing,P0,pricing,published,no,pass,pass,not_run,Live browser/Lighthouse/responsive screenshots pending staging
-/demo,Request a demo,P0,form,published,no,pass,pass,not_run,Live browser/Lighthouse/responsive screenshots pending staging
-/sample-report,Example report,P0,report,published,no,pass,pass,not_run,Live browser/Lighthouse/responsive screenshots pending staging
-/integrations,Integrations,P0,hub,published,no,pass,pass,not_run,Live browser/Lighthouse/responsive screenshots pending staging
-/integrations/github,GitHub integration,P0,feature,published,no,pass,pass,not_run,Live browser/Lighthouse/responsive screenshots pending staging
-/integrations/jira,Jira integration,P1,feature,gated_p1,yes,pass,pass,not_run,Pending capability/benchmark release gate
-/integrations/linear,Linear integration,P1,feature,gated_p1,yes,pass,pass,not_run,Pending capability/benchmark release gate
-/integrations/agents,Agent integrations,P1,feature,gated_p1,yes,pass,pass,not_run,Pending capability/benchmark release gate
-/resources,Resources,P0,hub,published,no,pass,pass,not_run,Live browser/Lighthouse/responsive screenshots pending staging
-/resources/production-readiness-checklist,Production readiness checklist,P0,article,published,no,pass,pass,not_run,Live browser/Lighthouse/responsive screenshots pending staging
-/resources/verify-ai-generated-apps,Verify AI-generated apps,P0,article,published,no,pass,pass,not_run,Live browser/Lighthouse/responsive screenshots pending staging
-/resources/milestone-acceptance,Milestone acceptance guide,P0,article,published,no,pass,pass,not_run,Live browser/Lighthouse/responsive screenshots pending staging
-/resources/evidence-guide,Understanding evidence,P0,article,published,no,pass,pass,not_run,Live browser/Lighthouse/responsive screenshots pending staging
-/docs,Documentation,P0,docs,published,no,pass,pass,not_run,Live browser/Lighthouse/responsive screenshots pending staging
-/docs/quickstart,Quickstart,P0,docs,published,no,pass,pass,not_run,Live browser/Lighthouse/responsive screenshots pending staging
-/docs/github,GitHub setup,P0,docs,published,no,pass,pass,not_run,Live browser/Lighthouse/responsive screenshots pending staging
-/docs/agent-verification,Agent verification docs,P1,docs,gated_p1,yes,pass,pass,not_run,Pending capability/benchmark release gate
-/docs/api,API reference,P1,docs,gated_p1,yes,pass,pass,not_run,Pending capability/benchmark release gate
-/changelog,Changelog,P1,hub,gated_p1,yes,pass,pass,not_run,Pending capability/benchmark release gate
-/about,About,P0,editorial,published,no,pass,pass,not_run,Live browser/Lighthouse/responsive screenshots pending staging
-/contact,Contact,P0,form,published,no,pass,pass,not_run,Live browser/Lighthouse/responsive screenshots pending staging
-/status,Service status,P0,status,published,no,pass,pass,not_run,Live browser/Lighthouse/responsive screenshots pending staging
-/trust,Trust center,P0,trust,published,no,pass,pass,not_run,Live browser/Lighthouse/responsive screenshots pending staging
-/trust/security,Security,P0,trust,published,no,pass,pass,not_run,Live browser/Lighthouse/responsive screenshots pending staging
-/trust/compliance,Compliance,P0,trust,published,no,pass,pass,not_run,Live browser/Lighthouse/responsive screenshots pending staging
-/trust/data-handling,Data handling and retention,P0,trust,published,no,pass,pass,not_run,Live browser/Lighthouse/responsive screenshots pending staging
-/trust/ai-transparency,AI transparency,P0,trust,published,no,pass,pass,not_run,Live browser/Lighthouse/responsive screenshots pending staging
-/trust/subprocessors,Subprocessors,P0,legal,draft_legal,yes,pass,pass,not_run,Pending legal counsel approval
-/trust/vulnerability-disclosure,Vulnerability disclosure,P0,legal,draft_legal,yes,pass,pass,not_run,Pending legal counsel approval
-/legal,Legal center,P0,hub,draft_legal,yes,pass,pass,not_run,Pending legal counsel approval
-/legal/privacy,Privacy notice,P0,legal,draft_legal,yes,pass,pass,not_run,Pending legal counsel approval
-/legal/terms,Terms of service,P0,legal,draft_legal,yes,pass,pass,not_run,Pending legal counsel approval
-/legal/cookies,Cookie notice,P0,legal,draft_legal,yes,pass,pass,not_run,Pending legal counsel approval
-/legal/dpa,Data processing addendum,P0,legal,draft_legal,yes,pass,pass,not_run,Pending legal counsel approval
-/legal/acceptable-use,Acceptable use policy,P0,legal,draft_legal,yes,pass,pass,not_run,Pending legal counsel approval
-/legal/billing-refunds,Billing and refunds,P0,legal,draft_legal,yes,pass,pass,not_run,Pending legal counsel approval
-/legal/accessibility,Accessibility statement,P0,legal,draft_legal,yes,pass,pass,not_run,Pending legal counsel approval
+route,name,priority,template,publication_status,noindex,live_http_200_seo_headers,axe_wcag22_aa,responsive_320_to_1440,blockers
+/,Home,P0,home,published,no,pass,pass (0 critical/serious),pass (0 overflow),Staging Lighthouse + manual screen-reader pass pending
+/product,Platform overview,P0,feature,published,no,pass,pass (0 critical/serious),pass (0 overflow),Staging Lighthouse + manual screen-reader pass pending
+/how-it-works,How it works,P0,feature,published,no,pass,pass (0 critical/serious),not_run,Staging Lighthouse + manual screen-reader pass pending
+/product/application-auditor,Application auditor,P0,feature,published,no,pass,not_run,not_run,Staging Lighthouse + manual screen-reader pass pending
+/product/requirements-verification,Requirements verification,P0,feature,published,no,pass,not_run,not_run,Staging Lighthouse + manual screen-reader pass pending
+/product/pull-request-verification,Pull request verification,P1,feature,gated_p1,yes,pass,not_run,not_run,Pending capability/benchmark release gate
+/product/ai-agent-verification,AI agent verification,P1,feature,gated_p1,yes,pass,not_run,not_run,Pending capability/benchmark release gate
+/product/continuous-assurance,Continuous assurance,P1,feature,gated_p1,yes,pass,not_run,not_run,Pending capability/benchmark release gate
+/product/delivery-verification,Delivery verification,P0,feature,published,no,pass,not_run,not_run,Staging Lighthouse + manual screen-reader pass pending
+/product/evidence-reports,Evidence and reports,P0,feature,published,no,pass,not_run,not_run,Staging Lighthouse + manual screen-reader pass pending
+/product/production-readiness,Production readiness,P0,feature,published,no,pass,not_run,not_run,Staging Lighthouse + manual screen-reader pass pending
+/solutions,Solutions,P0,hub,published,no,pass,not_run,not_run,Staging Lighthouse + manual screen-reader pass pending
+/solutions/ai-builders,AI builders,P0,solution,published,no,pass,not_run,not_run,Staging Lighthouse + manual screen-reader pass pending
+/solutions/agencies,Software agencies,P0,solution,published,no,pass,not_run,not_run,Staging Lighthouse + manual screen-reader pass pending
+/solutions/founders,Founders,P0,solution,published,no,pass,not_run,not_run,Staging Lighthouse + manual screen-reader pass pending
+/solutions/engineering-teams,Engineering teams,P1,solution,gated_p1,yes,pass,not_run,not_run,Pending capability/benchmark release gate
+/solutions/procurement,Procurement and vendor teams,P2,solution,gated_p2,yes,pass,not_run,not_run,Pending capability/benchmark release gate
+/pricing,Pricing,P0,pricing,published,no,pass,pass (0 critical/serious),pass (0 overflow),Staging Lighthouse + manual screen-reader pass pending
+/demo,Request a demo,P0,form,published,no,pass,pass (0 critical/serious),pass (0 overflow),Staging Lighthouse + manual screen-reader pass pending
+/sample-report,Example report,P0,report,published,no,pass,pass (0 critical/serious),pass (0 overflow),Staging Lighthouse + manual screen-reader pass pending
+/integrations,Integrations,P0,hub,published,no,pass,not_run,not_run,Staging Lighthouse + manual screen-reader pass pending
+/integrations/github,GitHub integration,P0,feature,published,no,pass,not_run,not_run,Staging Lighthouse + manual screen-reader pass pending
+/integrations/jira,Jira integration,P1,feature,gated_p1,yes,pass,not_run,not_run,Pending capability/benchmark release gate
+/integrations/linear,Linear integration,P1,feature,gated_p1,yes,pass,not_run,not_run,Pending capability/benchmark release gate
+/integrations/agents,Agent integrations,P1,feature,gated_p1,yes,pass,not_run,not_run,Pending capability/benchmark release gate
+/resources,Resources,P0,hub,published,no,pass,not_run,not_run,Staging Lighthouse + manual screen-reader pass pending
+/resources/production-readiness-checklist,Production readiness checklist,P0,article,published,no,pass,not_run,not_run,Staging Lighthouse + manual screen-reader pass pending
+/resources/verify-ai-generated-apps,Verify AI-generated apps,P0,article,published,no,pass,not_run,not_run,Staging Lighthouse + manual screen-reader pass pending
+/resources/milestone-acceptance,Milestone acceptance guide,P0,article,published,no,pass,not_run,not_run,Staging Lighthouse + manual screen-reader pass pending
+/resources/evidence-guide,Understanding evidence,P0,article,published,no,pass,not_run,not_run,Staging Lighthouse + manual screen-reader pass pending
+/docs,Documentation,P0,docs,published,no,pass,not_run,not_run,Staging Lighthouse + manual screen-reader pass pending
+/docs/quickstart,Quickstart,P0,docs,published,no,pass,pass (0 critical/serious),pass (0 overflow),Staging Lighthouse + manual screen-reader pass pending
+/docs/github,GitHub setup,P0,docs,published,no,pass,not_run,not_run,Staging Lighthouse + manual screen-reader pass pending
+/docs/agent-verification,Agent verification docs,P1,docs,gated_p1,yes,pass,not_run,not_run,Pending capability/benchmark release gate
+/docs/api,API reference,P1,docs,gated_p1,yes,pass,not_run,not_run,Pending capability/benchmark release gate
+/changelog,Changelog,P1,hub,gated_p1,yes,pass,not_run,not_run,Pending capability/benchmark release gate
+/about,About,P0,editorial,published,no,pass,not_run,not_run,Staging Lighthouse + manual screen-reader pass pending
+/contact,Contact,P0,form,published,no,pass,pass (0 critical/serious),not_run,Staging Lighthouse + manual screen-reader pass pending
+/status,Service status,P0,status,published,no,pass,pass (0 critical/serious),not_run,Staging Lighthouse + manual screen-reader pass pending
+/trust,Trust center,P0,trust,published,no,pass,pass (0 critical/serious),not_run,Staging Lighthouse + manual screen-reader pass pending
+/trust/security,Security,P0,trust,published,no,pass,not_run,not_run,Staging Lighthouse + manual screen-reader pass pending
+/trust/compliance,Compliance,P0,trust,published,no,pass,not_run,not_run,Staging Lighthouse + manual screen-reader pass pending
+/trust/data-handling,Data handling and retention,P0,trust,published,no,pass,not_run,not_run,Staging Lighthouse + manual screen-reader pass pending
+/trust/ai-transparency,AI transparency,P0,trust,published,no,pass,not_run,not_run,Staging Lighthouse + manual screen-reader pass pending
+/trust/subprocessors,Subprocessors,P0,legal,draft_legal,yes,pass,not_run,not_run,Pending legal counsel approval
+/trust/vulnerability-disclosure,Vulnerability disclosure,P0,legal,draft_legal,yes,pass,not_run,not_run,Pending legal counsel approval
+/legal,Legal center,P0,hub,draft_legal,yes,pass,not_run,not_run,Pending legal counsel approval
+/legal/privacy,Privacy notice,P0,legal,draft_legal,yes,pass,pass (0 critical/serious),not_run,Pending legal counsel approval
+/legal/terms,Terms of service,P0,legal,draft_legal,yes,pass,not_run,not_run,Pending legal counsel approval
+/legal/cookies,Cookie notice,P0,legal,draft_legal,yes,pass,not_run,not_run,Pending legal counsel approval
+/legal/dpa,Data processing addendum,P0,legal,draft_legal,yes,pass,not_run,not_run,Pending legal counsel approval
+/legal/acceptable-use,Acceptable use policy,P0,legal,draft_legal,yes,pass,not_run,not_run,Pending legal counsel approval
+/legal/billing-refunds,Billing and refunds,P0,legal,draft_legal,yes,pass,not_run,not_run,Pending legal counsel approval
+/legal/accessibility,Accessibility statement,P0,legal,draft_legal,yes,pass,not_run,not_run,Pending legal counsel approval

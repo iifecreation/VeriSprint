@@ -138,17 +138,17 @@ export function SampleReportInteractive() {
               <VerdictBadge status={item.status} />
             </div>
             <div className="mt-4 grid gap-3 border-t border-[var(--vs-border)] pt-4 sm:grid-cols-2">
-              <div>
+              <div className="min-w-0">
                 <p className="text-xs font-semibold uppercase tracking-wider text-[var(--vs-text-secondary)]">
-                  Observed evidence (<code className="font-mono">{item.file}</code>)
+                  Observed evidence (<code className="break-all font-mono">{item.file}</code>)
                 </p>
-                <p className="mt-1 text-sm leading-relaxed text-[var(--vs-ink)]">{item.observation}</p>
+                <p className="mt-1 break-words text-sm leading-relaxed text-[var(--vs-ink)]">{item.observation}</p>
               </div>
-              <div>
+              <div className="min-w-0">
                 <p className="text-xs font-semibold uppercase tracking-wider text-[var(--vs-text-secondary)]">
                   Gap / Limitation
                 </p>
-                <p className="mt-1 text-sm leading-relaxed text-[var(--vs-text-secondary)]">{item.gap}</p>
+                <p className="mt-1 break-words text-sm leading-relaxed text-[var(--vs-text-secondary)]">{item.gap}</p>
               </div>
             </div>
           </article>
