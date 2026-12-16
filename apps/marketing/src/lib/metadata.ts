@@ -50,6 +50,34 @@ export function buildOrganizationJsonLd() {
   };
 }
 
+export function buildWebSiteJsonLd() {
+  return {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: "VeriSprint",
+    url: SITE_URL,
+    description: "Don't just trust that it's built. Verify it.",
+  };
+}
+
+export function buildArticleJsonLd(spec: PageSpec) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    headline: spec.h1,
+    description: spec.metaDescription,
+    url: `${SITE_URL}${spec.route}`,
+    author: {
+      "@type": "Organization",
+      name: "VeriSprint",
+    },
+    publisher: {
+      "@type": "Organization",
+      name: "VeriSprint",
+    },
+  };
+}
+
 export function buildBreadcrumbJsonLd(crumbs: Array<{ name: string; href: string }>) {
   return {
     "@context": "https://schema.org",

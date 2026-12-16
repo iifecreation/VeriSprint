@@ -118,7 +118,7 @@ describe("Real backend integration islands (no fake success or fabricated data)"
 
   it("SampleReportInteractive labels fictional specimen and filters verdicts", () => {
     render(<SampleReportInteractive />);
-    expect(screen.getByText(/Illustrative example — not a live customer report/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Illustrative example — not a live customer report/i).length).toBeGreaterThan(0);
     expect(screen.getByText("REQ-01")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Contradicted (1)" }));
     expect(screen.getByText("REQ-01")).toBeInTheDocument();
@@ -136,7 +136,7 @@ describe("Draft legal banners, positioning & redirects", () => {
     const home = getPageByRoute("/")!;
     render(<PageRenderer spec={home} />);
     expect(screen.getByRole("heading", { level: 1, name: home.h1 })).toBeInTheDocument();
-    expect(screen.getByText(/Illustrative example — not a live customer report/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Illustrative example — not a live customer report/i).length).toBeGreaterThan(0);
   });
 
   it("names no competitor anywhere in marketing source", () => {

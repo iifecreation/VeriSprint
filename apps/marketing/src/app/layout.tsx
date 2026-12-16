@@ -4,7 +4,7 @@ import { Nav } from "@/components/Nav";
 import { Footer } from "@/components/Footer";
 import { CookieConsent } from "@/components/CookieConsent";
 import { SITE_URL } from "@/lib/config";
-import { buildOrganizationJsonLd } from "@/lib/metadata";
+import { buildOrganizationJsonLd, buildWebSiteJsonLd } from "@/lib/metadata";
 import "./globals.css";
 
 const manrope = Manrope({
@@ -35,7 +35,7 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  const orgJsonLd = buildOrganizationJsonLd();
+  const structuredData = [buildOrganizationJsonLd(), buildWebSiteJsonLd()];
   return (
     <html lang="en" className={`${manrope.variable} ${inter.variable} ${geistMono.variable} antialiased`}>
       <body className="flex min-h-screen flex-col bg-[var(--vs-canvas)] text-[var(--vs-ink)]">
@@ -47,7 +47,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </a>
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(orgJsonLd).replace(/</g, "\\u003c") }}
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }}
         />
         <Nav />
         <main id="main-content" className="flex-1">

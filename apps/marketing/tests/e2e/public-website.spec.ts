@@ -146,8 +146,17 @@ test.describe("WCAG 2.2 AA accessibility (axe-core), keyboard nav, no-JS, reduce
     await expect(page.getByText(/Your request was received/i)).toBeVisible({ timeout: 10_000 });
     await expect(page.getByText(/Reference ID:/i)).toBeVisible();
 
-    // Check /pricing shows honest quote-only fallback while Stripe is on hold
+    // Check /pricing shows honest quote-only fallback while Stripe is on hold + semantic comparison table
     await page.goto("/pricing", { waitUntil: "networkidle" });
     await expect(page.getByText(/Online checkout isn't open yet/i)).toBeVisible({ timeout: 10_000 });
+    await expect(page.locator("table")).toBeVisible();
+
+    // Check Footer "Cookie preferences" button actually opens the cookie dialog
+    await page.getByRole("button", { name: "Cookie preferences" }).click();
+    await expect(page.getByRole("heading", { name: /Cookie & privacy preferences/i })).toBeVisible();
+
+    // Check /integrations/agents renders copyable code snippet card
+    await page.goto("/integrations/agents", { waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("button", { name: "Copy" })).toBeVisible();
   });
 });

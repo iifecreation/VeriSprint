@@ -7,12 +7,13 @@ import {
   type PageSpec,
 } from "@/content/marketing/pages-data";
 import { CAPABILITY_REGISTRY, getCapabilityBadge } from "@/content/marketing/capabilities";
-import { buildBreadcrumbJsonLd } from "@/lib/metadata";
+import { buildArticleJsonLd, buildBreadcrumbJsonLd } from "@/lib/metadata";
 import { LeadForm } from "./LeadForm";
 import { LivePricingSection } from "./LivePricingSection";
 import { LiveStatusSection } from "./LiveStatusSection";
 import { SampleReportInteractive } from "./SampleReportInteractive";
 import { EvidenceProofPanel } from "./EvidenceProofPanel";
+import { CodeSnippetCard } from "./CodeSnippetCard";
 
 function splitStructuredItems(copy: string): Array<{ title?: string; body: string }> {
   // Split sentence- or semicolon-delimited items that carry "Label: description" structure
@@ -72,9 +73,163 @@ function slugifyId(text: string, idx: number): string {
   return base ? `${base}-${idx}` : `section-${idx}`;
 }
 
-function RenderSection({ section, index }: { section: PageSectionSpec; index: number }) {
+function RenderSection({
+  section,
+  index,
+  spec,
+}: {
+  section: PageSectionSpec;
+  index: number;
+  spec: PageSpec;
+}) {
   const id = slugifyId(section.heading, index);
   const items = splitStructuredItems(section.copy);
+
+  if (section.kind === "table") {
+    const rows = items.length > 1
+      ? items
+      : section.copy
+          .split(/;\s+|\.\s+/)
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .map((body) => ({ title: undefined, body }));
+    return (
+      <section id={id} className="border-t border-[var(--vs-border)] py-[var(--vs-section)]">
+        <div className="mx-auto max-w-[1240px] px-5 sm:px-8 lg:px-12">
+          <h2 className="max-w-3xl font-heading text-[var(--vs-heading-section)] font-bold leading-tight text-[var(--vs-ink)]">
+            {section.heading}
+          </h2>
+          <div className="mt-8 overflow-x-auto rounded-[var(--vs-radius-card)] border border-[var(--vs-border)] bg-[var(--vs-surface)]">
+            <table className="w-full border-collapse text-left text-sm">
+              <caption className="sr-only">{section.heading}</caption>
+              <thead className="border-b border-[var(--vs-border)] bg-[var(--background-alt)] text-xs font-semibold uppercase tracking-wider text-[var(--vs-text-secondary)]">
+                <tr>
+                  <th scope="col" className="px-5 py-3.5">Dimension / Requirement</th>
+                  <th scope="col" className="px-5 py-3.5">Details &amp; Policy</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--vs-border)]">
+                {rows.map((r, i) => (
+                  <tr key={i}>
+                    <th scope="row" className="px-5 py-4 font-semibold text-[var(--vs-ink)]">
+                      {r.title ?? `Item ${i + 1}`}
+                    </th>
+                    <td className="px-5 py-4 text-[var(--vs-text-secondary)]">{r.body}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  if (section.kind === "code") {
+    const sampleJson = JSON.stringify(
+      {
+        endpoint: "POST /v2/verifications (conceptual preview)",
+        repository_ref: "org/repo@<commit-sha>",
+        requirement_ids: ["REQ-01", "REQ-02"],
+        mode: "advisory",
+        note: "Asynchronous run — human sign-off required for release approval",
+      },
+      null,
+      2,
+    );
+    return (
+      <section id={id} className="border-t border-[var(--vs-border)] py-[var(--vs-section)]">
+        <div className="mx-auto max-w-[1240px] px-5 sm:px-8 lg:px-12">
+          <div className="grid items-start gap-8 lg:grid-cols-12">
+            <div className="lg:col-span-5">
+              <h2 className="font-heading text-[var(--vs-heading-section)] font-bold leading-tight text-[var(--vs-ink)]">
+                {section.heading}
+              </h2>
+              <p className="mt-4 text-base leading-relaxed text-[var(--vs-text-secondary)]">{section.copy}</p>
+            </div>
+            <div className="min-w-0 lg:col-span-7">
+              <CodeSnippetCard
+                title="Conceptual API / MCP payload"
+                caption="Illustrative schema — contract tests and auth scopes required before GA"
+                code={sampleJson}
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  if (section.kind === "split") {
+    return (
+      <section id={id} className="border-t border-[var(--vs-border)] py-[var(--vs-section)]">
+        <div className="mx-auto max-w-[1240px] px-5 sm:px-8 lg:px-12">
+          <div className="grid items-center gap-10 lg:grid-cols-12">
+            <div className="lg:col-span-6">
+              <h2 className="font-heading text-[var(--vs-heading-section)] font-bold leading-tight text-[var(--vs-ink)]">
+                {section.heading}
+              </h2>
+              <p className="mt-4 text-base leading-relaxed text-[var(--vs-text-secondary)]">{section.copy}</p>
+            </div>
+            <div className="lg:col-span-6">
+              <EvidenceProofPanel assetPath={spec.heroAsset ?? "/marketing/overview.png"} />
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  if (section.kind === "feed") {
+    const releases =
+      spec.route === "/changelog"
+        ? [
+            {
+              version: "v2.0.0-alpha.1 (Pre-release)",
+              date: "2026-12-16",
+              summary:
+                "Hybrid verification engine v2 (deterministic diff, wiring, feature-flag, test-quality, and prompt-injection checks with optional bounded AI judge) behind VERIFICATION_ENGINE_VERSION flag; 54-route VeriSprint 2.0 public website.",
+              limitation: "Advisory mode only; awaiting human-labelled blind holdout benchmark and legal counsel sign-off.",
+            },
+            {
+              version: "v2.0.0-phase1-7 (Foundation)",
+              date: "2026-12-14",
+              summary:
+                "Tenant isolation, operator MFA, workspace erasure, versioned reports, and WCAG 2.2 AA accessibility hardening across web and admin apps.",
+              limitation: "Staging runner, live Resend delivery, GitHub checks: write, and Stripe checkout remain blocked/on hold.",
+            },
+          ]
+        : [];
+    return (
+      <section id={id} className="border-t border-[var(--vs-border)] py-[var(--vs-section)]">
+        <div className="mx-auto max-w-[1240px] px-5 sm:px-8 lg:px-12">
+          <h2 className="font-heading text-[var(--vs-heading-section)] font-bold leading-tight text-[var(--vs-ink)]">
+            {section.heading}
+          </h2>
+          <p className="mt-3 max-w-3xl text-sm text-[var(--vs-text-secondary)]">{section.copy}</p>
+          {releases.length > 0 && (
+            <ol className="mt-8 space-y-4">
+              {releases.map((rel) => (
+                <li
+                  key={rel.version}
+                  className="rounded-[var(--vs-radius-card)] border border-[var(--vs-border)] bg-[var(--vs-surface)] p-6"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="font-heading text-lg font-bold text-[var(--vs-ink)]">{rel.version}</h3>
+                    <time className="font-mono text-xs text-[var(--vs-text-secondary)]">{rel.date}</time>
+                  </div>
+                  <p className="mt-2 text-sm leading-relaxed text-[var(--vs-ink)]">{rel.summary}</p>
+                  <p className="mt-2 text-xs text-[var(--vs-warning)]">
+                    <strong>Known limitation:</strong> {rel.limitation}
+                  </p>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+      </section>
+    );
+  }
 
   if (section.kind === "cta") {
     return (
@@ -244,6 +399,7 @@ function RenderSection({ section, index }: { section: PageSectionSpec; index: nu
 export function PageRenderer({ spec }: { spec: PageSpec }) {
   const crumbs = getBreadcrumbs(spec);
   const breadcrumbJsonLd = crumbs.length > 1 ? buildBreadcrumbJsonLd(crumbs) : null;
+  const articleJsonLd = spec.template === "article" ? buildArticleJsonLd(spec) : null;
   const childPages = spec.template === "hub" || spec.route === "/docs" || spec.route === "/trust" || spec.route === "/product"
     ? getPagesByPrefix(spec.route)
     : [];
@@ -259,6 +415,12 @@ export function PageRenderer({ spec }: { spec: PageSpec }) {
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd).replace(/</g, "\\u003c") }}
+        />
+      )}
+      {articleJsonLd && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(articleJsonLd).replace(/</g, "\\u003c") }}
         />
       )}
 
@@ -489,7 +651,7 @@ export function PageRenderer({ spec }: { spec: PageSpec }) {
           </div>
         </section>
       ) : (
-        bodySections.map((sec, idx) => <RenderSection key={idx} section={sec} index={idx + 1} />)
+        bodySections.map((sec, idx) => <RenderSection key={idx} section={sec} index={idx + 1} spec={spec} />)
       )}
 
       {/* Related pages */}
