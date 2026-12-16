@@ -10,7 +10,8 @@ from app.verification.types import Criterion
 _SUBJECTIVE_RE = re.compile(
     r"\b(improve\s+(?:the\s+)?[\w\s-]{1,40}\s+experience|feel\s+faster|more\s+intuitive|better\s+ux|"
     r"cleaner\s+ui|nicer|smoother|modernize|polish|user[- ]friendly|easier\s+to\s+use|"
-    r"delightful|seamless|performant\s+feel|look\s+better|should\s+be\s+more\s+\w+)\b",
+    r"delightful|seamless|performant\s+feel|look\s+better|should\s+be\s+more\s+\w+|"
+    r"make\s+(?:it|this|that|things|everything|the\s+[\w\s-]{1,30}?)\s+(?:much\s+)?(?:better|nicer|cleaner|faster|good|great|awesome|modern|smarter))\b",
     re.IGNORECASE,
 )
 

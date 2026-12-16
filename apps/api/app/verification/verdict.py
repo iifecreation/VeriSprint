@@ -238,6 +238,18 @@ def compute_verdict(
         trace.append("R8c:missing_or_ineffective_tests")
         return _make("partial", "medium", needs_review=security_critical)
 
+    # Rule 8d: an authorised runtime check that could not run (e.g. missing provider
+    # credentials) is disclosed, and for security-critical work it blocks approval.
+    runtime_blocked = [r for r in runtime if r.result == "blocked"]
+    if runtime_blocked:
+        for rb in runtime_blocked:
+            gaps.append(f"Runtime verification blocked ({rb.method}): {rb.artifact or 'no reason recorded'}")
+        limitations.append("One or more runtime checks were blocked; behaviour at runtime is unverified.")
+        if security_critical and not any(r.result == "pass" for r in runtime):
+            trace.append("R8d:runtime_blocked_security_critical")
+            review_reasons.append("Runtime verification blocked on a security-critical requirement.")
+            return _make("partial", "medium", needs_review=True)
+
     # Rule 9: All mandatory criteria have strong code grounding, meaningful tests,
     # zero blocking/major defects, no runtime failure, and no AI veto.
     trace.append("R9:all_criteria_grounded_and_tested")
