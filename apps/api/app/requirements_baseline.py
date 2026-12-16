@@ -18,6 +18,7 @@ written, and the acceptance is recorded on that candidate.
 """
 import hashlib
 import re
+from typing import Any
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -420,7 +421,7 @@ async def confirm(
     return result
 
 
-def active_requirements(project_id: uuid.UUID) -> Select[tuple[ProjectRequirement]]:
+def active_requirements(project_id: uuid.UUID) -> Select[Any]:
     """Live requirements of a project: retired rows are excluded."""
     return select(ProjectRequirement).where(ProjectRequirement.project_id == project_id,
                                             ProjectRequirement.retired_at.is_(None))

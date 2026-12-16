@@ -12,6 +12,7 @@ import { LeadForm } from "./LeadForm";
 import { LivePricingSection } from "./LivePricingSection";
 import { LiveStatusSection } from "./LiveStatusSection";
 import { SampleReportInteractive } from "./SampleReportInteractive";
+import { EvidenceProofPanel } from "./EvidenceProofPanel";
 
 function splitStructuredItems(copy: string): Array<{ title?: string; body: string }> {
   // Split sentence- or semicolon-delimited items that carry "Label: description" structure
@@ -74,6 +75,36 @@ function slugifyId(text: string, idx: number): string {
 function RenderSection({ section, index }: { section: PageSectionSpec; index: number }) {
   const id = slugifyId(section.heading, index);
   const items = splitStructuredItems(section.copy);
+
+  if (section.kind === "cta") {
+    return (
+      <section id={id} className="border-t border-[var(--vs-border)] py-[var(--vs-section)]">
+        <div className="mx-auto max-w-[1240px] px-5 sm:px-8 lg:px-12">
+          <div className="rounded-[var(--vs-radius-panel)] bg-[var(--vs-dark)] p-8 text-[var(--vs-dark-ink)] sm:p-12">
+            <h2 className="max-w-2xl font-heading text-[var(--vs-heading-section)] font-bold leading-tight text-white">
+              {section.heading}
+            </h2>
+            <p className="mt-4 max-w-2xl text-base leading-relaxed text-[var(--vs-dark-muted)]">{section.copy}</p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Link
+                href="/demo"
+                className="inline-flex min-h-[48px] items-center gap-2 rounded-[var(--vs-radius-control)] bg-[var(--vs-accent)] px-6 py-3 text-sm font-bold text-[var(--vs-ink)] transition-colors hover:bg-white"
+              >
+                <span>Request demo</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+              <Link
+                href="/sample-report"
+                className="inline-flex min-h-[48px] items-center rounded-[var(--vs-radius-control)] border border-[var(--dark-line)] bg-[var(--vs-dark-surface)] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[var(--vs-primary)]"
+              >
+                Example report
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   if (section.kind === "proof") {
     return (
@@ -321,21 +352,9 @@ export function PageRenderer({ spec }: { spec: PageSpec }) {
             </div>
 
             {spec.heroAsset && (
-              <figure className="lg:col-span-6">
-                <div className="overflow-hidden rounded-[var(--vs-radius-panel)] border border-[var(--vs-border)] bg-[var(--vs-dark)] p-3 shadow-md">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={spec.heroAsset}
-                    alt={spec.heroAlt ?? `${spec.name} illustrative diagram`}
-                    width={960}
-                    height={600}
-                    className="h-auto w-full rounded-xl"
-                  />
-                </div>
-                <figcaption className="mt-2.5 text-xs text-[var(--vs-text-secondary)]">
-                  Illustrative example — not a live customer report.
-                </figcaption>
-              </figure>
+              <div className="lg:col-span-6">
+                <EvidenceProofPanel assetPath={spec.heroAsset} />
+              </div>
             )}
           </div>
         </div>
