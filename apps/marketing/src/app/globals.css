@@ -18,29 +18,64 @@
 
 :root {
   interpolate-size: allow-keywords;
-  --background: #fafafc;
-  --background-alt: #f2f3f7;
-  --foreground: #111111;
+  /* VeriSprint 2.0 Editorial Warm-Paper & Midnight Evidence Tokens */
+  --vs-canvas: #f7f8f4;
+  --vs-surface: #ffffff;
+  --vs-ink: #15241f;
+  --vs-text-secondary: #4e6259;
+  --vs-border: #d7ded7;
+  --vs-dark: #102b25;
+  --vs-dark-surface: #16372f;
+  --vs-dark-ink: #f2f8f3;
+  --vs-dark-muted: #b8cdc2;
+  --vs-primary: #175b47;
+  --vs-primary-hover: #124633;
+  --vs-accent: #bfe7b7;
+  --vs-focus: #2563eb;
+  --vs-verified: #176b45;
+  --vs-verified-bg: #e4f3e7;
+  --vs-warning: #80520f;
+  --vs-warning-bg: #fff1d6;
+  --vs-danger: #952d39;
+  --vs-danger-bg: #fdeaf0;
+  --vs-neutral: #445665;
+  --vs-neutral-bg: #ebeff2;
+  --vs-radius-control: 10px;
+  --vs-radius-card: 16px;
+  --vs-radius-panel: 20px;
+  --vs-container: 1240px;
+  --vs-gutter: clamp(20px, 4vw, 48px);
+  --vs-section: clamp(48px, 7vw, 96px);
+  --vs-heading-hero: clamp(2.125rem, 5.2vw, 4.5rem);
+  --vs-heading-section: clamp(1.75rem, 3.4vw, 2.75rem);
+  --vs-duration-fast: 140ms;
+  --vs-duration-normal: 280ms;
+  --vs-ease: cubic-bezier(0.22, 0.61, 0.36, 1);
 
-  --surface: #ffffff;
-  --surface-raised: #f4f5f9;
-  --text-muted: #52576b;
-  --text-dim: #6f7589;
-  --line: #e7e9f0;
-  --line-strong: #d3d7e4;
+  /* Mapped compatibility aliases */
+  --background: var(--vs-canvas);
+  --background-alt: #eff2eb;
+  --foreground: var(--vs-ink);
 
-  --brand-deep: #014251;
-  --accent-neon: #0d9488;
-  --accent-neon-hover: #0f766e;
-  --accent-text-safe: #0f766e;
-  --card-glass-bg: rgba(255, 255, 255, 0.92);
-  --card-glass-border: #e7e9f0;
+  --surface: var(--vs-surface);
+  --surface-raised: #f0f3ec;
+  --text-muted: var(--vs-text-secondary);
+  --text-dim: #4e6259;
+  --line: var(--vs-border);
+  --line-strong: #c2cdc2;
 
-  --dark-bg: #181a20;
-  --dark-card: #22252e;
-  --dark-foreground: #ffffff;
-  --dark-text-muted: #a1a7b8;
-  --dark-line: rgba(255, 255, 255, 0.1);
+  --brand-deep: var(--vs-primary);
+  --accent-neon: var(--vs-primary);
+  --accent-neon-hover: var(--vs-primary-hover);
+  --accent-text-safe: var(--vs-primary);
+  --card-glass-bg: rgba(255, 255, 255, 0.94);
+  --card-glass-border: var(--vs-border);
+
+  --dark-bg: var(--vs-dark);
+  --dark-card: var(--vs-dark-surface);
+  --dark-foreground: var(--vs-dark-ink);
+  --dark-text-muted: var(--vs-dark-muted);
+  --dark-line: rgba(242, 248, 243, 0.14);
 
   /* Fluid typography scale (clamp) */
   --text-hero: clamp(2.25rem, 4.5vw + 1rem, 5rem);

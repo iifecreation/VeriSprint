@@ -2,529 +2,287 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import {
-  Activity,
-  ArrowRight,
-  BarChart3,
-  BookOpen,
-  ChevronDown,
-  FileClock,
-  HeartHandshake,
-  KeyRound,
-  Layers,
-  Lock,
-  Mail,
-  Menu,
-  MessagesSquare,
-  Radar,
-  ShieldCheck,
-  Sparkles,
-  Workflow,
-  X,
-} from "lucide-react";
+import { ArrowRight, Check, ChevronDown, Menu, X } from "lucide-react";
+import { NAV_GROUPS } from "@/content/marketing/navigation";
 import { LOGIN_URL } from "@/lib/config";
-import { PRODUCTS } from "@/lib/products";
 
-const PRODUCT_ICONS = [ShieldCheck, BarChart3, Radar, MessagesSquare, HeartHandshake, KeyRound];
-
-const RESOURCE_LINKS = [
-  { href: "/how-it-works", label: "How it works", desc: "Git push to verified score pipeline", icon: Workflow },
-  { href: "/security", label: "Security & Trust", desc: "Scopes, isolation & candid posture", icon: Lock },
-  { href: "/docs", label: "Help Center", desc: "Setup guides for every role", icon: BookOpen },
-  { href: "/changelog", label: "Changelog", desc: "What shipped, release by release", icon: FileClock },
-  { href: "/status", label: "System status", desc: "Live API, DB & worker checks", icon: Activity },
-  { href: "/contact", label: "Contact", desc: "Talk to the engineering team", icon: Mail },
-];
-
-type NavKey = "platform" | "features" | "how-it-works" | "pricing" | "resources";
-
-function useHoverFocusMenu() {
-  const [open, setOpen] = useState(false);
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const openMenu = () => {
-    if (timerRef.current) clearTimeout(timerRef.current);
-    setOpen(true);
-  };
-
-  const scheduleClose = () => {
-    if (timerRef.current) clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(() => setOpen(false), 120);
-  };
-
-  useEffect(() => {
-    return () => {
-      if (timerRef.current) clearTimeout(timerRef.current);
-    };
-  }, []);
-
-  return {
-    open,
-    openMenu,
-    closeNow: () => {
-      if (timerRef.current) clearTimeout(timerRef.current);
-      setOpen(false);
-    },
-    containerProps: {
-      onMouseEnter: openMenu,
-      onMouseLeave: scheduleClose,
-      onFocus: openMenu,
-      onBlur: (e: React.FocusEvent) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node)) setOpen(false);
-      },
-      onKeyDown: (e: React.KeyboardEvent) => {
-        if (e.key === "Escape") setOpen(false);
-      },
-    },
-  };
-}
-
-/**
- * Floating crisp-white studio capsule navbar inspired directly by Kerny.io's
- * `.site-nav` pill and Oxnod's dual-sliding arrow micro-interaction.
- */
 export function Nav() {
   const pathname = usePathname() ?? "/";
-  const prefersReduced = useReducedMotion();
-  const mobileMenuId = useId();
+  const [openState, setOpenState] = useState<{ group: string | null; path: string }>({ group: null, path: pathname });
+  const [mobileState, setMobileState] = useState<{ open: boolean; path: string }>({ open: false, path: pathname });
+  const [mobileExpanded, setMobileExpanded] = useState<string | null>("product");
+  const navRef = useRef<HTMLElement>(null);
+  const triggerRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const mobileBtnRef = useRef<HTMLButtonElement>(null);
+  const mobilePanelId = useId();
 
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
-  const [hoveredNav, setHoveredNav] = useState<NavKey | null>(null);
+  const openGroup = openState.path === pathname ? openState.group : null;
+  const mobileOpen = mobileState.path === pathname ? mobileState.open : false;
+  const setOpenGroup = (group: string | null) => setOpenState({ group, path: pathname });
+  const setMobileOpen = (open: boolean) => setMobileState({ open, path: pathname });
 
-  const menuToggleRef = useRef<HTMLButtonElement>(null);
-  const wasMobileOpenRef = useRef(false);
-
-  const platformMenu = useHoverFocusMenu();
-  const resourcesMenu = useHoverFocusMenu();
-
+  // Close on Escape and outside click, restoring focus to trigger
   useEffect(() => {
-    const onScroll = () => {
-      setScrolled(window.scrollY > 20);
-    };
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-
-  useEffect(() => {
-    queueMicrotask(() => {
-      setMobileOpen(false);
-      platformMenu.closeNow();
-      resourcesMenu.closeNow();
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pathname]);
-
-  useEffect(() => {
-    if (!mobileOpen && wasMobileOpenRef.current) {
-      menuToggleRef.current?.focus();
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        if (openGroup) {
+          const prev = openGroup;
+          setOpenState({ group: null, path: pathname });
+          triggerRefs.current[prev]?.focus();
+        } else if (mobileOpen) {
+          setMobileState({ open: false, path: pathname });
+          mobileBtnRef.current?.focus();
+        }
+      }
     }
-    wasMobileOpenRef.current = mobileOpen;
+    function onPointerDown(e: MouseEvent) {
+      if (openGroup && navRef.current && !navRef.current.contains(e.target as Node)) {
+        setOpenState({ group: null, path: pathname });
+      }
+    }
+    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("mousedown", onPointerDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("mousedown", onPointerDown);
+    };
+  }, [openGroup, mobileOpen, pathname]);
+
+  // Lock body scroll when mobile sheet is open
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
   }, [mobileOpen]);
 
-  const isPlatformActive = pathname.startsWith("/platform");
-  const isFeaturesActive = pathname.startsWith("/features");
-  const isHowItWorksActive = pathname === "/how-it-works";
-  const isPricingActive = pathname === "/pricing";
-  const isResourcesActive = RESOURCE_LINKS.some((l) => l.href !== "/how-it-works" && pathname.startsWith(l.href));
-
-  const dropdownTransition = prefersReduced
-    ? { duration: 0.01 }
-    : { type: "spring" as const, stiffness: 380, damping: 30, mass: 0.8 };
+  const activeGroup = NAV_GROUPS.find((g) => g.id === openGroup) ?? null;
 
   return (
-    <header className="sticky top-0 z-50 transition-all duration-300">
-      <div className="pointer-events-none fixed inset-x-0 top-0 z-[60] h-[2px] bg-transparent">
-        <div className="scroll-progress-bar h-full w-full bg-gradient-to-r from-[#014251] via-[#0d9488] to-[#014251]" />
-      </div>
-
-      <div
-        className={`mx-auto transition-all duration-300 ease-out ${
-          scrolled ? "max-w-5xl px-3 pt-3 sm:px-4" : "max-w-7xl px-4 pt-3 sm:px-6"
-        }`}
-      >
-        <div
-          className={`mx-auto flex items-center justify-between rounded-full border transition-all duration-300 ease-out ${
-            scrolled
-              ? "border-[#e2e5ef] bg-white/95 px-4 py-2 shadow-[0_8px_24px_rgba(17,24,39,0.08),0_20px_48px_-12px_rgba(170,169,193,0.28)] backdrop-blur-xl sm:px-6"
-              : "border-[#e7e9f0] bg-white/90 px-4 py-2.5 shadow-[0_4px_14px_rgba(170,169,193,0.14)] backdrop-blur-md sm:px-6"
-          }`}
+    <header
+      ref={navRef}
+      className="sticky top-0 z-50 border-b border-[var(--vs-border)] bg-[var(--vs-canvas)]/95 backdrop-blur-md"
+    >
+      <div className="mx-auto flex h-16 max-w-[1240px] items-center justify-between gap-4 px-5 sm:px-8 lg:h-[72px] lg:px-12">
+        {/* Wordmark + Check motif */}
+        <Link
+          href="/"
+          className="inline-flex items-center gap-2.5 rounded-lg text-[var(--vs-ink)] focus-visible:outline-2 focus-visible:outline-[var(--vs-focus)]"
+          aria-label="VeriSprint home"
         >
-          {/* Brand Logo */}
-          <Link
-            href="/"
-            className="group flex items-center gap-2.5 text-lg font-bold tracking-tight text-[#111111]"
-            onClick={() => setMobileOpen(false)}
+          <span
+            aria-hidden="true"
+            className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--vs-primary)] text-white"
           >
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#f2f4f8] ring-1 ring-[#e2e5ef] transition-transform duration-200 group-hover:scale-105">
-              <Image src="/verisprint-color-logo.svg" alt="VeriSprint Logo" width={20} height={20} className="h-5 w-5" priority />
-            </div>
-            <span>VeriSprint</span>
-          </Link>
+            <Check className="h-4 w-4 stroke-[2.75]" />
+          </span>
+          <span className="font-heading text-lg font-bold tracking-tight">VeriSprint</span>
+        </Link>
 
-          {/* Desktop Navigation */}
-          <nav
-            aria-label="Primary"
-            onMouseLeave={() => setHoveredNav(null)}
-            className="hidden items-center gap-1 text-sm font-medium text-[#52576b] md:flex"
-          >
-            {/* Platform Mega Menu */}
-            <div
-              className="relative"
-              {...platformMenu.containerProps}
-              onMouseEnter={() => {
-                setHoveredNav("platform");
-                platformMenu.openMenu();
-              }}
-            >
-              <Link
-                href="/platform"
-                aria-current={isPlatformActive ? "page" : undefined}
-                aria-expanded={platformMenu.open}
-                className={`relative flex items-center gap-1.5 rounded-full px-3.5 py-2 transition-colors ${
-                  isPlatformActive ? "font-semibold text-[#111111]" : "hover:text-[#111111]"
+        {/* Desktop primary navigation — disclosure buttons (no role="menu" for site links) */}
+        <nav aria-label="Primary" className="hidden items-center gap-1 lg:flex">
+          {NAV_GROUPS.map((group) => {
+            const isOpen = openGroup === group.id;
+            const isActive = group.items.some((i) => pathname === i.href || (i.href !== "/" && pathname.startsWith(i.href + "/")));
+            return (
+              <button
+                key={group.id}
+                ref={(el) => {
+                  triggerRefs.current[group.id] = el;
+                }}
+                type="button"
+                aria-expanded={isOpen}
+                aria-controls={`nav-panel-${group.id}`}
+                onClick={() => setOpenGroup(isOpen ? null : group.id)}
+                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-[var(--vs-radius-control)] px-3.5 py-2 text-sm font-medium transition-colors duration-[var(--vs-duration-fast)] ${
+                  isOpen || isActive
+                    ? "bg-[var(--vs-surface)] text-[var(--vs-ink)]"
+                    : "text-[var(--vs-text-secondary)] hover:bg-[var(--vs-surface)]/70 hover:text-[var(--vs-ink)]"
                 }`}
               >
-                {hoveredNav === "platform" && !prefersReduced && (
-                  <motion.span
-                    layoutId="nav-hover-pill"
-                    className="absolute inset-0 -z-10 rounded-full bg-[#f2f3f7]"
-                    transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                  />
-                )}
-                <span>Platform</span>
+                <span>{group.label}</span>
                 <ChevronDown
-                  className={`h-3.5 w-3.5 transition-transform duration-200 ${platformMenu.open ? "rotate-180 text-[#014251]" : ""}`}
-                  strokeWidth={2.2}
+                  aria-hidden="true"
+                  className={`h-4 w-4 transition-transform duration-[var(--vs-duration-fast)] ${isOpen ? "rotate-180" : ""}`}
                 />
-                {isPlatformActive && (
-                  <span className="absolute inset-x-4 bottom-1 h-[2px] rounded-full bg-[#014251]" />
-                )}
-              </Link>
+              </button>
+            );
+          })}
+          <Link
+            href="/pricing"
+            aria-current={pathname === "/pricing" ? "page" : undefined}
+            className={`inline-flex min-h-[44px] items-center rounded-[var(--vs-radius-control)] px-3.5 py-2 text-sm font-medium transition-colors duration-[var(--vs-duration-fast)] ${
+              pathname === "/pricing"
+                ? "bg-[var(--vs-surface)] text-[var(--vs-ink)]"
+                : "text-[var(--vs-text-secondary)] hover:bg-[var(--vs-surface)]/70 hover:text-[var(--vs-ink)]"
+            }`}
+          >
+            Pricing
+          </Link>
+        </nav>
 
-              <AnimatePresence>
-                {platformMenu.open && (
-                  <motion.div
-                    initial={prefersReduced ? { opacity: 1 } : { opacity: 0, y: 10, scale: 0.98 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.98 }}
-                    transition={dropdownTransition}
-                    className="absolute left-1/2 top-full z-50 w-[640px] -translate-x-1/2 pt-3"
+        {/* Right actions */}
+        <div className="hidden items-center gap-3 lg:flex">
+          <a
+            href={LOGIN_URL}
+            className="inline-flex min-h-[44px] items-center rounded-[var(--vs-radius-control)] px-3.5 py-2 text-sm font-medium text-[var(--vs-ink)] transition-colors hover:bg-[var(--vs-surface)]"
+          >
+            Sign in
+          </a>
+          <Link
+            href="/demo"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[var(--vs-radius-control)] bg-[var(--vs-primary)] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[var(--vs-primary-hover)]"
+          >
+            <span>Request demo</span>
+            <ArrowRight aria-hidden="true" className="h-4 w-4" />
+          </Link>
+        </div>
+
+        {/* Mobile menu trigger */}
+        <button
+          ref={mobileBtnRef}
+          type="button"
+          aria-expanded={mobileOpen}
+          aria-controls={mobilePanelId}
+          aria-label={mobileOpen ? "Close menu" : "Open menu"}
+          onClick={() => setMobileOpen(!mobileOpen)}
+          className="inline-flex h-11 w-11 items-center justify-center rounded-[var(--vs-radius-control)] border border-[var(--vs-border)] bg-[var(--vs-surface)] text-[var(--vs-ink)] lg:hidden"
+        >
+          {mobileOpen ? <X className="h-5 w-5" aria-hidden="true" /> : <Menu className="h-5 w-5" aria-hidden="true" />}
+        </button>
+      </div>
+
+      {/* Desktop mega-menu disclosure panel */}
+      {activeGroup && (
+        <div
+          id={`nav-panel-${activeGroup.id}`}
+          className="hidden border-t border-[var(--vs-border)] bg-[var(--vs-surface)] shadow-lg lg:block"
+        >
+          <div className="mx-auto grid max-w-[1240px] grid-cols-12 gap-8 px-12 py-8">
+            <div className="col-span-8 grid grid-cols-2 gap-3">
+              {activeGroup.items.map((item) => {
+                const current = pathname === item.href;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    aria-current={current ? "page" : undefined}
+                    onClick={() => setOpenGroup(null)}
+                    className={`rounded-xl border p-3.5 transition-colors ${
+                      current
+                        ? "border-[var(--vs-primary)]/40 bg-[var(--vs-canvas)]"
+                        : "border-transparent hover:border-[var(--vs-border)] hover:bg-[var(--vs-canvas)]"
+                    }`}
                   >
-                    <div className="overflow-hidden rounded-3xl border border-[#e7e9f0] bg-white p-3.5 shadow-[0_24px_64px_-12px_rgba(17,24,39,0.14)]">
-                      <div className="grid grid-cols-12 gap-3">
-                        <div className="col-span-8 grid grid-cols-2 gap-1.5">
-                          {PRODUCTS.map((product, idx) => {
-                            const Icon = PRODUCT_ICONS[idx % PRODUCT_ICONS.length];
-                            const activeItem = pathname === `/platform/${product.slug}`;
-                            return (
-                              <Link
-                                key={product.slug}
-                                href={`/platform/${product.slug}`}
-                                onClick={platformMenu.closeNow}
-                                className={`group flex items-start gap-3 rounded-2xl p-2.5 transition-all ${
-                                  activeItem ? "bg-[#eef5f6] ring-1 ring-[#014251]/20" : "hover:bg-[#f6f7fa]"
-                                }`}
-                              >
-                                <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#f2f4f8] text-[#014251] transition-colors group-hover:bg-[#014251] group-hover:text-white">
-                                  <Icon className="h-4 w-4" strokeWidth={2} />
-                                </div>
-                                <div className="min-w-0">
-                                  <p className="text-xs font-semibold text-[#111111] group-hover:text-[#014251]">
-                                    {product.name}
-                                  </p>
-                                  <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-[#6f7589]">
-                                    {product.stat.label}
-                                  </p>
-                                </div>
-                              </Link>
-                            );
-                          })}
-                        </div>
-
-                        <div className="col-span-4 flex flex-col justify-between rounded-2xl bg-[#014251] p-4 text-white">
-                          <div>
-                            <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-white">
-                              <Sparkles className="h-3 w-3" /> Architecture
-                            </div>
-                            <p className="mt-3 text-sm font-bold">Platform Overview</p>
-                            <p className="mt-1.5 text-xs leading-relaxed text-white/80">
-                              Four verification workflows powered by one commit-level Evidence Ledger.
-                            </p>
-                          </div>
-                          <Link
-                            href="/platform"
-                            onClick={platformMenu.closeNow}
-                            className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-white hover:underline"
-                          >
-                            <span>Explore architecture</span>
-                            <ArrowRight className="h-3.5 w-3.5" />
-                          </Link>
-                        </div>
-                      </div>
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
+                    <p className="text-sm font-semibold text-[var(--vs-ink)]">{item.label}</p>
+                    {item.description && (
+                      <p className="mt-1 text-xs leading-relaxed text-[var(--vs-text-secondary)]">{item.description}</p>
+                    )}
+                  </Link>
+                );
+              })}
             </div>
+            {activeGroup.featured && (
+              <div className="col-span-4 flex flex-col justify-between rounded-2xl bg-[var(--vs-dark)] p-6 text-[var(--vs-dark-ink)]">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[var(--vs-accent)]">
+                    {activeGroup.featured.eyebrow}
+                  </p>
+                  <p className="mt-2 font-heading text-lg font-semibold text-white">{activeGroup.featured.title}</p>
+                  <p className="mt-2 text-sm leading-relaxed text-[var(--vs-dark-muted)]">
+                    {activeGroup.featured.description}
+                  </p>
+                </div>
+                <Link
+                  href={activeGroup.featured.href}
+                  onClick={() => setOpenGroup(null)}
+                  className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--vs-accent)] hover:underline"
+                >
+                  <span>{activeGroup.featured.cta}</span>
+                  <ArrowRight aria-hidden="true" className="h-4 w-4" />
+                </Link>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
-            <Link
-              href="/features"
-              aria-current={isFeaturesActive ? "page" : undefined}
-              onMouseEnter={() => setHoveredNav("features")}
-              className={`relative rounded-full px-3.5 py-2 transition-colors ${
-                isFeaturesActive ? "font-semibold text-[#111111]" : "hover:text-[#111111]"
-              }`}
-            >
-              {hoveredNav === "features" && !prefersReduced && (
-                <motion.span
-                  layoutId="nav-hover-pill"
-                  className="absolute inset-0 -z-10 rounded-full bg-[#f2f3f7]"
-                  transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                />
-              )}
-              <span>Features</span>
-              {isFeaturesActive && (
-                <span className="absolute inset-x-4 bottom-1 h-[2px] rounded-full bg-[#014251]" />
-              )}
-            </Link>
-
-            <Link
-              href="/how-it-works"
-              aria-current={isHowItWorksActive ? "page" : undefined}
-              onMouseEnter={() => setHoveredNav("how-it-works")}
-              className={`relative rounded-full px-3.5 py-2 transition-colors ${
-                isHowItWorksActive ? "font-semibold text-[#111111]" : "hover:text-[#111111]"
-              }`}
-            >
-              {hoveredNav === "how-it-works" && !prefersReduced && (
-                <motion.span
-                  layoutId="nav-hover-pill"
-                  className="absolute inset-0 -z-10 rounded-full bg-[#f2f3f7]"
-                  transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                />
-              )}
-              <span>How it works</span>
-              {isHowItWorksActive && (
-                <span className="absolute inset-x-4 bottom-1 h-[2px] rounded-full bg-[#014251]" />
-              )}
-            </Link>
+      {/* Mobile navigation sheet */}
+      {mobileOpen && (
+        <div
+          id={mobilePanelId}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Mobile navigation"
+          className="fixed inset-x-0 top-16 bottom-0 z-50 overflow-y-auto border-t border-[var(--vs-border)] bg-[var(--vs-canvas)] px-5 py-6 lg:hidden"
+        >
+          <nav aria-label="Mobile" className="space-y-2">
+            {NAV_GROUPS.map((group) => {
+              const expanded = mobileExpanded === group.id;
+              return (
+                <div key={group.id} className="rounded-xl border border-[var(--vs-border)] bg-[var(--vs-surface)]">
+                  <button
+                    type="button"
+                    aria-expanded={expanded}
+                    onClick={() => setMobileExpanded(expanded ? null : group.id)}
+                    className="flex min-h-[48px] w-full items-center justify-between px-4 py-3 text-left text-base font-semibold text-[var(--vs-ink)]"
+                  >
+                    <span>{group.label}</span>
+                    <ChevronDown
+                      aria-hidden="true"
+                      className={`h-4 w-4 transition-transform ${expanded ? "rotate-180" : ""}`}
+                    />
+                  </button>
+                  {expanded && (
+                    <ul className="space-y-1 border-t border-[var(--vs-border)] px-3 py-2">
+                      {group.items.map((item) => (
+                        <li key={item.href}>
+                          <Link
+                            href={item.href}
+                            aria-current={pathname === item.href ? "page" : undefined}
+                            onClick={() => setMobileOpen(false)}
+                            className="block rounded-lg px-3 py-2.5 text-sm font-medium text-[var(--vs-text-secondary)] hover:bg-[var(--vs-canvas)] hover:text-[var(--vs-ink)]"
+                          >
+                            {item.label}
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              );
+            })}
 
             <Link
               href="/pricing"
-              aria-current={isPricingActive ? "page" : undefined}
-              onMouseEnter={() => setHoveredNav("pricing")}
-              className={`relative rounded-full px-3.5 py-2 transition-colors ${
-                isPricingActive ? "font-semibold text-[#111111]" : "hover:text-[#111111]"
-              }`}
+              onClick={() => setMobileOpen(false)}
+              className="flex min-h-[48px] items-center rounded-xl border border-[var(--vs-border)] bg-[var(--vs-surface)] px-4 text-base font-semibold text-[var(--vs-ink)]"
             >
-              {hoveredNav === "pricing" && !prefersReduced && (
-                <motion.span
-                  layoutId="nav-hover-pill"
-                  className="absolute inset-0 -z-10 rounded-full bg-[#f2f3f7]"
-                  transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                />
-              )}
-              <span>Pricing</span>
-              {isPricingActive && (
-                <span className="absolute inset-x-4 bottom-1 h-[2px] rounded-full bg-[#014251]" />
-              )}
+              Pricing
             </Link>
 
-            {/* Resources Dropdown */}
-            <div
-              className="relative"
-              {...resourcesMenu.containerProps}
-              onMouseEnter={() => {
-                setHoveredNav("resources");
-                resourcesMenu.openMenu();
-              }}
-            >
-              <button
-                type="button"
-                aria-expanded={resourcesMenu.open}
-                className={`relative flex items-center gap-1.5 rounded-full px-3.5 py-2 transition-colors ${
-                  isResourcesActive ? "font-semibold text-[#111111]" : "hover:text-[#111111]"
-                }`}
-              >
-                {hoveredNav === "resources" && !prefersReduced && (
-                  <motion.span
-                    layoutId="nav-hover-pill"
-                    className="absolute inset-0 -z-10 rounded-full bg-[#f2f3f7]"
-                    transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                  />
-                )}
-                <span>Resources</span>
-                <ChevronDown
-                  className={`h-3.5 w-3.5 transition-transform duration-200 ${resourcesMenu.open ? "rotate-180 text-[#014251]" : ""}`}
-                  strokeWidth={2.2}
-                />
-                {isResourcesActive && (
-                  <span className="absolute inset-x-4 bottom-1 h-[2px] rounded-full bg-[#014251]" />
-                )}
-              </button>
-
-              <AnimatePresence>
-                {resourcesMenu.open && (
-                  <motion.div
-                    initial={prefersReduced ? { opacity: 1 } : { opacity: 0, y: 10, scale: 0.98 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.98 }}
-                    transition={dropdownTransition}
-                    className="absolute right-0 top-full z-50 w-[440px] pt-3"
-                  >
-                    <div className="overflow-hidden rounded-3xl border border-[#e7e9f0] bg-white p-3.5 shadow-[0_24px_64px_-12px_rgba(17,24,39,0.14)]">
-                      <div className="grid grid-cols-2 gap-1.5">
-                        {RESOURCE_LINKS.map((link) => {
-                          const Icon = link.icon;
-                          const active = pathname === link.href;
-                          return (
-                            <Link
-                              key={link.href}
-                              href={link.href}
-                              onClick={resourcesMenu.closeNow}
-                              className={`group flex items-start gap-2.5 rounded-2xl p-2.5 transition-all ${
-                                active ? "bg-[#eef5f6] ring-1 ring-[#014251]/20" : "hover:bg-[#f6f7fa]"
-                              }`}
-                            >
-                              <Icon className="mt-0.5 h-4 w-4 shrink-0 text-[#014251]" strokeWidth={2} />
-                              <div>
-                                <span className="block text-xs font-semibold text-[#111111] group-hover:text-[#014251]">
-                                  {link.label}
-                                </span>
-                                <span className="mt-0.5 block text-[11px] leading-snug text-[#6f7589]">
-                                  {link.desc}
-                                </span>
-                              </div>
-                            </Link>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-          </nav>
-
-          {/* Right CTA Cluster */}
-          <div className="flex items-center gap-2">
-            <a
-              href={LOGIN_URL}
-              className="hidden rounded-full px-3.5 py-2 text-sm font-medium text-[#52576b] transition-colors hover:bg-[#f2f3f7] hover:text-[#111111] md:block"
-            >
-              Sign in
-            </a>
-            <Link
-              href="/demo"
-              className="group hidden items-center gap-1.5 rounded-full bg-[#111111] px-5 py-2 text-sm font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#014251] sm:inline-flex"
-            >
-              <span>Get a demo</span>
-              <span className="kinetic-arrow-wrap h-3.5 w-3.5" aria-hidden="true">
-                <ArrowRight className="kinetic-arrow-primary h-3.5 w-3.5" strokeWidth={2.2} />
-                <ArrowRight className="kinetic-arrow-clone h-3.5 w-3.5" strokeWidth={2.2} />
-              </span>
-            </Link>
-            <button
-              ref={menuToggleRef}
-              type="button"
-              onClick={() => setMobileOpen((v) => !v)}
-              aria-label={mobileOpen ? "Close menu" : "Open menu"}
-              aria-expanded={mobileOpen}
-              aria-controls={mobileMenuId}
-              className="rounded-full border border-[#e2e5ef] bg-[#f8f9fb] p-2 text-[#52576b] transition-colors hover:bg-[#f0f2f7] hover:text-[#111111] md:hidden"
-            >
-              {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Animated Mobile Navigation Drawer */}
-      <AnimatePresence>
-        {mobileOpen && (
-          <motion.div
-            id={mobileMenuId}
-            initial={prefersReduced ? { opacity: 1 } : { opacity: 0, y: -12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: -12 }}
-            transition={{ duration: 0.2 }}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") setMobileOpen(false);
-            }}
-            className="mx-3 mt-2 max-h-[82dvh] overflow-y-auto rounded-3xl border border-[#e7e9f0] bg-white p-4 shadow-2xl md:hidden"
-          >
-            <nav aria-label="Mobile" className="flex flex-col gap-1 text-sm font-medium text-[#52576b]">
-              <p className="px-2 pt-1 pb-1 font-mono text-[11px] font-bold uppercase tracking-wider text-[#6f7589]">
-                Platform
-              </p>
-              <Link
-                href="/platform"
-                aria-current={pathname === "/platform" ? "page" : undefined}
-                onClick={() => setMobileOpen(false)}
-                className="flex items-center gap-2 rounded-xl px-2.5 py-2 hover:bg-[#f4f5f9] hover:text-[#111111]"
-              >
-                <Layers className="h-4 w-4 text-[#014251]" />
-                Platform overview
-              </Link>
-              {PRODUCTS.map((product) => (
-                <Link
-                  key={product.slug}
-                  href={`/platform/${product.slug}`}
-                  aria-current={pathname === `/platform/${product.slug}` ? "page" : undefined}
-                  onClick={() => setMobileOpen(false)}
-                  className="rounded-xl px-2.5 py-2 pl-8 hover:bg-[#f4f5f9] hover:text-[#111111]"
-                >
-                  {product.name}
-                </Link>
-              ))}
-
-              <div className="my-2 border-t border-[var(--line)]" />
-
-              <Link href="/features" onClick={() => setMobileOpen(false)} className="rounded-xl px-2.5 py-2 hover:bg-[#f4f5f9] hover:text-[#111111]">
-                Features
-              </Link>
-              <Link href="/pricing" onClick={() => setMobileOpen(false)} className="rounded-xl px-2.5 py-2 hover:bg-[#f4f5f9] hover:text-[#111111]">
-                Pricing
-              </Link>
-
-              <div className="my-2 border-t border-[var(--line)]" />
-
-              <p className="px-2 pt-1 pb-1 font-mono text-[11px] font-bold uppercase tracking-wider text-[#6f7589]">
-                Resources
-              </p>
-              {RESOURCE_LINKS.map((link) => (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  aria-current={pathname === link.href ? "page" : undefined}
-                  onClick={() => setMobileOpen(false)}
-                  className="rounded-xl px-2.5 py-2 hover:bg-[#f4f5f9] hover:text-[#111111]"
-                >
-                  {link.label}
-                </Link>
-              ))}
-
-              <div className="my-2 border-t border-[var(--line)]" />
-
-              <a href={LOGIN_URL} className="rounded-xl px-2.5 py-2 hover:bg-[#f4f5f9] hover:text-[#111111]">
-                Sign in
-              </a>
+            <div className="grid gap-3 pt-4">
               <Link
                 href="/demo"
                 onClick={() => setMobileOpen(false)}
-                className="mt-2 rounded-full bg-[#111111] px-6 py-2.5 text-center text-sm font-semibold text-white transition-all hover:bg-[#014251]"
+                className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-[var(--vs-radius-control)] bg-[var(--vs-primary)] px-5 py-3 text-sm font-semibold text-white hover:bg-[var(--vs-primary-hover)]"
               >
-                Get a demo
+                <span>Request demo</span>
+                <ArrowRight aria-hidden="true" className="h-4 w-4" />
               </Link>
-            </nav>
-          </motion.div>
-        )}
-      </AnimatePresence>
+              <a
+                href={LOGIN_URL}
+                className="inline-flex min-h-[48px] items-center justify-center rounded-[var(--vs-radius-control)] border border-[var(--vs-border)] bg-[var(--vs-surface)] px-5 py-3 text-sm font-semibold text-[var(--vs-ink)]"
+              >
+                Sign in
+              </a>
+            </div>
+          </nav>
+        </div>
+      )}
     </header>
   );
 }

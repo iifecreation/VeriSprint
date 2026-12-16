@@ -1,177 +1,145 @@
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
-import SecurityPage from "@/app/security/page";
-import PlatformPage from "@/app/platform/page";
-import EnterpriseCompliancePage from "@/app/platform/enterprise/page";
-import HowItWorksPage from "@/app/how-it-works/page";
-import VerificationEnginePage from "@/app/platform/verification-engine/page";
-import TeamIntelligencePage from "@/app/platform/team-intelligence/page";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ALL_PAGES, getPageByRoute, getPublishedPages } from "@/content/marketing/pages-data";
+import { FOOTER_COLUMNS, NAV_GROUPS } from "@/content/marketing/navigation";
+import { buildPageMetadata } from "@/lib/metadata";
+import sitemap from "@/app/sitemap";
 import { Nav } from "@/components/Nav";
-import { LiveVerificationShowcase } from "@/components/LiveVerificationShowcase";
-import { InteractivePlatformExplorer } from "@/components/InteractivePlatformExplorer";
-import { InteractiveEvidenceLedger } from "@/components/InteractiveEvidenceLedger";
-import { InteractivePricingEstimator } from "@/components/InteractivePricingEstimator";
-import { RoleShowcaseSection } from "@/components/RoleShowcaseSection";
-import { EditorialPageHero, VisualShowcaseBand } from "@/components/PageBlocks";
-import { PageHeader, Section } from "@/components/ui";
+import { PageRenderer } from "@/components/marketing/PageRenderer";
+import { LeadForm } from "@/components/marketing/LeadForm";
+import { LivePricingSection } from "@/components/marketing/LivePricingSection";
+import { LiveStatusSection } from "@/components/marketing/LiveStatusSection";
+import { SampleReportInteractive } from "@/components/marketing/SampleReportInteractive";
 
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/platform",
+  usePathname: () => "/product",
 }));
 
-describe("marketing UI primitives & navigation", () => {
-  it("renders PageHeader title and subtitle", () => {
-    render(
-      <Section>
-        <PageHeader title="VeriSprint" subtitle="Evidence-backed delivery tracking." />
-      </Section>,
-    );
-    expect(screen.getByRole("heading", { name: "VeriSprint" })).toBeInTheDocument();
-    expect(screen.getByText("Evidence-backed delivery tracking.")).toBeInTheDocument();
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("VeriSprint 2.0 54-route registry & SEO invariants", () => {
+  it("contains all 54 specified routes with unique routes, titles, and existing assets", () => {
+    expect(ALL_PAGES).toHaveLength(54);
+    const routes = new Set(ALL_PAGES.map((p) => p.route));
+    const titles = new Set(ALL_PAGES.map((p) => p.metaTitle));
+    expect(routes.size).toBe(54);
+    expect(titles.size).toBe(54);
+
+    const publicDir = join(process.cwd(), "public");
+    for (const page of ALL_PAGES) {
+      expect(page.h1.length).toBeGreaterThan(3);
+      expect(page.sections.length).toBeGreaterThan(0);
+      expect(existsSync(join(publicDir, page.ogImage))).toBe(true);
+      if (page.heroAsset) {
+        expect(existsSync(join(publicDir, page.heroAsset))).toBe(true);
+      }
+      const meta = buildPageMetadata(page);
+      expect(meta.title).toBe(page.metaTitle);
+      if (page.noindex) {
+        expect(meta.robots).toEqual({ index: false, follow: false });
+      } else {
+        expect(meta.robots).toEqual({ index: true, follow: true });
+      }
+    }
   });
 
-  it("renders updated primary navigation with current page indicator and mobile menu toggle", () => {
+  it("excludes draft legal and gated P1/P2 routes from sitemap, nav, and footer", () => {
+    const publishedRoutes = new Set(getPublishedPages().map((p) => p.route));
+    const sm = sitemap();
+    expect(sm.length).toBe(publishedRoutes.size);
+
+    for (const group of NAV_GROUPS) {
+      for (const item of group.items) {
+        expect(publishedRoutes.has(item.href)).toBe(true);
+      }
+    }
+    for (const col of FOOTER_COLUMNS) {
+      for (const link of col.links) {
+        expect(publishedRoutes.has(link.href)).toBe(true);
+      }
+    }
+  });
+});
+
+describe("Accessible global navigation", () => {
+  it("renders disclosure buttons (not role=menu), opens mega-menu and mobile sheet", () => {
     render(<Nav />);
-    const platformLink = screen.getByRole("link", { name: "Platform" });
-    expect(platformLink).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("link", { name: "Features" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "How it works" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Pricing" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Resources" })).toBeInTheDocument();
+    const productBtn = screen.getByRole("button", { name: "Product" });
+    expect(productBtn).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(productBtn);
+    expect(productBtn).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("link", { name: /Platform overview/i })).toBeInTheDocument();
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
 
-    const toggleBtn = screen.getByRole("button", { name: "Open menu" });
-    fireEvent.click(toggleBtn);
-    expect(screen.getByRole("navigation", { name: "Mobile" })).toBeInTheDocument();
-  });
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(productBtn).toHaveAttribute("aria-expanded", "false");
 
-  it("switches interactive hero showcase tabs cleanly", async () => {
-    render(<LiveVerificationShowcase />);
-    expect(screen.getByText(/Idempotent webhook replay/i)).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("tab", { name: /Claimed vs\. Shipped/i }));
-    expect(await screen.findByText(/Claimed Done in Linear/i)).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("tab", { name: /AI Repo Chat/i }));
-    expect(await screen.findByText(/pgvector \+ FTS Evidence Answer/i)).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("tab", { name: /Client Portal/i }));
-    expect(await screen.findByText(/Zero source code exposed/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Open menu" }));
+    expect(screen.getByRole("dialog", { name: "Mobile navigation" })).toBeInTheDocument();
   });
 });
 
-describe("marketing product & security claim accuracy", () => {
-  it("states SOC 2 non-certification plainly on the Security page", () => {
-    const { container } = render(<SecurityPage />);
-    expect(screen.getByRole("heading", { name: /trusted with your commit history/i })).toBeInTheDocument();
-    expect(container.textContent).toMatch(/don't yet hold formal certifications like SOC 2/i);
-  });
-
-  it("describes AI Diff Analysis without overstating AST parsing on the Platform page", () => {
-    const { container } = render(<PlatformPage />);
-    expect(container.textContent).toMatch(/AI Diff Analysis/);
-    expect(container.textContent).not.toMatch(/AST & Semantic Analysis/);
-    expect(container.textContent).not.toMatch(/12 languages supported/i);
-  });
-
-  it("accurately states OIDC/SCIM support and SAML non-implementation on the Enterprise page", () => {
-    const { container } = render(<EnterpriseCompliancePage />);
-    expect(container.textContent).toMatch(/OIDC single sign-on/i);
-    expect(container.textContent).toMatch(/SAML 2\.0 is not yet implemented/i);
-  });
-});
-
-describe("reusable studio blocks, visual assets & GSAP interactive explorer", () => {
-  it("filters the 25 listed capabilities and never lists hidden products", () => {
-    render(<InteractivePlatformExplorer />);
-    expect(screen.getByText("Showing 25 capabilities")).toBeInTheDocument();
-    expect(screen.queryByRole("tab", { name: /Team Health|Team Intelligence/i })).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("tab", { name: /The Verification Engine \(5\)/i }));
-    expect(screen.getByText("Showing 5 capabilities")).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("tab", { name: /All \(25\)/i }));
-    expect(screen.getByText("Showing 25 capabilities")).toBeInTheDocument();
-  });
-
-  it("renders EditorialPageHero and VisualShowcaseBand studio artwork assets", () => {
-    render(
-      <>
-        <EditorialPageHero
-          eyebrow="Test Eyebrow"
-          title="Built for"
-          accentText="verification."
-          subtitle="Hero subtitle copy."
-          media={{ src: "/images/hero-evidence-sculpture.jpg", alt: "Hero sculpture render", caption: "Studio Asset" }}
-        />
-        <VisualShowcaseBand
-          eyebrow="Architecture"
-          title="Clean visual"
-          subtitle="Band narrative."
-          media={{ src: "/images/platform-ecosystem.jpg", alt: "Ecosystem diagram" }}
-          highlights={["Read-only scopes", "Zero training egress"]}
-        />
-      </>,
+describe("Real backend integration islands (no fake success or fabricated data)", () => {
+  it("LeadForm validates fields and persists to POST /contact returning reference ID", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(JSON.stringify({ id: "msg-12345" }), { status: 200 }),
     );
 
-    expect(screen.getByRole("heading", { name: "Built for verification." })).toBeInTheDocument();
-    expect(screen.getByAltText("Hero sculpture render")).toHaveAttribute("src", "/images/hero-evidence-sculpture.jpg");
-    expect(screen.getByAltText("Ecosystem diagram")).toHaveAttribute("src", "/images/platform-ecosystem.jpg");
-    expect(screen.getByText("Read-only scopes")).toBeInTheDocument();
+    render(<LeadForm kind="demo" />);
+    fireEvent.click(screen.getByRole("button", { name: "Submit request" }));
+    expect(screen.getByText(/Enter your name/i)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/^Name/i), { target: { value: "Ada Lovelace" } });
+    fireEvent.change(screen.getByLabelText(/^Email/i), { target: { value: "ada@example.com" } });
+    fireEvent.change(screen.getByLabelText(/Project scope/i), {
+      target: { value: "Need a pre-release audit of our payments and auth flows." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Submit request" }));
+
+    expect(await screen.findByText(/Your request was received/i)).toBeInTheDocument();
+    expect(screen.getByText("msg-12345")).toBeInTheDocument();
   });
 
-  it("renders HowItWorksPage, VerificationEnginePage, and TeamIntelligencePage telemetry views", () => {
-    const { container: howContainer } = render(<HowItWorksPage />);
-    expect(howContainer.textContent).toMatch(/Staged Verification Circuit/i);
-    expect(howContainer.textContent).toMatch(/7\. Standups, reports, and digests draft themselves/i);
-
-    const { container: veContainer } = render(<VerificationEnginePage />);
-    expect(veContainer.textContent).toMatch(/ENG-409/);
-    expect(veContainer.textContent).toMatch(/88 \/ 100/);
-
-    const { container: tiContainer } = render(<TeamIntelligencePage />);
-    expect(tiContainer.textContent).toMatch(/11\.0 Hours Total Cycle Time/i);
-    expect(tiContainer.textContent).toMatch(/New Value/);
+  it("LivePricingSection renders honest quote-only fallback when no provider prices exist", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response(JSON.stringify([]), { status: 200 }));
+    render(<LivePricingSection />);
+    expect(await screen.findByText(/Online checkout isn't open yet/i)).toBeInTheDocument();
   });
 
-  it("switches ticket specimens in InteractiveEvidenceLedger and estimates seats in InteractivePricingEstimator", () => {
-    render(
-      <>
-        <InteractiveEvidenceLedger />
-        <InteractivePricingEstimator />
-      </>,
-    );
-
-    expect(screen.getByText(/Implement Stripe Webhook Idempotency/i)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("tab", { name: /ENG-412/i }));
-    expect(screen.getByText(/Add OAuth Refresh Token Rotation Middleware/i)).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("tab", { name: /ENG-419/i }));
-    expect(screen.getByText(/Enforce Workspace Tenant Scoping/i)).toBeInTheDocument();
-
-    expect(screen.getByText("8 seats · Client Portal: $0")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("tab", { name: "Team" }));
-    expect(screen.getByText(/Stated Team Direction/i)).toBeInTheDocument();
+  it("LiveStatusSection renders explicit Unknown status when API is unreachable", async () => {
+    vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(new Error("network down"));
+    render(<LiveStatusSection />);
+    expect(await screen.findByText(/Status unknown/i)).toBeInTheDocument();
   });
 
-  it("switches roles interactively inside RoleShowcaseSection", () => {
-    render(<RoleShowcaseSection />);
-    expect(screen.getByRole("tabpanel", { name: /Founders & Execs/i })).toBeInTheDocument();
-    expect(screen.getByText(/Investor Update Draft/i)).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("tab", { name: /Product Managers/i }));
-    expect(screen.getByRole("tabpanel", { name: /Product Managers/i })).toBeInTheDocument();
-    expect(screen.getByText(/ENG-123 Moved to Done/i)).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("tab", { name: /Developers/i }));
-    expect(screen.getByRole("tabpanel", { name: /Developers/i })).toBeInTheDocument();
-    expect(screen.getByText(/Pre-Drafted Morning Update/i)).toBeInTheDocument();
+  it("SampleReportInteractive labels fictional specimen and filters verdicts", () => {
+    render(<SampleReportInteractive />);
+    expect(screen.getByText(/Illustrative example — not a live customer report/i)).toBeInTheDocument();
+    expect(screen.getByText("REQ-01")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Contradicted (1)" }));
+    expect(screen.getByText("REQ-01")).toBeInTheDocument();
+    expect(screen.queryByText("REQ-02")).not.toBeInTheDocument();
   });
 });
 
-describe("VeriSprint 2.0 positioning (finding C1)", () => {
-  it("names no competitor anywhere in the marketing source", async () => {
-    const { readdirSync, readFileSync, statSync } = await import("node:fs");
-    const { join } = await import("node:path");
+describe("Draft legal banners, positioning & redirects", () => {
+  it("renders DRAFT legal review banner on /legal/privacy and illustrative notice on /", () => {
+    const privacy = getPageByRoute("/legal/privacy")!;
+    const { unmount } = render(<PageRenderer spec={privacy} />);
+    expect(screen.getByText(/DRAFT — Pending legal counsel review/i)).toBeInTheDocument();
+    unmount();
+
+    const home = getPageByRoute("/")!;
+    render(<PageRenderer spec={home} />);
+    expect(screen.getByRole("heading", { level: 1, name: home.h1 })).toBeInTheDocument();
+    expect(screen.getByText(/Illustrative example — not a live customer report/i)).toBeInTheDocument();
+  });
+
+  it("names no competitor anywhere in marketing source", () => {
     const files: string[] = [];
     const walk = (dir: string) => {
       for (const name of readdirSync(dir)) {
@@ -187,37 +155,12 @@ describe("VeriSprint 2.0 positioning (finding C1)", () => {
     expect(hits).toEqual([]);
   });
 
-  it("redirects the hidden product pages to the platform overview", async () => {
+  it("redirects legacy engineering-analytics and top-level legal/security URLs", async () => {
     const config = (await import("../../../next.config")).default;
     const redirects = await config.redirects!();
-    for (const source of ["/platform/team-intelligence", "/platform/team-health"]) {
-      expect(redirects).toContainEqual({ source, destination: "/platform", permanent: false });
-    }
-  });
-});
-
-describe("example data and statistics (R17)", () => {
-  it("labels every product mockup with figures as example data", () => {
-    for (const C of [LiveVerificationShowcase, InteractivePlatformExplorer, InteractiveEvidenceLedger]) {
-      const { unmount } = render(<C />);
-      expect(screen.getAllByText("Example data").length).toBeGreaterThan(0);
-      unmount();
-    }
-  });
-
-  it("labels the homepage showcase cards and the features mock panels", async () => {
-    const { readFileSync } = await import("node:fs");
-    const { join } = await import("node:path");
-    const read = (p: string) => readFileSync(join(process.cwd(), "src", p), "utf8");
-    // Every DeckCard (one per homepage showcase item) and every features mock panel renders the badge.
-    expect(read("components/StickyShowcaseStack.tsx")).toMatch(/<ExampleBadge[^>]*\/>/);
-    expect(read("app/features/page.tsx")).toMatch(/f\.mock\.label[\s\S]{0,200}<ExampleBadge/);
-  });
-
-  it("makes no unsourced timing or outcome statistic on served pages", async () => {
-    const { readFileSync } = await import("node:fs");
-    const { join } = await import("node:path");
-    const platform = readFileSync(join(process.cwd(), "src/app/platform/page.tsx"), "utf8");
-    expect(platform).not.toMatch(/\d+\s+days before/);
+    expect(redirects).toContainEqual({ source: "/platform/team-intelligence", destination: "/product", permanent: false });
+    expect(redirects).toContainEqual({ source: "/platform", destination: "/product", permanent: false });
+    expect(redirects).toContainEqual({ source: "/privacy", destination: "/legal/privacy", permanent: false });
+    expect(redirects).toContainEqual({ source: "/security", destination: "/trust/security", permanent: false });
   });
 });

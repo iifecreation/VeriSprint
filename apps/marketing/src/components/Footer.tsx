@@ -1,166 +1,81 @@
-import Link from "next/link";
-import Image from "next/image";
-import { ArrowRight } from "lucide-react";
-import { CONTACT_EMAIL, INSTALL_URL } from "@/lib/config";
-import { CookiePreferencesButton } from "@/components/CookieConsent";
+"use client";
 
-const COLUMNS: { index: string; title: string; links: { href: string; label: string }[] }[] = [
-  {
-    index: "01",
-    title: "Product",
-    links: [
-      { href: "/platform", label: "Platform Overview" },
-      { href: "/features", label: "All Features" },
-      { href: "/how-it-works", label: "How It Works" },
-      { href: "/pricing", label: "Pricing" },
-      { href: "/demo", label: "Live Demo" },
-      { href: "/security", label: "Security & Trust" },
-    ],
-  },
-  {
-    index: "02",
-    title: "Capabilities",
-    links: [
-      { href: "/platform/verification-engine", label: "Verification Engine" },
-      { href: "/platform/risk-automation", label: "Risk & Automation" },
-      { href: "/platform/reporting", label: "Reporting & Chat" },
-      { href: "/platform/enterprise", label: "Enterprise" },
-    ],
-  },
-  {
-    index: "03",
-    title: "Resources",
-    links: [
-      { href: "/docs", label: "Help Center" },
-      { href: "/changelog", label: "Changelog" },
-      { href: "/status", label: "System Status" },
-      { href: "/features/claimed-vs-shipped", label: "Claimed vs. Shipped" },
-    ],
-  },
-  {
-    index: "04",
-    title: "Company",
-    links: [
-      { href: "/about", label: "About" },
-      { href: "/contact", label: "Contact" },
-    ],
-  },
-  {
-    index: "05",
-    title: "Legal",
-    links: [
-      { href: "/privacy", label: "Privacy Policy" },
-      { href: "/terms", label: "Terms of Service" },
-      { href: "/dpa", label: "Data Processing Agreement" },
-    ],
-  },
-];
+import Link from "next/link";
+import { Check } from "lucide-react";
+import { FOOTER_COLUMNS } from "@/content/marketing/navigation";
+import { CONTACT_EMAIL } from "@/lib/config";
 
 export function Footer() {
+  const year = new Date().getFullYear();
+
+  function openCookiePreferences() {
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("verisprint:open-cookie-preferences"));
+    }
+  }
+
   return (
-    <footer className="relative mt-8 overflow-hidden rounded-t-[36px] sm:rounded-t-[48px] bg-[#111318] text-[#9aa1b4]">
-      <div className="mx-auto max-w-7xl px-6 pt-16 pb-12 sm:pt-20">
-        {/* Top Split Studio Callout + Quick Actions */}
-        <div className="grid gap-10 border-b border-white/10 pb-14 lg:grid-cols-12 lg:items-end">
-          <div className="lg:col-span-6">
-            <Link href="/" className="inline-flex items-center gap-3 text-xl font-bold text-white tracking-tight">
-              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-white shadow-xs">
-                <Image src="/verisprint-color-logo.svg" alt="VeriSprint Logo" width={20} height={20} className="h-5 w-5" />
-              </div>
-              <span>VeriSprint</span>
-            </Link>
-            <p className="mt-5 max-w-md text-xl sm:text-2xl font-medium tracking-tight text-white/95 leading-snug">
-              Evidence-backed engineering intelligence — grounded directly in git commits and diffs.
-            </p>
-            <div className="mt-6 flex flex-wrap items-center gap-3">
-              <Link
-                href="/status"
-                className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-3.5 py-1.5 font-mono text-[11px] text-[#cfd5e4] transition-all hover:border-white/30 hover:bg-white/[0.08] hover:text-white"
+    <footer className="border-t border-[var(--vs-border)] bg-[var(--vs-dark)] text-[var(--vs-dark-ink)]">
+      <div className="mx-auto max-w-[1240px] px-5 py-16 sm:px-8 lg:px-12">
+        <div className="grid gap-12 lg:grid-cols-12">
+          <div className="lg:col-span-4">
+            <Link href="/" className="inline-flex items-center gap-2.5 text-white">
+              <span
+                aria-hidden="true"
+                className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--vs-primary)] text-white"
               >
-                <span className="relative flex h-2 w-2">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
-                  <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
-                </span>
-                <span>System Status &amp; Health</span>
-              </Link>
-              <span className="font-mono text-[11px] text-[#757c90]">Read-only GitHub App by default</span>
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-3 sm:flex-row lg:col-span-6 lg:justify-end">
-            <Link
-              href={INSTALL_URL}
-              className="group inline-flex items-center justify-center gap-2 rounded-full bg-white px-7 py-3.5 text-sm font-bold text-[#111318] shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#7ce0eb]"
-            >
-              <span>Connect a GitHub repo</span>
-              <span className="kinetic-arrow-wrap h-4 w-4" aria-hidden="true">
-                <ArrowRight className="kinetic-arrow-primary h-4 w-4" strokeWidth={2.2} />
-                <ArrowRight className="kinetic-arrow-clone h-4 w-4" strokeWidth={2.2} />
+                <Check className="h-4 w-4 stroke-[2.75]" />
               </span>
+              <span className="font-heading text-lg font-bold tracking-tight">VeriSprint</span>
             </Link>
-            <Link
-              href="/demo"
-              className="inline-flex items-center justify-center rounded-full border border-white/20 bg-white/[0.04] px-7 py-3.5 text-sm font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 hover:border-white/35 hover:bg-white/[0.09]"
-            >
-              Book a walkthrough
-            </Link>
-          </div>
-        </div>
-
-        {/* Navigation Grid with Editorial Index Labels */}
-        <div className="grid grid-cols-2 gap-10 py-14 sm:grid-cols-3 lg:grid-cols-5">
-          {COLUMNS.map((col) => (
-            <div key={col.title}>
-              <p className="font-mono text-[11px] font-semibold uppercase tracking-widest text-[#687085]">
-                <span className="text-[#5ed0dc] mr-1.5">{col.index}</span>
-                {col.title}
-              </p>
-              <ul className="mt-4 space-y-3 text-sm">
-                {col.links.map((link) => (
-                  <li key={link.href}>
-                    <Link
-                      href={link.href}
-                      className="inline-block text-[#b8bfd0] transition-all duration-200 hover:translate-x-1 hover:text-white"
-                    >
-                      {link.label}
-                    </Link>
-                  </li>
-                ))}
-                {col.title === "Legal" && (
-                  <li>
-                    <CookiePreferencesButton className="inline-block text-[#b8bfd0] transition-all duration-200 hover:translate-x-1 hover:text-white cursor-pointer" />
-                  </li>
-                )}
-              </ul>
-            </div>
-          ))}
-        </div>
-
-        {/* Bottom Architectural Brand Wordmark & Legal Row */}
-        <div className="border-t border-white/10 pt-8">
-          <div className="flex flex-col items-start justify-between gap-4 text-xs font-mono text-[#7c8398] sm:flex-row sm:items-center">
-            <p>© {new Date().getFullYear()} VeriSprint. All rights reserved.</p>
-            <div className="flex flex-wrap items-center gap-6">
-              <Link href="/privacy" className="transition-colors hover:text-white">
-                Privacy
-              </Link>
-              <Link href="/terms" className="transition-colors hover:text-white">
-                Terms
-              </Link>
-              <Link href="/dpa" className="transition-colors hover:text-white">
-                DPA
-              </Link>
-              <CookiePreferencesButton />
-              <a href={`mailto:${CONTACT_EMAIL}`} className="text-[#b8bfd0] transition-colors hover:text-[#7ce0eb]">
+            <p className="mt-4 max-w-xs text-sm leading-relaxed text-[var(--vs-dark-muted)]">
+              Don&apos;t just trust that it&apos;s built. Verify it. Independent software delivery assurance from
+              requirements, code, and authorized checks.
+            </p>
+            <p className="mt-4 text-xs text-[var(--vs-dark-muted)]">
+              Contact:{" "}
+              <a href={`mailto:${CONTACT_EMAIL}`} className="text-[var(--vs-accent)] underline hover:text-white">
                 {CONTACT_EMAIL}
               </a>
-            </div>
+            </p>
           </div>
 
-          <div className="mt-10 select-none overflow-hidden text-center" aria-hidden="true">
-            <span className="block font-sans text-[clamp(3.25rem,11vw,8.5rem)] font-bold tracking-[-0.06em] leading-[0.85] text-white/[0.045]">
-              VERISPRINT
-            </span>
+          <div className="grid grid-cols-2 gap-8 sm:grid-cols-4 lg:col-span-8">
+            {FOOTER_COLUMNS.map((col) => (
+              <div key={col.heading}>
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--vs-accent)]">
+                  {col.heading}
+                </h2>
+                <ul className="mt-4 space-y-2.5">
+                  {col.links.map((link) => (
+                    <li key={link.href}>
+                      <Link
+                        href={link.href}
+                        className="text-sm text-[var(--vs-dark-muted)] transition-colors hover:text-white"
+                      >
+                        {link.label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="mt-14 flex flex-col items-start justify-between gap-4 border-t border-[var(--dark-line)] pt-8 text-xs text-[var(--vs-dark-muted)] sm:flex-row sm:items-center">
+          <p>&copy; {year} VeriSprint. Legal documents are in draft review until counsel approval.</p>
+          <div className="flex flex-wrap items-center gap-5">
+            <Link href="/status" className="hover:text-white">
+              Service status
+            </Link>
+            <button
+              type="button"
+              onClick={openCookiePreferences}
+              className="underline hover:text-white"
+            >
+              Cookie preferences
+            </button>
           </div>
         </div>
       </div>

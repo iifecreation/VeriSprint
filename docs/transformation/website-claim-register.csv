@@ -1,0 +1,8 @@
+claim_id,route,claim_summary,capability_id,status,evidence_artifact,fallback_used
+CLM-01,"/demo,/contact",Public lead/contact intake persists to DB,contact_form,verified,apps/api/app/routers/contact.py + marketing.test.tsx,Shows error + email fallback on API failure
+CLM-02,/pricing,Self-serve billing checkout,billing_checkout,blocked,Stripe intentionally on hold,Honest quote-only fallback rendered
+CLM-03,/status,Live observed API readiness,status_monitor,verified,LiveStatusSection.tsx -> GET /health/ready,Explicit Unknown status when unreachable
+CLM-04,/sample-report,Fictional specimen report,sample_report,verified,SampleReportInteractive.tsx,Visible 'Illustrative example — not a live customer report' badge
+CLM-05,/product/application-auditor,Hybrid verification engine v2,verification_engine_v2,pilot,docs/transformation/adr/0007-hybrid-verification-engine.md,Labelled Pilot/Advisory; human blind holdout required
+CLM-06,/integrations/github,GitHub App integration,github_app,pilot,Read-only GitHub App check 2026-12-15,Missing checks: write + staging webhook URL
+CLM-07,"/legal/*,/trust/subprocessors,/trust/vulnerability-disclosure",Legal agreements and subprocessor register,legal_review,blocked,Drafts only,noindex + omitted from nav/sitemap + DRAFT banner

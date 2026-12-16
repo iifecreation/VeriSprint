@@ -40,11 +40,21 @@ const nextConfig: NextConfig = {
   // links land on the platform overview instead of a dead page; temporary
   // (307) so the URLs stay reusable if the owner restores them.
   async redirects() {
-    return ["/platform/team-intelligence", "/platform/team-health"].map((source) => ({
-      source,
-      destination: "/platform",
-      permanent: false,
-    }));
+    return [
+      { source: "/platform", destination: "/product", permanent: false },
+      { source: "/platform/verification-engine", destination: "/product/application-auditor", permanent: false },
+      { source: "/platform/reporting", destination: "/product/evidence-reports", permanent: false },
+      { source: "/platform/risk-automation", destination: "/product/continuous-assurance", permanent: false },
+      { source: "/platform/enterprise", destination: "/trust/compliance", permanent: false },
+      { source: "/platform/team-intelligence", destination: "/product", permanent: false },
+      { source: "/platform/team-health", destination: "/product", permanent: false },
+      { source: "/features", destination: "/product", permanent: false },
+      { source: "/features/claimed-vs-shipped", destination: "/product/requirements-verification", permanent: false },
+      { source: "/security", destination: "/trust/security", permanent: false },
+      { source: "/privacy", destination: "/legal/privacy", permanent: false },
+      { source: "/terms", destination: "/legal/terms", permanent: false },
+      { source: "/dpa", destination: "/legal/dpa", permanent: false },
+    ];
   },
   async headers() {
     return [

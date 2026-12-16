@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import { Geist_Mono, Inter, Manrope } from "next/font/google";
 import { Nav } from "@/components/Nav";
 import { Footer } from "@/components/Footer";
-import { SmoothScrollProvider } from "@/components/SmoothScrollProvider";
 import { CookieConsent } from "@/components/CookieConsent";
+import { SITE_URL } from "@/lib/config";
+import { buildOrganizationJsonLd } from "@/lib/metadata";
 import "./globals.css";
 
 const manrope = Manrope({
@@ -24,27 +25,34 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "VeriSprint — Software Delivery Assurance",
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: "VeriSprint — Software Delivery Assurance",
+    template: "%s",
+  },
   description:
-    "Don't just trust that it's built. Verify it. Independently verify software delivered by developers, contractors, and AI coding agents with an auditable Evidence Ledger before you approve, pay, or deploy.",
+    "Don't just trust that it's built. Verify it. Independent software delivery assurance from requirements, code, and authorized checks.",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  const orgJsonLd = buildOrganizationJsonLd();
   return (
     <html lang="en" className={`${manrope.variable} ${inter.variable} ${geistMono.variable} antialiased`}>
-      <body className="flex min-h-screen flex-col bg-[var(--background)] text-[var(--foreground)]">
+      <body className="flex min-h-screen flex-col bg-[var(--vs-canvas)] text-[var(--vs-ink)]">
         <a
           href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-[var(--foreground)] focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-[var(--background)]"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-[var(--vs-ink)] focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-white"
         >
           Skip to main content
         </a>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(orgJsonLd).replace(/</g, "\\u003c") }}
+        />
         <Nav />
-        <SmoothScrollProvider>
-          <main id="main-content" className="flex-1">
-            {children}
-          </main>
-        </SmoothScrollProvider>
+        <main id="main-content" className="flex-1">
+          {children}
+        </main>
         <Footer />
         <CookieConsent />
       </body>
