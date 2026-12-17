@@ -44,12 +44,37 @@ def get_installation_client(installation_id: int) -> Github:
     return Github(auth=auth)
 
 
+def format_file_patches(files) -> str:
+    """Render GitHub's per-file `patch` fragments as a git-style unified diff.
+
+    GitHub's Commit/PR file APIs return each file's hunks without the
+    `diff --git` / `---` / `+++` headers. Joining bare hunks loses which file
+    every line belongs to, which every downstream consumer (provenance,
+    static audit, verification engines) needs. A file GitHub returns without
+    a patch (binary, or too large) keeps its header and an explicit
+    `# patch omitted` marker so readers know its content was not supplied.
+    """
+    out: list[str] = []
+    for f in files:
+        path = f.filename
+        old = getattr(f, "previous_filename", None) or path
+        status = getattr(f, "status", "modified")
+        out.append(f"diff --git a/{old} b/{path}")
+        out.append("--- /dev/null" if status == "added" else f"--- a/{old}")
+        out.append("+++ /dev/null" if status == "removed" else f"+++ b/{path}")
+        if f.patch:
+            out.append(f.patch.rstrip("\n"))
+        else:
+            out.append(f"# patch omitted by GitHub for {path} (binary or too large)")
+    return "\n".join(out)
+
+
 def fetch_commit_diff(installation_id: int, repo_full_name: str, sha: str) -> str:
     """Fetch the unified diff for a single commit."""
     gh = get_installation_client(installation_id)
     repo = gh.get_repo(repo_full_name)
     commit = repo.get_commit(sha)
-    return "\n".join(f.patch or "" for f in commit.files if f.patch)
+    return format_file_patches(commit.files)
 
 
 def fetch_commit_details(installation_id: int, repo_full_name: str, sha: str) -> dict:
@@ -64,7 +89,7 @@ def fetch_commit_details(installation_id: int, repo_full_name: str, sha: str) ->
     commit = repo.get_commit(sha)
     files = list(commit.files)
     return {
-        "diff": "\n".join(f.patch or "" for f in files if f.patch),
+        "diff": format_file_patches(files),
         "additions": sum(f.additions for f in files),
         "deletions": sum(f.deletions for f in files),
         "file_paths": [f.filename for f in files],
@@ -75,7 +100,7 @@ def fetch_pull_request_diff(installation_id: int, repo_full_name: str, number: i
     gh = get_installation_client(installation_id)
     repo = gh.get_repo(repo_full_name)
     pr = repo.get_pull(number)
-    return "\n".join(f.patch or "" for f in pr.get_files() if f.patch)
+    return format_file_patches(pr.get_files())
 
 
 def fetch_repo_tree(installation_id: int, repo_full_name: str, branch: str) -> list[str]:

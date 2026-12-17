@@ -164,8 +164,27 @@ async def erase_workspace_data(
     # verifications, findings, history, snapshots, runs, alerts).
     await db.execute(delete(Milestone).where(Milestone.workspace_id == workspace_id))
     await db.execute(delete(PrCheckRun).where(PrCheckRun.workspace_id == workspace_id))
-    from app.db.models import VerdictReview
+    from app.db.models import (
+        RuntimeJob,
+        RuntimeJobArtifact,
+        RuntimeTestTarget,
+        VerdictReview,
+        VerificationShadowResult,
+    )
     await db.execute(delete(VerdictReview).where(VerdictReview.workspace_id == workspace_id))
+    await db.execute(delete(VerificationShadowResult).where(VerificationShadowResult.workspace_id == workspace_id))
+    # Runtime runner (ADR-0009): artifact blobs, then jobs (cascading to
+    # artifacts rows and the execution log), then confirmed test targets.
+    from app.runtime_runner.artifacts import get_artifact_store
+    store = get_artifact_store()
+    for key in (await db.execute(select(RuntimeJobArtifact.storage_key)
+                                 .where(RuntimeJobArtifact.workspace_id == workspace_id))).scalars().all():
+        try:
+            store.delete(key)
+        except Exception:  # noqa: BLE001 - best effort, like raw diffs; the rows still go
+            logger.warning("Could not delete runtime artifact blob during erasure")
+    await db.execute(delete(RuntimeJob).where(RuntimeJob.workspace_id == workspace_id))
+    await db.execute(delete(RuntimeTestTarget).where(RuntimeTestTarget.workspace_id == workspace_id))
     await db.execute(delete(AssuranceProject).where(AssuranceProject.workspace_id == workspace_id))
     # Error messages can quote customer content.
     await db.execute(delete(ErrorEvent).where(ErrorEvent.workspace_id == workspace_id))

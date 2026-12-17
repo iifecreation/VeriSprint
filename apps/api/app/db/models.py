@@ -20,6 +20,7 @@ from datetime import date, datetime
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
+    CheckConstraint,
     FetchedValue,
     JSON,
     BigInteger,
@@ -134,6 +135,8 @@ class AdminAccount(Base):
     """
 
     __tablename__ = "admin_accounts"
+    # The table was created with both a unique constraint and a unique index on email (f3a8c91e5b7d).
+    __table_args__ = (UniqueConstraint("email"),)
 
     id: Mapped[uuid.UUID] = _uuid_pk()
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
@@ -1373,6 +1376,9 @@ class VerdictReview(Base):
     """
 
     __tablename__ = "verdict_reviews"
+    __table_args__ = (
+        CheckConstraint("decision in ('confirm','override','request_recheck')", name="ck_verdict_reviews_decision"),
+    )
 
     id: Mapped[uuid.UUID] = _uuid_pk()
     workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspaces.id"), index=True)
@@ -1388,6 +1394,161 @@ class VerdictReview(Base):
     final_status: Mapped[str | None] = mapped_column(String(32), nullable=True)
     reason: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class VerificationShadowResult(Base):
+    """
+    Engine v3 result recorded in shadow mode (ADR-0008).
+
+    The primary verdict a customer sees still comes from the configured
+    engine (RequirementVerification); this row records what the evidence-first
+    engine concluded for the same requirement at the same time, so the two can
+    be compared before v3 is trusted. Never read by verdict display, coverage,
+    PR checks or reports. Rows are written by the engine only, never edited.
+    """
+
+    __tablename__ = "verification_shadow_results"
+    __table_args__ = (
+        CheckConstraint(
+            "status in ('verified','partial','missing','contradicted','inconclusive','unverifiable','blocked')",
+            name="ck_verification_shadow_results_status",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    requirement_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("project_requirements.id", ondelete="CASCADE"), index=True
+    )
+    primary_verification_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("requirement_verifications.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    engine_version: Mapped[str] = mapped_column(String(32))
+    status: Mapped[str] = mapped_column(String(32))            # v3 status incl. blocked
+    confidence: Mapped[str] = mapped_column(String(16))
+    primary_engine_version: Mapped[str] = mapped_column(String(32))
+    primary_status: Mapped[str] = mapped_column(String(32))
+    snapshot_complete: Mapped[bool] = mapped_column(default=False)
+    latency_ms: Mapped[int] = mapped_column(default=0)
+    ai_cost_usd: Mapped[float] = mapped_column(Float, default=0.0)
+    details_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class RuntimeTestTarget(Base):
+    """
+    A URL the workspace has confirmed is a test environment (ADR-0009).
+
+    HTTP and browser runtime jobs may only point at a confirmed, unrevoked
+    target, referenced by id; a job never takes a raw URL. Observations from a
+    job are `authorized` only through this record.
+    """
+
+    __tablename__ = "runtime_test_targets"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    label: Mapped[str] = mapped_column(String(120))
+    base_url: Mapped[str] = mapped_column(String(512))
+    confirmed_by_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    confirmed_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    revoked_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    revoked_by_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+
+
+class RuntimeJob(Base):
+    """
+    One isolated execution of a customer repository at a commit (ADR-0009).
+
+    The API only records the request; execution happens on the separate runner
+    fleet through `app.runtime_runner`. `state` moves only through
+    `app.runtime_runner.states.transition`. Secrets are never stored: only
+    their names, in `secret_names`.
+    """
+
+    __tablename__ = "runtime_jobs"
+    # Mirrors c4e8a2f61d97 so the models and the migrated schema agree (tests/test_schema_drift.py).
+    __table_args__ = (
+        CheckConstraint("state in ('queued', 'dispatched', 'running', 'cancelling', 'completed', 'failed', "
+                        "'timed_out', 'cancelled')", name="ck_runtime_jobs_state"),
+        CheckConstraint("target_kind in ('tests', 'http', 'browser')", name="ck_runtime_jobs_target_kind"),
+        CheckConstraint("cleanup_status in ('pending', 'confirmed', 'failed', 'not_needed')",
+                        name="ck_runtime_jobs_cleanup_status"),
+        CheckConstraint("vcpus > 0 and memory_mb > 0 and disk_mb > 0 and wall_clock_seconds > 0",
+                        name="ck_runtime_jobs_limits_positive"),
+        CheckConstraint("target_url is null or target_id is not null", name="ck_runtime_jobs_external_target"),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    repo_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("repos.id"), index=True)
+    project_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("assurance_projects.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    requested_by_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    commit_sha: Mapped[str] = mapped_column(String(64))
+    target_kind: Mapped[str] = mapped_column(String(16))  # tests | http | browser
+    target_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("runtime_test_targets.id"), nullable=True)
+    target_url: Mapped[str | None] = mapped_column(String(512), nullable=True)  # None = app started inside the sandbox
+    target_authorized: Mapped[bool] = mapped_column(default=False)
+    state: Mapped[str] = mapped_column(String(16), default="queued", index=True)
+    spec_json: Mapped[dict] = mapped_column(JSON, default=dict)
+    vcpus: Mapped[int] = mapped_column()
+    memory_mb: Mapped[int] = mapped_column()
+    disk_mb: Mapped[int] = mapped_column()
+    wall_clock_seconds: Mapped[int] = mapped_column()
+    egress_allowlist: Mapped[list] = mapped_column(JSON, default=list)
+    secret_names: Mapped[list] = mapped_column(JSON, default=list)
+    runner_job_ref: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    failure_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    cancel_requested_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    cancel_requested_by_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    cleanup_status: Mapped[str] = mapped_column(String(16), default="not_needed")  # pending|confirmed|failed|not_needed
+    cleanup_attempts: Mapped[int] = mapped_column(default=0)
+    artifact_hashes: Mapped[list] = mapped_column(JSON, default=list)
+    test_results_json: Mapped[list] = mapped_column(JSON, default=list)
+    observations_json: Mapped[list] = mapped_column(JSON, default=list)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    dispatched_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    started_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    deadline_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    cleaned_up_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
+
+
+class RuntimeJobArtifact(Base):
+    """An evidence file a runtime job produced, stored by sha256 (verified by the API on download)."""
+
+    __tablename__ = "runtime_job_artifacts"
+    __table_args__ = (UniqueConstraint("job_id", "sha256", name="uq_runtime_job_artifacts_job_sha"),)
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    job_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("runtime_jobs.id", ondelete="CASCADE"), index=True)
+    workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(32))
+    name: Mapped[str] = mapped_column(String(512))
+    sha256: Mapped[str] = mapped_column(String(64))
+    size_bytes: Mapped[int] = mapped_column(BigInteger)
+    content_type: Mapped[str] = mapped_column(String(128))
+    storage_key: Mapped[str] = mapped_column(String(512))
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class RuntimeJobEvent(Base):
+    """Append-only execution audit log of a runtime job (state changes, runner steps, teardown)."""
+
+    __tablename__ = "runtime_job_events"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    job_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("runtime_jobs.id", ondelete="CASCADE"), index=True)
+    workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    actor: Mapped[str] = mapped_column(String(64))  # orchestrator | runner | reaper | user:<id>
+    event: Mapped[str] = mapped_column(String(64))
+    from_state: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    to_state: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    detail_json: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.clock_timestamp())
 
 
 class AssuranceFinding(Base):

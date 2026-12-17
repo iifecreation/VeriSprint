@@ -24,10 +24,10 @@ from uuid import UUID
 from mcp.server.mcpserver import MCPServer
 from sqlalchemy import or_, select
 
-from app.billing_access import workspace_has_active_access
-from app.assurance import verify_requirement_against_evidence
+from app.assurance import count_unanalysed
 from app.audit import record_audit
 from app.auth.security import hash_api_token
+from app.billing_access import workspace_has_active_access
 from app.continuous import finding_key
 from app.cost_accounting import estimate_audit_cost_usd
 from app.db.evidence_queries import select_evidence_for_ticket
@@ -52,6 +52,7 @@ from app.db.session import AsyncSessionLocal
 from app.queue.outbox import flush_outbox_events, queue_job
 from app.repo_chat import answer_question
 from app.static_auditor import compute_readiness_status
+from app.verification.engine_select import EngineRunner
 
 _HIGH_RISK_CATEGORIES = frozenset({"auth", "billing", "security"})
 
@@ -290,7 +291,9 @@ async def submit_claim(
         db.add(req)
         await db.flush()
 
-        commits = list((await db.execute(select(Commit).where(Commit.repo_id == repo.id))).scalars().all())
+        # Newest first: engine v3 and runtime evidence treat commits[0] as the commit being verified.
+        commits = list((await db.execute(select(Commit).where(Commit.repo_id == repo.id)
+                                         .order_by(Commit.committed_at.desc()))).scalars().all())
         tickets = list((await db.execute(select(Ticket).where(Ticket.repo_id == repo.id))).scalars().all())
         evidence_items = list(
             (
@@ -305,7 +308,11 @@ async def submit_claim(
             .all()
         )
 
-        outcome = verify_requirement_against_evidence(req, commits, evidence_items, tickets)
+        runner = EngineRunner.for_repo(getattr(workspace, "github_installation_id", None), repo.full_name)
+        await runner.attach_runtime_evidence(db, workspace_id=workspace.id, repo_id=repo.id, commits=commits)
+        engine_out = await runner.verify(req, commits, evidence_items, tickets,
+                                         unanalysed_commits=count_unanalysed(commits))
+        outcome = engine_out.result
         verification = RequirementVerification(
             requirement_id=req.id,
             status=outcome.status,
@@ -316,8 +323,16 @@ async def submit_claim(
             evidence_item_ids=outcome.evidence_item_ids,
             matched_files=outcome.matched_files,
             gaps=outcome.gaps,
+            engine_version=engine_out.engine_version,
+            verdict_details_json=engine_out.details,
         )
         db.add(verification)
+        if runner.shadow:
+            await db.flush()
+            shadow_row = await runner.shadow_row(req, verification, workspace.id, engine_out, commits,
+                                                 evidence_items, tickets)
+            if shadow_row is not None:
+                db.add(shadow_row)
 
         duration_ms = max(1, int((time.monotonic() - started) * 1000))
         db.add(

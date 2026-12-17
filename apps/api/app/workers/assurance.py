@@ -17,16 +17,15 @@ import httpx
 from fastapi import HTTPException
 from sqlalchemy import delete, or_, select
 
-from app.assurance import count_unanalysed, verify_requirement_against_evidence
+from app.assurance import count_unanalysed
 from app.audit import record_audit
 from app.continuous import claim_run, reconcile_findings, record_alerts
 from app.cost_accounting import (
-    open_audit_budget,
     estimate_audit_cost_usd,
+    open_audit_budget,
 )
 from app.db.models import (
     AssuranceAlert,
-    UsageLedgerEntry,
     AssuranceAuditRun,
     AssuranceFinding,
     AssuranceProject,
@@ -41,6 +40,7 @@ from app.db.models import (
     Repo,
     RequirementVerification,
     Ticket,
+    UsageLedgerEntry,
     Workspace,
 )
 from app.db.session import AsyncSessionLocal
@@ -48,6 +48,7 @@ from app.integrations.slack_client import post_digest
 from app.regression_diff import RegressionDiffReport, compute_regression_diff, finding_fingerprint
 from app.runtime_auditor import StagingUrlError, validate_staging_url
 from app.static_auditor import compute_readiness_status, run_static_repository_audit
+from app.verification.engine_select import EngineRunner
 
 logger = logging.getLogger(__name__)
 
@@ -226,6 +227,8 @@ async def reverify_repo_assurance_projects(ctx: object, repo_id: str, revision: 
 
         skipped_duplicate = 0
         pending_alerts: list[tuple[AssuranceProject, RegressionDiffReport, float, list[AssuranceAlert]]] = []
+        runner = EngineRunner.for_repo(getattr(workspace, "github_installation_id", None), repo.full_name)
+        await runner.attach_runtime_evidence(db, workspace_id=repo.workspace_id, repo_id=repo.id, commits=commits)
         projects_checked = 0
         regressions_detected = 0
         alerts_sent = 0
@@ -271,21 +274,29 @@ async def reverify_repo_assurance_projects(ctx: object, repo_id: str, revision: 
             prior_findings = list((await db.execute(
                 select(AssuranceFinding).where(AssuranceFinding.project_id == project.id))).scalars().all())
             for req in reqs:
-                outcome = verify_requirement_against_evidence(req, commits, evidence_items, tickets, prior_findings,
-                                                              unanalysed_commits=count_unanalysed(commits))
-                db.add(
-                    RequirementVerification(
-                        requirement_id=req.id,
-                        status=outcome.status,
-                        confidence_band=outcome.confidence_band,
-                        score=outcome.score,
-                        method=outcome.method,
-                        rationale=outcome.rationale,
-                        evidence_item_ids=outcome.evidence_item_ids,
-                        matched_files=outcome.matched_files,
-                        gaps=outcome.gaps,
-                    )
+                engine_out = await runner.verify(req, commits, evidence_items, tickets, prior_findings,
+                                                 unanalysed_commits=count_unanalysed(commits))
+                outcome = engine_out.result
+                primary_row = RequirementVerification(
+                    requirement_id=req.id,
+                    status=outcome.status,
+                    confidence_band=outcome.confidence_band,
+                    score=outcome.score,
+                    method=outcome.method,
+                    rationale=outcome.rationale,
+                    evidence_item_ids=outcome.evidence_item_ids,
+                    matched_files=outcome.matched_files,
+                    gaps=outcome.gaps,
+                    engine_version=engine_out.engine_version,
+                    verdict_details_json=engine_out.details,
                 )
+                db.add(primary_row)
+                if runner.shadow:
+                    await db.flush()
+                    shadow_row = await runner.shadow_row(req, primary_row, project.workspace_id, engine_out,
+                                                         commits, evidence_items, tickets)
+                    if shadow_row is not None:
+                        db.add(shadow_row)
                 req_statuses[req.key] = outcome.status
                 if outcome.status == "verified":
                     verified_count += 1

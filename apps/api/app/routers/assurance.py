@@ -17,28 +17,25 @@ from sqlalchemy import delete, func, or_, select
 from sqlalchemy import false as sa_false
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import requirements_baseline as baselines
 from app.assurance import (
     count_unanalysed,
-    verify_requirement_against_evidence,
 )
 from app.assurance_report import SCHEMA_VERSION, build_report_snapshot, input_hash, redact, render_markdown
 from app.audit import record_audit
-from app.continuous import claim_run, finding_key, reconcile_findings, record_alerts
-from app.pr_checks import find_run, mark_superseded, publish_state
-from app.report_shares import create_share, report_meta
-from app import requirements_baseline as baselines
 from app.auth import rbac_matrix
 from app.auth.dependencies import ensure_workspace_access, get_internal_user, get_repo_for_user, require_role
 from app.auth.rate_limit import enforce_rate_limit
 from app.auth.security import hash_api_token
 from app.billing_access import require_active_access, workspace_has_active_access
+from app.continuous import claim_run, finding_key, reconcile_findings, record_alerts
 from app.cost_accounting import (
     BudgetMeter,
     enforce_workspace_audit_budget,
-    open_audit_budget,
     estimate_audit_cost_usd,
     get_monthly_workspace_usage,
     get_plan_audit_limits,
+    open_audit_budget,
 )
 from app.db.models import (
     AssuranceAuditRun,
@@ -47,16 +44,16 @@ from app.db.models import (
     AssuranceSnapshot,
     Commit,
     EvidenceItem,
-    ProjectRequirement,
-    RequirementBaseline,
-    PullRequest,
-    PullRequestReview,
     FindingHistory,
     PrCheckRun,
+    ProjectRequirement,
+    PullRequest,
+    PullRequestReview,
     PullRequestSnapshot,
     Repo,
     ReportDocument,
     ReportType,
+    RequirementBaseline,
     RequirementVerification,
     Ticket,
     User,
@@ -64,17 +61,12 @@ from app.db.models import (
     WorkspaceStatus,
 )
 from app.db.session import get_db
+from app.pr_checks import find_run, mark_superseded, publish_state
 from app.regression_diff import compute_regression_diff, finding_fingerprint
+from app.report_shares import create_share, report_meta
 from app.runtime_auditor import StagingUrlError, run_runtime_staging_audit
 from app.schemas import (
     AgentCheckOut,
-    PrCheckRunOut,
-    BaselineConfirm,
-    BaselineConfirmOut,
-    BaselineCandidateUpdate,
-    BaselineCreate,
-    RequirementBaselineOut,
-    RequirementBaselineSummaryOut,
     AgentCheckRequest,
     AgentClaimCheckResult,
     AssuranceAuditRunOut,
@@ -87,13 +79,20 @@ from app.schemas import (
     AssuranceProjectOut,
     AssuranceRegressionDiffOut,
     AssuranceReportOut,
-    ReportVersionOut,
     AssuranceReportRequest,
     AuditDimensionOut,
+    BaselineCandidateUpdate,
+    BaselineConfirm,
+    BaselineConfirmOut,
+    BaselineCreate,
     ExtractSpecRequest,
     ImportTicketsRequest,
     ImportTicketsResponse,
     MilestoneDecisionRequest,
+    PrCheckRunOut,
+    ReportVersionOut,
+    RequirementBaselineOut,
+    RequirementBaselineSummaryOut,
     RequirementCreate,
     RequirementDeltaOut,
     RequirementOut,
@@ -895,45 +894,44 @@ async def verify_assurance_project(
                 .order_by(RequirementVerification.verified_at.asc()))).all():
             previous[rid] = st  # ascending, so the last write is the latest verdict
     verdict_changes: list[dict] = []
-    from app.config import get_settings as _get_settings
-    from app.verification.adapter import verify_requirement_v2
-    _cfg = _get_settings()
-    _use_v2 = _cfg.verification_engine_version.lower() == "v2"
+    from app.verification.engine_select import EngineRunner
+    # ADR-0008: one selection path for every caller; v3 is advisory and reads the repository read-only.
+    repo_row = await db.get(Repo, project.repo_id)
+    runner = EngineRunner.for_repo(getattr(workspace, "github_installation_id", None),
+                                   getattr(repo_row, "full_name", None))
+    await runner.attach_runtime_evidence(db, workspace_id=project.workspace_id, repo_id=project.repo_id,
+                                         commits=commits)
     for req in req_rows:
         if not meter.can_start_item():
             skipped.append(req.key)
             continue
-        verdict_details: dict | None = None
-        engine_ver = "1.0.0"
-        if _use_v2:
-            outcome, v2 = verify_requirement_v2(
-                req, commits, evidence_items, tickets,
-                use_ai_judge=_cfg.verification_use_ai_judge,
-            )
-            engine_ver = v2.engine_version
-            verdict_details = v2.to_dict()
-        else:
-            outcome = verify_requirement_against_evidence(req, commits, evidence_items, tickets, open_findings,
-                                                          unanalysed_commits=unanalysed)
+        engine_out = await runner.verify(req, commits, evidence_items, tickets, open_findings,
+                                         unanalysed_commits=unanalysed)
+        outcome, engine_ver, verdict_details = engine_out.result, engine_out.engine_version, engine_out.details
         meter.item_done()
         if previous.get(req.id) != outcome.status:
             verdict_changes.append({"key": req.key, "from": previous.get(req.id, "pending"), "to": outcome.status,
                                     "score": outcome.score})
-        db.add(
-            RequirementVerification(
-                requirement_id=req.id,
-                status=outcome.status,
-                confidence_band=outcome.confidence_band,
-                score=outcome.score,
-                method=outcome.method,
-                rationale=outcome.rationale,
-                evidence_item_ids=outcome.evidence_item_ids,
-                matched_files=outcome.matched_files,
-                gaps=outcome.gaps,
-                engine_version=engine_ver,
-                verdict_details_json=verdict_details,
-            )
+        primary_row = RequirementVerification(
+            requirement_id=req.id,
+            status=outcome.status,
+            confidence_band=outcome.confidence_band,
+            score=outcome.score,
+            method=outcome.method,
+            rationale=outcome.rationale,
+            evidence_item_ids=outcome.evidence_item_ids,
+            matched_files=outcome.matched_files,
+            gaps=outcome.gaps,
+            engine_version=engine_ver,
+            verdict_details_json=verdict_details,
         )
+        db.add(primary_row)
+        if runner.shadow:
+            await db.flush()   # assigns primary_row.id
+            shadow_row = await runner.shadow_row(req, primary_row, project.workspace_id, engine_out, commits,
+                                                 evidence_items, tickets)
+            if shadow_row is not None:
+                db.add(shadow_row)
 
     await db.flush()
     db.add(_run_record(project, "requirement_verify", meter, planned=len(req_rows), commits_scanned=len(commits),
@@ -1558,6 +1556,11 @@ async def agent_assurance_check(
             .scalars()
             .all()
         )
+        from app.verification.engine_select import EngineRunner
+        # Same engine selection as every other caller. No shadow: these claims are never stored as requirements.
+        claim_runner = EngineRunner.for_repo(getattr(workspace, "github_installation_id", None), repo.full_name,
+                                             allow_shadow=False)
+        await claim_runner.attach_runtime_evidence(db, workspace_id=workspace.id, repo_id=repo.id, commits=commits)
         for raw_claim in payload.claims:
             text = raw_claim.strip()
             if not text:
@@ -1570,8 +1573,8 @@ async def agent_assurance_check(
                 category="general",
                 priority="must",
             )
-            outcome = verify_requirement_against_evidence(temp_req, commits, evidence_items, tickets,
-                                                          unanalysed_commits=count_unanalysed(commits))
+            outcome = (await claim_runner.verify(temp_req, commits, evidence_items, tickets,
+                                                 unanalysed_commits=count_unanalysed(commits))).result
             claim_results.append(
                 AgentClaimCheckResult(
                     claim=text,

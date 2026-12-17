@@ -6,6 +6,7 @@ GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY, GITHUB_WEBHOOK_SECRET, ANTHROPIC_API_KEY,
 DATABASE_URL, VECTOR_DB_URL, SLACK_BOT_TOKEN, SLACK_SIGNING_SECRET,
 JIRA_API_TOKEN (optional), OBJECT_STORAGE_BUCKET.
 """
+import ipaddress
 from functools import lru_cache
 from urllib.parse import urlparse
 
@@ -54,8 +55,29 @@ def validate_production_settings(settings: "Settings") -> None:
     if "verisprint:verisprint@" in settings.database_url:
         errors.append("DATABASE_URL must not use the default local-development password")
 
+    runner = settings.runtime_runner_driver
+    if runner not in ("disabled", "remote"):
+        errors.append("RUNTIME_RUNNER_DRIVER must be 'disabled' or 'remote' outside dev/test")
+    elif runner == "remote":
+        if len(settings.runtime_runner_hmac_key.encode("utf-8")) < _MIN_HMAC_SECRET_BYTES:
+            errors.append("RUNTIME_RUNNER_HMAC_KEY must be at least 32 bytes")
+        if not (settings.runtime_runner_client_cert and settings.runtime_runner_client_key
+                and settings.runtime_runner_ca_bundle):
+            errors.append("RUNTIME_RUNNER_CLIENT_CERT, _CLIENT_KEY and _CA_BUNDLE are required (mTLS)")
+
     if errors:
         raise ValueError("Invalid production configuration: " + "; ".join(errors))
+
+
+def _local_or_unspecified(host: str | None) -> bool:
+    """localhost, loopback (127.0.0.1, ::1) or an all-interfaces address (0.0.0.0, ::): never a public URL."""
+    if not host or host == "localhost":
+        return True
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return ip.is_loopback or ip.is_unspecified
 
 
 def validate_public_urls(settings: "Settings") -> None:
@@ -68,7 +90,7 @@ def validate_public_urls(settings: "Settings") -> None:
     errors = []
     for name in ("api_base_url", "web_base_url", "admin_base_url", "marketing_base_url"):
         parsed = urlparse(getattr(settings, name))
-        if parsed.scheme != "https" or parsed.hostname in (None, "localhost", "127.0.0.1", "0.0.0.0"):  # noqa: S104
+        if parsed.scheme != "https" or _local_or_unspecified(parsed.hostname):
             errors.append(f"{name.upper()} must be a public https:// URL")
     if errors:
         raise ValueError("Invalid production configuration: " + "; ".join(errors))
@@ -146,9 +168,28 @@ class Settings(BaseSettings):
     # From address for every outgoing email. Must be on a domain verified in
     # Resend; empty falls back to the built-in default (digests@verisprint.dev).
     email_from: str = Field(default="", alias="EMAIL_FROM")
-    # Verification engine version: "v1" (default baseline) or "v2" (hybrid engine, ADR-0007).
+    # Verification engine version: "v1" (default baseline), "v2" (hybrid engine, ADR-0007) or
+    # "v3" (evidence-first engine, ADR-0008, experimental). Rollback is a flip of this value.
     verification_engine_version: str = Field(default="v1", alias="VERIFICATION_ENGINE_VERSION")
     verification_use_ai_judge: bool = Field(default=False, alias="VERIFICATION_USE_AI_JUDGE")
+    # Run engine v3 next to the primary engine and record its result in
+    # verification_shadow_results only (never shown, never affects coverage or checks).
+    verification_v3_shadow: bool = Field(default=False, alias="VERIFICATION_V3_SHADOW")
+    # v3 AI entailment (can only withhold approval). Off by default; spend is capped per verification.
+    verification_v3_use_ai: bool = Field(default=False, alias="VERIFICATION_V3_USE_AI")
+    verification_v3_ai_budget_usd: float = Field(default=0.25, alias="VERIFICATION_V3_AI_BUDGET_USD")
+    verification_ai_model: str = Field(default="claude-opus-5-5", alias="VERIFICATION_AI_MODEL")
+    # Max repository files the v3 context loader fetches per verification (GitHub API calls).
+    verification_v3_max_context_files: int = Field(default=150, alias="VERIFICATION_V3_MAX_CONTEXT_FILES")
+    # Read the whole repository at the head commit from one GitHub tarball when it is at most this many MB and holds
+    # at most this many source/test/config files (scripts/perf_v3.py); otherwise fall back to selected files.
+    verification_v3_archive_max_mb: int = Field(default=50, alias="VERIFICATION_V3_ARCHIVE_MAX_MB")
+    verification_v3_full_snapshot_max_files: int = Field(default=5000, alias="VERIFICATION_V3_FULL_SNAPSHOT_MAX_FILES")
+    # Verification results are ADVISORY: no engine may block a merge or a milestone. The only
+    # accepted value is "advisory" until the independent blind evaluation and the critical
+    # false-approval gate pass (docs/transformation/adr/0008-evidence-first-verification-engine.md);
+    # enabling enforcement is a reviewed code change, not a configuration flip.
+    verification_enforcement: str = Field(default="advisory", alias="VERIFICATION_ENFORCEMENT")
     # Where the marketing site's Contact form notifies on a new submission —
     # the message itself is always saved regardless (see routers/contact.py),
     # this only controls the best-effort email on top of that.
@@ -240,9 +281,26 @@ class Settings(BaseSettings):
     paystack_secret_key: str = Field(default="", alias="PAYSTACK_SECRET_KEY")
     paystack_public_key: str = Field(default="", alias="PAYSTACK_PUBLIC_KEY")
 
+    # Isolated runtime runner (ADR-0009). Customer code runs only on the
+    # separate runner fleet; with "disabled" (the default) runtime jobs are
+    # refused. "fake" is for tests and is refused outside dev/test.
+    runtime_runner_driver: str = Field(default="disabled", alias="RUNTIME_RUNNER_DRIVER")
+    runtime_runner_url: str = Field(default="", alias="RUNTIME_RUNNER_URL")
+    runtime_runner_hmac_key: str = Field(default="", alias="RUNTIME_RUNNER_HMAC_KEY")
+    runtime_runner_client_cert: str = Field(default="", alias="RUNTIME_RUNNER_CLIENT_CERT")
+    runtime_runner_client_key: str = Field(default="", alias="RUNTIME_RUNNER_CLIENT_KEY")
+    runtime_runner_ca_bundle: str = Field(default="", alias="RUNTIME_RUNNER_CA_BUNDLE")
+
     @model_validator(mode="after")
     def _validate_production_secrets(self) -> "Settings":
         validate_production_settings(self)
+        if self.verification_enforcement != "advisory":
+            raise ValueError(
+                "VERIFICATION_ENFORCEMENT must be 'advisory': no verification engine has passed the independent "
+                "blind evaluation and critical false-approval release gates (ADR-0008)."
+            )
+        if self.verification_engine_version.lower() not in ("v1", "v2", "v3"):
+            raise ValueError("VERIFICATION_ENGINE_VERSION must be one of v1, v2, v3")
         return self
 
 

@@ -3,10 +3,7 @@ from __future__ import annotations
 
 import re
 
-STOP = frozenset("""a an the and or for to of in on with by as be is are was were that this it from at can must should
-could will via into their our your all any new add build create implement support allow enable feature system user users
-app application page endpoint when then than also each every only not no if else has have having been being do does done
-they them its his her out up per""".split())
+STOP = frozenset(["a", "an", "the", "and", "or", "for", "to", "of", "in", "on", "with", "by", "as", "be", "is", "are", "was", "were", "that", "this", "it", "from", "at", "can", "must", "should", "could", "will", "via", "into", "their", "our", "your", "all", "any", "new", "add", "build", "create", "implement", "support", "allow", "enable", "feature", "system", "user", "users", "app", "application", "page", "endpoint", "when", "then", "than", "also", "each", "every", "only", "not", "no", "if", "else", "has", "have", "having", "been", "being", "do", "does", "done", "they", "them", "its", "his", "her", "out", "up", "per"])
 # Words describing an outcome; they're checked through code constructs (raise/throw/error return), not as identifiers.
 OUTCOME_CUES = {
     "reject": "error", "deny": "error", "refus": "error", "block": "error", "forbid": "error", "disallow": "error",

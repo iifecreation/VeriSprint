@@ -11,11 +11,14 @@ retry/max_tries behavior is unaffected since the exception still propagates.
 from typing import Any, cast
 
 from arq import cron
+from arq.worker import func
 from arq.connections import RedisSettings
 
 from app.config import get_settings, validate_production_settings, validate_public_urls
 from app.observability import capture_worker_errors, init_sentry
 from app.queue.outbox import sweep_pending_outbox
+from app.runtime_runner.limits import GRACE_SECONDS, MAX_LIMITS
+from app.runtime_runner.orchestrator import reap_runtime_jobs, run_runtime_job
 from app.workers.analysis import analyze_commit, analyze_pull_request_snapshot
 from app.workers.anomaly import detect_activity_anomalies
 from app.workers.assurance import reverify_repo_assurance_projects
@@ -87,6 +90,10 @@ class WorkerSettings:
         capture_worker_errors("ingestion")(sync_jira_tickets),
         capture_worker_errors("ingestion")(sync_linear_tickets),
         capture_worker_errors("assurance")(reverify_repo_assurance_projects),
+        # ADR-0009: only talks to the separate runner fleet; never executes customer code here.
+        # One try: a retry would dispatch a second VM, and the reaper cleans up after a crash.
+        func(cast(Any, capture_worker_errors("runtime_runner")(run_runtime_job)),
+             timeout=MAX_LIMITS.wall_clock_seconds + 3 * GRACE_SECONDS, max_tries=1),
     ]
     # Runs once a day (07:00 UTC) and fans out orphan-detection, anomaly
     # nudges, and the previous day's digest to every active repo. See
@@ -98,6 +105,8 @@ class WorkerSettings:
         # panel to show a real trend line, not just a daily point.
         cron(cast(Any, capture_worker_errors("metrics")(collect_system_metrics)), minute={0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55}),
         cron(cast(Any, capture_worker_errors("scheduler")(sweep_pending_outbox)), second=0),
+        # Finalise runtime jobs a crashed worker abandoned; retry unconfirmed teardowns.
+        cron(cast(Any, capture_worker_errors("runtime_runner")(reap_runtime_jobs)), second=30),
     ]
     redis_settings = RedisSettings.from_dsn(settings.redis_url)
     max_jobs = 10

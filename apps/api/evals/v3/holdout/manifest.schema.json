@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "VeriSprint engine v3 blind holdout manifest",
+  "type": "object",
+  "required": ["protocol", "created_at", "curator", "cases_sha256", "case_count", "repositories", "sealed_labels"],
+  "properties": {
+    "protocol": {"const": "v3-holdout-1"},
+    "created_at": {"type": "string", "format": "date"},
+    "curator": {"type": "string", "description": "role of the person who assembled the cases (not a reviewer)"},
+    "cases_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "case_count": {"type": "integer", "minimum": 150},
+    "repositories": {
+      "type": "array", "minItems": 5,
+      "items": {"type": "object", "required": ["id", "language", "license_ok", "never_used_in_development"],
+                "properties": {"id": {"type": "string"}, "language": {"type": "string"},
+                               "license_ok": {"const": true}, "never_used_in_development": {"const": true}}}
+    },
+    "sealed_labels": {
+      "type": "object",
+      "required": ["reviewer_a_sha256", "reviewer_b_sha256", "resolved_sha256", "sealed_at"],
+      "properties": {"reviewer_a_sha256": {"type": "string"}, "reviewer_b_sha256": {"type": "string"},
+                     "resolved_sha256": {"type": "string"}, "sealed_at": {"type": "string"}}
+    },
+    "engine_commit_frozen": {"type": "string", "description": "git commit of the engine evaluated; set before labels are opened"}
+  }
+}

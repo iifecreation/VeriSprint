@@ -50,6 +50,24 @@ REQUIREMENT_STATUS_LABEL = {
 }
 
 
+# What a `verified` rests on. Implementation verification (code, unexecuted tests) is never presented as behavioural
+# verification (a test that ran, or the running application observed) — ADR-0008, evidence levels.
+VERIFIED_BASIS = {
+    "runtime": ("behaviour", "Verified (behaviour observed)"),
+    "executed_test": ("tested", "Verified (test executed)"),
+    "test": ("implementation", "Verified (implementation only)"),
+    "static": ("implementation", "Verified (implementation only)"),
+    "none": ("implementation", "Verified (implementation only)"),
+    "unassessed": ("ungraded", "Verified (evidence not graded)"),
+}
+BASIS_NOTE = {
+    "behaviour": "behaviour observed in a running build",
+    "tested": "a relevant test ran and passed; the running application was not observed",
+    "implementation": "implementation found in the code; behaviour was not observed",
+    "ungraded": "produced by an earlier engine that does not grade evidence; advisory and unvalidated",
+}
+
+
 def _iso(value: datetime | None) -> str | None:
     return value.isoformat() if value else None
 
@@ -64,9 +82,13 @@ async def build_report_snapshot(db: AsyncSession, project: AssuranceProject, det
     for r in sorted(detail.requirements, key=lambda r: r.key):
         v = r.latest_verification
         status = v.status if v and v.status not in ("pending", "not_assessed") else "not_checked"
+        level = getattr(v, "evidence_level", "unassessed") if v and status != "not_checked" else None
+        basis, label = (VERIFIED_BASIS.get(level or "unassessed", VERIFIED_BASIS["unassessed"])
+                        if status == "verified" else (None, REQUIREMENT_STATUS_LABEL[status]))
         requirements.append({
             "key": r.key, "title": r.title, "priority": r.priority, "category": r.category,
-            "status": status, "status_label": REQUIREMENT_STATUS_LABEL[status],
+            "status": status, "status_label": label, "evidence_level": level, "verified_basis": basis,
+            "repository_view": getattr(v, "repository_view", None) if v and status != "not_checked" else None,
             "confidence": v.confidence_band if v and status != "not_checked" else None,
             "score": v.score if v and status != "not_checked" else None,
             "rationale": v.rationale if v else "",
@@ -90,6 +112,11 @@ async def build_report_snapshot(db: AsyncSession, project: AssuranceProject, det
             unverified.append(f"{r['key']} {r['title']}: not checked against the code yet.")
         elif r["status"] == "unverifiable":
             unverified.append(f"{r['key']} {r['title']}: can't be verified from the code alone.")
+        elif r["status"] == "verified" and r["verified_basis"] in ("implementation", "ungraded"):
+            unverified.append(f"{r['key']} {r['title']}: verified as {BASIS_NOTE[r['verified_basis']]}.")
+        if r.get("repository_view") == "partial":
+            unverified.append(f"{r['key']} {r['title']}: only part of the repository was analysed, so wiring and "
+                              "callers outside it are unknown.")
     if project.last_audited_at is None:
         unverified.append("No static code audit has run.")
     if project.last_runtime_audited_at is None:
@@ -121,8 +148,14 @@ async def build_report_snapshot(db: AsyncSession, project: AssuranceProject, det
     ]
 
     readiness = detail.readiness_status
+    basis_counts = {b: sum(1 for r in requirements if r["verified_basis"] == b)
+                    for b in ("behaviour", "tested", "implementation", "ungraded")}
+    basis_text = ", ".join(f"{n} {w}" for n, w in (
+        (basis_counts["behaviour"], "with behaviour observed"), (basis_counts["tested"], "with a test executed"),
+        (basis_counts["implementation"], "implementation only"), (basis_counts["ungraded"], "not graded")) if n)
     summary = (
-        f"{cov.verified} of {cov.total} requirements verified ({cov.coverage_pct}%), {cov.partial} partly implemented, "
+        f"{cov.verified} of {cov.total} requirements verified ({cov.coverage_pct}%"
+        + (f"; {basis_text}" if basis_text else "") + f"), {cov.partial} partly implemented, "
         f"{cov.missing} not found, "
         + (f"{cov.contradicted} contradicted by the code, " if cov.contradicted else "")
         + (f"{cov.inconclusive} inconclusive, " if cov.inconclusive else "")
@@ -138,6 +171,7 @@ async def build_report_snapshot(db: AsyncSession, project: AssuranceProject, det
             "readiness_status": readiness,
             "readiness_label": READINESS_LABEL.get(readiness, readiness),
             "coverage_pct": cov.coverage_pct,
+            "verified_basis": basis_counts,
             "requirements": {"total": cov.total, "verified": cov.verified, "partial": cov.partial, "missing": cov.missing,
                              "unverifiable": cov.unverifiable, "not_checked": not_checked,
                              "contradicted": cov.contradicted, "inconclusive": cov.inconclusive},
@@ -217,10 +251,17 @@ def render_markdown(snapshot: dict, meta: dict) -> str:
               f"{r['verified']} verified, {r['partial']} partly implemented, {r.get('contradicted', 0)} contradicted, "
         f"{r['missing']} not found, {r.get('inconclusive', 0)} inconclusive, "
               f"{r['unverifiable']} can't be verified, {r['not_checked']} not checked, of {r['total']} ({es['coverage_pct']}%).",
-              "", "## Requirements", ""]
+              ""]
+    vb = es.get("verified_basis")
+    if vb and r["verified"]:
+        lines += [(f"Of the verified: {vb.get('behaviour', 0)} with behaviour observed in a running build, "
+                   f"{vb.get('tested', 0)} with a relevant test executed, {vb.get('implementation', 0)} on "
+                   f"implementation evidence only (behaviour not observed), {vb.get('ungraded', 0)} not graded."), ""]
+    lines += ["## Requirements", ""]
     for q in snapshot["requirements"]:
         conf = f", {q['confidence']} confidence" if q["confidence"] else ""
-        lines.append(f"- {q['key']} {q['title']} ({q['priority']}): {q['status_label']}{conf}")
+        view = " Repository only partly analysed." if q.get("repository_view") == "partial" else ""
+        lines.append(f"- {q['key']} {q['title']} ({q['priority']}): {q['status_label']}{conf}.{view}")
     if snapshot.get("audit_dimensions"):
         lines += ["", "## Audit scorecard", ""]
         for d in snapshot["audit_dimensions"]:
@@ -256,11 +297,12 @@ def render_csv(snapshot: dict) -> str:
     """One table: a row per requirement, then a row per finding."""
     buf = io.StringIO()
     w = csv.writer(buf)
-    w.writerow(["section", "key_or_severity", "title", "status", "confidence", "location", "detail"])
+    w.writerow(["section", "key_or_severity", "title", "status", "confidence", "location", "detail", "evidence_basis"])
     for q in snapshot["requirements"]:
         w.writerow(["requirement", q["key"], q["title"], q["status"], q["confidence"] or "",
-                    "; ".join(q["matched_files"]), "; ".join(q["gaps"]) or q["rationale"]])
+                    "; ".join(q["matched_files"]), "; ".join(q["gaps"]) or q["rationale"], q.get("verified_basis") or ""])
     for sev in SEVERITIES:
         for f in snapshot["findings"][sev]:
-            w.writerow(["finding", sev, f["title"], "open", "", f["file_path"] or "", f["recommendation"] or f["description"]])
+            w.writerow(["finding", sev, f["title"], "open", "", f["file_path"] or "", f["recommendation"] or f["description"],
+                        ""])
     return buf.getvalue()

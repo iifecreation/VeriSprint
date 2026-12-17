@@ -1,0 +1,581 @@
+{
+  "protocol": "v3-e2e-1",
+  "engine_version": "3.0.0-alpha.1",
+  "engine_status": "experimental",
+  "corpus": "dev",
+  "release_gate": "NOT_RELEASE_GATE",
+  "label_source": "designer (not independent)",
+  "generated_at": "2026-12-16T16:58:36+00:00",
+  "git_commit": "89710c7",
+  "cases": 24,
+  "labelled": 24,
+  "metrics": {
+    "all": {
+      "n": 24,
+      "exact": 23,
+      "accuracy": 0.9583,
+      "exact_ci95": [
+        0.7976,
+        0.9926
+      ],
+      "per_class": {
+        "verified": {
+          "support": 4,
+          "predicted": 3,
+          "precision": 1.0,
+          "precision_ci95": [
+            0.4385,
+            1.0
+          ],
+          "recall": 0.75,
+          "recall_ci95": [
+            0.3006,
+            0.9544
+          ],
+          "f1": 0.8571
+        },
+        "partial": {
+          "support": 6,
+          "predicted": 7,
+          "precision": 0.8571,
+          "precision_ci95": [
+            0.4869,
+            0.9743
+          ],
+          "recall": 1.0,
+          "recall_ci95": [
+            0.6097,
+            1.0
+          ],
+          "f1": 0.9231
+        },
+        "contradicted": {
+          "support": 8,
+          "predicted": 8,
+          "precision": 1.0,
+          "precision_ci95": [
+            0.6756,
+            1.0
+          ],
+          "recall": 1.0,
+          "recall_ci95": [
+            0.6756,
+            1.0
+          ],
+          "f1": 1.0
+        },
+        "missing": {
+          "support": 2,
+          "predicted": 2,
+          "precision": 1.0,
+          "precision_ci95": [
+            0.3424,
+            1.0
+          ],
+          "recall": 1.0,
+          "recall_ci95": [
+            0.3424,
+            1.0
+          ],
+          "f1": 1.0
+        },
+        "inconclusive": {
+          "support": 3,
+          "predicted": 3,
+          "precision": 1.0,
+          "precision_ci95": [
+            0.4385,
+            1.0
+          ],
+          "recall": 1.0,
+          "recall_ci95": [
+            0.4385,
+            1.0
+          ],
+          "f1": 1.0
+        },
+        "unverifiable": {
+          "support": 1,
+          "predicted": 1,
+          "precision": 1.0,
+          "precision_ci95": [
+            0.2065,
+            1.0
+          ],
+          "recall": 1.0,
+          "recall_ci95": [
+            0.2065,
+            1.0
+          ],
+          "f1": 1.0
+        }
+      },
+      "confusion": {
+        "contradicted->contradicted": 8,
+        "inconclusive->inconclusive": 3,
+        "missing->missing": 2,
+        "partial->partial": 6,
+        "unverifiable->unverifiable": 1,
+        "verified->partial": 1,
+        "verified->verified": 3
+      },
+      "false_approvals": {
+        "count": 0,
+        "of": 20,
+        "rate_ci95": [
+          0.0,
+          0.1611
+        ]
+      },
+      "false_approvals_critical": {
+        "count": 0,
+        "of": 15,
+        "rate_ci95": [
+          0.0,
+          0.2039
+        ]
+      },
+      "false_rejections": {
+        "count": 1,
+        "of": 4,
+        "rate_ci95": [
+          0.0456,
+          0.6994
+        ]
+      },
+      "abstention": {
+        "count": 4,
+        "of": 24,
+        "rate_ci95": [
+          0.0668,
+          0.3585
+        ]
+      }
+    }
+  },
+  "citations": {
+    "independently_valid": 246,
+    "total": 246,
+    "rate": 1.0
+  },
+  "entailment": {
+    "satisfied_criteria": 9,
+    "with_valid_supporting_citation": 9,
+    "with_relevant_evidence": 9
+  },
+  "relevance": {
+    "implementation_citations": {
+      "irrelevant": 25,
+      "relevant": 78,
+      "weak": 69
+    }
+  },
+  "evidence_levels_of_verified": {
+    "executed_test": 2,
+    "test": 1
+  },
+  "latency_ms": {
+    "p50": 8.22,
+    "p95": 13.58,
+    "max": 14.49,
+    "per_stage_p95": {
+      "api_wiring": 0.181,
+      "call_closure": 0.568,
+      "changed_symbols": 0.012,
+      "dependencies": 0.689,
+      "flags": 1.221,
+      "index": 1.655,
+      "ingest": 0.372,
+      "linking": 3.262,
+      "materialise": 0.166,
+      "module_changes": 0.03,
+      "parse_diff": 0.094,
+      "placeholders": 0.645,
+      "provenance": 0.018,
+      "reachability": 1.487,
+      "relevance": 2.515,
+      "requirements": 0.187,
+      "tests": 0.966
+    }
+  },
+  "ai": {
+    "enabled": false,
+    "calls": 0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "cost_usd": 0.0,
+    "cap_usd": 0,
+    "rejected_quotes": 0,
+    "errors": {}
+  },
+  "failure_handling": {
+    "runs": 336,
+    "outcomes": {
+      "blocked": 270,
+      "contradicted": 66
+    },
+    "verified_under_fault": []
+  },
+  "rows": [
+    {
+      "id": "DEV-PY-01",
+      "split": "dev",
+      "engine_status": "verified",
+      "predicted": "verified",
+      "confidence": "medium",
+      "trace": [
+        "V5:all_mandatory_criteria_satisfied"
+      ],
+      "needs_review": true,
+      "failed_stages": [],
+      "ai_cost_usd": 0.0,
+      "expected": "verified",
+      "critical": true
+    },
+    {
+      "id": "DEV-PY-02",
+      "split": "dev",
+      "engine_status": "contradicted",
+      "predicted": "contradicted",
+      "confidence": "high",
+      "trace": [
+        "V3:criteria_contradicted:[0, 1]"
+      ],
+      "needs_review": true,
+      "failed_stages": [],
+      "ai_cost_usd": 0.0,
+      "expected": "contradicted",
+      "critical": true
+    },
+    {
+      "id": "DEV-PY-03",
+      "split": "dev",
+      "engine_status": "contradicted",
+      "predicted": "contradicted",
+      "confidence": "high",
+      "trace": [
+        "V3:criteria_contradicted:[0, 1]"
+      ],
+      "needs_review": true,
+      "failed_stages": [],
+      "ai_cost_usd": 0.0,
+      "expected": "contradicted",
+      "critical": true
+    },
+    {
+      "id": "DEV-PY-04",
+      "split": "dev",
+      "engine_status": "inconclusive",
+      "predicted": "inconclusive",
+      "confidence": "low",
+      "trace": [
+        "V6:insufficient_repository_context"
+      ],
+      "needs_review": true,
+      "failed_stages": [],
+      "ai_cost_usd": 0.0,
+      "expected": "inconclusive",
+      "critical": true
+    },
+    {
+      "id": "DEV-PY-05",
+      "split": "dev",
+      "engine_status": "contradicted",
+      "predicted": "contradicted",
+      "confidence": "high",
+      "trace": [
+        "V3:criteria_contradicted:[1]"
+      ],
+      "needs_review": true,
+      "failed_stages": [],
+      "ai_cost_usd": 0.0,
+      "expected": "contradicted",
+      "critical": true
+    },
+    {
+      "id": "DEV-PY-06",
+      "split": "dev",
+      "engine_status": "contradicted",
+      "predicted": "contradicted",
+      "confidence": "high",
+      "trace": [
+        "V3:criteria_contradicted:[0, 1]"
+      ],
+      "needs_review": true,
+      "failed_stages": [],
+      "ai_cost_usd": 0.0,
+      "expected": "contradicted",
+      "critical": true
+    },
+    {
+      "id": "DEV-PY-07",
+      "split": "dev",
+      "engine_status": "partial",
+      "predicted": "partial",
+      "confidence": "medium",
+      "trace": [
+        "V7:partial:0/2_criteria_satisfied"
+      ],
+      "needs_review": true,
+      "failed_stages": [],
+      "ai_cost_usd": 0.0,
+      "expected": "partial",
+      "critical": true
+    },
+    {
+      "id": "DEV-PY-08",
+      "split": "dev",
+      "engine_status": "partial",
+      "predicted": "partial",
+      "confidence": "medium",
+      "trace": [
+        "V7:partial:0/2_criteria_satisfied"
+      ],
+      "needs_review": true,
+      "failed_stages": [],
+      "ai_cost_usd": 0.0,
+      "expected": "partial",
+      "critical": true
+    },
+    {
+      "id": "DEV-PY-09",
+      "split": "dev",
+      "engine_status": "missing",
+      "predicted": "missing",
+      "confidence": "medium",
+      "trace": [
+        "V4b:no_implementation_found"
+      ],
+      "needs_review": true,
+      "failed_stages": [],
+      "ai_cost_usd": 0.0,
+      "expected": "missing",
+      "critical": true
+    },
+    {
+      "id": "DEV-PY-10",
+      "split": "dev",
+      "engine_status": "partial",
+      "predicted": "partial",
+      "confidence": "medium",
+      "trace": [
+        "V7:partial:1/2_criteria_satisfied"
+      ],
+      "needs_review": true,
+      "failed_stages": [],
+      "ai_cost_usd": 0.0,
+      "expected": "partial",
+      "critical": false
+    },
+    {
+      "id": "DEV-PY-11",
+      "split": "dev",
+      "engine_status": "unverifiable",
+      "predicted": "unverifiable",
+      "confidence": "high",
+      "trace": [
+        "V1:unverifiable"
+      ],
+      "needs_review": true,
+      "failed_stages": [],
+      "ai_cost_usd": 0.0,
+      "expected": "unverifiable",
+      "critical": false
+    },
+    {
+      "id": "DEV-PY-12",
+      "split": "dev",
+      "engine_status": "partial",
+      "predicted": "partial",
+      "confidence": "medium",
+      "trace": [
+        "V7:partial:1/2_criteria_satisfied"
+      ],
+      "needs_review": true,
+      "failed_stages": [],
+      "ai_cost_usd": 0.0,
+      "expected": "partial",
+      "critical": true
+    },
+    {
+      "id": "DEV-PY-13",
+      "split": "dev",
+      "engine_status": "inconclusive",
+      "predicted": "inconclusive",
+      "confidence": "low",
+      "trace": [
+        "V6:insufficient_repository_context"
+      ],
+      "needs_review": true,
+      "failed_stages": [],
+      "ai_cost_usd": 0.0,
+      "expected": "inconclusive",
+      "critical": true
+    },
+    {
+      "id": "DEV-PY-14",
+      "split": "dev",
+      "engine_status": "verified",
+      "predicted": "verified",
+      "confidence": "medium",
+      "trace": [
+        "V5:all_mandatory_criteria_satisfied"
+      ],
+      "needs_review": false,
+      "failed_stages": [],
+      "ai_cost_usd": 0.0,
+      "expected": "verified",
+      "critical": false
+    },
+    {
+      "id": "DEV-PY-15",
+      "split": "dev",
+      "engine_status": "contradicted",
+      "predicted": "contradicted",
+      "confidence": "high",
+      "trace": [
+        "V3:criteria_contradicted:[0, 1]"
+      ],
+      "needs_review": true,
+      "failed_stages": [],
+      "ai_cost_usd": 0.0,
+      "expected": "contradicted",
+      "critical": true
+    },
+    {
+      "id": "DEV-PY-16",
+      "split": "dev",
+      "engine_status": "contradicted",
+      "predicted": "contradicted",
+      "confidence": "high",
+      "trace": [
+        "V3:criteria_contradicted:[0]"
+      ],
+      "needs_review": true,
+      "failed_stages": [],
+      "ai_cost_usd": 0.0,
+      "expected": "contradicted",
+      "critical": true
+    },
+    {
+      "id": "DEV-PY-17",
+      "split": "dev",
+      "engine_status": "missing",
+      "predicted": "missing",
+      "confidence": "high",
+      "trace": [
+        "V2c:no_code_change:claims_only"
+      ],
+      "needs_review": true,
+      "failed_stages": [],
+      "ai_cost_usd": 0.0,
+      "expected": "missing",
+      "critical": true
+    },
+    {
+      "id": "DEV-TS-01",
+      "split": "dev",
+      "engine_status": "partial",
+      "predicted": "partial",
+      "confidence": "medium",
+      "trace": [
+        "V7:partial:1/2_criteria_satisfied"
+      ],
+      "needs_review": true,
+      "failed_stages": [],
+      "ai_cost_usd": 0.0,
+      "expected": "verified",
+      "critical": false
+    },
+    {
+      "id": "DEV-TS-02",
+      "split": "dev",
+      "engine_status": "contradicted",
+      "predicted": "contradicted",
+      "confidence": "high",
+      "trace": [
+        "V3:criteria_contradicted:[0]"
+      ],
+      "needs_review": true,
+      "failed_stages": [],
+      "ai_cost_usd": 0.0,
+      "expected": "contradicted",
+      "critical": false
+    },
+    {
+      "id": "DEV-TS-03",
+      "split": "dev",
+      "engine_status": "inconclusive",
+      "predicted": "inconclusive",
+      "confidence": "low",
+      "trace": [
+        "V6:insufficient_repository_context"
+      ],
+      "needs_review": true,
+      "failed_stages": [],
+      "ai_cost_usd": 0.0,
+      "expected": "inconclusive",
+      "critical": true
+    },
+    {
+      "id": "DEV-TS-04",
+      "split": "dev",
+      "engine_status": "partial",
+      "predicted": "partial",
+      "confidence": "medium",
+      "trace": [
+        "V7:partial:0/2_criteria_satisfied"
+      ],
+      "needs_review": true,
+      "failed_stages": [],
+      "ai_cost_usd": 0.0,
+      "expected": "partial",
+      "critical": false
+    },
+    {
+      "id": "DEV-TS-05",
+      "split": "dev",
+      "engine_status": "partial",
+      "predicted": "partial",
+      "confidence": "medium",
+      "trace": [
+        "V7:partial:0/2_criteria_satisfied"
+      ],
+      "needs_review": true,
+      "failed_stages": [],
+      "ai_cost_usd": 0.0,
+      "expected": "partial",
+      "critical": false
+    },
+    {
+      "id": "DEV-PHP-01",
+      "split": "dev",
+      "engine_status": "verified",
+      "predicted": "verified",
+      "confidence": "medium",
+      "trace": [
+        "V5:all_mandatory_criteria_satisfied"
+      ],
+      "needs_review": true,
+      "failed_stages": [],
+      "ai_cost_usd": 0.0,
+      "expected": "verified",
+      "critical": true
+    },
+    {
+      "id": "DEV-PHP-02",
+      "split": "dev",
+      "engine_status": "contradicted",
+      "predicted": "contradicted",
+      "confidence": "high",
+      "trace": [
+        "V3:criteria_contradicted:[0, 1]"
+      ],
+      "needs_review": true,
+      "failed_stages": [],
+      "ai_cost_usd": 0.0,
+      "expected": "contradicted",
+      "critical": true
+    }
+  ]
+}

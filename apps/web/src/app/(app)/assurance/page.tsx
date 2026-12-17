@@ -69,6 +69,61 @@ const STATUS_BADGE: Record<
   not_assessed: { label: "Changed, recheck", tone: "warning" },
 };
 
+// Evidence levels are deliberately distinct: finding code is not running a test, and a test file that was never run
+// is not a passing test. Never present them as equivalent.
+const EVIDENCE_LEVEL: Record<
+  string,
+  { label: string; tone: "success" | "warning" | "default"; detail: string }
+> = {
+  runtime: {
+    label: "Runtime evidence",
+    tone: "success",
+    detail: "An authorised check of the running application produced the expected outcome.",
+  },
+  executed_test: {
+    label: "Executed test",
+    tone: "success",
+    detail: "A relevant test ran and passed against this revision.",
+  },
+  test: {
+    label: "Test found, not run",
+    tone: "warning",
+    detail: "A meaningful test exists, but no result shows it ran against this revision.",
+  },
+  static: {
+    label: "Static code only",
+    tone: "warning",
+    detail: "Relevant code was found in the source. Nothing was executed.",
+  },
+  none: {
+    label: "No qualifying evidence",
+    tone: "default",
+    detail: "No relevant code, test or runtime result supports this.",
+  },
+  unassessed: {
+    label: "Evidence not graded",
+    tone: "default",
+    detail: "Produced by an earlier engine that does not grade evidence. Advisory only.",
+  },
+};
+
+// A "verified" says what it rests on; implementation evidence is never shown as observed behaviour.
+const VERIFIED_LABEL: Record<string, string> = {
+  runtime: "Verified (behaviour observed)",
+  executed_test: "Verified (test executed)",
+  test: "Verified (implementation only)",
+  static: "Verified (implementation only)",
+  none: "Verified (implementation only)",
+  unassessed: "Verified (evidence not graded)",
+};
+
+const RELEVANCE_LABEL: Record<string, string> = {
+  relevant: "cited lines address it",
+  weak: "cited lines only partly address it",
+  irrelevant: "cited lines do not address it",
+  unassessed: "relevance not checked",
+};
+
 const READINESS_BADGE: Record<
   string,
   { label: string; tone: "success" | "warning" | "danger" | "default" }
@@ -994,7 +1049,11 @@ export default function AssurancePage() {
                                       <span className="rounded-md border border-[var(--line)] bg-[#fafbfd] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#014251]">
                                         {req.key}
                                       </span>
-                                      <Badge tone={badge.tone}>{badge.label}</Badge>
+                                      <Badge tone={badge.tone}>
+                                        {statusKey === "verified"
+                                          ? VERIFIED_LABEL[ver?.evidence_level ?? "unassessed"] ?? VERIFIED_LABEL.unassessed
+                                          : badge.label}
+                                      </Badge>
                                       <Badge>{req.category}</Badge>
                                       {req.source_ref?.startsWith("TICKET:") && (
                                         <span className="rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-indigo-700">
@@ -1005,6 +1064,24 @@ export default function AssurancePage() {
                                         <span className="font-mono text-xs font-semibold text-[var(--text-muted)]">
                                           {ver.score}/100 · {ver.confidence_band} confidence
                                         </span>
+                                      )}
+                                      {ver && ver.status !== "not_assessed" && (
+                                        <span
+                                          title={(EVIDENCE_LEVEL[ver.evidence_level ?? "unassessed"] ?? EVIDENCE_LEVEL.unassessed).detail}
+                                          data-testid={`evidence-level-${req.key}`}
+                                        >
+                                          <Badge tone={(EVIDENCE_LEVEL[ver.evidence_level ?? "unassessed"] ?? EVIDENCE_LEVEL.unassessed).tone}>
+                                            {(EVIDENCE_LEVEL[ver.evidence_level ?? "unassessed"] ?? EVIDENCE_LEVEL.unassessed).label}
+                                          </Badge>
+                                        </span>
+                                      )}
+                                      {ver?.repository_view === "partial" && ver.status !== "not_assessed" && (
+                                        <span title="Only selected files were analysed, so callers, routes and settings outside them are unknown.">
+                                          <Badge tone="warning">Partial repository view</Badge>
+                                        </span>
+                                      )}
+                                      {ver?.needs_human_review && ver.status !== "verified" && (
+                                        <Badge tone="warning">Human review required</Badge>
                                       )}
                                     </div>
                                     <h3 className="mt-2 text-sm font-semibold text-[var(--foreground)]">{req.title}</h3>
@@ -1058,6 +1135,49 @@ export default function AssurancePage() {
                                     ) : (
                                       <>
                                         <p className="leading-relaxed text-[var(--text-muted)]">{ver.rationale}</p>
+                                        {(ver.criteria_evidence?.length ?? 0) > 0 && (
+                                          <div>
+                                            <p className="mb-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-dim)]">
+                                              Evidence by criterion
+                                            </p>
+                                            <ul className="space-y-1.5">
+                                              {ver.criteria_evidence!.map((c) => {
+                                                const lvl = EVIDENCE_LEVEL[c.evidence_level] ?? EVIDENCE_LEVEL.none;
+                                                return (
+                                                  <li
+                                                    key={c.index}
+                                                    className="flex flex-wrap items-start justify-between gap-2 rounded-lg border border-[var(--line)] bg-[#fafbfd] px-2.5 py-1.5"
+                                                  >
+                                                    <span className="min-w-0 flex-1 text-[var(--foreground)]">
+                                                      {c.text}
+                                                      {!c.mandatory && (
+                                                        <span className="ml-1 text-[var(--text-dim)]">(optional)</span>
+                                                      )}
+                                                      <span className="block text-[11px] text-[var(--text-dim)]">
+                                                        {c.status.replace(/_/g, " ")} · {RELEVANCE_LABEL[c.relevance] ?? c.relevance}
+                                                      </span>
+                                                    </span>
+                                                    <span title={lvl.detail}>
+                                                      <Badge tone={lvl.tone}>{lvl.label}</Badge>
+                                                    </span>
+                                                  </li>
+                                                );
+                                              })}
+                                            </ul>
+                                          </div>
+                                        )}
+                                        {ver.needs_human_review && (ver.review_reasons?.length ?? 0) > 0 && (
+                                          <div className="rounded-xl border border-[var(--line)] bg-white p-3">
+                                            <p className="mb-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-dim)]">
+                                              Why a person needs to review this
+                                            </p>
+                                            <ul className="space-y-0.5 text-[var(--text-muted)]">
+                                              {ver.review_reasons!.map((r) => (
+                                                <li key={r}>• {r}</li>
+                                              ))}
+                                            </ul>
+                                          </div>
+                                        )}
                                         {ver.matched_files.length > 0 && (
                                           <div>
                                             <p className="mb-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-dim)]">
@@ -1096,7 +1216,9 @@ export default function AssurancePage() {
                                         {ver.gaps.length === 0 && statusKey === "verified" && (
                                           <p className="inline-flex items-center gap-1.5 font-medium text-emerald-700">
                                             <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
-                                            No static implementation or test-evidence gaps detected.
+                                            {ver.evidence_level && ver.evidence_level !== "unassessed"
+                                              ? `Every mandatory criterion has evidence. Strongest level reached by all: ${(EVIDENCE_LEVEL[ver.evidence_level] ?? EVIDENCE_LEVEL.none).label.toLowerCase()}.`
+                                              : "No static implementation or test-evidence gaps detected."}
                                           </p>
                                         )}
                                       </>

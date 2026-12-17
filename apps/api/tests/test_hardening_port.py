@@ -150,7 +150,8 @@ def test_production_config_refuses_weak_setups(overrides, message):
         _prod(**overrides)
 
 
-@pytest.mark.parametrize("url", ["http://app.verisprint.test", "https://localhost:53000"])
+@pytest.mark.parametrize("url", ["http://app.verisprint.test", "https://localhost:53000", "https://0.0.0.0",
+                                 "https://[::]", "https://[::1]:8443", "https://127.0.0.1"])
 def test_production_requires_public_https_urls(url):
     with pytest.raises(ValueError, match="WEB_BASE_URL must be a public https"):
         validate_public_urls(_prod(WEB_BASE_URL=url))

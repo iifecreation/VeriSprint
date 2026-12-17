@@ -1359,6 +1359,26 @@ export type RequirementVerification = {
   matched_files: string[];
   gaps: string[];
   verified_at: string;
+  engine_version?: string | null;
+  // Strongest evidence attained (weakest mandatory criterion). Levels are not interchangeable.
+  // "unassessed": produced by an engine that does not grade evidence (v1/v2).
+  evidence_level?: EvidenceLevel | "unassessed";
+  needs_human_review?: boolean;
+  review_reasons?: string[];
+  criteria_evidence?: CriterionEvidence[];
+  // "partial": only selected files were analysed, so wiring outside them is unknown.
+  repository_view?: "complete" | "partial" | null;
+};
+
+export type EvidenceLevel = "runtime" | "executed_test" | "test" | "static" | "none";
+
+export type CriterionEvidence = {
+  index: number;
+  text: string;
+  status: string;
+  evidence_level: EvidenceLevel;
+  relevance: "relevant" | "weak" | "irrelevant" | "unassessed";
+  mandatory: boolean;
 };
 
 export type ProjectRequirement = {
