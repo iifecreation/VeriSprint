@@ -1,0 +1,45 @@
+{
+ "_about": "Copy outside the repository and fill in. 'by' is a role or name, 'on' is YYYY-MM-DD, 'evidence' is where the proof is. Do not put customer names, emails or code here. Nothing in this template has been confirmed.",
+ "participants": [
+  {
+   "workspace_id": "",
+   "agreement": {
+    "by": "",
+    "on": "",
+    "evidence": ""
+   }
+  }
+ ],
+ "confirmations": {
+  "owner_approval": {
+   "by": "",
+   "on": "",
+   "evidence": ""
+  },
+  "staging_run": {
+   "by": "",
+   "on": "",
+   "evidence": ""
+  },
+  "backup_restore": {
+   "by": "",
+   "on": "",
+   "evidence": ""
+  },
+  "rollback_rehearsed": {
+   "by": "",
+   "on": "",
+   "evidence": ""
+  },
+  "on_call": {
+   "by": "",
+   "on": "",
+   "evidence": ""
+  },
+  "stop_rules_agreed": {
+   "by": "",
+   "on": "",
+   "evidence": ""
+  }
+ }
+}

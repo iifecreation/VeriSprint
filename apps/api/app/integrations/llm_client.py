@@ -29,6 +29,7 @@ import anthropic
 import httpx
 
 from app.config import get_settings
+from app.llm_usage import note_call
 
 settings = get_settings()
 logger = logging.getLogger(__name__)
@@ -131,6 +132,7 @@ def _complete_json(system: str, user: str, schema: dict, max_tokens: int = 16000
         system=system,
         messages=[{"role": "user", "content": user}],
     )
+    note_call(settings.anthropic_model, getattr(response, "usage", None))
     return json.loads(_anthropic_text(response))
 
 
@@ -160,6 +162,7 @@ def _complete_text(system: str, user: str, max_tokens: int = 16000) -> str:
         system=system,
         messages=[{"role": "user", "content": user}],
     )
+    note_call(settings.anthropic_model, getattr(response, "usage", None))
     return _anthropic_text(response)
 
 

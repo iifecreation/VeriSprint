@@ -280,7 +280,7 @@ async def test_cancel_while_running_stops_on_the_fleet_and_tears_down(db, setup,
     assert final == "cancelled"
     j = await _job(job["id"])
     assert j.state == "cancelled" and j.cleanup_status == "confirmed" and j.cancel_requested_at is not None
-    assert runner.cancelled == ["fake-1"] and runner.torn_down == ["fake-1"] and runner.live_secret_count() == 0
+    assert runner.cancelled == [job["id"]] and runner.torn_down == [job["id"]] and runner.live_secret_count() == 0
     states = [(f, t) for e, f, t in await _events(job["id"]) if e == "state_changed"]
     assert states == [("queued", "dispatched"), ("dispatched", "running"), ("running", "cancelling"),
                       ("cancelling", "cancelled")]
@@ -399,8 +399,9 @@ async def test_submit_failure_fails_the_job_without_leaking_secrets(db, setup, r
         job = (await c.post("/runtime/jobs", headers=_bearer(users["admin"]), json=_tests_job(repo))).json()
     assert await execute_job(job["id"], driver=runner, secret_provider=_secrets, store=MemoryArtifactStore()) == "failed"
     j = await _job(job["id"])
-    assert j.state == "failed" and "fleet at capacity" in j.failure_reason and j.cleanup_status == "not_needed"
-    assert runner.torn_down == [] and j.runner_job_ref is None
+    # The fleet may have created the VM before the error: it is torn down by the id the API chose.
+    assert j.state == "failed" and "fleet at capacity" in j.failure_reason and j.cleanup_status == "confirmed"
+    assert runner.torn_down == [job["id"]] and j.runner_job_ref == job["id"] and runner.live_secret_count() == 0
 
 
 async def test_runner_failure_keeps_partial_evidence_and_always_tears_down(db, setup, repo, runner):
@@ -415,7 +416,7 @@ async def test_runner_failure_keeps_partial_evidence_and_always_tears_down(db, s
                                  sleep=clock.sleep, clock=clock) == "failed"
     j = await _job(job["id"])
     assert j.failure_reason == "install step exited 1" and j.cleanup_status == "confirmed" and len(j.test_results_json) == 4
-    assert runner.torn_down == ["fake-1"]
+    assert runner.torn_down == [job["id"]]
 
 
 async def test_failed_http_job_blocks_checks_with_the_execution_log(db, setup, repo, runner):
@@ -443,7 +444,7 @@ async def test_wall_clock_limit_times_out_cancels_and_cleans_up(db, setup, repo,
                               sleep=clock.sleep, clock=clock, poll_seconds=10)
     j = await _job(job["id"])
     assert final == "timed_out" and j.state == "timed_out" and "30s" in j.failure_reason
-    assert runner.cancelled == ["fake-1"] and runner.torn_down == ["fake-1"] and j.cleanup_status == "confirmed"
+    assert runner.cancelled == [job["id"]] and runner.torn_down == [job["id"]] and j.cleanup_status == "confirmed"
     assert clock.sleeps <= (30 + 120) // 10 + 1
 
 
@@ -456,7 +457,7 @@ async def test_unreachable_runner_fails_the_job_and_still_tears_down(db, setup, 
     assert await execute_job(job["id"], driver=runner, secret_provider=_secrets, store=MemoryArtifactStore(),
                              sleep=clock.sleep, clock=clock) == "failed"
     j = await _job(job["id"])
-    assert "unreachable" in j.failure_reason and runner.torn_down == ["fake-1"]
+    assert "unreachable" in j.failure_reason and runner.torn_down == [job["id"]]
     assert sum(1 for e, *_ in await _events(job["id"]) if e == "status_error") == 5
 
 
@@ -602,3 +603,72 @@ async def test_checks_link_to_a_real_requirement_and_criterion_and_the_fleet_nev
         (str(with_criteria.id), 0, "pass"), (str(without.id), None, "pass")]
     sent = runner.submitted[0]["http_checks"]
     assert sent and all("requirement_id" not in c and "criterion_index" not in c for c in sent)
+
+
+# --- attacks on the control plane (Phase 4) -------------------------------------------------------------------------
+async def test_a_lost_submit_reply_still_tears_down_the_vm_and_its_secrets(db, setup, repo, runner):
+    """The fleet created the VM (holding the checkout token) but its reply never arrived: the job must still be
+    addressable and torn down, not marked 'nothing to clean up'."""
+    users, _ = setup
+    runner.reset(FakeScenario(submit_error="read timeout", submit_lost_reply=True))
+    async with _client() as c:
+        job = (await c.post("/runtime/jobs", headers=_bearer(users["admin"]), json=_tests_job(repo))).json()
+    assert await execute_job(job["id"], driver=runner, secret_provider=_secrets, store=MemoryArtifactStore()) == "failed"
+    j = await _job(job["id"])
+    assert j.runner_job_ref == job["id"] and j.cleanup_status == "confirmed"
+    assert runner.torn_down == [job["id"]] and runner.live_secret_count() == 0
+    async with AsyncSessionLocal() as s:
+        events = [e.event for e in (await s.execute(
+            select(RuntimeJobEvent).where(RuntimeJobEvent.job_id == j.id))).scalars()]
+    assert "dispatch_outcome_unknown" in events
+
+
+async def test_a_lost_submit_reply_with_a_failing_teardown_is_left_for_the_reaper(db, setup, repo, runner):
+    users, _ = setup
+    runner.reset(FakeScenario(submit_error="read timeout", submit_lost_reply=True, teardown_failures=3))
+    async with _client() as c:
+        job = (await c.post("/runtime/jobs", headers=_bearer(users["admin"]), json=_tests_job(repo))).json()
+    await execute_job(job["id"], driver=runner, secret_provider=_secrets, store=MemoryArtifactStore())
+    j = await _job(job["id"])
+    assert j.cleanup_status == "failed" and j.runner_job_ref == job["id"] and runner.live_secret_count() == 1
+    assert await reap_runtime_jobs(driver=runner) >= 1
+    j = await _job(job["id"])
+    assert j.cleanup_status == "confirmed" and runner.live_secret_count() == 0
+
+
+async def test_a_failing_secret_provider_sends_nothing_to_the_fleet(db, setup, repo, runner):
+    users, _ = setup
+
+    async def broken(job, repo, workspace):
+        raise RuntimeError("GitHub down")
+    async with _client() as c:
+        job = (await c.post("/runtime/jobs", headers=_bearer(users["admin"]), json=_tests_job(repo))).json()
+    assert await execute_job(job["id"], driver=runner, secret_provider=broken, store=MemoryArtifactStore()) == "failed"
+    j = await _job(job["id"])
+    assert j.cleanup_status == "not_needed" and j.runner_job_ref is None and runner.submitted == []
+
+
+async def test_runner_events_are_capped_size_limited_and_redacted(db, setup, repo, runner):
+    """A misbehaving fleet cannot flood the audit log or plant a token in it."""
+    from app.runtime_runner.orchestrator import MAX_EVENT_DETAIL_BYTES, MAX_RUNNER_EVENTS
+
+    users, _ = setup
+    token = "ghs_" + "A" * 36
+    events = [RunnerEvent(seq=i, event="step", detail={"blob": "x" * 50_000, "note": f"token {token}"})
+              for i in range(1, MAX_RUNNER_EVENTS + 300)]
+    runner.reset(FakeScenario(statuses=["running", "running", "completed"], events=events,
+                              reason=f"clone failed with {token}"))
+    async with _client() as c:
+        job = (await c.post("/runtime/jobs", headers=_bearer(users["admin"]), json=_tests_job(repo))).json()
+        clock = Clock()
+        await execute_job(job["id"], driver=runner, secret_provider=_secrets, store=MemoryArtifactStore(),
+                          sleep=clock.sleep, clock=clock)
+    j = await _job(job["id"])
+    async with AsyncSessionLocal() as s:
+        rows = (await s.execute(select(RuntimeJobEvent).where(RuntimeJobEvent.job_id == j.id))).scalars().all()
+    from_runner = [r for r in rows if r.actor == "runner"]
+    import json as _json
+    assert len(from_runner) <= MAX_RUNNER_EVENTS
+    assert any(r.event == "runner_events_capped" for r in rows)
+    assert all(len(_json.dumps(r.detail_json)) <= MAX_EVENT_DETAIL_BYTES + 200 for r in from_runner)
+    assert token not in _json.dumps([r.detail_json for r in rows]) and token not in (j.failure_reason or "")

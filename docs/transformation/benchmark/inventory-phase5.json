@@ -1,0 +1,114 @@
+{
+ "commit": "5a371344ef38",
+ "read_hash_ms": 28,
+ "inventory_ms": 3296,
+ "snapshot": {
+  "files": 766,
+  "counts": {
+   "included": 565,
+   "unsupported_language": 4,
+   "not_analysed": 197
+  },
+  "complete": true,
+  "gaps_total": 0
+ },
+ "counts": {
+  "route": 219,
+  "page": 66,
+  "job": 33,
+  "model": 64,
+  "migration": 48,
+  "env_var": 93,
+  "feature_flag": 25,
+  "integration": 6,
+  "test_file": 135,
+  "ci": 6
+ },
+ "evidence_levels": {
+  "runtime": 0,
+  "executed_test": 0,
+  "test": 108,
+  "none": 177
+ },
+ "gaps": {
+  "routes_without_tests": 126,
+  "pages_without_tests": 51,
+  "failing": 0,
+  "env_vars_not_declared": 30,
+  "integrations_not_imported": 1,
+  "flags_not_resolved": 25,
+  "no_ci_configuration": false
+ },
+ "env_vars_not_declared": [
+  "BACKFILL_DAYS",
+  "BACKFILL_MAX_COMMITS",
+  "BILLING_GRACE_DAYS",
+  "E2E_API_COMMAND",
+  "E2E_API_URL",
+  "E2E_BASE_URL",
+  "E2E_BROWSER_CHANNEL",
+  "E2E_WEB_COMMAND",
+  "E2E_WEB_URL",
+  "NEXT_PUBLIC_MARKETING_URL",
+  "NEXT_PUBLIC_SITE_URL",
+  "NODE_ENV",
+  "OPERATOR_MFA_REQUIRED",
+  "PW_CHANNEL",
+  "RUNTIME_RUNNER_CA_BUNDLE",
+  "RUNTIME_RUNNER_CLIENT_CERT",
+  "RUNTIME_RUNNER_CLIENT_KEY",
+  "RUNTIME_RUNNER_DRIVER",
+  "RUNTIME_RUNNER_HMAC_KEY",
+  "RUNTIME_RUNNER_URL",
+  "SEAT_BILLING_ENABLED",
+  "TRIAL_MAX_REPOS",
+  "VERIFICATION_AI_MODEL",
+  "VERIFICATION_ENFORCEMENT",
+  "VERIFICATION_V3_AI_BUDGET_USD",
+  "VERIFICATION_V3_ARCHIVE_MAX_MB",
+  "VERIFICATION_V3_FULL_SNAPSHOT_MAX_FILES",
+  "VERIFICATION_V3_MAX_CONTEXT_FILES",
+  "VERIFICATION_V3_SHADOW",
+  "VERIFICATION_V3_USE_AI"
+ ],
+ "integrations_not_imported": [
+  "PostHog"
+ ],
+ "limitations": [
+  "Items are found by recognising framework patterns: a listed item is a candidate, and parts built in ways the patterns do not recognise are missing.",
+  "'test' evidence means a test sends a request to a matching path; it does not show the test checks the right behaviour.",
+  "Routes a framework adds by itself (e.g. FastAPI /docs, /redoc, /openapi.json; Django admin) are not declared in the code and are not listed.",
+  "4 file(s) are in languages the engine cannot analyse, e.g. infra/scripts/backup-db.sh, infra/scripts/init-staging-env.sh, infra/scripts/restore-db.sh; calls from them are not seen."
+ ],
+ "self_check": {
+  "routes": {
+   "served": 223,
+   "listed": 219,
+   "recall": "219/223",
+   "precision": "219/219",
+   "missed": [
+    "get /docs",
+    "get /docs/oauth2-redirect",
+    "get /openapi.json",
+    "get /redoc"
+   ],
+   "not_served": []
+  },
+  "jobs": {
+   "registered": 33,
+   "listed": 33,
+   "missed": [],
+   "extra": []
+  },
+  "pages": {
+   "files": 66,
+   "listed": 66,
+   "missed": [],
+   "extra": []
+  },
+  "migrations": {
+   "files": 48,
+   "missed": []
+  }
+ }
+}

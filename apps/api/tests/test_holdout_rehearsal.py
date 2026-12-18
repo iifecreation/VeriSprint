@@ -50,6 +50,8 @@ def _run(gate, *argv: str) -> int:
 @pytest.fixture
 def rehearsal(tmp_path, monkeypatch):
     gate = _load("v3_release_gate", "v3_release_gate_rehearsal")
+    # A developer's checkout usually has uncommitted work; the clean-tree refusal is tested on its own below.
+    monkeypatch.setattr(gate, "engine_tree_dirty", list)
     builder = _load("build_holdout_cases", "build_holdout_cases_rehearsal")
     hold = tmp_path / "holdout"
     (hold / "labels").mkdir(parents=True)
@@ -93,6 +95,11 @@ def rehearsal(tmp_path, monkeypatch):
     (hold / "cases.json").write_bytes(data)
     draft = builder.manifest_draft(spec, data)
     draft["engine_commit_frozen"] = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    # The curator's confirmations (test values): licences checked, repositories new, three attested people.
+    draft["curator"] = "rehearsal curator"
+    draft["repositories"] = [{**r, "license_ok": True, "never_used_in_development": True} for r in draft["repositories"]]
+    draft["reviewers"] = {r: {"id": f"person-{r}", "labelled_without_ai_assistance": True,
+                              "not_an_engine_developer": True} for r in ("reviewer_a", "reviewer_b", "adjudicator")}
     (hold / "manifest.json").write_text(json.dumps(draft))
     return gate
 
@@ -126,6 +133,8 @@ def test_the_whole_holdout_chain_runs_and_fails_closed_on_a_tiny_set(rehearsal, 
     assert _run(gate, "predict") == 0
     pred = json.loads((gate.HOLD / "predictions.json").read_text())
     assert set(pred["predictions"]) == {"R-001", "R-002"}
+    assert len(pred["engine_code_digest"]) == 64 and set(pred["detail"]) == {"R-001", "R-002"}
+    assert len((gate.HOLD / "prediction_runs.jsonl").read_text().splitlines()) == 1
     assert pred["predictions"]["R-002"] != "verified"          # an unwired admin check is never approved
     assert pred["verified_under_fault"] == []
 
@@ -146,3 +155,49 @@ def test_the_whole_holdout_chain_runs_and_fails_closed_on_a_tiny_set(rehearsal, 
     out = capsys.readouterr().out
     assert "PASS  every_case_labelled: 2/2" in out
     assert "FAIL  cases_scored" in out and "RELEASE GATE: NOT PASSED" in out
+    # The schema itself requires 150 cases and 5 repositories, so a rehearsal manifest is rightly invalid.
+    assert "FAIL  manifest_valid: 2 problem(s), e.g. case_count: 2 is less than the minimum of 150" in out
+    assert "PASS  single_engine_commit: 1 prediction run(s)" in out
+    assert "FAIL  repositories_scored: 1" in out and "FAIL  max_repository_share: 1.0" in out
+    assert "REPORT  repository rehearsal-shop: 2 case(s)" in out and "verified_by_evidence_level" in out
+
+    # Had the holdout ever been predicted by another engine, the run would not count.
+    with (gate.HOLD / "prediction_runs.jsonl").open("a") as fh:
+        fh.write(json.dumps({"engine_commit": "f" * 40, "engine_code_digest": "0" * 64}) + "\n")
+    capsys.readouterr()
+    assert _run(gate, "score") == 1
+    assert "FAIL  single_engine_commit: 2 prediction run(s), 2 engine version(s)" in capsys.readouterr().out
+
+
+def test_predict_refuses_without_a_freeze_off_the_frozen_commit_or_with_engine_changes(rehearsal, tmp_path, monkeypatch):
+    gate = rehearsal
+    manifest = gate.HOLD / "manifest.json"
+    m = json.loads(manifest.read_text())
+    frozen = m.pop("engine_commit_frozen")
+    manifest.write_text(json.dumps(m))
+    with pytest.raises(SystemExit, match="freeze the engine first"):
+        _run(gate, "predict")
+    manifest.write_text(json.dumps({**m, "engine_commit_frozen": "e" * 40}))
+    with pytest.raises(SystemExit, match="is not the frozen engine commit"):
+        _run(gate, "predict")
+    manifest.write_text(json.dumps({**m, "engine_commit_frozen": frozen}))
+    monkeypatch.setattr(gate, "engine_tree_dirty", lambda: [" M app/verification/v3/verdict.py"])
+    with pytest.raises(SystemExit, match="uncommitted changes"):
+        _run(gate, "predict")
+    assert not (gate.HOLD / "predictions.json").exists()
+
+
+def test_engine_tree_dirty_sees_uncommitted_engine_files_only(tmp_path, monkeypatch):
+    gate = _load("v3_release_gate", "v3_release_gate_dirty")
+    repo = tmp_path / "api"
+    repo.mkdir()
+    _git(repo, "init", "-q")
+    _commit(repo, {"app/engine.py": "X = 1\n", "notes.txt": "n\n"}, "engine")
+    monkeypatch.setattr(gate, "ROOT", repo)
+    assert gate.engine_tree_dirty() == []
+    (repo / "notes.txt").write_text("changed\n")
+    assert gate.engine_tree_dirty() == []                         # not engine code
+    (repo / "app" / "engine.py").write_text("X = 2\n")
+    assert gate.engine_tree_dirty() == [" M app/engine.py"]
+    (repo / "app" / "new_rule.py").write_text("Y = 1\n")
+    assert "?? app/new_rule.py" in gate.engine_tree_dirty()        # an untracked engine file counts too

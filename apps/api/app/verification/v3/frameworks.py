@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import posixpath
 import re
+from dataclasses import dataclass
 
 from app.verification.v3.changes import Workspace
 from app.verification.v3.lang import strip_comment
@@ -59,8 +60,23 @@ def _segments(path: str) -> list[str]:
     return out
 
 
-def route_table(ws: Workspace) -> list[Route]:
-    routes: list[Route] = []
+@dataclass(frozen=True)
+class RouteDef:
+    method: str | None       # lower-case verb, or None for any
+    segs: list[str]          # normalised segments ("*" for parameters)
+    path: str                # the route as written
+    file: str
+    line: int
+    framework: str
+
+
+def _line_at(text: str, pos: int) -> int:
+    return text.count("\n", 0, pos) + 1
+
+
+def located_routes(ws: Workspace) -> list[RouteDef]:
+    """Every route registration the recognised frameworks declare, with where it is declared."""
+    routes: list[RouteDef] = []
     for path, fv in ws.files.items():
         if fv.role != "source":
             continue
@@ -68,31 +84,50 @@ def route_table(ws: Workspace) -> list[Route]:
         if m:
             segs = [s for s in m.group("route").split("/") if s and not (s.startswith("(") and s.endswith(")"))]
             if not any(s.startswith("_") for s in segs):
-                methods = _NEXT_HANDLER.findall(fv.text) or [None]
-                routes += [(mm.lower() if mm else None, _segments("/".join(segs))) for mm in methods]
+                raw = "/" + "/".join(segs)
+                handlers = list(_NEXT_HANDLER.finditer(fv.text))
+                if not handlers:
+                    routes.append(RouteDef(None, _segments("/".join(segs)), raw, path, 1, "nextjs"))
+                for h in handlers:
+                    routes.append(RouteDef(h.group(1).lower(), _segments("/".join(segs)), raw, path,
+                                           _line_at(fv.text, h.start()), "nextjs"))
             continue
         m = _NEXT_PAGES_API.search(path)
         if m:
-            routes.append((None, _segments(m.group("route"))))
+            routes.append(RouteDef(None, _segments(m.group("route")), "/" + m.group("route"), path, 1, "nextjs"))
             continue
         text = "\n".join(strip_comment(ln, fv.language) for ln in fv.lines)
-        for verb, p in _CALL_REG.findall(text):
-            routes.append((verb if verb in _METHODS else None, _segments(p)))
-        for verb, p, methods in _DECORATOR_REG.findall(text):
+        for c in _CALL_REG.finditer(text):
+            verb, p = c.group(1), c.group(2)
+            routes.append(RouteDef(verb if verb in _METHODS else None, _segments(p), p, path,
+                                   _line_at(text, c.start()), "express-style"))
+        for d in _DECORATOR_REG.finditer(text):
+            verb, p, methods = d.group(1), d.group(2), d.group(3)
+            line = _line_at(text, d.start())
             if verb in _METHODS:
-                routes.append((verb, _segments(p)))
+                routes.append(RouteDef(verb, _segments(p), p, path, line, "decorator"))
             else:
                 found = [x.lower() for x in re.findall(r"['\"](\w+)['\"]", methods or "")]
-                routes += [(x, _segments(p)) for x in found] or [(None, _segments(p))]
-        for p in _DJANGO_REG.findall(text):
-            routes.append((None, _segments(p.rstrip("$"))))
-        for verb, p in _LARAVEL_REG.findall(text):
-            routes.append((verb if verb in _METHODS else None, _segments(p)))
+                routes += [RouteDef(x, _segments(p), p, path, line, "decorator") for x in found] or \
+                    [RouteDef(None, _segments(p), p, path, line, "decorator")]
+        for d in _DJANGO_REG.finditer(text):
+            p = d.group(1)
+            routes.append(RouteDef(None, _segments(p.rstrip("$")), "/" + p.lstrip("^"), path,
+                                   _line_at(text, d.start()), "django"))
+        for d in _LARAVEL_REG.finditer(text):
+            verb, p = d.group(1), d.group(2)
+            line = _line_at(text, d.start())
+            routes.append(RouteDef(verb if verb in _METHODS else None, _segments(p), p, path, line, "laravel"))
             if verb in ("resource", "apiResource"):
-                routes.append((None, _segments(p) + ["*"]))
-        for verb, p in _RAILS_REG.findall(text):
-            routes.append((verb, _segments(p)))
+                routes.append(RouteDef(None, _segments(p) + ["*"], p.rstrip("/") + "/{id}", path, line, "laravel"))
+        for d in _RAILS_REG.finditer(text):
+            verb, p = d.group(1), d.group(2)
+            routes.append(RouteDef(verb, _segments(p), p, path, _line_at(text, d.start()), "rails"))
     return routes
+
+
+def route_table(ws: Workspace) -> list[Route]:
+    return [(r.method, r.segs) for r in located_routes(ws)]
 
 
 def _served(method: str | None, segs: list[str], routes: list[Route]) -> bool:

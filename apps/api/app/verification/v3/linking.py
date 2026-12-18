@@ -134,8 +134,16 @@ def _literal_in(lit: str, code: str) -> bool:
     return lit.lower() in code.lower()
 
 
-def link_obligations(ws: Workspace, idx: CodeIndex, obligations: list[Obligation],
-                     changed: list[Symbol]) -> dict[int, Link]:
+@dataclass
+class Candidates:
+    """The requirement-independent half of linking: which symbols may be linked, and the stems of their code."""
+
+    prod_changed: list[Symbol]
+    symbols: dict[str, Symbol]
+    stems: dict[str, set[str]]
+
+
+def prepare_candidates(ws: Workspace, idx: CodeIndex, changed: list[Symbol]) -> Candidates:
     prod_changed = [s for s in changed if not s.is_test]
     by_name: dict[str, list[Symbol]] = {}
     for s in idx.all_symbols():
@@ -144,10 +152,16 @@ def link_obligations(ws: Workspace, idx: CodeIndex, obligations: list[Obligation
     # Candidates: changed symbols plus production symbols they call directly (one hop).
     candidates: dict[str, Symbol] = {s.key: s for s in prod_changed}
     for s in prod_changed:
-        for name in s.calls:
+        for name in sorted(s.calls):      # sorted: set order differs between processes and decides ties below
             for t in by_name.get(name, []):
                 candidates.setdefault(t.key, t)
-    cstems = {k: _code_stems(s) for k, s in candidates.items()}
+    return Candidates(prod_changed, candidates, {k: _code_stems(s) for k, s in candidates.items()})
+
+
+def link_obligations(ws: Workspace, idx: CodeIndex, obligations: list[Obligation], changed: list[Symbol],
+                     prepared: Candidates | None = None) -> dict[int, Link]:
+    prepared = prepared or prepare_candidates(ws, idx, changed)
+    prod_changed, candidates, cstems = prepared.prod_changed, prepared.symbols, prepared.stems
     out: dict[int, Link] = {}
     for ob in obligations:
         if not ob.checkable:

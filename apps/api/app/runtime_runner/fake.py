@@ -8,7 +8,6 @@ cleanup and evidence checks can be tested without any infrastructure.
 from __future__ import annotations
 
 import hashlib
-import itertools
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -45,6 +44,7 @@ class FakeScenario:
     artifacts: list[FakeArtifact] = field(default_factory=list)
     events: list[RunnerEvent] = field(default_factory=list)
     submit_error: str | None = None
+    submit_lost_reply: bool = False     # with submit_error: the VM was created, then the reply was lost
     status_error: str | None = None
     teardown_failures: int = 0          # raise this many times before tearing down
     secrets_destroyed: bool = True
@@ -67,15 +67,16 @@ class FakeRunnerDriver:
         self.torn_down: list[str] = []
         self.teardown_attempts = 0
         self._live: dict[str, dict[str, Any]] = {}
-        self._ids = itertools.count(1)
 
     async def submit(self, spec: dict[str, Any], secrets: dict[str, str]) -> RunnerHandle:
-        if self.scenario.submit_error:
+        ref = str(spec["job_id"])          # the API chooses the id (ADR-0009)
+        if self.scenario.submit_error and not self.scenario.submit_lost_reply:
             raise RunnerError(self.scenario.submit_error)
-        ref = f"fake-{next(self._ids)}"
         self.submitted.append(spec)
         self.received_secret_names.append(sorted(secrets))
         self._live[ref] = {"polls": 0, "cancelled": False, "secrets": dict(secrets)}
+        if self.scenario.submit_error:
+            raise RunnerError(self.scenario.submit_error)
         return RunnerHandle(ref)
 
     def _job(self, handle: RunnerHandle) -> dict[str, Any]:

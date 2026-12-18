@@ -9,6 +9,7 @@ JIRA_API_TOKEN (optional), OBJECT_STORAGE_BUCKET.
 import ipaddress
 from functools import lru_cache
 from urllib.parse import urlparse
+from uuid import UUID
 
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -172,9 +173,11 @@ class Settings(BaseSettings):
     # "v3" (evidence-first engine, ADR-0008, experimental). Rollback is a flip of this value.
     verification_engine_version: str = Field(default="v1", alias="VERIFICATION_ENGINE_VERSION")
     verification_use_ai_judge: bool = Field(default=False, alias="VERIFICATION_USE_AI_JUDGE")
-    # Run engine v3 next to the primary engine and record its result in
-    # verification_shadow_results only (never shown, never affects coverage or checks).
+    # Pilot (ADR-0015): run engine v3 after the primary engine, in a background job, and record its result in
+    # verification_shadow_results only (never shown, never affects coverage or checks, never calls an AI model).
+    # Both settings are needed: the switch, and the ids of the workspaces that agreed to take part. Empty = nobody.
     verification_v3_shadow: bool = Field(default=False, alias="VERIFICATION_V3_SHADOW")
+    verification_v3_pilot_workspaces: str = Field(default="", alias="VERIFICATION_V3_PILOT_WORKSPACES")
     # v3 AI entailment (can only withhold approval). Off by default; spend is capped per verification.
     verification_v3_use_ai: bool = Field(default=False, alias="VERIFICATION_V3_USE_AI")
     verification_v3_ai_budget_usd: float = Field(default=0.25, alias="VERIFICATION_V3_AI_BUDGET_USD")
@@ -190,6 +193,10 @@ class Settings(BaseSettings):
     # false-approval gate pass (docs/transformation/adr/0008-evidence-first-verification-engine.md);
     # enabling enforcement is a reviewed code change, not a configuration flip.
     verification_enforcement: str = Field(default="advisory", alias="VERIFICATION_ENFORCEMENT")
+    # HMAC key that seals every stored v3 verdict (app/verification/v3/integrity.py). Without it verdicts are
+    # sealed with plain SHA-256, which detects edits but not a forger with database write access. Keep it outside
+    # the database; rotating it makes older seals "unverifiable", never "valid".
+    verification_seal_key: str = Field(default="", alias="VERIFICATION_SEAL_KEY")
     # Where the marketing site's Contact form notifies on a new submission —
     # the message itself is always saved regardless (see routers/contact.py),
     # this only controls the best-effort email on top of that.
@@ -301,7 +308,17 @@ class Settings(BaseSettings):
             )
         if self.verification_engine_version.lower() not in ("v1", "v2", "v3"):
             raise ValueError("VERIFICATION_ENGINE_VERSION must be one of v1, v2, v3")
+        _ = self.pilot_workspace_ids     # a mistyped id stops startup instead of silently enrolling nobody
         return self
+
+    @property
+    def pilot_workspace_ids(self) -> frozenset[str]:
+        """Enrolled workspace ids. There is no wildcard: each one has to be named."""
+        ids = [x.strip() for x in self.verification_v3_pilot_workspaces.split(",") if x.strip()]
+        try:
+            return frozenset(str(UUID(x)) for x in ids)
+        except ValueError as exc:
+            raise ValueError("VERIFICATION_V3_PILOT_WORKSPACES must be a comma-separated list of workspace ids") from exc
 
 
 @lru_cache

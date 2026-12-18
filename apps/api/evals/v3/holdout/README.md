@@ -72,6 +72,21 @@ and test behaviour are stated in comments, and whose labels are AI drafts. The v
       output; the verdict labels are already sealed by then.
    Any change to the engine after step 1 invalidates the run; a new holdout is needed for the next
    candidate (the old one becomes a development set).
+6. **Independence controls, enforced by the tooling (ADR-0012).**
+   - **Freeze.** `predict` refuses unless `engine_commit_frozen` is set and equals `HEAD`, and no engine file has
+     uncommitted changes. Engine files are `app/`, `scripts/v3_release_gate.py`, `scripts/benchmark_v3.py` and
+     `pyproject.toml`; untracked files count. `score` refuses predictions when no engine was ever frozen.
+   - **Run log.** Every `predict` run is appended to `prediction_runs.jsonl`, with the engine commit and the
+     engine's code digest. `single_engine_commit` fails if the holdout was ever predicted by a different engine:
+     predicting, changing the engine and predicting again is tuning against the holdout.
+   - **People.** `manifest.json` names `reviewers.reviewer_a`, `reviewer_b` and `adjudicator` by stable
+     pseudonymous ids (not emails), three different people. Each attests `labelled_without_ai_assistance` and
+     `not_an_engine_developer`. `seal` refuses without these, and `score` validates the whole manifest against
+     `manifest.schema.json`.
+   - **Independent notes.** `check-labels` treats identical substantive notes (40+ characters) from both reviewers
+     on one case as a problem. That case must be relabelled independently.
+   - **Contamination guard.** `tests/test_holdout_contamination.py` fails if any code, script or test outside the
+     holdout tooling names the holdout's path.
 
 ## Release gates (all must pass)
 
@@ -87,6 +102,14 @@ and test behaviour are stated in comments, and whose labels are AI drafts. The v
 | stage-failure fault injection | 0 verified |
 | two-reviewer coverage | 100% of cases in `cases.json` (`every_case_labelled`); disputed cases resolved |
 | kappa between reviewers | ≥ 0.6 (else the labelling guide is revised and labelling repeated) |
+| manifest valid (schema, attestations, three different people) | yes |
+| single engine commit across every `predict` run | yes |
+| repositories in the scored set | ≥ 5 |
+| languages in the scored set | ≥ 3 |
+| largest repository's share of scored cases | ≤ 40% (cases from one repository are not independent of each other) |
+
+`score` also prints, outside the gates, the evidence level behind every predicted `verified` (runtime,
+executed test, test, static) and each repository's cases, false approvals and correct `verified`s.
 
 Passing the gates permits a reviewed code change that allows `VERIFICATION_ENFORCEMENT` to take a
 value other than `advisory`. Until then every engine — v1, v2 and v3 — is advisory.

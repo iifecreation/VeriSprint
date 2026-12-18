@@ -86,6 +86,77 @@ class _Case:
 class TestReport:
     assessments: list[TestAssessment] = field(default_factory=list)
     flags_forced: set[str] = field(default_factory=set)
+    runs_ambiguous: list[str] = field(default_factory=list)   # results that matched several test cases: not counted
+    runs_flaky: list[str] = field(default_factory=list)       # cases that both passed and failed on this commit
+
+
+# --- attributing executed results to test cases ----------------------------------------------------------------------
+# An executed result (JUnit from CI or from the runner) is evidence for exactly one test case: same name and, when
+# the result names a file or module, that file. A result that fits several cases is not evidence for any of them,
+# and a case that both passed and failed on the same commit is `flaky`, never `passed`.
+_PARAMS = re.compile(r"\[.*\]$")
+_SOURCE_EXT = re.compile(r"\.(?:py|ts|tsx|js|jsx|mjs|cjs|rb|php|java|kt|go|cs|rs|swift|scala)$")
+
+
+def _path_stem(p: str) -> str:
+    return _SOURCE_EXT.sub("", p.replace("\\", "/").split("::")[0].strip().strip("/"))
+
+
+def run_path_matches(run_path: str, case_path: str) -> bool:
+    """`tests/test_x.py`, `apps/api/tests/test_x.py`, `/home/ci/work/repo/tests/test_x.py`, `tests.test_x`,
+    `tests.test_x.TestCoupons` and `com.acme.CouponTest` (JUnit classnames) all name the case's file."""
+    raw = run_path.replace("\\", "/").split("::")[0].strip()
+    cp = _path_stem(case_path)
+    cands = [_path_stem(raw)]
+    if "/" not in raw and "." in raw and not _SOURCE_EXT.search(raw):
+        parts = raw.split(".")
+        cands = ["/".join(parts[:k]) for k in range(len(parts), 0, -1)]
+    return any(c and (c == cp or cp.endswith("/" + c) or c.endswith("/" + cp)) for c in cands)
+
+
+def _not_a_path(value: str) -> bool:
+    """A file path or a module/class name names a file, even one that is not in the snapshot; a suite title does not."""
+    v = value.strip()
+    return bool(re.search(r"\s", v)) or not re.search(r"[/.\\]|::", v)
+
+
+def _combine(outcomes: set[str]) -> str:
+    bad = outcomes & {"failed", "error"}
+    if bad and "passed" in outcomes:
+        return "flaky"
+    if "failed" in outcomes:
+        return "failed"
+    if "error" in outcomes:
+        return "error"
+    return "passed" if "passed" in outcomes else "skipped"
+
+
+def attribute_runs(runs: list[TestRunResult], cases: list[tuple[str, str]],
+                   report: TestReport | None = None) -> dict[tuple[str, str], str]:
+    """(path, name) of each case -> combined outcome of the results attributed to it."""
+    by_name: dict[str, list[tuple[str, str]]] = {}
+    for case in cases:
+        by_name.setdefault(case[1], []).append(case)
+    got: dict[tuple[str, str], set[str]] = {}
+    for r in runs:
+        name = _PARAMS.sub("", r.name.strip())
+        if "::" in name:
+            name = name.rsplit("::", 1)[1]
+        cands = by_name.get(name, [])
+        if r.path:
+            matched = [c for c in cands if run_path_matches(r.path, c[0])]
+            if not matched and _not_a_path(r.path):
+                matched = cands     # a suite title, not a file or module (jest "Cart behaviour"): name only
+        else:
+            matched = cands
+        if len(matched) == 1:
+            got.setdefault(matched[0], set()).add(r.outcome)
+        elif len(matched) > 1 and report is not None and len(report.runs_ambiguous) < 50:
+            report.runs_ambiguous.append(f"{r.name} ({r.path or 'no path'}) matches {len(matched)} test cases")
+    out = {case: _combine(o) for case, o in got.items()}
+    if report is not None:
+        report.runs_flaky = sorted(f"{p}::{n}" for (p, n), o in out.items() if o == "flaky")
+    return out
 
 
 def _brace_end(lines: list[str], i: int) -> int:
@@ -173,39 +244,80 @@ def _http_verb(call: str | None) -> str | None:
     return v if v in _VERBS else None
 
 
-def _route_handlers(ws: Workspace, idx: CodeIndex, path: str, extra: list[Symbol], verb: str | None = None) -> set[str]:
-    """Symbols registered on a route matching `path` (literal segments must match, params are wildcards)."""
-    clean = path.split("?")[0].rstrip("/") or "/"
-    segs = [x for x in clean.split("/") if x]
-    out: set[str] = set()
-    for fv in ws.by_role("source"):
-        for i, ln in enumerate(fv.lines):
-            routes = [m.group(1) for m in re.finditer(r"['\"`](/[^'\"`\s]*)['\"`]", ln)]
-            # Django/DRF: path("coupons/apply/", views.apply_coupon) - no leading slash
-            routes += ["/" + m.group(1).strip("^$") for m in
-                       re.finditer(r"\b(?:re_)?path\s*\(\s*r?['\"]\^?([^'\"]*)['\"]", ln)]
-            for route in routes:
-                rsegs = [x for x in route.split("/") if x]
-                if not _segments_match(rsegs, segs):
+_ROUTE_LITERAL = re.compile(r"['\"`](/[^'\"`\s]*)['\"`]")
+_DJANGO_PATH = re.compile(r"\b(?:re_)?path\s*\(\s*r?['\"]\^?([^'\"]*)['\"]")
+_QUOTED_WORD = re.compile(r"['\"](\w+)['\"]")
+_NEXT_ROUTE = re.compile(r"(?:^|/)app(/.*)?/route\.(?:ts|js)$")
+_NEXT_PAGES_API = re.compile(r"(?:^|/)pages(/api/.+)\.(?:ts|js)$")
+
+
+class RouteTable:
+    """Every route registration in the workspace's production files, scanned once per verification.
+
+    `handlers(path, verb)` returns exactly what scanning every source line for that request would: the symbols
+    named on (or enclosing) each registration whose route matches, plus Next.js file-convention handlers."""
+
+    def __init__(self, ws: Workspace, idx: CodeIndex, extra: list[Symbol]) -> None:
+        symbols = idx.all_symbols() + extra
+        self._named: dict[str, list[Symbol]] = {}
+        self._modules: dict[str, list[Symbol]] = {}
+        for sym in symbols:
+            if not sym.is_test and sym.kind != "module":
+                self._named.setdefault(sym.name, []).append(sym)
+            if sym.kind == "module":
+                self._modules.setdefault(sym.path, []).append(sym)
+        # (route segments, registered verb, names on the registration, path, line index)
+        self.regs: list[tuple[list[str], str | None, set[str], str, int]] = []
+        for fv in ws.by_role("source"):
+            for i, ln in enumerate(fv.lines):
+                if "/" not in ln and "path" not in ln:
+                    continue
+                routes = [m.group(1) for m in _ROUTE_LITERAL.finditer(ln)]
+                # Django/DRF: path("coupons/apply/", views.apply_coupon) - no leading slash
+                routes += ["/" + m.group(1).strip("^$") for m in _DJANGO_PATH.finditer(ln)]
+                if not routes:
                     continue
                 rv = _REG_VERB.search(ln)
                 reg_verb = (rv.group(1) or rv.group(2) or "").lower() if rv else None
-                if verb and reg_verb in _VERBS and reg_verb != verb:
-                    continue   # GET /pages/{page} does not handle DELETE /pages/1
                 # the registration line plus an inline handler body that starts on it
                 end = _brace_end(fv.lines, i) if ln.rstrip().endswith(("{", "=>", "(")) else i
                 block = "\n".join(fv.lines[i:end + 1])
-                names = (set(IDENT_RE.findall(mask_strings(block))) - _ROUTE_NOISE) | \
-                    set(re.findall(r"['\"](\w+)['\"]", ln))
-                for s in idx.all_symbols() + extra:
-                    if s.name in names and not s.is_test and s.kind != "module" or s.kind == "module" and s.path == fv.path and s.start <= i + 1 <= s.end:
-                        out.add(s.key)
-    # Framework conventions: Next.js app/api/x/route.ts handles /api/x
-    for s in idx.all_symbols():
-        m = re.search(r"(?:^|/)app(/.*)?/route\.(?:ts|js)$", s.path) or re.search(r"(?:^|/)pages(/api/.+)\.(?:ts|js)$", s.path)
-        if m and (m.group(1) or "/").rstrip("/") == clean:
-            out.add(s.key)
-    return out
+                names = (set(IDENT_RE.findall(mask_strings(block))) - _ROUTE_NOISE) | set(_QUOTED_WORD.findall(ln))
+                for route in routes:
+                    self.regs.append(([x for x in route.split("/") if x], reg_verb, names, fv.path, i))
+        self.conventional: list[tuple[str, str]] = []     # (route, symbol key) from file-system routing
+        for sym in idx.all_symbols():
+            m = _NEXT_ROUTE.search(sym.path) or _NEXT_PAGES_API.search(sym.path)
+            if m:
+                self.conventional.append(((m.group(1) or "/").rstrip("/"), sym.key))
+        self._memo: dict[tuple[str, str | None], set[str]] = {}
+
+    def handlers(self, path: str, verb: str | None = None) -> set[str]:
+        key = (path, verb)
+        if key in self._memo:
+            return set(self._memo[key])
+        clean = path.split("?")[0].rstrip("/") or "/"
+        segs = [x for x in clean.split("/") if x]
+        out: set[str] = set()
+        for rsegs, reg_verb, names, fpath, i in self.regs:
+            if not _segments_match(rsegs, segs):
+                continue
+            if verb and reg_verb in _VERBS and reg_verb != verb:
+                continue   # GET /pages/{page} does not handle DELETE /pages/1
+            for name in names:
+                for sym in self._named.get(name, ()):
+                    out.add(sym.key)
+            for sym in self._modules.get(fpath, ()):
+                if sym.start <= i + 1 <= sym.end:
+                    out.add(sym.key)
+        out |= {k for route, k in self.conventional if route == clean}
+        self._memo[key] = out
+        return set(out)
+
+
+def _route_handlers(ws: Workspace, idx: CodeIndex, path: str, extra: list[Symbol], verb: str | None = None) -> set[str]:
+    """Symbols registered on a route matching `path` (literal segments must match, params are wildcards)."""
+    return RouteTable(ws, idx, extra).handlers(path, verb)
 
 
 def _prose_echo(text: str, obligations: list[Obligation]) -> bool:
@@ -221,24 +333,39 @@ def _prose_echo(text: str, obligations: list[Obligation]) -> bool:
     return False
 
 
-def analyse_tests(ws: Workspace, idx: CodeIndex, changed: dict[str, Symbol], obligations: list[Obligation],
-                  test_runs: list[TestRunResult], production_callers: dict[str, set[str]],
-                  resolver: CallResolver | None = None) -> TestReport:
-    """Assess every test case in the workspace and record which changed symbols it exercises.
+@dataclass
+class ReadCase:
+    """What one test case does, before any requirement is considered."""
+
+    case: _Case
+    exercised: set[str]
+    mocked: set[str]
+    has_assert: bool
+    non_tautological: list[str]
+
+
+@dataclass
+class TestsRead:
+    cases: list[ReadCase] = field(default_factory=list)
+    flags_forced: set[str] = field(default_factory=set)
+
+
+def read_tests(ws: Workspace, idx: CodeIndex, changed: dict[str, Symbol], production_callers: dict[str, set[str]],
+               resolver: CallResolver | None = None) -> TestsRead:
+    """Read every test case in the workspace and record which changed symbols it exercises.
 
     `production_callers[key]` = keys of changed symbols reachable from that production symbol through resolved
     calls (lets a test that calls an entry function count as exercising the helpers it calls). A test's own calls
     are resolved against its imports; a call matching several same-named definitions credits none of them.
     """
-    report = TestReport()
+    read = TestsRead()
     changed_by_name: dict[str, list[str]] = {}
     for k, s in changed.items():
         changed_by_name.setdefault(s.name, []).append(k)
-    runs_by_name = {r.name: r for r in test_runs}
+    routes: RouteTable | None = None     # built on the first HTTP call a test makes
     for fv in ws.by_role("test"):
-        report.flags_forced |= set(re.findall(r"(?:settings|config|flags|features)\.(\w+)\s*=\s*(?:True|true|1)", fv.text))
-        cases = _cases_python(fv) if fv.language == "python" else _cases_brace(fv)
-        for c in cases:
+        read.flags_forced |= set(re.findall(r"(?:settings|config|flags|features)\.(\w+)\s*=\s*(?:True|true|1)", fv.text))
+        for c in _cases_python(fv) if fv.language == "python" else _cases_brace(fv):
             code_lines = [strip_comment(ln, c.language) for ln in c.body.splitlines()[1:]]
             code = "\n".join(code_lines)
             calls = _calls(c.body, c.language)
@@ -253,7 +380,9 @@ def analyse_tests(ws: Workspace, idx: CodeIndex, changed: dict[str, Symbol], obl
                         exercised.add(k)
                     exercised |= production_callers.get(k, set())
             for m in _HTTP_CALL.finditer(c.body):
-                for hk in _route_handlers(ws, idx, m.group("path"), list(changed.values()),
+                if routes is None:
+                    routes = RouteTable(ws, idx, list(changed.values()))
+                for hk in routes.handlers(m.group("path"),
                                           (m.group("method") or "").lower() or _http_verb(m.group("verb"))):
                     exercised.add(hk)
                     exercised |= production_callers.get(hk, set())
@@ -266,28 +395,42 @@ def analyse_tests(ws: Workspace, idx: CodeIndex, changed: dict[str, Symbol], obl
                     mod = m.group(1).split("/")[-1].split(".")[0]
                     mocked |= {s.name for s in changed.values() if s.path.rsplit("/", 1)[-1].split(".")[0] == mod}
                 mocked |= {g for g in m.groups()[1:] if g}
-            exercised_names = {k.split("::")[1].split("@")[0] for k in exercised}
             has_assert = bool(_ASSERT.search(code))
             non_taut = [ln for ln in code_lines if _ASSERT.search(ln) and not _TAUTOLOGY.search(ln.strip())]
-            run = runs_by_name.get(c.name)
-            if c.skipped or c.js_marked_skip or _SKIP.search(c.decorators) or (run and run.outcome == "skipped"):
-                quality, reason = "skipped", "test is skipped/xfail/todo and never runs"
-            elif exercised_names and exercised_names <= mocked:
-                quality, reason = "mocked_subject", (f"test replaces {sorted(exercised_names & mocked)} with a mock, "
-                                                     "so the real implementation is never executed")
-            elif not has_assert:
-                quality, reason = "no_assertion", "test has no assertion"
-            elif not non_taut:
-                quality, reason = "tautological", "test only contains assertions that are always true"
-            elif _prose_echo("\n".join(non_taut), obligations):
-                quality, reason = "echo_assertion", ("assertion compares the result with the requirement's own wording, "
-                                                     "not with an observable value")
-            elif not exercised:
-                quality, reason = "no_subject_call", "test does not call or request any changed production code"
-            else:
-                quality, reason = "meaningful", "asserts on behaviour of changed code"
-            report.assessments.append(TestAssessment(
-                name=c.name, path=c.path, line=c.line, quality=quality, exercised=sorted(exercised), reason=reason,
-                executed=run.outcome if run else None,
-            ))
+            read.cases.append(ReadCase(c, exercised, mocked, has_assert, non_taut))
+    return read
+
+
+def analyse_tests(ws: Workspace, idx: CodeIndex, changed: dict[str, Symbol], obligations: list[Obligation],
+                  test_runs: list[TestRunResult], production_callers: dict[str, set[str]],
+                  resolver: CallResolver | None = None, read: TestsRead | None = None) -> TestReport:
+    """Assess every test case against this requirement. `read` is the shared reading of the tests (session.py)."""
+    report = TestReport()
+    read = read or read_tests(ws, idx, changed, production_callers, resolver)
+    report.flags_forced |= read.flags_forced
+    executed = attribute_runs(test_runs, [(r.case.path, r.case.name) for r in read.cases], report)
+    for r in read.cases:
+        c, exercised, mocked, has_assert, non_taut = r.case, r.exercised, r.mocked, r.has_assert, r.non_tautological
+        exercised_names = {k.split("::")[1].split("@")[0] for k in exercised}
+        outcome = executed.get((c.path, c.name))
+        if c.skipped or c.js_marked_skip or _SKIP.search(c.decorators) or outcome == "skipped":
+            quality, reason = "skipped", "test is skipped/xfail/todo and never runs"
+        elif exercised_names and exercised_names <= mocked:
+            quality, reason = "mocked_subject", (f"test replaces {sorted(exercised_names & mocked)} with a mock, "
+                                                 "so the real implementation is never executed")
+        elif not has_assert:
+            quality, reason = "no_assertion", "test has no assertion"
+        elif not non_taut:
+            quality, reason = "tautological", "test only contains assertions that are always true"
+        elif _prose_echo("\n".join(non_taut), obligations):
+            quality, reason = "echo_assertion", ("assertion compares the result with the requirement's own wording, "
+                                                 "not with an observable value")
+        elif not exercised:
+            quality, reason = "no_subject_call", "test does not call or request any changed production code"
+        else:
+            quality, reason = "meaningful", "asserts on behaviour of changed code"
+        report.assessments.append(TestAssessment(
+            name=c.name, path=c.path, line=c.line, quality=quality, exercised=sorted(exercised), reason=reason,
+            executed=outcome,
+        ))
     return report

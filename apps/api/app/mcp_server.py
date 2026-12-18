@@ -29,7 +29,7 @@ from app.audit import record_audit
 from app.auth.security import hash_api_token
 from app.billing_access import workspace_has_active_access
 from app.continuous import finding_key
-from app.cost_accounting import estimate_audit_cost_usd
+from app.cost_accounting import estimate_audit_cost_usd, remaining_budget_usd
 from app.db.evidence_queries import select_evidence_for_ticket
 from app.db.models import (
     AssuranceAuditRun,
@@ -52,7 +52,11 @@ from app.db.session import AsyncSessionLocal
 from app.queue.outbox import flush_outbox_events, queue_job
 from app.repo_chat import answer_question
 from app.static_auditor import compute_readiness_status
+from app.verification.contract import coverage as contract_coverage
+from app.verification.contract import latest_by_requirement
+from app.verification.contract import view as contract_view
 from app.verification.engine_select import EngineRunner
+from app.verification.pilot import queue_shadow
 
 _HIGH_RISK_CATEGORIES = frozenset({"auth", "billing", "security"})
 
@@ -309,6 +313,9 @@ async def submit_claim(
         )
 
         runner = EngineRunner.for_repo(getattr(workspace, "github_installation_id", None), repo.full_name)
+        if runner.may_use_ai:
+            left = await remaining_budget_usd(db, workspace)
+            runner.limit_ai(runner.spend, lambda: left - runner.spend.usd)
         await runner.attach_runtime_evidence(db, workspace_id=workspace.id, repo_id=repo.id, commits=commits)
         engine_out = await runner.verify(req, commits, evidence_items, tickets,
                                          unanalysed_commits=count_unanalysed(commits))
@@ -327,12 +334,6 @@ async def submit_claim(
             verdict_details_json=engine_out.details,
         )
         db.add(verification)
-        if runner.shadow:
-            await db.flush()
-            shadow_row = await runner.shadow_row(req, verification, workspace.id, engine_out, commits,
-                                                 evidence_items, tickets)
-            if shadow_row is not None:
-                db.add(shadow_row)
 
         duration_ms = max(1, int((time.monotonic() - started) * 1000))
         db.add(
@@ -343,7 +344,9 @@ async def submit_claim(
                 run_type="requirement_verify",
                 duration_ms=duration_ms,
                 commits_scanned=len(commits),
-                estimated_cost_usd=estimate_audit_cost_usd(duration_ms=duration_ms),
+                llm_input_tokens=runner.spend.input_tokens,
+                llm_output_tokens=runner.spend.output_tokens,
+                estimated_cost_usd=estimate_audit_cost_usd(duration_ms=duration_ms, llm_cost_usd=runner.spend.usd),
             )
         )
         # R12: every stored verdict leaves an audit trail, including agent claims.
@@ -352,7 +355,9 @@ async def submit_claim(
                            after={"key": req.key, "project_id": str(project.id), "status": outcome.status,
                                   "score": outcome.score, "confidence_band": outcome.confidence_band,
                                   "method": outcome.method, "category": req.category})
+        shadow_events = await queue_shadow(db, workspace.id, [verification], commits)
         await db.commit()
+        await flush_outbox_events(db, shadow_events)
 
         requires_human_approval = (
             outcome.status != "verified"
@@ -410,16 +415,12 @@ async def get_verification(
             proj = await db.get(AssuranceProject, req.project_id)
             if proj is None or proj.repo_id != repo.id or proj.workspace_id != workspace.id:
                 raise ValueError("Requirement does not belong to this workspace/repository.")
-            latest = (
-                await db.execute(
-                    select(RequirementVerification)
-                    .where(RequirementVerification.requirement_id == req.id)
-                    .order_by(RequirementVerification.verified_at.desc())
-                    .limit(1)
-                )
-            ).scalar_one_or_none()
+            latest = latest_by_requirement((await db.execute(
+                select(RequirementVerification).where(RequirementVerification.requirement_id == req.id)
+            )).scalars().all()).get(req.id)
             status = latest.status if latest else "pending"
             score = latest.score if latest else 0
+            shown = contract_view(latest)
             return {
                 "project_id": str(proj.id),
                 "requirement_id": str(req.id),
@@ -433,7 +434,10 @@ async def get_verification(
                 "rationale": latest.rationale if latest else "Not verified yet.",
                 "matched_files": latest.matched_files if latest else [],
                 "gaps": latest.gaps if latest else ["Verification has not been run yet."],
-                "requires_human_approval": status != "verified" or req.category in _HIGH_RISK_CATEGORIES or score < 80,
+                # Never less strict than the contract: the engine's own review flag always requires a human.
+                "requires_human_approval": (shown.requires_human_approval or req.category in _HIGH_RISK_CATEGORIES
+                                            or score < 80),
+                "verdict": shown.as_dict(),
             }
 
         if project_id:
@@ -527,21 +531,14 @@ async def list_gaps(
         req_ids = [r.id for r in reqs]
         latest_by_req: dict[UUID, RequirementVerification] = {}
         if req_ids:
-            vers = (
-                await db.execute(
-                    select(RequirementVerification)
-                    .where(RequirementVerification.requirement_id.in_(req_ids))
-                    .order_by(RequirementVerification.verified_at.desc())
-                )
-            ).scalars().all()
-            for v in vers:
-                if v.requirement_id not in latest_by_req:
-                    latest_by_req[v.requirement_id] = v
+            latest_by_req = latest_by_requirement((await db.execute(
+                select(RequirementVerification).where(RequirementVerification.requirement_id.in_(req_ids))
+            )).scalars().all())
 
         gap_items: list[dict] = []
         for r in reqs:
             ver = latest_by_req.get(r.id)
-            if ver is None or ver.status != "verified" or ver.gaps:
+            if ver is None or contract_view(ver).requires_human_approval or ver.gaps:
                 gap_items.append(
                     {
                         "type": "requirement_gap",
@@ -552,6 +549,7 @@ async def list_gaps(
                         "score": ver.score if ver else 0,
                         "matched_files": ver.matched_files if ver else [],
                         "gaps": ver.gaps if ver else ["Requirement has not been verified yet."],
+                        "verdict": contract_view(ver).as_dict(),
                     }
                 )
 
@@ -622,14 +620,10 @@ async def _project_for(db, workspace: Workspace, repo_full_name: str, project_id
 
 
 async def _latest_verifications(db, requirement_ids: list[UUID]) -> dict[UUID, RequirementVerification]:
-    latest: dict[UUID, RequirementVerification] = {}
-    if requirement_ids:
-        rows = (await db.execute(select(RequirementVerification)
-                                 .where(RequirementVerification.requirement_id.in_(requirement_ids))
-                                 .order_by(RequirementVerification.verified_at.desc()))).scalars().all()
-        for v in rows:
-            latest.setdefault(v.requirement_id, v)
-    return latest
+    if not requirement_ids:
+        return {}
+    return latest_by_requirement((await db.execute(select(RequirementVerification).where(
+        RequirementVerification.requirement_id.in_(requirement_ids)))).scalars().all())
 
 
 @mcp.tool()
@@ -651,8 +645,10 @@ async def list_requirements(workspace_token: str, repo_full_name: str, project_i
                 "status": v.status if v else "pending",
                 "confidence_band": v.confidence_band if v else "low",
                 "verified_at": v.verified_at.isoformat() if v else None,
+                "verdict": contract_view(v).as_dict(),
             })
-        return {"project_id": str(project.id), "name": project.name, "requirements": items, "total": len(items)}
+        return {"project_id": str(project.id), "name": project.name, "requirements": items, "total": len(items),
+                "coverage": contract_coverage(v.status if (v := latest.get(r.id)) else None for r in reqs).as_dict()}
 
 
 @mcp.tool()

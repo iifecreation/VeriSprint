@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from app.config import get_settings
+from app.llm_usage import BilledCallError, cost_usd, worst_case_usd
 from app.verification.static_checks import strip_injections
 from app.verification.types import Criterion
 
@@ -59,10 +60,6 @@ _SCHEMA = {
     "required": ["criteria", "overall_contradiction"],
 }
 
-# Approximate per-token rates (USD) for metering when provider doesn't return invoice cost.
-_INPUT_RATE_PER_M = 3.0
-_OUTPUT_RATE_PER_M = 15.0
-
 
 @dataclass
 class JudgeOutcome:
@@ -98,16 +95,26 @@ def _default_anthropic_call(system: str, user: str, schema: dict[str, Any]) -> t
         system=system,
         messages=[{"role": "user", "content": user}],
     )
-    if resp.stop_reason in ("max_tokens", "refusal"):
-        raise RuntimeError(f"LLM stopped with reason: {resp.stop_reason}")
-    text = "".join(str(getattr(b, "text", "")) for b in resp.content if getattr(b, "type", None) == "text").strip()
-    if text.startswith("```"):
-        text = text.split("\n", 1)[1].rsplit("```", 1)[0].strip()
-    data = json.loads(text)
     usage = getattr(resp, "usage", None)
     in_tok = int(getattr(usage, "input_tokens", 0) or 0)
     out_tok = int(getattr(usage, "output_tokens", 0) or 0)
+    if resp.stop_reason in ("max_tokens", "refusal"):
+        raise BilledCallError(f"LLM stopped with reason: {resp.stop_reason}", model=settings.anthropic_model,
+                              input_tokens=in_tok, output_tokens=out_tok)
+    text = "".join(str(getattr(b, "text", "")) for b in resp.content if getattr(b, "type", None) == "text").strip()
+    if text.startswith("```"):
+        text = text.split("\n", 1)[1].rsplit("```", 1)[0].strip()
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise BilledCallError("LLM returned malformed JSON", model=settings.anthropic_model,
+                              input_tokens=in_tok, output_tokens=out_tok) from exc
     return data, in_tok, out_tok, settings.anthropic_model
+
+
+def judge_worst_case_usd(requirement_chars: int) -> float:
+    """The most one judge call can cost with the configured model (24,000 diff characters, 2,048 tokens out)."""
+    return worst_case_usd(get_settings().anthropic_model, 24_000 + len(_SYSTEM_PROMPT) + 2_000 + requirement_chars, 2048)
 
 
 def run_ai_judge(
@@ -136,8 +143,13 @@ def run_ai_judge(
     try:
         data, in_tok, out_tok, model = caller(_SYSTEM_PROMPT, user_prompt, _SCHEMA)
     except Exception as exc:
+        billed = exc if isinstance(exc, BilledCallError) else None
         return JudgeOutcome(
             used=False,
+            input_tokens=billed.input_tokens if billed else 0,
+            output_tokens=billed.output_tokens if billed else 0,
+            cost_usd=round(cost_usd(billed.model, billed.input_tokens, billed.output_tokens), 6) if billed else 0.0,
+            model=billed.model if billed else "",
             latency_ms=round((time.perf_counter() - t0) * 1000, 3),
             error=f"{type(exc).__name__}: {exc}",
         )
@@ -154,7 +166,7 @@ def run_ai_judge(
         if isinstance(idx, int) and ass in valid_assessments:
             per_crit[idx] = (ass, reason)
 
-    cost = round((in_tok * _INPUT_RATE_PER_M + out_tok * _OUTPUT_RATE_PER_M) / 1_000_000, 6)
+    cost = round(cost_usd(model, in_tok, out_tok), 6)
     return JudgeOutcome(
         used=True,
         per_criterion=per_crit,

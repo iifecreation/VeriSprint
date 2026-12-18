@@ -261,7 +261,7 @@ def _driver(fleet: _Fleet, **kw) -> RemoteRunnerDriver:
 async def test_remote_driver_signs_requests_and_verifies_responses():
     fleet = _Fleet()
     d = _driver(fleet)
-    handle = await d.submit({"job_id": "j"}, {"REPO_CHECKOUT_TOKEN": "ghs_x"})
+    handle = await d.submit({"job_id": "vm-123"}, {"REPO_CHECKOUT_TOKEN": "ghs_x"})
     assert handle == RunnerHandle("vm-123")
     st = await d.status(handle)
     assert st.state == "completed" and st.artifacts[0].kind == "junit" and st.events[0].event == "egress_denied"
@@ -353,3 +353,52 @@ def test_runner_package_cannot_execute_code_on_the_api_host():
                 fn = node.func
                 name = fn.attr if isinstance(fn, ast.Attribute) else getattr(fn, "id", "")
                 assert name not in FORBIDDEN_CALLS, f"{f.name}:{node.lineno} calls {name}()"
+
+
+# --- attacks on the control plane (Phase 4) -------------------------------------------------------------------------
+@pytest.mark.parametrize("url", ["https://2130706433", "https://127.1", "https://0x7f000001", "https://0177.0.0.1",
+                                 "https://0", "https://[::ffff:7f00:1]", "https://API.verisprint.io.",
+                                 "https://[::]"])
+def test_disguised_loopback_and_api_host_urls_are_refused(url):
+    with pytest.raises(RunnerNotConfigured):
+        validate_runner_url(url, api_base_url="https://api.verisprint.io")
+
+
+class _Lying(_Fleet):
+    def __init__(self, status: dict | None = None, job_id: str = "j"):
+        super().__init__()
+        self.status_body, self.job_id = status, job_id
+
+    def __call__(self, request):
+        path = request.url.path
+        if request.method == "POST" and path == "/v1/jobs":
+            out = json.dumps({"runner_job_id": self.job_id}).encode()
+            return self._signed(request, 202, out)
+        if request.method == "GET" and self.status_body is not None:
+            return self._signed(request, 200, json.dumps(self.status_body).encode())
+        return super().__call__(request)
+
+    def _signed(self, request, status, out):
+        ts, nonce = request.headers["X-VeriSprint-Timestamp"], request.headers["X-VeriSprint-Nonce"]
+        sig = sign(KEY.encode(), timestamp=ts, nonce=nonce, method=response_method(status), path=request.url.path,
+                   body=out)
+        return httpx.Response(status, content=out, headers={"X-VeriSprint-Timestamp": ts, "X-VeriSprint-Nonce": nonce,
+                                                            "X-VeriSprint-Signature": sig})
+
+
+async def test_the_fleet_must_use_the_job_id_the_api_chose():
+    with pytest.raises(RunnerError, match="job id"):
+        await _driver(_Lying(job_id="vm-other")).submit({"job_id": "j"}, {})
+    assert await _driver(_Lying(job_id="j")).submit({"job_id": "j"}, {}) == RunnerHandle("j")
+
+
+@pytest.mark.parametrize("body", [
+    {"state": "running", "events": [{"seq": "abc", "event": "x"}]},
+    {"state": "running", "events": [{"seq": True, "event": "x"}]},
+    {"state": "completed", "artifacts": [{"sha256": "a" * 64, "size_bytes": True}]},
+    {"state": "completed", "artifacts": [{"sha256": "a" * 64, "size_bytes": 10**12}]},
+    {"state": "running", "events": "not-a-list"},
+])
+async def test_malformed_status_is_a_runner_error_not_a_crash(body):
+    with pytest.raises(RunnerError):
+        await _driver(_Lying(status=body)).status(RunnerHandle("vm-123"))

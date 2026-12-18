@@ -181,6 +181,10 @@ def manifest_draft(spec: dict, cases_bytes: bytes) -> dict:
         "repositories": [{"id": k, "language": v.get("language", "unknown"),
                           "license_ok": "TO CONFIRM", "never_used_in_development": "TO CONFIRM"}
                          for k, v in sorted(spec["repositories"].items())],
+        "engine_commit_frozen": "TO FILL: the engine commit under evaluation, before running predict",
+        "reviewers": {role: {"id": "TO FILL: stable pseudonymous id", "labelled_without_ai_assistance": "TO CONFIRM",
+                             "not_an_engine_developer": "TO CONFIRM"}
+                      for role in ("reviewer_a", "reviewer_b", "adjudicator")},
     }
 
 

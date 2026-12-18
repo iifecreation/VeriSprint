@@ -9,6 +9,16 @@
 
 The engine never sees labels: `predict` runs before `seal`, reads no label file, and stores the
 engine commit and a hash of the predictions so `score` can detect tampering or re-runs.
+
+Independence controls (Phase 7, ADR-0012):
+  * `predict` refuses unless the manifest names a frozen engine commit, HEAD is that commit, and no engine file has
+    uncommitted changes; it records the engine's code digest and appends every run to `prediction_runs.jsonl`.
+    `score` fails `single_engine_commit` if the holdout was ever predicted with a different engine.
+  * `seal` refuses until both reviewers and the adjudicator are named and have attested that they labelled without
+    AI assistance and did not work on the engine; `score` validates the manifest against its schema.
+  * `check-labels` reports identical substantive notes from the two reviewers on the same case as a problem.
+  * `score` gates repository separation on the scored set (repositories, languages, largest repository's share)
+    and reports the evidence level behind every `verified` and the results per repository.
 """
 from __future__ import annotations
 
@@ -45,7 +55,17 @@ GATES = {
     # Of the criteria the engine called satisfied in cases it verified, the share whose cited lines a human reviewer
     # judged to show the criterion implemented (citation audit). Citation validity alone is not support.
     "min_verified_evidence_relevance": 0.95,
+    # Cases from one repository are not independent of each other: a set dominated by one repository measures that
+    # repository. The README requires >= 5 repositories and >= 3 languages; no repository may exceed 40% of cases.
+    "min_repositories": 5,
+    "min_languages": 3,
+    "max_repository_share": 0.40,
 }
+RUNS = "prediction_runs.jsonl"
+ROLES = ("reviewer_a", "reviewer_b", "adjudicator")
+# Paths whose uncommitted changes would make predictions come from code that is not the frozen commit.
+ENGINE_PATHS = ("app", "scripts/v3_release_gate.py", "scripts/benchmark_v3.py", "pyproject.toml")
+_MIN_COPIED_NOTE = 40
 AUDIT = LABELS / "citation_audit.csv"
 AUDIT_FIELDS = ["case_id", "criterion_index", "criterion", "row", "path", "line", "snippet", "answer", "notes"]
 
@@ -147,11 +167,14 @@ def kappa_critical(a: dict[str, dict], b: dict[str, dict]) -> float | None:
 def label_report() -> dict:
     ids = case_ids()
     problems: list[str] = []
+    if not ids:
+        problems.append("cases.json is missing or empty: there is nothing to label yet")
     for r in REVIEWERS:
         problems += label_problems(LABELS / f"{r}.csv", ids, require_all=True)
     if (LABELS / "resolved.csv").exists():
         problems += label_problems(LABELS / "resolved.csv", ids, require_all=False)
     a, b = (_read_labels(LABELS / f"{r}.csv", strict=False) for r in REVIEWERS)
+    problems += copied_notes(*(_notes(LABELS / f"{r}.csv") for r in REVIEWERS))
     if problems:     # labels with invalid rows cannot be combined; report the problems and what can be measured
         return {"cases": len(ids), "problems": problems, "kappa_verdict": kappa(a, b),
                 "kappa_critical": kappa_critical(a, b), "disagreements": sum(1 for i in set(a) & set(b) if a[i] != b[i]),
@@ -227,6 +250,15 @@ def cmd_adjudication_sheet() -> int:
     return 0
 
 
+def copied_notes(a: dict[str, str], b: dict[str, str]) -> list[str]:
+    """Two independent reviewers do not write the same sentence about a case. Identical substantive notes mean the
+    labels were shared, copied or generated from one source: the case must be relabelled independently."""
+    def norm(s: str) -> str:
+        return " ".join(s.lower().split())
+    same = sorted(cid for cid in set(a) & set(b) if len(norm(a[cid])) >= _MIN_COPIED_NOTE and norm(a[cid]) == norm(b[cid]))
+    return [f"reviewer_a and reviewer_b wrote identical notes for {cid}: labels must be independent" for cid in same]
+
+
 def _notes(path: Path) -> dict[str, str]:
     if not path.exists():
         return {}
@@ -245,6 +277,39 @@ def final_labels() -> tuple[dict[str, dict], list[str], float | None]:
         else:
             disputed.append(cid)   # single-reviewer or unresolved: not scored
     return final, sorted(disputed), kappa(a, b)
+
+
+def attestation_problems(m: dict) -> list[str]:
+    people = m.get("reviewers") or {}
+    problems = []
+    for role in ROLES:
+        p = people.get(role) or {}
+        if not str(p.get("id") or "").strip():
+            problems.append(f"manifest.reviewers.{role}.id is missing")
+        for flag in ("labelled_without_ai_assistance", "not_an_engine_developer"):
+            if p.get(flag) is not True:
+                problems.append(f"manifest.reviewers.{role}.{flag} is not attested")
+    ids = [str((people.get(r) or {}).get("id") or "").strip().lower() for r in ROLES]
+    if all(ids) and len(set(ids)) < len(ids):
+        problems.append("reviewer_a, reviewer_b and the adjudicator must be three different people")
+    return problems
+
+
+def manifest_problems(m: dict) -> list[str]:
+    import jsonschema
+    schema = json.loads((Path(__file__).resolve().parent.parent / "evals" / "v3" / "holdout" /
+                         "manifest.schema.json").read_text())
+    return [f"{'/'.join(str(x) for x in e.absolute_path) or '(root)'}: {e.message}"
+            for e in sorted(jsonschema.Draft202012Validator(schema).iter_errors(m), key=lambda e: list(e.path))]
+
+
+def _git_out(*args: str) -> str:
+    return subprocess.check_output(["git", *args], cwd=ROOT, text=True).strip()
+
+
+def engine_tree_dirty() -> list[str]:
+    out = subprocess.check_output(["git", "status", "--porcelain", "--", *ENGINE_PATHS], cwd=ROOT, text=True)
+    return [ln for ln in out.splitlines() if ln.strip()]      # keep the status columns: " M x" vs "M  x"
 
 
 def _manifest() -> dict:
@@ -274,7 +339,19 @@ def _predict() -> int:
     from app.verification.v3 import ENGINE_VERSION
     from app.verification.v3.pipeline import EngineOptions, verify
     cases = json.loads((HOLD / "cases.json").read_text())
+    from app.verification.v3.integrity import canonical, engine_code_digest, sha256_hex
+    frozen = _manifest().get("engine_commit_frozen")
+    rev = _git_out("rev-parse", "HEAD")
+    if not frozen:
+        raise SystemExit("freeze the engine first: set engine_commit_frozen in manifest.json")
+    if rev != frozen:
+        raise SystemExit(f"HEAD {rev[:10]} is not the frozen engine commit {frozen[:10]}")
+    dirty = engine_tree_dirty()
+    if dirty:
+        raise SystemExit(f"engine files have uncommitted changes, so predictions would not come from the frozen "
+                         f"commit: {dirty[:5]}")
     preds, cit_ok, cit_total, sat, sat_sup, unsafe = {}, 0, 0, 0, 0, []
+    detail: dict[str, dict] = {}
     evidence: list[dict] = []
     for c in cases:
         bundle = bench.dev_bundle(c)
@@ -293,13 +370,20 @@ def _predict() -> int:
                                "role": x.role, "engine_relevance": x.relevance}
                               for x in cr.citations if x.valid and x.role in ("implementation", "test")]})
         preds[c["id"]] = v.status
+        detail[c["id"]] = {"status": v.status, "evidence_level": v.evidence_level,
+                           "inputs_sha256": sha256_hex(canonical(v.inputs))}
     faults = bench.fault_injection(cases[:40], bench.dev_bundle)
     unsafe = faults["verified_under_fault"]
-    rev = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
-    out = {"engine_version": ENGINE_VERSION, "engine_commit": rev, "created_at": datetime.now(UTC).isoformat(),
-           "predictions": preds, "citations": [cit_ok, cit_total], "satisfied_supported": [sat_sup, sat],
+    code = engine_code_digest()
+    out = {"engine_version": ENGINE_VERSION, "engine_commit": rev, "engine_code_digest": code,
+           "created_at": datetime.now(UTC).isoformat(), "predictions": preds, "detail": detail,
+           "citations": [cit_ok, cit_total], "satisfied_supported": [sat_sup, sat],
            "verified_under_fault": unsafe, "evidence": evidence}
-    (HOLD / "predictions.json").write_text(json.dumps(out, indent=2) + "\n")
+    data = json.dumps(out, indent=2) + "\n"
+    (HOLD / "predictions.json").write_text(data)
+    with (HOLD / RUNS).open("a") as fh:      # every run is kept: re-predicting with another engine is visible
+        fh.write(json.dumps({"created_at": out["created_at"], "engine_commit": rev, "engine_code_digest": code,
+                             "predictions_sha256": hashlib.sha256(data.encode()).hexdigest()}) + "\n")
     print(f"wrote predictions for {len(preds)} cases at engine commit {rev[:10]}")
     return 0
 
@@ -310,6 +394,9 @@ def cmd_seal() -> int:
     m = _manifest()
     if m.get("sealed_labels"):
         raise SystemExit("already sealed")
+    who = attestation_problems(m)
+    if who:
+        raise SystemExit("reviewers have not attested independence: " + "; ".join(who))
     rep = label_report()
     if rep["problems"] or rep["unresolved"] or rep["unlabelled"]:
         raise SystemExit("labels are not ready to seal: run `check-labels` "
@@ -447,6 +534,59 @@ def evaluate(preds: dict[str, str], labels: dict[str, dict], extra: dict) -> dic
     return {"gates": results, "passed": all(ok for _, ok in results.values())}
 
 
+def _case_repos() -> dict[str, str]:
+    p = HOLD / "cases.json"
+    return {c["id"]: c.get("repository") or "?" for c in json.loads(p.read_text())} if p.exists() else {}
+
+
+def independence_gates(m: dict, pred: dict, labels: dict[str, dict]) -> dict:
+    out: dict[str, tuple] = {}
+    errs = manifest_problems(m) + attestation_problems(m)
+    out["manifest_valid"] = ("ok" if not errs else f"{len(errs)} problem(s), e.g. {errs[0]}", not errs)
+    runs = []
+    if (HOLD / RUNS).exists():
+        runs = [json.loads(ln) for ln in (HOLD / RUNS).read_text().splitlines() if ln.strip()]
+    engines = {(r.get("engine_commit"), r.get("engine_code_digest")) for r in runs}
+    same = bool(runs) and engines == {(m.get("engine_commit_frozen"), pred.get("engine_code_digest"))}
+    out["single_engine_commit"] = (f"{len(runs)} prediction run(s), {len(engines)} engine version(s)", same)
+    repos = _case_repos()
+    scored = [i for i in pred["predictions"] if i in labels]
+    counts: dict[str, int] = {}
+    for i in scored:
+        counts[repos.get(i, "?")] = counts.get(repos.get(i, "?"), 0) + 1
+    langs = {r.get("id"): r.get("language") for r in m.get("repositories") or [] if isinstance(r, dict)}
+    languages = {langs.get(r) for r in counts if langs.get(r) and langs.get(r) != "unknown"}
+    share = max(counts.values()) / len(scored) if scored else 1.0
+    out["repositories_scored"] = (len(counts), len(counts) >= GATES["min_repositories"])
+    out["languages_scored"] = (len(languages), len(languages) >= GATES["min_languages"])
+    out["max_repository_share"] = (round(share, 4), share <= GATES["max_repository_share"])
+    return out
+
+
+def breakdown(pred: dict, labels: dict[str, dict]) -> list[str]:
+    """Not gates: what backs each `verified`, and how each repository fared (a failure concentrated in one
+    repository is a different finding from one spread across all)."""
+    detail = pred.get("detail") or {}
+    levels: dict[str, int] = {}
+    for cid, status in pred["predictions"].items():
+        if status == "verified":
+            lv = (detail.get(cid) or {}).get("evidence_level", "unknown")
+            levels[lv] = levels.get(lv, 0) + 1
+    lines = [f"REPORT  verified_by_evidence_level: {json.dumps(levels, sort_keys=True)}"]
+    repos = _case_repos()
+    per: dict[str, list[int]] = {}
+    for cid, status in pred["predictions"].items():
+        if cid not in labels:
+            continue
+        row = per.setdefault(repos.get(cid, "?"), [0, 0, 0])
+        row[0] += 1
+        row[1] += labels[cid]["verdict"] != "verified" and status == "verified"
+        row[2] += labels[cid]["verdict"] == "verified" and status == "verified"
+    for repo, (n, fa, tp) in sorted(per.items()):
+        lines.append(f"REPORT  repository {repo}: {n} case(s), {fa} false approval(s), {tp} correct verified")
+    return lines
+
+
 def cmd_score() -> int:
     m = _manifest()
     sealed = m.get("sealed_labels")
@@ -458,7 +598,9 @@ def cmd_score() -> int:
     if sha256(HOLD / "predictions.json") != m.get("predictions_sha256"):
         raise SystemExit("predictions.json changed after sealing")
     pred = json.loads((HOLD / "predictions.json").read_text())
-    if m.get("engine_commit_frozen") and pred["engine_commit"] != m["engine_commit_frozen"]:
+    if not m.get("engine_commit_frozen"):
+        raise SystemExit("the engine commit was never frozen: these predictions cannot gate anything")
+    if pred["engine_commit"] != m["engine_commit_frozen"]:
         raise SystemExit("predictions were not produced by the frozen engine commit")
     labels, disputed, k = final_labels()
     rep = evaluate(pred["predictions"], labels, pred)
@@ -473,9 +615,12 @@ def cmd_score() -> int:
             raise SystemExit("citation_audit.csv changed after sealing")
         audit = read_audit(AUDIT)
     rep["gates"].update(score_audit(pred, audit))
+    rep["gates"].update(independence_gates(m, pred, labels))
     rep["passed"] = all(ok for _, ok in rep["gates"].values())
     for name, (value, ok) in rep["gates"].items():
         print(f"{'PASS' if ok else 'FAIL'}  {name}: {value}")
+    for line in breakdown(pred, labels):
+        print(line)
     print("RELEASE GATE:", "PASSED" if rep["passed"] else "NOT PASSED")
     return 0 if rep["passed"] else 1
 

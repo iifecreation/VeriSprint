@@ -11,7 +11,9 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import json
 import logging
+import re
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -46,6 +48,26 @@ MAX_CLEANUP_ATTEMPTS = 50
 MAX_ARTIFACTS = 200
 MAX_TOTAL_ARTIFACT_BYTES = 250 * 1024 * 1024
 QUEUED_TIMEOUT = timedelta(hours=1)
+MAX_RUNNER_EVENTS = 1000          # runner events recorded per job; beyond this one "capped" event is logged
+MAX_EVENT_DETAIL_BYTES = 4096     # larger details are replaced by a truncated preview
+# Credentials that must never reach the audit log, whatever the runner sends back.
+_TOKEN = re.compile(r"\bgh[pousr]_[A-Za-z0-9]{20,}\b|\bgithub_pat_[A-Za-z0-9_]{20,}\b|x-access-token:[^@\s\"]+")
+
+
+def _redact(text: str) -> str:
+    return _TOKEN.sub("[redacted]", text)
+
+
+def _bounded(detail: dict[str, Any]) -> dict[str, Any]:
+    """A runner-supplied event detail, redacted and size-limited, for the append-only audit log."""
+    try:
+        text = _redact(json.dumps(detail, default=str))
+    except (TypeError, ValueError):
+        return {"unreadable": True}
+    if len(text) > MAX_EVENT_DETAIL_BYTES:
+        return {"truncated": True, "bytes": len(text), "preview": text[:1000]}
+    out = json.loads(text)
+    return out if isinstance(out, dict) else {"value": out}
 ORCHESTRATOR = "orchestrator"
 REAPER = "reaper"
 
@@ -112,6 +134,23 @@ async def _lock(db: AsyncSession, job_id: UUID) -> RuntimeJob | None:
 async def _fail_before_dispatch(db: AsyncSession, job: RuntimeJob, reason: str, now: datetime) -> str:
     S.transition(db, job, S.FAILED, actor=ORCHESTRATOR, reason=reason, now=now)
     job.cleanup_status = "not_needed"
+    await db.commit()
+    return S.FAILED
+
+
+async def _fail_dispatch_unknown(driver: RunnerDriver, db: AsyncSession, job: RuntimeJob, reason: str,
+                                 now: datetime) -> str:
+    """The create request may have reached the fleet (a timeout, a lost or unverifiable reply, an error after
+    creation): a VM holding this job's checkout token may exist. It is addressed by the id the API chose, its
+    reference is recorded first, and it is torn down; the reaper retries until teardown is confirmed."""
+    job.runner_job_ref = str(job.id)
+    job.cleanup_status = "pending"
+    S.transition(db, job, S.FAILED, actor=ORCHESTRATOR, reason=reason, now=now)
+    S.log_event(db, job, actor=ORCHESTRATOR, event="dispatch_outcome_unknown",
+                detail={"runner_job_ref": job.runner_job_ref})
+    await db.commit()
+    job = await _lock(db, job.id) or job
+    await _teardown(driver, db, job, RunnerHandle(job.runner_job_ref or str(job.id)), actor=ORCHESTRATOR, now=now)
     await db.commit()
     return S.FAILED
 
@@ -210,12 +249,17 @@ async def execute_job(job_id: UUID | str, *, driver: RunnerDriver | None = None,
         job.deadline_at = now + timedelta(seconds=job.wall_clock_seconds + GRACE_SECONDS)
         spec = build_spec(job, repo)
         secrets: dict[str, str] = {}
+        sent = False
         try:
             secrets = dict(await provider(job, repo, workspace))
             job.secret_names = sorted(secrets)
+            sent = True
             handle = await driver.submit(spec, secrets)
-        except Exception as exc:  # noqa: BLE001 - nothing reached the fleet, so nothing to tear down
-            return await _fail_before_dispatch(db, job, f"Could not dispatch the job: {type(exc).__name__}: {exc}"[:500], now)
+        except Exception as exc:  # noqa: BLE001 - see below for what is torn down
+            why = _redact(f"Could not dispatch the job: {type(exc).__name__}: {exc}")[:500]
+            if not sent:     # no request reached the fleet
+                return await _fail_before_dispatch(db, job, why, now)
+            return await _fail_dispatch_unknown(driver, db, job, why, now)
         finally:
             for k in list(secrets):
                 secrets[k] = ""
@@ -232,6 +276,7 @@ async def execute_job(job_id: UUID | str, *, driver: RunnerDriver | None = None,
     reason: str | None = None
     last_status: RunnerStatus | None = None
     seen_seq = 0
+    recorded = 0
     errors = 0
     try:
         while True:
@@ -246,7 +291,7 @@ async def execute_job(job_id: UUID | str, *, driver: RunnerDriver | None = None,
                     try:
                         await driver.cancel(handle)
                     except RunnerError as exc:
-                        S.log_event(db, job, actor=ORCHESTRATOR, event="cancel_error", detail={"error": str(exc)[:300]})
+                        S.log_event(db, job, actor=ORCHESTRATOR, event="cancel_error", detail={"error": _redact(str(exc))[:300]})
                         await db.commit()
                     final, reason = S.CANCELLED, "Cancelled on request."
                     break
@@ -264,7 +309,7 @@ async def execute_job(job_id: UUID | str, *, driver: RunnerDriver | None = None,
                     errors = 0
                 except RunnerError as exc:
                     errors += 1
-                    S.log_event(db, job, actor=ORCHESTRATOR, event="status_error", detail={"error": str(exc)[:300]})
+                    S.log_event(db, job, actor=ORCHESTRATOR, event="status_error", detail={"error": _redact(str(exc))[:300]})
                     await db.commit()
                     if errors >= MAX_STATUS_ERRORS:
                         final, reason = S.FAILED, f"Runner unreachable after {errors} attempts: {exc}"[:500]
@@ -275,16 +320,23 @@ async def execute_job(job_id: UUID | str, *, driver: RunnerDriver | None = None,
                         break
                     continue
                 for ev in status.events:
-                    if ev.seq > seen_seq:
-                        S.log_event(db, job, actor="runner", event=ev.event or "runner_event", detail=ev.detail)
-                        seen_seq = ev.seq
+                    if ev.seq <= seen_seq:
+                        continue
+                    seen_seq = ev.seq
+                    if recorded < MAX_RUNNER_EVENTS:
+                        S.log_event(db, job, actor="runner", event=ev.event or "runner_event", detail=_bounded(ev.detail))
+                    elif recorded == MAX_RUNNER_EVENTS:
+                        S.log_event(db, job, actor=ORCHESTRATOR, event="runner_events_capped",
+                                    detail={"limit": MAX_RUNNER_EVENTS})
+                    recorded += 1
                 if status.state == "running" and job.state == S.DISPATCHED:
                     S.transition(db, job, S.RUNNING, actor=ORCHESTRATOR, now=now)
                 await db.commit()
                 if status.state in RUNNER_TERMINAL:
                     last_status = status
                     final = {"completed": S.COMPLETED, "failed": S.FAILED, "timed_out": S.TIMED_OUT}.get(status.state, S.FAILED)
-                    reason = status.reason or ("The runner cancelled the job." if status.state == "cancelled" else None)
+                    reason = _redact(status.reason) if status.reason else (
+                        "The runner cancelled the job." if status.state == "cancelled" else None)
                     break
     except Exception as exc:
         logger.exception("runtime job %s: orchestrator error", job_id)
@@ -361,7 +413,7 @@ async def reap_runtime_jobs(ctx: dict | None = None, *, driver: RunnerDriver | N
             try:
                 drv = driver or get_driver()
             except RunnerNotConfigured as exc:
-                S.log_event(db, job, actor=REAPER, event="reap_blocked", detail={"error": str(exc)[:300]})
+                S.log_event(db, job, actor=REAPER, event="reap_blocked", detail={"error": _redact(str(exc))[:300]})
                 await db.commit()
                 continue
             handle = RunnerHandle(job.runner_job_ref) if job.runner_job_ref else None
@@ -370,7 +422,7 @@ async def reap_runtime_jobs(ctx: dict | None = None, *, driver: RunnerDriver | N
                     try:
                         await drv.cancel(handle)
                     except Exception as exc:  # noqa: BLE001 - teardown below still runs
-                        S.log_event(db, job, actor=REAPER, event="cancel_error", detail={"error": str(exc)[:300]})
+                        S.log_event(db, job, actor=REAPER, event="cancel_error", detail={"error": _redact(str(exc))[:300]})
                 to = S.CANCELLED if job.state == S.CANCELLING else S.TIMED_OUT
                 S.transition(db, job, to, actor=REAPER, now=now,
                              reason="The worker stopped tracking this job; it was stopped and cleaned up by the reaper.")

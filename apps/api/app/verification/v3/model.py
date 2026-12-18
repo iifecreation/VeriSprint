@@ -186,7 +186,7 @@ class TestAssessment:
     quality: str                     # meaningful | tautological | mocked_subject | no_assertion | echo_assertion | skipped | no_subject_call
     exercised: list[str] = field(default_factory=list)   # production symbols called
     reason: str = ""
-    executed: str | None = None      # passed | failed | skipped | error | None (not executed)
+    executed: str | None = None      # passed | failed | skipped | error | flaky | None (not executed)
 
 
 @dataclass
@@ -215,6 +215,7 @@ class StageRecord:
     ok: bool
     ms: float
     error: str | None = None
+    reused: bool = False             # taken from an earlier requirement of the same run (session.py); ms is then 0
 
 
 @dataclass
@@ -228,6 +229,8 @@ class AIUsage:
     latency_ms: float = 0.0
     errors: list[str] = field(default_factory=list)
     rejected_quotes: int = 0         # AI judgements discarded because their quote was not in the evidence
+    cached: int = 0                  # judgements reused for byte-identical criterion and code (not billed again)
+    skipped_budget: int = 0          # criteria the AI did not read because the budget could not cover the call
 
 
 @dataclass
@@ -254,8 +257,12 @@ class Verdict:
     ai: AIUsage = field(default_factory=AIUsage)
     stages: list[StageRecord] = field(default_factory=list)
     coverage: dict[str, Any] = field(default_factory=dict)
+    # What this verdict was computed from (integrity.inputs_manifest): hashes and ids, never customer content.
+    inputs: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
+        """The stored form, sealed: `integrity` is a digest over everything else (integrity.seal)."""
+        from app.verification.v3.integrity import SEAL_FIELD, seal
         d = asdict(self)
-        # sets are not JSON serialisable; criteria/findings contain none, but be defensive
+        d[SEAL_FIELD] = seal(d)
         return d

@@ -34,6 +34,8 @@ from app.db.models import (
     Ticket,
 )
 from app.static_auditor import compute_readiness_status
+from app.verification.contract import coverage as contract_coverage
+from app.verification.contract import latest_by_requirement
 
 SUPPORTED_MIN = 75  # same cut as app/assurance.py "verified"
 PARTIAL_MIN = 35  # same cut as app/assurance.py "partial"
@@ -152,6 +154,7 @@ async def build_overview(db: AsyncSession, repo_id: UUID) -> Overview:
 
     # --- Requirements and audits ---------------------------------------------
     requirements = {"total": 0, "verified": 0, "partial": 0, "contradicted": 0, "missing": 0, "inconclusive": 0, "unverifiable": 0, "pending": 0}
+    all_statuses: list[str | None] = []
     projects_out: list[dict] = []
     projects = (
         await db.execute(select(AssuranceProject).where(AssuranceProject.repo_id == repo_id).order_by(AssuranceProject.name))
@@ -159,27 +162,21 @@ async def build_overview(db: AsyncSession, repo_id: UUID) -> Overview:
     last_check: datetime | None = None
     for p in projects:
         req_ids = (await db.execute(select(ProjectRequirement.id).where(ProjectRequirement.project_id == p.id, ProjectRequirement.retired_at.is_(None)))).scalars().all()
-        p_counts = {"total": len(req_ids), "verified": 0, "partial": 0, "contradicted": 0, "missing": 0, "inconclusive": 0, "unverifiable": 0, "pending": 0}
+        newest: dict = {}
         if req_ids:
-            latest_v = (
-                select(RequirementVerification.requirement_id, func.max(RequirementVerification.verified_at).label("at"))
-                .where(RequirementVerification.requirement_id.in_(req_ids))
-                .group_by(RequirementVerification.requirement_id)
-                .subquery()
-            )
-            rows = (
-                await db.execute(
-                    select(RequirementVerification.status, RequirementVerification.verified_at).join(
-                        latest_v,
-                        (latest_v.c.requirement_id == RequirementVerification.requirement_id)
-                        & (latest_v.c.at == RequirementVerification.verified_at),
-                    )
-                )
-            ).all()
-            for status, at in rows:
-                p_counts[status if status in p_counts else "pending"] += 1
-                last_check = at if last_check is None or at > last_check else last_check
-            p_counts["pending"] += len(req_ids) - len(rows)
+            # One latest verdict per requirement, chosen as every other surface chooses it (a tie on verified_at
+            # used to count a requirement twice here).
+            newest = latest_by_requirement((await db.execute(
+                select(RequirementVerification).where(RequirementVerification.requirement_id.in_(req_ids))
+            )).scalars().all())
+            for v in newest.values():
+                last_check = v.verified_at if last_check is None or v.verified_at > last_check else last_check
+        statuses = [newest[i].status if i in newest else None for i in req_ids]
+        all_statuses += statuses
+        pc = contract_coverage(statuses)
+        p_counts = {"total": pc.total, **{k: pc.counts[k] for k in ("verified", "partial", "contradicted", "missing",
+                                                                  "inconclusive", "unverifiable")},
+                    "pending": pc.counts["not_checked"]}
         for k in requirements:
             requirements[k] += p_counts[k]
 
@@ -189,7 +186,7 @@ async def build_overview(db: AsyncSession, repo_id: UUID) -> Overview:
         )
         critical = sum(1 for f in findings if f.severity == "critical")
         high = sum(1 for f in findings if f.severity == "high")
-        coverage = round(100 * p_counts["verified"] / p_counts["total"], 1) if p_counts["total"] else None
+        coverage = pc.coverage_pct if pc.total else None
         projects_out.append({
             "id": p.id, "name": p.name, "readiness_status": readiness, "requirements": p_counts,
             "coverage_pct": coverage, "critical_findings": critical, "high_findings": high,

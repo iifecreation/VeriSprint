@@ -7,11 +7,15 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from app.integrations.object_storage import get_raw_diff
 from app.verification.v3.adapter import GitHubContextProvider, RepoContextProvider, V3Run, verify_requirement_v3
+from app.verification.v3.ai_entailment import JUDGEMENTS, configured_model
+from app.verification.v3.model import AIUsage
 from app.verification.v3.pipeline import EngineOptions
+from app.verification.v3.session import AnalysisSession
 
 logger = logging.getLogger(__name__)
 
@@ -44,12 +48,20 @@ def provider_for(installation_id: int | None, repo_full_name: str | None, max_fi
 
 async def run_v3(requirement, commits: list, tickets: list, *, provider: RepoContextProvider | None,
                  cfg: V3Settings, history_nonempty: bool, runtime: list | None = None,
-                 test_runs: list | None = None) -> V3Run | None:
-    """Run v3 off the event loop. Returns None only if the engine itself raised (logged)."""
-    opts = EngineOptions(use_ai=cfg.use_ai, ai_budget_usd=cfg.ai_budget_usd)
+                 test_runs: list | None = None, session: AnalysisSession | None = None,
+                 usage: AIUsage | None = None, ai_allowance_usd: float | None = None,
+                 cache_scope: str | None = None, diff_loader: Callable[[str], str] | None = None) -> V3Run | None:
+    """Run v3 off the event loop. Returns None only if the engine itself raised (logged).
+
+    `ai_allowance_usd` is what the workspace has left this month; the smaller of it and the per-verification budget
+    applies. AI answers are reused only with a `cache_scope` (one repository of one installation)."""
+    budget = cfg.ai_budget_usd if ai_allowance_usd is None else min(cfg.ai_budget_usd, max(0.0, ai_allowance_usd))
+    opts = EngineOptions(use_ai=cfg.use_ai, ai_budget_usd=budget, ai_model=configured_model(), ai_usage=usage,
+                         ai_cache=JUDGEMENTS if cache_scope else None, ai_cache_scope=cache_scope or "",
+                         session=session)
     try:
         return await asyncio.to_thread(verify_requirement_v3, requirement, commits, tickets, provider=provider,
-                                       diff_loader=get_raw_diff, options=opts, history_nonempty=history_nonempty,
+                                       diff_loader=diff_loader or get_raw_diff, options=opts, history_nonempty=history_nonempty,
                                        runtime=runtime, test_runs=test_runs)
     except Exception:
         logger.exception("engine v3 failed for requirement %s", getattr(requirement, "id", "?"))

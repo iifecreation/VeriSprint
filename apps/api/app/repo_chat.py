@@ -30,6 +30,7 @@ from sqlalchemy import Text, cast, func, select
 from app.db.evidence_queries import select_evidence_for_repo
 from app.db.models import ChatQuery, Commit, EvidenceItem, PullRequest, PullRequestSnapshot
 from app.db.session import AsyncSessionLocal, VectorSessionLocal
+from app import llm_usage
 from app.integrations import llm_client
 from app.schemas import ChatCitation, RepoChatAnswer
 
@@ -217,7 +218,10 @@ async def answer_question(repo_id: UUID, question: str, asked_by: str | None) ->
         return RepoChatAnswer(answer=ABSTAIN_NO_EVIDENCE, abstained=True, abstain_reason="no_relevant_evidence",
                               citations=[])
 
-    raw = (await asyncio.to_thread(_complete, question, items)).strip()
+    try:
+        raw = (await asyncio.to_thread(_complete, question, items)).strip()
+    finally:
+        await llm_usage.flush()
     text, cited = ("", []) if INSUFFICIENT in raw else number_citations(raw, items)
     if not cited:
         await _log(repo_id, asked_by, question, ABSTAIN_NOT_SUPPORTED, [])

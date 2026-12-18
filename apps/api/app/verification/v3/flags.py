@@ -35,7 +35,8 @@ _FALSE = r"(?:False|false|0|['\"](?:false|0|off|no|disabled)['\"]|off|no|None|nu
 _PROD_CONFIG = re.compile(r"(?:^|/)(?:\.env(?:\.production|\.prod)?|.*prod[\w.-]*\.(?:py|ya?ml|json|toml|env|ts|js)|"
                           r"settings(?:/base|/production)?\.py|config/[\w/.-]+|values(?:-prod)?\.ya?ml|"
                           r"docker-compose(?:\.prod)?\.ya?ml|k8s/[\w/.-]+|helm/[\w/.-]+|.*\.tf)$", re.IGNORECASE)
-_NON_PROD_CONFIG = re.compile(r"(?:^|/)(?:\.env\.(?:example|sample|test|local|dev|development)|.*(?:test|dev|local|"
+_NON_PROD_CONFIG = re.compile(r"(?:^|/)(?:\.env\.(?:example|sample|test|local|dev|development)|"
+                              r"\.env(?:\.[\w-]+)*\.(?:example|sample|template|dist)|.*(?:test|dev|local|"
                               r"staging)[\w.-]*\.(?:py|ya?ml|json|toml|env))$", re.IGNORECASE)
 
 
@@ -64,9 +65,13 @@ def _resolve(key: str, ws: Workspace) -> tuple[str, str]:
     prod_off: list[str] = []
     default_on: list[str] = []
     default_off: list[str] = []
+    needles = [v.lower() for v in variants]
     for fv in ws.files.values():
         if fv.role in ("test", "doc", "lock", "generated"):
             continue
+        low = fv.text.lower()
+        if not any(n in low for n in needles):
+            continue          # every pattern below needs a key variant on the line (case-insensitively)
         nonprod = bool(_NON_PROD_CONFIG.search(fv.path))
         prod = bool(_PROD_CONFIG.search(fv.path)) and not nonprod
         for i, ln in enumerate(fv.lines, start=1):

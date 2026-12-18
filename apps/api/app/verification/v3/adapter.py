@@ -49,9 +49,23 @@ class GitHubContextProvider:
         return self._cache[key]
 
     def snapshot(self, head_sha: str, touched: list[str]) -> RepoSnapshot:
+        from app.verification.v3.snapshot_store import STORE, SnapshotIntegrityError
+
         key = ("snap", head_sha, tuple(sorted(touched)))
         if key not in self._cache:
-            self._cache[key] = self._snapshot(head_sha, touched)
+            addr = (self.installation_id, self.repo_full_name, head_sha)
+            held = STORE.get(addr)       # a whole-repository snapshot of this commit, from an earlier run
+            if held is not None:
+                self._cache[key] = held
+            else:
+                snap = self._snapshot(head_sha, touched)
+                try:
+                    snap = STORE.put(addr, snap)
+                except SnapshotIntegrityError:
+                    # Same commit, different content: use neither as proof of completeness.
+                    snap = RepoSnapshot(files=snap.files, complete=False, all_paths=snap.all_paths,
+                                        revision=snap.revision, manifest=snap.manifest)
+                self._cache[key] = snap
         return self._cache[key]
 
     def _combined_diff(self, base_sha: str, head_sha: str) -> str:
@@ -154,7 +168,7 @@ def to_legacy(verdict: Verdict) -> VerificationResult:
         status=status,
         confidence_band=verdict.confidence,
         score=score,
-        method="evidence_v3_ai" if verdict.ai.calls else "evidence_v3",
+        method="evidence_v3_ai" if verdict.ai.used else "evidence_v3",
         rationale=rationale[:4000],
         evidence_item_ids=[],
         matched_files=matched,

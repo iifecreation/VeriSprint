@@ -19,6 +19,7 @@ from app.observability import capture_worker_errors, init_sentry
 from app.queue.outbox import sweep_pending_outbox
 from app.runtime_runner.limits import GRACE_SECONDS, MAX_LIMITS
 from app.runtime_runner.orchestrator import reap_runtime_jobs, run_runtime_job
+from app.verification.pilot import run_shadow_verifications
 from app.workers.analysis import analyze_commit, analyze_pull_request_snapshot
 from app.workers.anomaly import detect_activity_anomalies
 from app.workers.assurance import reverify_repo_assurance_projects
@@ -90,6 +91,8 @@ class WorkerSettings:
         capture_worker_errors("ingestion")(sync_jira_tickets),
         capture_worker_errors("ingestion")(sync_linear_tickets),
         capture_worker_errors("assurance")(reverify_repo_assurance_projects),
+        # ADR-0015: the engine v3 pilot. Does nothing unless switched on for the workspace.
+        func(cast(Any, capture_worker_errors("pilot")(run_shadow_verifications)), timeout=900, max_tries=2),
         # ADR-0009: only talks to the separate runner fleet; never executes customer code here.
         # One try: a retry would dispatch a second VM, and the reaper cleans up after a crash.
         func(cast(Any, capture_worker_errors("runtime_runner")(run_runtime_job)),

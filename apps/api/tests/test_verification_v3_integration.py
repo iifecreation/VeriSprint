@@ -223,6 +223,22 @@ def test_citation_audit_is_blind_to_engine_relevance_and_fails_closed():
         "verified_evidence_relevance"][1]                             # an unaudited criterion fails
 
 
+def _capture_jobs(monkeypatch) -> list[tuple]:
+    """Jobs the outbox would hand to Redis. `_run_jobs` then runs them the way a worker would."""
+    from app.queue import outbox
+    jobs: list[tuple] = []
+
+    async def fake(name, *args, **kwargs):
+        jobs.append((name, args, kwargs))
+    monkeypatch.setattr(outbox, "enqueue", fake)
+    return jobs
+
+
+async def _run_shadow_jobs(jobs: list[tuple]) -> list[dict]:
+    from app.verification.pilot import JOB, run_shadow_verifications
+    return [await run_shadow_verifications(None, *args) for name, args, _ in jobs if name == JOB]
+
+
 # --- router: shadow mode ------------------------------------------------------------------------
 async def test_shadow_mode_records_v3_without_changing_the_customer_verdict(db, workspace, repo, monkeypatch):
     from conftest import confirm_draft_baseline
@@ -233,7 +249,9 @@ async def test_shadow_mode_records_v3_without_changing_the_customer_verdict(db, 
     from app.verification.v3 import service as v3_service
 
     base = app_config.get_settings()
-    shadow_cfg = base.model_copy(update={"verification_v3_shadow": True})
+    shadow_cfg = base.model_copy(update={"verification_v3_shadow": True,
+                                         "verification_v3_pilot_workspaces": str(workspace.id)})
+    jobs = _capture_jobs(monkeypatch)
     monkeypatch.setattr(app_config, "get_settings", lambda: shadow_cfg)
     diff = ("diff --git a/app/views.py b/app/views.py\n--- /dev/null\n+++ b/app/views.py\n@@ -0,0 +1,2 @@\n"
             "+def register(request):\n+    raise NotImplementedError\n")
@@ -256,6 +274,7 @@ async def test_shadow_mode_records_v3_without_changing_the_customer_verdict(db, 
     primary = out.requirements[0].latest_verification
     assert primary is not None and primary.method == "static_evidence"     # v1 still decides what customers see
     assert primary.evidence_level == "unassessed" and primary.criteria_evidence == []   # v1 grades no evidence
+    assert [r["recorded"] for r in await _run_shadow_jobs(jobs)] == [1]
     rows = (await db.execute(select(VerificationShadowResult).where(
         VerificationShadowResult.workspace_id == workspace.id))).scalars().all()
     assert len(rows) == 1
@@ -325,7 +344,7 @@ async def test_mcp_submit_claim_uses_the_configured_engine(db, workspace, repo, 
     from uuid import uuid4
 
     from app.auth.security import hash_api_token
-    from app.db.models import ProjectRequirement, RequirementVerification
+    from app.db.models import AssuranceProject, ProjectRequirement, RequirementVerification
     from app.mcp_server import submit_claim
 
     _use_engine(monkeypatch, verification_engine_version="v3")
@@ -335,8 +354,8 @@ async def test_mcp_submit_claim_uses_the_configured_engine(db, workspace, repo, 
     out = await submit_claim(workspace_token=token, repo_full_name=repo.full_name, claim_title="User registration",
                              claim_description="Registering with an email and password creates a user account")
     assert out["status"] != "verified"
-    req = (await db.execute(select(ProjectRequirement).where(ProjectRequirement.title == "User registration"))
-           ).scalars().one()
+    req = (await db.execute(select(ProjectRequirement).join(AssuranceProject).where(
+        AssuranceProject.workspace_id == workspace.id, ProjectRequirement.title == "User registration"))).scalars().one()
     row = (await db.execute(select(RequirementVerification).where(RequirementVerification.requirement_id == req.id))
            ).scalars().one()
     assert row.engine_version.startswith("3.") and row.method == "evidence_v3"
@@ -361,10 +380,13 @@ async def test_pr_check_uses_the_configured_engine_and_never_shadows(db, workspa
     claim = out.claim_results[0]
     assert claim.method == "evidence_v3" and claim.status != "verified" and out.passed is False
 
-    _use_engine(monkeypatch, verification_v3_shadow=True)        # v1 primary + shadow: claims are not stored,
+    jobs = _capture_jobs(monkeypatch)
+    _use_engine(monkeypatch, verification_v3_shadow=True,        # v1 primary + shadow: claims are not stored,
+                verification_v3_pilot_workspaces=str(workspace.id))
     await agent_assurance_check(                                   # so nothing may be shadowed
         payload=AgentCheckRequest(repo_full_name=repo.full_name, claims=["User registration"]),
         x_verisprint_token=token, db=db)
+    assert jobs == []
     assert not (await db.execute(select(VerificationShadowResult).where(
         VerificationShadowResult.workspace_id == workspace.id))).scalars().all()
 
@@ -389,8 +411,10 @@ async def test_push_reverify_worker_uses_the_configured_engine_and_shadow(db, wo
     req_ids = select(ProjectRequirement.id).where(ProjectRequirement.project_id == created.id)
     repo_id = str(repo.id)            # read before expire_all(): an expired attribute cannot lazy-load here
 
-    _use_engine(monkeypatch, verification_v3_shadow=True)
+    jobs = _capture_jobs(monkeypatch)
+    _use_engine(monkeypatch, verification_v3_shadow=True, verification_v3_pilot_workspaces=str(workspace.id))
     await reverify_repo_assurance_projects(None, repo_id, revision="push-1")
+    await _run_shadow_jobs(jobs)
     db.expire_all()
     rows = (await db.execute(select(RequirementVerification).where(
         RequirementVerification.requirement_id.in_(req_ids)))).scalars().all()

@@ -7,13 +7,14 @@ Phase 2 & 3a Software Delivery Assurance router:
   - Run deterministic Static Application Audits over stored commit diffs, EvidenceItems,
     and merged PR review history, persisting concrete findings with file paths and fixes.
 """
+import asyncio
 import re
 import time
 from datetime import UTC, datetime
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, Header, HTTPException
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy import false as sa_false
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -36,6 +37,7 @@ from app.cost_accounting import (
     get_monthly_workspace_usage,
     get_plan_audit_limits,
     open_audit_budget,
+    remaining_budget_usd,
 )
 from app.db.models import (
     AssuranceAuditRun,
@@ -56,12 +58,14 @@ from app.db.models import (
     RequirementBaseline,
     RequirementVerification,
     Ticket,
+    UsageLedgerEntry,
     User,
     Workspace,
     WorkspaceStatus,
 )
 from app.db.session import get_db
 from app.pr_checks import find_run, mark_superseded, publish_state
+from app.queue.outbox import flush_outbox_events
 from app.regression_diff import compute_regression_diff, finding_fingerprint
 from app.report_shares import create_share, report_meta
 from app.runtime_auditor import StagingUrlError, run_runtime_staging_audit
@@ -108,6 +112,9 @@ from app.static_auditor import (
     run_static_repository_audit,
     scan_unified_diff,
 )
+from app.verification.contract import coverage as contract_coverage
+from app.verification.contract import latest_by_requirement
+from app.verification.pilot import queue_shadow
 
 router = APIRouter(prefix="/assurance", tags=["assurance"], dependencies=[Depends(require_active_access)])
 agent_router = APIRouter(prefix="/assurance/agent", tags=["assurance-agent"])
@@ -158,18 +165,10 @@ async def _build_project_requirements(
         .scalars()
         .all()
     )
-    latest_by_req: dict[UUID, RequirementVerification] = {}
-    for v in ver_rows:
-        if v.requirement_id not in latest_by_req:
-            latest_by_req[v.requirement_id] = v
-
-    counts = {"verified": 0, "partial": 0, "contradicted": 0, "missing": 0, "inconclusive": 0, "unverifiable": 0,
-              "pending": 0}
+    latest_by_req: dict[UUID, RequirementVerification] = latest_by_requirement(ver_rows)
     out_reqs: list[RequirementOut] = []
     for r in req_rows:
         latest = latest_by_req.get(r.id)
-        st = latest.status if latest else "pending"
-        counts[st if st in counts else "pending"] += 1
         out_reqs.append(
             RequirementOut(
                 id=r.id,
@@ -189,16 +188,16 @@ async def _build_project_requirements(
             )
         )
 
-    total = len(req_rows)
-    coverage_pct = round(100.0 * (counts["verified"] + 0.5 * counts["partial"]) / total, 1) if total else 0.0
+    cov = contract_coverage(latest_by_req[r.id].status if r.id in latest_by_req else None for r in req_rows)
+    counts = cov.counts
     return out_reqs, AssuranceCoverageSummary(
-        total=total,
+        total=cov.total,
         verified=counts["verified"],
         partial=counts["partial"],
         missing=counts["missing"],
         unverifiable=counts["unverifiable"],
-        pending=counts["pending"],
-        coverage_pct=coverage_pct,
+        pending=counts["not_checked"],
+        coverage_pct=cov.coverage_pct,
         contradicted=counts["contradicted"],
         inconclusive=counts["inconclusive"],
     )
@@ -292,7 +291,8 @@ def _run_record(project: AssuranceProject, run_type: str, meter: BudgetMeter, *,
     return AssuranceAuditRun(
         project_id=project.id, workspace_id=project.workspace_id, repo_id=project.repo_id, run_type=run_type,
         duration_ms=elapsed, commits_scanned=commits_scanned, diffs_scanned=diffs_scanned,
-        bytes_scanned=meter.bytes_scanned, probes_executed=meter.probes, llm_input_tokens=0, llm_output_tokens=0,
+        bytes_scanned=meter.bytes_scanned, probes_executed=meter.probes,
+        llm_input_tokens=meter.ai.input_tokens, llm_output_tokens=meter.ai.output_tokens,
         estimated_cost_usd=meter.spent_usd(elapsed), status="stopped_budget" if stopped else "completed",
         stop_reason=reason, items_planned=planned, items_completed=meter.items_done,
         budget_remaining_usd=round(meter.remaining_usd, 6),
@@ -894,11 +894,13 @@ async def verify_assurance_project(
                 .order_by(RequirementVerification.verified_at.asc()))).all():
             previous[rid] = st  # ascending, so the last write is the latest verdict
     verdict_changes: list[dict] = []
+    stored: list[RequirementVerification] = []
     from app.verification.engine_select import EngineRunner
     # ADR-0008: one selection path for every caller; v3 is advisory and reads the repository read-only.
     repo_row = await db.get(Repo, project.repo_id)
     runner = EngineRunner.for_repo(getattr(workspace, "github_installation_id", None),
                                    getattr(repo_row, "full_name", None))
+    runner.limit_ai(meter.ai, meter.left_usd)
     await runner.attach_runtime_evidence(db, workspace_id=project.workspace_id, repo_id=project.repo_id,
                                          commits=commits)
     for req in req_rows:
@@ -926,12 +928,7 @@ async def verify_assurance_project(
             verdict_details_json=verdict_details,
         )
         db.add(primary_row)
-        if runner.shadow:
-            await db.flush()   # assigns primary_row.id
-            shadow_row = await runner.shadow_row(req, primary_row, project.workspace_id, engine_out, commits,
-                                                 evidence_items, tickets)
-            if shadow_row is not None:
-                db.add(shadow_row)
+        stored.append(primary_row)
 
     await db.flush()
     db.add(_run_record(project, "requirement_verify", meter, planned=len(req_rows), commits_scanned=len(commits),
@@ -958,7 +955,9 @@ async def verify_assurance_project(
             "verdict_changes": verdict_changes,
         },
     )
+    shadow_events = await queue_shadow(db, project.workspace_id, stored, commits)
     await db.commit()
+    await flush_outbox_events(db, shadow_events)
     await db.refresh(project)
 
     return await _build_project_detail(db, project)
@@ -1033,7 +1032,8 @@ async def audit_assurance_project(
             .all()
         )
 
-    detected = run_static_repository_audit(commits[: limits.max_diffs_per_audit], evidence_items, merged_prs, reviewed_pr_ids)
+    # Off the event loop: it downloads up to `max_diffs_per_audit` stored diffs.
+    detected = await asyncio.to_thread(run_static_repository_audit, commits[: limits.max_diffs_per_audit], evidence_items, merged_prs, reviewed_pr_ids)
 
     await db.execute(
         delete(AssuranceFinding).where(
@@ -1557,9 +1557,11 @@ async def agent_assurance_check(
             .all()
         )
         from app.verification.engine_select import EngineRunner
-        # Same engine selection as every other caller. No shadow: these claims are never stored as requirements.
-        claim_runner = EngineRunner.for_repo(getattr(workspace, "github_installation_id", None), repo.full_name,
-                                             allow_shadow=False)
+        # Same engine selection as every other caller. Never shadowed: these claims are not stored as requirements.
+        claim_runner = EngineRunner.for_repo(getattr(workspace, "github_installation_id", None), repo.full_name)
+        if claim_runner.may_use_ai:
+            left = await remaining_budget_usd(db, workspace)
+            claim_runner.limit_ai(claim_runner.spend, lambda: left - claim_runner.spend.usd)
         await claim_runner.attach_runtime_evidence(db, workspace_id=workspace.id, repo_id=repo.id, commits=commits)
         for raw_claim in payload.claims:
             text = raw_claim.strip()
@@ -1586,6 +1588,16 @@ async def agent_assurance_check(
                     gaps=outcome.gaps,
                 )
             )
+
+        if claim_runner.spend.usd:
+            # No audit run exists for a check, so the AI spend goes on the ledger, where the monthly cap counts it.
+            if ledger_key is not None:
+                await db.execute(update(UsageLedgerEntry).where(UsageLedgerEntry.idempotency_key == ledger_key[:200])
+                                 .values(cost_usd=round(claim_runner.spend.usd, 6)))
+            else:
+                await claim_run(db, workspace_id=workspace.id, key=f"agent_check:{uuid4()}", kind="agent_check",
+                                revision=head_sha[:64] or None, cost_usd=round(claim_runner.spend.usd, 6))
+                await db.commit()
 
     diff_findings_raw = scan_unified_diff(payload.diff_text, payload.commit_sha) if payload.diff_text else []
     diff_findings: list[dict[str, str | None]] = [

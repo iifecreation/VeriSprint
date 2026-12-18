@@ -1,6 +1,7 @@
 """Language, file-role and lexical helpers shared by the v3 analysers."""
 from __future__ import annotations
 
+import functools
 import re
 
 _EXT_LANG = {
@@ -16,15 +17,19 @@ _TEST_PATH = re.compile(
     r"(^|/)test_[^/]+$|Test\.(?:php|java|kt|cs)$|Tests?\.swift$)",
     re.IGNORECASE,
 )
-_DOC_PATH = re.compile(r"(\.(?:md|mdx|rst|txt|adoc)$|(^|/)(?:readme|changelog|license|contributing)(\.|$)|(^|/)docs?/)",
-                       re.IGNORECASE)
+_DOC_PATH = re.compile(r"(\.(?:md|mdx|rst|txt|adoc)$|(^|/)docs?/)", re.IGNORECASE)
+# a docs/ folder inside an application's source tree is a feature (src/app/docs/page.tsx serves /docs), not docs
+_APP_DOCS = re.compile(r"(^|/)(?:src|app|pages|routes)/(?:[^/]+/)*docs?/", re.IGNORECASE)
+# README / CHANGELOG / LICENSE / CONTRIBUTING are documents only when they are not code: app/routers/changelog.py
+# and src/license.ts are source files.
+_DOC_NAME = re.compile(r"(^|/)(?:readme|changelog|license|contributing)(\.|$)", re.IGNORECASE)
 _LOCK_PATH = re.compile(
     r"(^|/)(?:package-lock\.json|yarn\.lock|pnpm-lock\.yaml|poetry\.lock|uv\.lock|Pipfile\.lock|Gemfile\.lock|"
     r"Cargo\.lock|go\.sum|composer\.lock|deps\.lock)$", re.IGNORECASE)
 _MANIFEST_PATH = re.compile(r"(^|/)(?:package\.json|pyproject\.toml|requirements[^/]*\.txt|setup\.py|setup\.cfg|"
                             r"Pipfile|composer\.json|Gemfile|go\.mod|Cargo\.toml|pom\.xml|build\.gradle(?:\.kts)?)$",
                             re.IGNORECASE)
-_CONFIG_PATH = re.compile(r"(\.(?:ya?ml|toml|ini|cfg|conf|properties|env)$|(^|/)\.env(?:\.[\w-]+)?$|"
+_CONFIG_PATH = re.compile(r"(\.(?:ya?ml|toml|ini|cfg|conf|properties|env)$|(^|/)\.env(?:\.[\w-]+)*$|"
                           r"(^|/)(?:settings|config|flags|feature_flags|featureflags)(?:\.\w+)?$|(^|/)config/)",
                           re.IGNORECASE)
 _GENERATED_PATH = re.compile(r"(^|/)(?:generated|__generated__|gen|dist|build|vendor|node_modules)/|\.generated\.|"
@@ -48,7 +53,8 @@ def role_of(path: str, content: str | None = None) -> str:
         return "lock"
     if _MANIFEST_PATH.search(p):
         return "manifest"
-    if _DOC_PATH.search(p):
+    in_app_docs = _APP_DOCS.search(p) is not None and language_of(p) is not None and not p.endswith(".mdx")
+    if (_DOC_PATH.search(p) and not in_app_docs) or (_DOC_NAME.search(p) and language_of(p) is None):
         return "doc"
     if _GENERATED_PATH.search(p) or (content is not None and _GENERATED_MARK.search(content[:600])):
         return "generated"
@@ -71,8 +77,18 @@ def role_of(path: str, content: str | None = None) -> str:
 _HASH_COMMENT_LANGS = {"python", "ruby"}
 
 
+_LEXICAL = frozenset("\"'`#/")
+
+
 def strip_comment(line: str, language: str | None) -> str:
     """Remove a trailing/whole-line comment that is not inside a string literal."""
+    if _LEXICAL.isdisjoint(line):    # no quote, '#' or '/': nothing to strip (most lines; exact, not a guess)
+        return line.rstrip()
+    return _strip_comment(line, language)
+
+
+@functools.lru_cache(maxsize=65536)
+def _strip_comment(line: str, language: str | None) -> str:
     out: list[str] = []
     quote = ""
     i = 0

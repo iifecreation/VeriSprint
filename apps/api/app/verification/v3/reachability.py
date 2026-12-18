@@ -28,6 +28,7 @@ from app.verification.v3.model import (
     REACH_UNREFERENCED,
     Symbol,
 )
+from app.verification.v3.packages import PackageGraph, build_graph, is_monorepo, package_of, package_roots
 from app.verification.v3.symbols import FUNCTION_REF, UNTYPED, CodeIndex
 
 _ENTRY_DECORATOR = re.compile(
@@ -96,6 +97,7 @@ def next_entry_file(path: str, roots: list[str] | None) -> bool:
 # A file that creates the application object is where the running app starts.
 _APP_CREATION = re.compile(r"^\s*\w+\s*=\s*(?:flask\.)?Flask\s*\(|^\s*\w+\s*=\s*(?:fastapi\.)?FastAPI\s*\(|"
                            r"^\s*(?:const|let|var)\s+\w+\s*=\s*express\s*\(\s*\)|^\s*\w+\s*=\s*Starlette\s*\(", re.MULTILINE)
+_WORD = re.compile(r"\w+")
 _MAIN_GUARD = re.compile(r"if\s+__name__\s*==\s*['\"]__main__['\"]")
 _DI_ONLY = re.compile(r"(?:Injectable|Service|Component|Repository|Singleton|Inject|Named|dataclass|"
                       r"dataclasses\.dataclass|attr\.s|attrs\.define|define|frozen|Data|Getter|Setter)\b")
@@ -140,7 +142,8 @@ def _resolve_import(spec: str, from_path: str, paths: set[str]) -> str | None:
     if not spec:
         return None
     memo = _memo_for(paths)
-    key = (spec, posixpath.dirname(from_path) if spec.startswith(".") else "")
+    # Non-relative imports resolve per package: `@/lib/api` means a different file in each app of a monorepo.
+    key = (spec, posixpath.dirname(from_path) if spec.startswith(".") else package_of(from_path, package_roots(paths)))
     if key not in memo:
         memo[key] = _resolve_import_uncached(spec, from_path, paths)
     return memo[key]
@@ -160,6 +163,9 @@ def _memo_for(paths: set[str]) -> dict[tuple[str, str], str | None]:
 
 
 def _resolve_import_uncached(spec: str, from_path: str, paths: set[str]) -> str | None:
+    roots = package_roots(paths)
+    monorepo = is_monorepo(roots)
+    root = package_of(from_path, roots) if monorepo else ""
     cands: list[str] = []
     if spec.startswith("."):
         if "/" in spec:          # JS relative
@@ -172,6 +178,8 @@ def _resolve_import_uncached(spec: str, from_path: str, paths: set[str]) -> str 
             base = posixpath.join(base_dir, spec.lstrip(".").replace(".", "/"))
         cands += [base, base.rsplit("/", 1)[0]]
     elif spec.startswith(("@/", "~/")):
+        if root:     # the alias is relative to the importing package
+            cands += [f"{root}/{spec[2:]}", f"{root}/src/{spec[2:]}"]
         cands += [spec[2:], "src/" + spec[2:]]
     else:
         mod = spec.replace("\\", "/").replace(".", "/") if "/" not in spec else spec
@@ -183,28 +191,37 @@ def _resolve_import_uncached(spec: str, from_path: str, paths: set[str]) -> str 
             p = c + e
             if p in paths:
                 return p
-            hit = suffixes.get(p) if e else None
-            if hit:
-                return hit
+            hits = suffixes.get(p) if e else None
+            if not hits:
+                continue
+            if not monorepo:
+                return hits[0]
+            # Monorepo: a file in the importer's own package first; another package's file only when it is the
+            # only one in the repository (several packages defining it is ambiguous, not "the shortest").
+            own = [h for h in hits if package_of(h, roots) == root]
+            if own:
+                return own[0]
+            if len(hits) == 1:
+                return hits[0]
     return None
 
 
-_SUFFIX_CACHE: list[tuple[set[str], dict[str, str]]] = []
+_SUFFIX_CACHE: list[tuple[set[str], dict[str, list[str]]]] = []
 
 
-def _suffix_index(paths: set[str]) -> dict[str, str]:
-    """Proper path suffix ("b/c.py" for "a/b/c.py") -> a path ending with it (shortest, then alphabetical).
+def _suffix_index(paths: set[str]) -> dict[str, list[str]]:
+    """Proper path suffix ("b/c.py" for "a/b/c.py") -> paths ending with it (shortest, then alphabetical).
 
     Built once per path set: resolving each import by scanning every path made whole-repository analysis
     quadratic (53 s for 1,000 files; scripts/perf_v3.py)."""
     for known, cached in _SUFFIX_CACHE:
         if known is paths:
             return cached
-    index: dict[str, str] = {}
+    index: dict[str, list[str]] = {}
     for q in sorted(paths, key=lambda x: (len(x), x)):
         segs = q.split("/")
         for k in range(1, len(segs)):
-            index.setdefault("/".join(segs[k:]), q)
+            index.setdefault("/".join(segs[k:]), []).append(q)
     _SUFFIX_CACHE.append((paths, index))
     del _SUFFIX_CACHE[:-4]
     return index
@@ -252,13 +269,32 @@ class CallResolver:
                 for b in s.bases:
                     self.children.setdefault(b, set()).add(s.name)
         self.file_imports: dict[str, set[str]] = {}
+        roots = package_roots(self.paths)
+        escaping: set[str] = set()
         for path, fi in idx.files.items():
             tgt = set()
             for spec in fi.imports.values():
                 r = _resolve_import(spec, path, self.paths)
                 if r and r != path:
                     tgt.add(r)
+                elif r is None and spec.startswith(".") and "/" in spec and is_monorepo(roots):
+                    here = package_of(path, roots)
+                    dest = posixpath.normpath(posixpath.join(posixpath.dirname(path), spec))
+                    if here and not dest.startswith(here + "/"):
+                        escaping.add(path)    # reaches outside its package into something we cannot see
             self.file_imports[path] = tgt
+        self.packages: PackageGraph = build_graph(
+            {p: fv.text for p, fv in ws.files.items() if fv.role == "manifest"}, self.paths, self.file_imports,
+            escaping)
+
+    def _narrow(self, path: str, cands: list[Symbol]) -> tuple[list[Symbol], bool]:
+        """Candidates in packages `path` can use (see packages.py), and whether all must be treated as ambiguous.
+        Never empties the set: when no candidate is visible, all are kept and all are ambiguous."""
+        visible = self.packages.visible_from(path)
+        if visible is None:
+            return cands, False
+        kept = [b for b in cands if self.packages.of(b.path) in visible]
+        return (kept, False) if kept else (cands, True)
 
     def via_import(self, name: str, path: str, depth: int = 0) -> str | None:
         """File that defines `name` as imported into `path`, following re-exports."""
@@ -300,9 +336,12 @@ class CallResolver:
                 frontier = [p for c in frontier for p in self.bases.get(c, ()) if p not in seen]
             if direct:
                 near = [b for b in direct if b.path == path] or \
-                    [b for b in direct if b.path in self.file_imports.get(path, set())] or direct
+                    [b for b in direct if b.path in self.file_imports.get(path, set())]
+                forced = False
+                if not near:
+                    near, forced = self._narrow(path, direct)
                 for b in near:
-                    add(b, len({(x.path, x.parent) for x in near}) > 1)
+                    add(b, forced or len({(x.path, x.parent) for x in near}) > 1)
             overrides = [b for b in methods if b.parent in self._descendants(cls)]
             for b in overrides:
                 add(b, True)
@@ -345,7 +384,8 @@ class CallResolver:
                 return [(b, False) for b in hit]
             if target is None and explicit_imports and not caller_imports[name].startswith((".", "@/", "~/")):
                 return []    # imported from a package outside the repository: not these definitions
-            return [(b, len({c.path for c in cands}) > 1) for b in cands]
+            near, forced = self._narrow(path, cands)
+            return [(b, forced or len({c.path for c in near}) > 1) for b in near]
         in_imported = [b for b in cands if b.path in imported_files]
         if in_imported:
             return [(b, len({c.path for c in in_imported}) > 1) for b in in_imported]
@@ -360,7 +400,8 @@ class CallResolver:
                 return [(b, False) for b in same_pkg]
         if explicit_imports:
             cands = [b for b in cands if b.parent]     # methods: receiver type unknown, so matched by name only
-        return [(b, len({(c.path, c.parent) for c in cands}) > 1) for b in cands]
+        near, forced = self._narrow(path, cands)
+        return [(b, forced or len({(c.path, c.parent) for c in near}) > 1) for b in near]
 
 
 # --- Nuxt -----------------------------------------------------------------------------------------------------------
@@ -634,7 +675,7 @@ def analyse_reachability(ws: Workspace, idx: CodeIndex, targets: list[Symbol]) -
                 mounted_by.setdefault(path, set()).update(on_subrouter[src])
 
     def edges_from_refs(refs: set[str], ctx: Symbol | None, path: str) -> list[tuple[str, bool]]:
-        return [(sym.key, amb) for name in refs for sym, amb in resolver.resolve(name, path, ctx, refs)]
+        return [(sym.key, amb) for name in sorted(refs) for sym, amb in resolver.resolve(name, path, ctx, refs)]
 
     sym_by_key = {s.key: s for s in prod_syms}
     by_path: dict[str, list[Symbol]] = {}
@@ -665,14 +706,15 @@ def analyse_reachability(ws: Workspace, idx: CodeIndex, targets: list[Symbol]) -
         # Module-level code runs on import; it may call/register symbols and import other modules.
         adj[f"module:{path}"] = edges_from_refs(fi.module_refs, None, path) + \
             [(f"module:{p}", False) for p in
-             file_imports.get(path, set()) | dj.includes.get(path, set()) | nuxt_edges.get(path, set())]
+             sorted(file_imports.get(path, set()) | dj.includes.get(path, set()) | nuxt_edges.get(path, set()))]
         # A reachable route module makes its decorated/registered handlers reachable.
         adj[f"module:{path}"] += [(s.key, False) for s in by_path.get(path, []) if s.key in entry]
         adj[f"module:{path}"] += [(k, False) for k in sorted(cond_by_path.get(path, []))]
         adj[f"module:{path}"] += [(k, False) for k in sorted(mounted_by.get(path, set()))]
 
     # Symbols reachable from roots/entries: first through resolved edges only, then through any edge.
-    start = [f"module:{r}" for r in roots if f"module:{r}" in adj] + sorted(entry)
+    # Every set is walked in sorted order: the first path found is the one cited, and it must not depend on the process.
+    start = [f"module:{r}" for r in sorted(roots) if f"module:{r}" in adj] + sorted(entry)
 
     def bfs(allow_ambiguous: bool) -> dict[str, str | None]:
         seen: dict[str, str | None] = {n: None for n in start}
@@ -696,11 +738,20 @@ def analyse_reachability(ws: Workspace, idx: CodeIndex, targets: list[Symbol]) -
             cur = parent.get(cur)
         return list(reversed(out))
 
+    # `\bname\b` matches exactly when `name` is one of the text's maximal \w+ runs, so each test file is scanned once
+    # instead of once per changed symbol. Names that are not plain words keep the regular expression.
     test_corpus: dict[str, str] = {fv.path: fv.text for fv in ws.files.values() if fv.role == "test"}
+    test_words = {p: set(_WORD.findall(txt)) for p, txt in test_corpus.items()} if targets else {}
+
+    def test_refs(name: str) -> list[str]:
+        if _WORD.fullmatch(name):
+            return [p for p, words in test_words.items() if name in words]
+        pattern = re.compile(rf"\b{re.escape(name)}\b")
+        return [p for p, txt in test_corpus.items() if pattern.search(txt)]
     precision = "exact" if all(fi.precision == "exact" for fi in idx.files.values()) else "heuristic"
     res: dict[str, Reach] = {}
     for t in targets:
-        trefs = [p for p, txt in test_corpus.items() if re.search(rf"\b{re.escape(t.name)}\b", txt)]
+        trefs = test_refs(t.name)
         if t.kind == "module":
             node = f"module:{t.path}"
             if t.path in roots or node in parent:

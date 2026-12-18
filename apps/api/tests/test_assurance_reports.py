@@ -136,7 +136,7 @@ async def test_exports_render_the_stored_snapshot(seeded):
         meta = doc.pop("report")
         assert datetime.fromisoformat(meta.pop("generated_at")).tzinfo is not None
         assert meta == {"title": "Checkout M2: Delivery Assurance Report", "version": 1,
-                        "input_hash": v["input_hash"], "schema_version": 1}
+                        "input_hash": v["input_hash"], "schema_version": 2}   # 2: verdict contract 1.0.0 coverage
         assert doc == stored  # A21: the export is exactly what the UI shows
 
         rows = list(csv.reader(io.StringIO((await c.get(f"/reports/{v['id']}/export?format=csv", headers=_bearer(u["viewer"]))).text)))

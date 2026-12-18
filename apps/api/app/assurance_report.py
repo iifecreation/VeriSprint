@@ -27,8 +27,18 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import AssuranceProject, AuditLogEntry, Repo
+from app.verification.contract import (
+    BASIS_NOTE,
+    CONTRACT_VERSION,
+    ENFORCEMENT,
+    NOT_CHECKED,
+    STATUS_LABEL,
+    VERIFIED_BASIS,
+    canonical_status,
+)
 
-SCHEMA_VERSION = 1
+# 2: coverage is verified / total (verdict contract 1.0.0); snapshots carry contract_version.
+SCHEMA_VERSION = 2
 SHARE_SCOPES = ("summary", "full")
 SEVERITIES = ("critical", "high", "medium", "low")
 
@@ -39,33 +49,8 @@ READINESS_LABEL = {
     "ready_verified": "No blocking findings (static and runtime checks)",
     "not_audited": "Not audited",
 }
-REQUIREMENT_STATUS_LABEL = {
-    "verified": "Verified",
-    "partial": "Partly implemented",
-    "missing": "Not found",
-    "contradicted": "Contradicted by the code",
-    "inconclusive": "Inconclusive",
-    "unverifiable": "Can't be verified from the code",
-    "not_checked": "Not checked",
-}
-
-
-# What a `verified` rests on. Implementation verification (code, unexecuted tests) is never presented as behavioural
-# verification (a test that ran, or the running application observed) — ADR-0008, evidence levels.
-VERIFIED_BASIS = {
-    "runtime": ("behaviour", "Verified (behaviour observed)"),
-    "executed_test": ("tested", "Verified (test executed)"),
-    "test": ("implementation", "Verified (implementation only)"),
-    "static": ("implementation", "Verified (implementation only)"),
-    "none": ("implementation", "Verified (implementation only)"),
-    "unassessed": ("ungraded", "Verified (evidence not graded)"),
-}
-BASIS_NOTE = {
-    "behaviour": "behaviour observed in a running build",
-    "tested": "a relevant test ran and passed; the running application was not observed",
-    "implementation": "implementation found in the code; behaviour was not observed",
-    "ungraded": "produced by an earlier engine that does not grade evidence; advisory and unvalidated",
-}
+# Labels and the meaning of a `verified` come from the one verdict contract (app/verification/contract.py).
+REQUIREMENT_STATUS_LABEL = STATUS_LABEL
 
 
 def _iso(value: datetime | None) -> str | None:
@@ -81,13 +66,14 @@ async def build_report_snapshot(db: AsyncSession, project: AssuranceProject, det
     requirements = []
     for r in sorted(detail.requirements, key=lambda r: r.key):
         v = r.latest_verification
-        status = v.status if v and v.status not in ("pending", "not_assessed") else "not_checked"
+        status = canonical_status(v.status) if v else NOT_CHECKED
         level = getattr(v, "evidence_level", "unassessed") if v and status != "not_checked" else None
         basis, label = (VERIFIED_BASIS.get(level or "unassessed", VERIFIED_BASIS["unassessed"])
                         if status == "verified" else (None, REQUIREMENT_STATUS_LABEL[status]))
         requirements.append({
             "key": r.key, "title": r.title, "priority": r.priority, "category": r.category,
             "status": status, "status_label": label, "evidence_level": level, "verified_basis": basis,
+            "needs_human_review": bool(getattr(v, "needs_human_review", False)) if v and status != NOT_CHECKED else False,
             "repository_view": getattr(v, "repository_view", None) if v and status != "not_checked" else None,
             "confidence": v.confidence_band if v and status != "not_checked" else None,
             "score": v.score if v and status != "not_checked" else None,
@@ -167,6 +153,8 @@ async def build_report_snapshot(db: AsyncSession, project: AssuranceProject, det
 
     return {
         "schema_version": SCHEMA_VERSION,
+        "contract_version": CONTRACT_VERSION,
+        "enforcement": ENFORCEMENT,
         "executive_summary": {
             "readiness_status": readiness,
             "readiness_label": READINESS_LABEL.get(readiness, readiness),

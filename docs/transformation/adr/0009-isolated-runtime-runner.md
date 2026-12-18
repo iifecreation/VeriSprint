@@ -150,6 +150,43 @@ body. Settings: `RUNTIME_RUNNER_DRIVER` (`disabled` | `remote` | `fake`), `RUNTI
 `RUNTIME_RUNNER_HMAC_KEY`, `RUNTIME_RUNNER_CLIENT_CERT`, `RUNTIME_RUNNER_CLIENT_KEY`,
 `RUNTIME_RUNNER_CA_BUNDLE`.
 
+### Contract additions (Phase 4 hardening)
+
+- **The API chooses the runner job id.** `spec.job_id` (the API's job id) must be returned as `runner_job_id`, and
+  `POST /v1/jobs` is idempotent under it. The driver refuses any other id.
+- **Lost dispatch replies.** Any failure after the create request was sent is treated as "a VM holding the checkout token may exist":
+  - the job is failed with `dispatch_outcome_unknown`;
+  - its reference is recorded first;
+  - it is torn down by that id, and the reaper retries until teardown is confirmed.
+
+  Before this, the job was marked "nothing to clean up" and the VM could not be addressed. `DELETE /v1/jobs/{id}` on an id the fleet does not know must answer `{destroyed: true, secrets_destroyed: true}`.
+- **Bounded status.** The driver refuses a status with:
+  - more than 500 events or 1,000 artifacts;
+  - non-integer or boolean sequence numbers or sizes;
+  - artifacts reported larger than 25 MB.
+
+  The orchestrator records at most 1,000 runner events per job, plus one `runner_events_capped` event. Each detail is limited to 4 KB (larger ones are replaced by a truncated preview), and GitHub tokens are redacted from details, reasons and errors before anything reaches the append-only audit log.
+- **Guest environment.** The fleet sets `VERISPRINT_RUNNER_GUEST=1` and `VERISPRINT_JUNIT_DIR` in the guest, and collects `*.xml` written there as `junit` artifacts.
+- **Runner URL.** Numeric hosts the resolver would read as IPv4 are refused (`2130706433`, `127.1`, `0x7f000001`, `0177.0.0.1`), and IPv4-mapped IPv6 addresses are checked as IPv4.
+
+### Conformance check (release gate for enabling `remote`)
+
+`app/runtime_runner/conformance.py`, `scripts/runner_conformance.py`. Three probe jobs run through the same signed
+driver:
+- `a` runs `conformance_probe.py`, which tries to break egress, DNS, mounts, the container-runtime socket, resource limits and checkout-token exposure from inside the VM, then leaves marker files;
+- `b` checks that the markers are gone;
+- `wall_clock` sleeps past its limit.
+
+A requirement passes only with evidence. Where the host can see the result, the host's own record must agree:
+- an `egress_denied` event for each denied destination;
+- the final state `timed_out` within the limit plus the grace period;
+- a confirmed teardown;
+- the job is gone afterwards.
+
+Missing evidence is `not_run`. Results from the fake driver are marked `simulated` and are never conformant.
+
+**`RUNTIME_RUNNER_DRIVER=remote` is not to be enabled for customers until this check has passed against that fleet**, and it should be re-run after every fleet image or host change. Not yet run: no fleet exists.
+
 ## Evidence produced
 
 - **Test results** (from JUnit XML): `{name, path, outcome: passed|failed|skipped|error, source: "verisprint_runner", artifact}` →

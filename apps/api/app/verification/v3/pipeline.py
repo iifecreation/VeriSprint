@@ -8,13 +8,14 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from app.verification.v3 import ENGINE_VERSION
-from app.verification.v3.ai_entailment import CallFn, default_call, judge_obligation
+from app.verification.v3.ai_entailment import DEFAULT_MODEL, CallFn, JudgementCache, default_call, judge_obligation
 from app.verification.v3.changes import Workspace, materialise, parse_diff
 from app.verification.v3.deps import analyse_dependencies
 from app.verification.v3.flags import FlagState, analyse_flags
 from app.verification.v3.frameworks import analyse_api_wiring
+from app.verification.v3.integrity import inputs_manifest
 from app.verification.v3.lang import is_comment_line, stems
-from app.verification.v3.linking import Link, expand, link_obligations
+from app.verification.v3.linking import Link, expand, link_obligations, prepare_candidates
 from app.verification.v3.model import (
     FLAG_NONE,
     FLAG_OFF,
@@ -44,8 +45,9 @@ from app.verification.v3.relevance import assess_set as relevance_set
 from app.verification.v3.relevance import label as relevance_label
 from app.verification.v3.requirements import decompose
 from app.verification.v3.runtime import admit
+from app.verification.v3.session import AnalysisSession, ChangeAnalysis
 from app.verification.v3.symbols import CodeIndex, build_index, changed_symbols
-from app.verification.v3.tests_analysis import TestReport, analyse_tests
+from app.verification.v3.tests_analysis import TestReport, analyse_tests, read_tests
 from app.verification.v3.untrusted import injection_lines, is_injection
 from app.verification.v3.verdict import assess_criterion, decide, requirement_evidence_level
 
@@ -60,8 +62,13 @@ class EngineOptions:
     use_ai: bool = False
     ai_required: bool = False          # when True, an AI failure makes an otherwise-verified result `blocked`
     ai_call: CallFn | None = None
-    ai_budget_usd: float = 0.50        # per verification; stop calling the AI beyond it (recorded)
+    ai_budget_usd: float = 0.50        # per verification; a call is made only if its worst case still fits
+    ai_model: str = DEFAULT_MODEL      # the model `ai_call` will use: prices the worst case, keys the cache
+    ai_cache: JudgementCache | None = None
+    ai_cache_scope: str = ""
+    ai_usage: AIUsage | None = None    # the caller's meter, so spend is known even if the engine later raises
     fault_injection: dict[str, Exception] = field(default_factory=dict)  # stage -> exception (evaluation only)
+    session: AnalysisSession | None = None   # share the requirement-independent analysis within one run
 
 
 class _Stages:
@@ -171,12 +178,9 @@ def _test_relevant(ob: Obligation, body: str, name: str) -> bool:
     return rel
 
 
-def verify(bundle: VerificationBundle, options: EngineOptions | None = None) -> Verdict:
-    opts = options or EngineOptions()
-    st = _Stages(opts.fault_injection)
-    t_start = time.perf_counter()
+def _analyse_change(bundle: VerificationBundle, st: _Stages) -> ChangeAnalysis:
+    """Every stage that depends only on the diff, the snapshot and the claims, never on the requirement."""
     limitations: list[str] = []
-
     changes = st.run("parse_diff", lambda: parse_diff(bundle.diff_text), None)
     if changes is None:
         from app.verification.v3.changes import ChangeSet
@@ -185,9 +189,6 @@ def verify(bundle: VerificationBundle, options: EngineOptions | None = None) -> 
         Workspace(files={}, changes=changes, snapshot_complete=False)
     limitations.extend(ws.inconsistencies)
     findings: list[Finding] = st.run("ingest", lambda: _ingest(bundle, ws), [])
-    decomposed = st.run("requirements", lambda: decompose(bundle.title, bundle.description,
-                                                          bundle.acceptance_criteria, bundle.category), ([], None, []))
-    obligations, unverifiable_reason, critical_reasons = decomposed
     idx: CodeIndex = st.run("index", lambda: build_index(ws), CodeIndex())
     changed: dict[str, Symbol] = st.run("changed_symbols", lambda: changed_symbols(ws, idx), {})
     changed.update(st.run("module_changes", lambda: _module_symbols(ws, idx, changed), {}))
@@ -215,14 +216,49 @@ def verify(bundle: VerificationBundle, options: EngineOptions | None = None) -> 
     resolver = CallResolver(ws, idx, [s for s in idx.all_symbols() if not s.is_test])
     closure = st.run("call_closure",
                      lambda: _callee_closure(idx, changed, resolver, keyed=keyed_dispatch(ws, idx)), {})
-    tests: TestReport = st.run("tests", lambda: analyse_tests(ws, idx, changed, obligations, bundle.test_runs, closure,
-                                                              resolver),
-                               TestReport())
+    return ChangeAnalysis(changes=changes, ws=ws, idx=idx, changed=changed, targets=targets,
+                          unparsed_changes=unparsed_changes, reach=reach, flag_states=flag_states, resolver=resolver,
+                          closure=closure, findings=findings, limitations=limitations, stages=list(st.records))
+
+
+def verify(bundle: VerificationBundle, options: EngineOptions | None = None) -> Verdict:
+    opts = options or EngineOptions()
+    st = _Stages(opts.fault_injection)
+    t_start = time.perf_counter()
+    # Injected faults must reach every stage, so an evaluation run never shares an analysis.
+    session = opts.session if not opts.fault_injection else None
+    ca = session.get(bundle) if session is not None else None
+    if ca is not None:
+        st.records.extend(StageRecord(r.name, r.ok, 0.0, r.error, reused=True) for r in ca.stages)
+    else:
+        ca = _analyse_change(bundle, st)
+        if session is not None:
+            session.put(bundle, ca)
+    changes, ws, idx, changed, targets = ca.changes, ca.ws, ca.idx, ca.changed, ca.targets
+    reach, flag_states, unparsed_changes = ca.reach, ca.flag_states, ca.unparsed_changes
+    findings, limitations = ca.own_findings(), list(ca.limitations)
+    decomposed = st.run("requirements", lambda: decompose(bundle.title, bundle.description,
+                                                          bundle.acceptance_criteria, bundle.category), ([], None, []))
+    obligations, unverifiable_reason, critical_reasons = decomposed
+    tests: TestReport = st.run(
+        "tests", lambda: analyse_tests(
+            ws, idx, changed, obligations, bundle.test_runs, ca.closure, ca.resolver,
+            read=ca.once("tests", lambda: read_tests(ws, idx, changed, ca.closure, ca.resolver))), TestReport())
+    if tests.runs_ambiguous:
+        limitations.append(f"{len(tests.runs_ambiguous)} executed test result(s) matched more than one test case "
+                           f"(same name in several files, no file given) and were not counted, e.g. "
+                           f"{tests.runs_ambiguous[0]}.")
+    if tests.runs_flaky:
+        limitations.append(f"{len(tests.runs_flaky)} test(s) both passed and failed on this commit (flaky) and are "
+                           f"not counted as passing, e.g. {tests.runs_flaky[0]}.")
     runtime_obs, runtime_findings = admit(bundle.runtime)
     findings += runtime_findings
-    links: dict[int, Link] = st.run("linking", lambda: link_obligations(ws, idx, obligations, targets), {})
+    links: dict[int, Link] = st.run(
+        "linking", lambda: link_obligations(
+            ws, idx, obligations, targets,
+            prepared=ca.once("candidates", lambda: prepare_candidates(ws, idx, targets))), {})
 
-    usage = AIUsage()
+    usage = opts.ai_usage if opts.ai_usage is not None else AIUsage()
     call = opts.ai_call or default_call
     results: list[CriterionResult] = []
     for ob in obligations:
@@ -270,6 +306,8 @@ def verify(bundle: VerificationBundle, options: EngineOptions | None = None) -> 
             cr.test_evidence = "executed_pass"
         elif meaningful:
             cr.test_evidence = "meaningful_unexecuted"
+            cr.gaps.extend(f"Executed test `{t.name}` ({t.path}:{t.line}) both passed and failed on this commit "
+                           "(flaky); it is not counted as passing." for t in meaningful if t.executed == "flaky")
         elif relevant:
             cr.test_evidence = "ineffective"
             cr.gaps.extend(f"Test `{t.name}` ({t.path}:{t.line}) does not count: {t.reason}" for t in relevant[:3])
@@ -317,25 +355,23 @@ def verify(bundle: VerificationBundle, options: EngineOptions | None = None) -> 
                 c.entailment_by = "deterministic"
         # Bounded AI: only when deterministic linking found something to judge.
         if opts.use_ai and ob.checkable and link.symbols and link.implementation != "none":
-            if usage.cost_usd >= opts.ai_budget_usd:
-                usage.errors.append("AI budget exhausted before this criterion")
-            else:
-                def _judge(ob=ob, link=link, relevant=relevant):  # bind loop vars
-                    return judge_obligation(ob, link.symbols, relevant, ws, call, usage)
-                j = st.run(f"ai_entailment[{ob.index}]", _judge, None)
-                if j is not None:
-                    cr.ai_assessment = j.assessment
-                    for path, line, quote in j.evidence:
-                        for c in cr.citations:
-                            if c.path == path and c.line_start == line and j.assessment == "supported":
-                                c.entailment, c.entailment_by = "supports", "ai"
-                    if j.assessment != "supported" and j.missing:
-                        cr.gaps.append(f"AI entailment ({j.assessment}): {j.missing}")
-                    if j.assessment == "contradicted":
-                        findings.append(Finding("ai_contradiction", "major", primary.path if primary else "<ai>",
-                                                primary.start if primary else None,
-                                                f"AI entailment judged the code incompatible with: {ob.text} — {j.missing}",
-                                                source="ai", criterion_indexes=[ob.index]))
+            def _judge(ob=ob, link=link, relevant=relevant):  # bind loop vars
+                return judge_obligation(ob, link.symbols, relevant, ws, call, usage, budget_usd=opts.ai_budget_usd,
+                                        model=opts.ai_model, cache=opts.ai_cache, cache_scope=opts.ai_cache_scope)
+            j = st.run(f"ai_entailment[{ob.index}]", _judge, None)
+            if j is not None:
+                cr.ai_assessment = j.assessment
+                for path, line, quote in j.evidence:
+                    for c in cr.citations:
+                        if c.path == path and c.line_start == line and j.assessment == "supported":
+                            c.entailment, c.entailment_by = "supports", "ai"
+                if j.assessment != "supported" and j.missing:
+                    cr.gaps.append(f"AI entailment ({j.assessment}): {j.missing}")
+                if j.assessment == "contradicted":
+                    findings.append(Finding("ai_contradiction", "major", primary.path if primary else "<ai>",
+                                            primary.start if primary else None,
+                                            f"AI entailment judged the code incompatible with: {ob.text} — {j.missing}",
+                                            source="ai", criterion_indexes=[ob.index]))
         results.append(cr)
 
     # Independent citation validation.
@@ -371,6 +407,9 @@ def verify(bundle: VerificationBundle, options: EngineOptions | None = None) -> 
     hard_failures = [n for n in st.failed if not n.startswith("ai_entailment")]
     if opts.use_ai and ai_stage_failures:
         limitations.append(f"AI entailment failed for {len(ai_stage_failures)} criterion(s); those rely on "
+                           "deterministic evidence only.")
+    if usage.skipped_budget:
+        limitations.append(f"The AI budget could not cover {usage.skipped_budget} criterion(s); those rely on "
                            "deterministic evidence only.")
     if not opts.use_ai:
         limitations.append("AI entailment was not used; code-to-criterion entailment is deterministic only.")
@@ -423,4 +462,5 @@ def verify(bundle: VerificationBundle, options: EngineOptions | None = None) -> 
         abstention_reason=abstention, needs_human_review=needs_review, review_reasons=review,
         security_critical=security_critical, critical_reasons=critical_reasons, ai=usage, stages=st.records,
         coverage=coverage, evidence_level=requirement_evidence_level(results),
+        inputs=inputs_manifest(bundle, ENGINE_VERSION),
     )

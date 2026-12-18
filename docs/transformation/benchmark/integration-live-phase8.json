@@ -1,0 +1,52 @@
+{
+ "read_only": true,
+ "checks": {
+  "github_app": {
+   "status": "pass",
+   "detail": "the app id and private key authenticate"
+  },
+  "github_slug": {
+   "status": "pass",
+   "detail": "configured slug matches the app"
+  },
+  "github_permissions": {
+   "status": "fail",
+   "detail": "missing pull_requests:write"
+  },
+  "github_events": {
+   "status": "fail",
+   "detail": "not subscribed to pull_request_review, deployment_status: the code that handles them never runs"
+  },
+  "github_installations": {
+   "status": "pass",
+   "detail": "1 installation(s) on the first page"
+  },
+  "github_webhooks": {
+   "status": "pass",
+   "detail": "0 of 50 recent deliveries were not accepted",
+   "by_status": {
+    "200": 50
+   }
+  },
+  "github_repository_read": {
+   "status": "not_tested",
+   "detail": "needs an installation token; this check mints none"
+  },
+  "resend_key": {
+   "status": "pass",
+   "detail": "the key authenticates"
+  },
+  "resend_domain": {
+   "status": "fail",
+   "detail": "the sender domain is not registered in this Resend account"
+  },
+  "resend_delivery": {
+   "status": "not_tested",
+   "detail": "no email was sent; delivery needs an approved recipient"
+  },
+  "stripe_on_hold": {
+   "status": "pass",
+   "detail": "no Stripe key is configured; Stripe was not contacted"
+  }
+ }
+}

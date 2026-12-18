@@ -6,6 +6,7 @@ from collections.abc import Callable
 from app.assurance import VerificationResult
 from app.db.models import Commit, EvidenceItem, ProjectRequirement, Ticket
 from app.integrations.object_storage import get_raw_diff
+from app.verification.ai_judge import JudgeFn
 from app.verification.pipeline import verify_v2
 from app.verification.types import RuntimeObservation, VerdictV2, VerificationInput
 
@@ -19,6 +20,7 @@ def verify_requirement_v2(
     diff_loader: Callable[[str], str] = get_raw_diff,
     runtime: list[RuntimeObservation] | None = None,
     use_ai_judge: bool = False,
+    judge_fn: JudgeFn | None = None,
 ) -> tuple[VerificationResult, VerdictV2]:
     """Run v2 verification over stored commit diffs and return (VerificationResult, VerdictV2)."""
     diff_chunks: list[str] = []
@@ -53,7 +55,7 @@ def verify_requirement_v2(
         runtime=runtime or [],
         history_nonempty=bool(commits or evidence_items),
     )
-    verdict = verify_v2(inp, use_ai_judge=use_ai_judge)
+    verdict = verify_v2(inp, use_ai_judge=use_ai_judge, judge_fn=judge_fn)
 
     # Compute transparent deterministic score for API backwards compatibility
     total_c = max(verdict.coverage.get("criteria_total", 0), 1)

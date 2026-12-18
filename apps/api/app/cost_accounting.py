@@ -15,7 +15,8 @@ from fastapi import HTTPException
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models import AssuranceAuditRun, Workspace, WorkspacePlanTier
+from app.db.models import AssuranceAuditRun, UsageLedgerEntry, Workspace, WorkspacePlanTier
+from app.llm_usage import AISpend
 
 # Conservative unit cost rates (USD) for internal COGS accounting:
 COMPUTE_USD_PER_MS = 0.000002          # $0.002 / second of worker compute
@@ -90,8 +91,12 @@ def estimate_audit_cost_usd(
     probes_executed: int = 0,
     llm_input_tokens: int = 0,
     llm_output_tokens: int = 0,
+    llm_cost_usd: float = 0.0,
 ) -> float:
-    """Compute a deterministic USD cost estimate for one verification or audit run."""
+    """Compute a deterministic USD cost estimate for one verification or audit run.
+
+    Pass `llm_cost_usd` when the calls were priced by the model that answered (app/llm_usage.py); the token arguments
+    price at a flat rate and are for callers that only know token counts. Never pass both."""
     compute_cost = max(0, duration_ms) * COMPUTE_USD_PER_MS
     scan_cost = (max(0, bytes_scanned) / (1024 * 1024)) * STORAGE_SCAN_USD_PER_MB
     probe_cost = max(0, probes_executed) * RUNTIME_PROBE_USD_PER_CALL
@@ -99,7 +104,7 @@ def estimate_audit_cost_usd(
         max(0, llm_input_tokens) * LLM_INPUT_USD_PER_TOKEN
         + max(0, llm_output_tokens) * LLM_OUTPUT_USD_PER_TOKEN
     )
-    return round(compute_cost + scan_cost + probe_cost + token_cost, 6)
+    return round(compute_cost + scan_cost + probe_cost + token_cost + max(0.0, llm_cost_usd), 6)
 
 
 async def get_monthly_workspace_usage(db: AsyncSession, workspace_id: object) -> tuple[int, float]:
@@ -116,7 +121,18 @@ async def get_monthly_workspace_usage(db: AsyncSession, workspace_id: object) ->
             )
         )
     ).one()
-    return int(row[0] or 0), round(float(row[1] or 0.0), 6)
+    # Agent and PR checks have no audit run; their AI spend is in the usage ledger. `push_reverify` entries are left out
+    # because the same run's cost is already in its audit run.
+    checks = await db.scalar(select(func.coalesce(func.sum(UsageLedgerEntry.cost_usd), 0.0)).where(
+        UsageLedgerEntry.workspace_id == workspace_id, UsageLedgerEntry.created_at >= month_start,
+        UsageLedgerEntry.kind.in_(("pr_check", "agent_check"))))
+    return int(row[0] or 0), round(float(row[1] or 0.0) + float(checks or 0.0), 6)
+
+
+async def remaining_budget_usd(db: AsyncSession, workspace: Workspace) -> float:
+    """What the workspace has left of this month's cost cap (0 when spent)."""
+    _, used = await get_monthly_workspace_usage(db, workspace.id)
+    return max(0.0, get_plan_audit_limits(workspace.plan_tier).monthly_cost_cap_usd - used)
 
 
 async def enforce_workspace_audit_budget(db: AsyncSession, workspace: Workspace | None) -> PlanAuditLimits:
@@ -166,6 +182,7 @@ class BudgetMeter:
     bytes_scanned: int = 0
     items_done: int = 0
     stopped_reason: str | None = None
+    ai: AISpend = field(default_factory=AISpend)
 
     def __post_init__(self) -> None:
         if not self.started:
@@ -176,7 +193,11 @@ class BudgetMeter:
 
     def spent_usd(self, elapsed_ms: int | None = None) -> float:
         return estimate_audit_cost_usd(duration_ms=self.elapsed_ms() if elapsed_ms is None else elapsed_ms,
-                                       bytes_scanned=self.bytes_scanned, probes_executed=self.probes)
+                                       bytes_scanned=self.bytes_scanned, probes_executed=self.probes,
+                                       llm_cost_usd=self.ai.usd)
+
+    def left_usd(self) -> float:
+        return max(0.0, self.remaining_usd - self.spent_usd())
 
     def can_start_item(self) -> bool:
         if self.stopped_reason:

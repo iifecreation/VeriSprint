@@ -124,9 +124,10 @@ Unchanged from ADR-0007: `verdict_reviews` is append-only and written only by au
   re-verify (`POST /assurance/projects/{id}/verify`), the push re-verify worker, the MCP `submit_claim` tool and
   the PR/agent check (`POST /agent/assurance/check`). Before this, only the dashboard honoured the setting and the
   other three always ran v1. A v3 engine error is an explicit blocked/inconclusive result in all four; none falls
-  back to another engine's approval. Stored callers also write shadow rows; the PR check does not (its claims are
-  not stored requirements).
-- `VERIFICATION_V3_SHADOW=true` runs v3 beside v1/v2 and stores the result in `verification_shadow_results`
+  back to another engine's approval. Callers that store verdicts also queue shadow runs for pilot workspaces; the PR check
+  does not (its claims are not stored requirements).
+- `VERIFICATION_V3_SHADOW=true` runs v3 after v1/v2, in a background job and only for the workspaces named in
+  `VERIFICATION_V3_PILOT_WORKSPACES` (ADR-0015), and stores the result in `verification_shadow_results`
   (migration `b7e2c4d91a30`) with latency, AI cost and snapshot completeness. Nothing reads that table for
   customer-facing output.
 - Repository context comes from `GitHubContextProvider` (read-only): one compare diff from the oldest to the newest
@@ -198,6 +199,9 @@ lines; 0 verified under fault injection; ≥ 150 cases from ≥ 5 repositories n
 development, with ≥ 40 labelled `verified` and ≥ 80 critical negatives (0/n gives a Wilson upper bound of
 3.84/(n+3.84), so fewer than 73 can never reach 5%); two independent human reviewers, κ ≥ 0.6, disputes adjudicated. Predictions are produced from a frozen
 engine commit before labels are sealed (`scripts/v3_release_gate.py predict → seal → audit-sheet → seal-audit → score`).
+ADR-0012 adds gates that are enforced in code: a mandatory freeze on a clean tree, one engine across every prediction
+run, attested and distinct reviewers, a valid manifest, ≥ 5 repositories, ≥ 3 languages, and no repository above
+40% of the scored cases.
 
 ## Cost and latency
 
@@ -237,8 +241,7 @@ of real changes whose wiring is found under selection is unmeasured. Tarball dow
 ## Rollout
 
 1. Deploy with defaults (v1 primary, shadow off) — no behaviour change.
-2. Enable `VERIFICATION_V3_SHADOW=true` for internal workspaces; review disagreements and v3 abstentions weekly
-   via `verification_shadow_results`.
+2. Run the pilot for a few named workspaces, following `runbooks/pilot.md` (ADR-0015). Prepared, not started.
 3. Assemble the blind holdout; freeze an engine commit; run the gate.
 4. Only after the gate passes: a reviewed change permitting enforcement, then move worker/MCP/PR paths to v3.
 
@@ -285,6 +288,24 @@ Not yet done:
 - commit-addressed storage of snapshots and incremental indexing across revisions;
 - monorepo package boundaries;
 - carrying the manifest into holdout cases.
+
+**Incremental indexing and a commit-addressed snapshot store.**
+- `index_cache.py`: each file's symbol index is cached under sha256(indexer code version, path, role, language, text). An unchanged file is never parsed twice, within a push or across commits. Changing the indexer's code changes every key. Cached entries are returned as fresh copies, are held in memory only, and are bounded in bytes.
+- `snapshot_store.py`: whole-repository snapshots are keyed by (installation, repository, full commit sha). They are immutable: different content for a stored commit raises an integrity error, and that verification is then treated as incomplete. One installation can never read another's snapshot. Entries expire after 10 minutes, are bounded in bytes, and are dropped when the GitHub App is uninstalled. File-by-file selections are never stored.
+
+**Measured on a real repository** (this monorepo at real commits; `scripts/bench_real_repo.py`, results in `docs/transformation/benchmark/real-repo-phase2.json`):
+- Across 8 consecutive API commits, 1–18 files were re-indexed per commit; 250–270 were reused. One 78-file commit re-indexed 78.
+- Two hotspots were found and fixed with exactly equivalent code:
+  - the test-to-route matcher rescanned every source line for every HTTP call a test made. It now builds a route table once per verification. On 359 real HTTP calls, the old and new matchers agree on all of them;
+  - comment stripping now skips lines with no quote, `#` or `/`, and caches the rest. On 452,920 (line, language) pairs, old and new agree on all of them.
+- A typical API commit went from 13–15 s to 1.3–1.8 s. A 1 MB whole-monorepo diff went from 133 s cold / 49 s warm to 23 s cold / 8 s warm; about 5 s of that is reachability, which is still open.
+- No dev or legacy verdict changed.
+
+**Monorepo package boundaries** (`packages.py`). A package is a directory with a build manifest, and each file belongs to its innermost package.
+- **Import resolution.** `@/` and `~/` aliases resolve inside the importing package first. A path-suffix fallback prefers the importer's own package, and accepts another package's file only when it is the only one in the repository; several candidates are ambiguous, never "the shortest". On this monorepo, 170 of 3,532 imports (4.8%) used to resolve into the wrong app, e.g. `apps/admin` `@/lib/api` → `apps/web/src/lib/api.ts`. That is now 0, and all 3,532 still resolve.
+- **Name-only matching.** Methods with an unknown receiver, unresolved alias imports, by-name languages and untyped class fallbacks are narrowed to the packages the caller can use: its own, its declared dependencies (package.json, pyproject.toml, go.mod and composer.json are read), and packages its files import by path.
+- **When narrowing is skipped.** Narrowing applies only to a sealed package: its manifest could be read, and no relative import leaves it unresolved. pom.xml, Gradle, Cargo and Gemfile dependencies are not read, so those packages are never narrowed. If no candidate is visible, all are kept and all are ambiguous, so narrowing can never remove the only link.
+- **Effect so far.** No dev or legacy verdict changed, and the framework probes are unchanged (0 wrong of 58).
 
 **Django and Laravel** (same file and tests). A probe of 21 live/dead pairs found 7 wrong:
 - **Django:** an app `urls.py` that nothing includes counted as live; a `@receiver` handler in a module that is never imported counted as live; a `management/commands/` command and a `MIDDLEWARE` class counted as dead.

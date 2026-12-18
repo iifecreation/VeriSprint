@@ -7,6 +7,8 @@ What counts, and why:
     they may still finish.
   * Test results (JUnit from a `tests` job) are commit-wide: the engine itself decides which executed test, if
     any, exercises the requirement's code. They can raise evidence to `executed_test`, never alone to `runtime`.
+    Every result is kept: when one job passes a test that another job failed on the same commit, the engine sees
+    both and treats the test as flaky, not as passing (a rerun of the same code is not a fix).
   * HTTP/browser observations count only for the requirement a check was linked to when the job was created
     (`requirement_id`, validated against the project), and only for the criterion it named (or the requirement
     as a whole). Unlinked observations stay on the job and are not evidence for any verdict.
@@ -68,7 +70,7 @@ async def load_runtime_evidence(db: AsyncSession, *, workspace_id: UUID, repo_id
             select(RuntimeTestTarget.id).where(RuntimeTestTarget.id.in_(target_ids),
                                                RuntimeTestTarget.workspace_id == workspace_id,
                                                RuntimeTestTarget.revoked_at.is_(None)))).scalars().all())
-    seen_tests: dict[tuple[str, str | None], int] = {}
+    seen_tests: set[tuple[str, str | None, str]] = set()
     for job in jobs:
         ev.jobs.append(str(job.id))
         recorded = set(job.artifact_hashes or [])
@@ -78,11 +80,9 @@ async def load_runtime_evidence(db: AsyncSession, *, workspace_id: UUID, repo_id
                 continue
             run = TestRunResult(name=name, path=r.get("path"), outcome=_outcome(r.get("outcome")),
                                 source=TEST_RUN_SOURCE)
-            key = (run.name, run.path)
-            if key in seen_tests:                      # the latest finished job's outcome for a test wins
-                ev.test_runs[seen_tests[key]] = run
-            else:
-                seen_tests[key] = len(ev.test_runs)
+            key = (run.name, run.path, run.outcome)
+            if key not in seen_tests:                  # identical repeats add nothing; differing outcomes are kept
+                seen_tests.add(key)
                 ev.test_runs.append(run)
         authorized_now = bool(job.target_authorized) and (job.target_id is None or job.target_id in live_targets)
         for o in job.observations_json or []:

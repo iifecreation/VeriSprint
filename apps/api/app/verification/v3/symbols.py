@@ -12,6 +12,7 @@ import re
 from dataclasses import dataclass, field
 
 from app.verification.v3.changes import FileView, Workspace
+from app.verification.v3.index_cache import DEFAULT_CACHE, IndexCache
 from app.verification.v3.lang import IDENT_RE, is_comment_line, mask_strings, strip_comment
 from app.verification.v3.model import Symbol
 
@@ -537,13 +538,25 @@ def _index_scanner(fv: FileView, is_test_file: bool) -> FileIndex:
     return fi
 
 
-def build_index(ws: Workspace) -> CodeIndex:
+_NO_CACHE = object()
+
+
+def build_index(ws: Workspace, cache: IndexCache | None | object = _NO_CACHE) -> CodeIndex:
+    """Index every source and test file. With a cache (default: the process-wide one), a file whose path, role,
+    language and text were indexed before by the same indexer code is not parsed again (see index_cache)."""
+    store = DEFAULT_CACHE if cache is _NO_CACHE else cache
     idx = CodeIndex()
     for fv in ws.files.values():
         if fv.role not in ("source", "test") or not fv.language:
             continue
         is_test = fv.role == "test"
-        idx.files[fv.path] = _index_python(fv, is_test) if fv.language == "python" else _index_scanner(fv, is_test)
+
+        def build(fv: FileView = fv, is_test: bool = is_test) -> FileIndex:
+            return _index_python(fv, is_test) if fv.language == "python" else _index_scanner(fv, is_test)
+        if isinstance(store, IndexCache):
+            idx.files[fv.path] = store.get_or_build(store.key(fv.path, fv.role, fv.language, fv.text), build)
+        else:
+            idx.files[fv.path] = build()
     return idx
 
 
