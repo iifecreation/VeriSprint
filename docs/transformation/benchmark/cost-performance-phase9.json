@@ -1,0 +1,98 @@
+{
+ "what": "One project verification run: 10 requirements against one real commit, engine v3, cold index cache, AI off",
+ "script": "apps/api/scripts/bench_project_run.py",
+ "machine": "developer laptop, one process, nothing else running",
+ "runs": [
+  {
+   "scope": "apps/api",
+   "commit": "5a37134",
+   "diff_kb": 890.5,
+   "files": 339,
+   "requirements": 10,
+   "before_run_s": [
+    57.65,
+    58.75
+   ],
+   "after_run_s": [
+    4.41,
+    4.45,
+    4.32
+   ],
+   "before_next_requirement_s": [
+    5.63,
+    5.668
+   ],
+   "after_next_requirement_s": [
+    0.042,
+    0.041,
+    0.047
+   ]
+  },
+  {
+   "scope": "apps/api",
+   "commit": "89710c7",
+   "diff_kb": 23.8,
+   "files": 279,
+   "requirements": 10,
+   "before_run_s": [
+    14.44,
+    13.79
+   ],
+   "after_run_s": [
+    2.24,
+    2.11,
+    2.11
+   ],
+   "before_next_requirement_s": [
+    1.334,
+    1.273
+   ],
+   "after_next_requirement_s": [
+    0.011,
+    0.011,
+    0.011
+   ]
+  },
+  {
+   "scope": "apps/web",
+   "commit": "5a37134",
+   "diff_kb": 15.2,
+   "files": 103,
+   "requirements": 10,
+   "before_run_s": [
+    4.63,
+    4.75
+   ],
+   "after_run_s": [
+    1.13,
+    1.15,
+    1.11
+   ],
+   "before_next_requirement_s": [
+    0.432,
+    0.435
+   ],
+   "after_next_requirement_s": [
+    0.045,
+    0.046,
+    0.045
+   ]
+  }
+ ],
+ "verdicts_compared": 30,
+ "verdicts_identical_to_before_sharing": true,
+ "ordering_fix": {
+  "verdicts_compared": 30,
+  "status_or_evidence_level_changed": 0,
+  "identical_across_hash_seeds": 3
+ },
+ "memory_mb": {
+  "held_by_session": 36,
+  "peak": 39
+ },
+ "ai_prompt_chars_per_criterion": {
+  "median": 21294,
+  "max": 21313,
+  "note": "measured with a stub model; no API call was made"
+ }
+}

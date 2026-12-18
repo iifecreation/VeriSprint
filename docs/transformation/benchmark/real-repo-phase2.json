@@ -1,0 +1,151 @@
+{
+ "scopes": [
+  {
+   "scope": "apps/marketing",
+   "commit": "bbde9bf244",
+   "archive_mb": 6.5,
+   "counts": {
+    "included": 64,
+    "not_analysed": 85
+   },
+   "complete": true,
+   "gaps": 0,
+   "read_hash_ms": 7,
+   "diff_kb": 173.1,
+   "verify_cold_ms": 796,
+   "index_cold_ms": 531.158,
+   "verify_warm_ms": 150,
+   "index_warm_ms": 1.469,
+   "peak_mb": 4,
+   "status": "missing",
+   "cache": 0.5
+  },
+  {
+   "scope": "apps/web",
+   "commit": "5a371344ef",
+   "archive_mb": 1.9,
+   "counts": {
+    "included": 103,
+    "not_analysed": 11
+   },
+   "complete": true,
+   "gaps": 0,
+   "read_hash_ms": 5,
+   "diff_kb": 15.2,
+   "verify_cold_ms": 2209,
+   "index_cold_ms": 1390.884,
+   "verify_warm_ms": 488,
+   "index_warm_ms": 4.975,
+   "peak_mb": 9,
+   "status": "contradicted",
+   "cache": 0.5
+  },
+  {
+   "scope": "apps/api",
+   "commit": "5a371344ef",
+   "archive_mb": 3.6,
+   "counts": {
+    "included": 338,
+    "not_analysed": 31
+   },
+   "complete": true,
+   "gaps": 0,
+   "read_hash_ms": 13,
+   "diff_kb": 890.5,
+   "verify_cold_ms": 16000,
+   "index_cold_ms": 3725.603,
+   "verify_warm_ms": 6022,
+   "index_warm_ms": 59.99,
+   "peak_mb": 39,
+   "status": "contradicted",
+   "cache": 0.5
+  },
+  {
+   "scope": ".",
+   "commit": "5a371344ef",
+   "archive_mb": 74.5,
+   "counts": {
+    "included": 561,
+    "unsupported_language": 4,
+    "not_analysed": 201
+   },
+   "complete": true,
+   "gaps": 0,
+   "read_hash_ms": 25,
+   "diff_kb": 1044.8,
+   "verify_cold_ms": 23438,
+   "index_cold_ms": 6764.248,
+   "verify_warm_ms": 8086,
+   "index_warm_ms": 33.621,
+   "peak_mb": 45,
+   "status": "contradicted",
+   "cache": 0.5
+  }
+ ],
+ "incremental": [
+  {
+   "step": 0,
+   "commit": "a8da16e7d0",
+   "files_indexed": 253,
+   "files_reused": 0,
+   "index_ms": 971.551,
+   "verify_ms": 2320
+  },
+  {
+   "step": 1,
+   "commit": "4e710c0260",
+   "files_indexed": 6,
+   "files_reused": 250,
+   "index_ms": 49.617,
+   "verify_ms": 1357
+  },
+  {
+   "step": 2,
+   "commit": "8e63c8ae22",
+   "files_indexed": 18,
+   "files_reused": 253,
+   "index_ms": 125.656,
+   "verify_ms": 1834
+  },
+  {
+   "step": 3,
+   "commit": "6eee264730",
+   "files_indexed": 1,
+   "files_reused": 270,
+   "index_ms": 32.081,
+   "verify_ms": 1276
+  },
+  {
+   "step": 4,
+   "commit": "5d077ff3bf",
+   "files_indexed": 2,
+   "files_reused": 269,
+   "index_ms": 29.603,
+   "verify_ms": 1478
+  },
+  {
+   "step": 5,
+   "commit": "2bbf0a2a0e",
+   "files_indexed": 3,
+   "files_reused": 269,
+   "index_ms": 34.836,
+   "verify_ms": 1371
+  },
+  {
+   "step": 6,
+   "commit": "89710c757e",
+   "files_indexed": 7,
+   "files_reused": 268,
+   "index_ms": 78.519,
+   "verify_ms": 1735
+  },
+  {
+   "step": 7,
+   "commit": "5a371344ef",
+   "files_indexed": 78,
+   "files_reused": 257,
+   "index_ms": 520.778,
+   "verify_ms": 7425
+  }
+ ]
+}

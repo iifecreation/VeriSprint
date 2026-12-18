@@ -8,6 +8,7 @@ respecting each workspace's monthly plan audit budget.
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 from datetime import UTC, datetime
@@ -17,16 +18,15 @@ import httpx
 from fastapi import HTTPException
 from sqlalchemy import delete, or_, select
 
-from app.assurance import count_unanalysed, verify_requirement_against_evidence
+from app.assurance import count_unanalysed
 from app.audit import record_audit
 from app.continuous import claim_run, reconcile_findings, record_alerts
 from app.cost_accounting import (
-    open_audit_budget,
     estimate_audit_cost_usd,
+    open_audit_budget,
 )
 from app.db.models import (
     AssuranceAlert,
-    UsageLedgerEntry,
     AssuranceAuditRun,
     AssuranceFinding,
     AssuranceProject,
@@ -41,13 +41,19 @@ from app.db.models import (
     Repo,
     RequirementVerification,
     Ticket,
+    UsageLedgerEntry,
     Workspace,
 )
 from app.db.session import AsyncSessionLocal
 from app.integrations.slack_client import post_digest
+from app.queue.outbox import flush_outbox_events
 from app.regression_diff import RegressionDiffReport, compute_regression_diff, finding_fingerprint
 from app.runtime_auditor import StagingUrlError, validate_staging_url
 from app.static_auditor import compute_readiness_status, run_static_repository_audit
+from app.verification.contract import CONTRACT_VERSION, ENFORCEMENT
+from app.verification.contract import coverage as contract_coverage
+from app.verification.engine_select import EngineRunner
+from app.verification.pilot import queue_shadow
 
 logger = logging.getLogger(__name__)
 
@@ -102,6 +108,8 @@ async def _dispatch_regression_alerts(
         "current_readiness": diff.current_readiness,
         "coverage_pct": coverage_pct,
         "coverage_delta_pct": diff.coverage_delta_pct,
+        "contract_version": CONTRACT_VERSION,
+        "enforcement": ENFORCEMENT,
         "regressed_requirements": [
             {"key": r.key, "previous_status": r.previous_status, "current_status": r.current_status}
             for r in diff.regressed_requirements
@@ -215,7 +223,8 @@ async def reverify_repo_assurance_projects(ctx: object, repo_id: str, revision: 
                 .all()
             )
 
-        static_findings = run_static_repository_audit(
+        static_findings = await asyncio.to_thread(     # downloads stored diffs; keep the worker's loop free
+            run_static_repository_audit,
             commits[: limits.max_diffs_per_audit],
             evidence_items,
             merged_prs,
@@ -225,7 +234,11 @@ async def reverify_repo_assurance_projects(ctx: object, repo_id: str, revision: 
         revision = (revision or (commits[0].sha if commits else "") or "none")[:64]
 
         skipped_duplicate = 0
+        stored: list[RequirementVerification] = []
         pending_alerts: list[tuple[AssuranceProject, RegressionDiffReport, float, list[AssuranceAlert]]] = []
+        runner = EngineRunner.for_repo(getattr(workspace, "github_installation_id", None), repo.full_name)
+        runner.limit_ai(meter.ai, meter.left_usd)
+        await runner.attach_runtime_evidence(db, workspace_id=repo.workspace_id, repo_id=repo.id, commits=commits)
         projects_checked = 0
         regressions_detected = 0
         alerts_sent = 0
@@ -243,6 +256,7 @@ async def reverify_repo_assurance_projects(ctx: object, repo_id: str, revision: 
                 skipped_duplicate += 1
                 continue
             proj_started = time.monotonic()
+            ai_before = meter.ai.copy()
             prev_snap = (
                 await db.execute(
                     select(AssuranceSnapshot)
@@ -271,21 +285,24 @@ async def reverify_repo_assurance_projects(ctx: object, repo_id: str, revision: 
             prior_findings = list((await db.execute(
                 select(AssuranceFinding).where(AssuranceFinding.project_id == project.id))).scalars().all())
             for req in reqs:
-                outcome = verify_requirement_against_evidence(req, commits, evidence_items, tickets, prior_findings,
-                                                              unanalysed_commits=count_unanalysed(commits))
-                db.add(
-                    RequirementVerification(
-                        requirement_id=req.id,
-                        status=outcome.status,
-                        confidence_band=outcome.confidence_band,
-                        score=outcome.score,
-                        method=outcome.method,
-                        rationale=outcome.rationale,
-                        evidence_item_ids=outcome.evidence_item_ids,
-                        matched_files=outcome.matched_files,
-                        gaps=outcome.gaps,
-                    )
+                engine_out = await runner.verify(req, commits, evidence_items, tickets, prior_findings,
+                                                 unanalysed_commits=count_unanalysed(commits))
+                outcome = engine_out.result
+                primary_row = RequirementVerification(
+                    requirement_id=req.id,
+                    status=outcome.status,
+                    confidence_band=outcome.confidence_band,
+                    score=outcome.score,
+                    method=outcome.method,
+                    rationale=outcome.rationale,
+                    evidence_item_ids=outcome.evidence_item_ids,
+                    matched_files=outcome.matched_files,
+                    gaps=outcome.gaps,
+                    engine_version=engine_out.engine_version,
+                    verdict_details_json=engine_out.details,
                 )
+                db.add(primary_row)
+                stored.append(primary_row)
                 req_statuses[req.key] = outcome.status
                 if outcome.status == "verified":
                     verified_count += 1
@@ -294,9 +311,7 @@ async def reverify_repo_assurance_projects(ctx: object, repo_id: str, revision: 
                 elif outcome.status == "missing":
                     missing_count += 1
 
-            coverage_pct = (
-                round(100.0 * (verified_count + 0.5 * partial_count) / len(reqs), 1) if reqs else 0.0
-            )
+            coverage_pct = contract_coverage(req_statuses.values()).coverage_pct
 
             # 2. Refresh static_scan findings (preserving any runtime_probe findings)
             await db.execute(
@@ -374,6 +389,8 @@ async def reverify_repo_assurance_projects(ctx: object, repo_id: str, revision: 
             sent_via: list[str] = []
 
             duration_ms = max(1, int((time.monotonic() - proj_started) * 1000))
+            ai = meter.ai.since(ai_before)
+            run_cost = estimate_audit_cost_usd(duration_ms=duration_ms, llm_cost_usd=ai.usd)
             db.add(
                 AssuranceAuditRun(
                     project_id=project.id,
@@ -383,7 +400,9 @@ async def reverify_repo_assurance_projects(ctx: object, repo_id: str, revision: 
                     duration_ms=duration_ms,
                     commits_scanned=len(commits),
                     diffs_scanned=diffs_scanned,
-                    estimated_cost_usd=estimate_audit_cost_usd(duration_ms=duration_ms),
+                    llm_input_tokens=ai.input_tokens,
+                    llm_output_tokens=ai.output_tokens,
+                    estimated_cost_usd=run_cost,
                 )
             )
             await record_audit(
@@ -412,14 +431,16 @@ async def reverify_repo_assurance_projects(ctx: object, repo_id: str, revision: 
             )
             ledger = (await db.execute(select(UsageLedgerEntry).where(
                 UsageLedgerEntry.idempotency_key == ledger_key))).scalar_one()
-            ledger.cost_usd = estimate_audit_cost_usd(duration_ms=duration_ms)
+            ledger.cost_usd = run_cost
             projects_checked += 1
             meter.item_done()
 
         if skipped_budget:
             logger.warning("push re-verify for repo %s stopped for budget: %s project(s) skipped: %s",
                            repo.id, skipped_budget, meter.stopped_reason)
+        shadow_events = await queue_shadow(db, repo.workspace_id, stored, commits)
         await db.commit()
+        await flush_outbox_events(db, shadow_events)
 
         # Side effects only after the results (and alert ledger) are committed.
         for project, diff, coverage_pct, fresh in pending_alerts:

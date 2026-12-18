@@ -1,0 +1,606 @@
+{
+ "engine": "2.0.0-alpha.1",
+ "predictions": {
+  "IND-001": {
+   "rule_trace": [
+    "R4:blocking_contradiction:flag_off"
+   ],
+   "status": "contradicted"
+  },
+  "IND-002": {
+   "rule_trace": [
+    "R8a:major_defects:tautological_test,todo"
+   ],
+   "status": "partial"
+  },
+  "IND-003": {
+   "rule_trace": [
+    "R4:blocking_contradiction:stub"
+   ],
+   "status": "contradicted"
+  },
+  "IND-004": {
+   "rule_trace": [
+    "R6a:todo_only_contradicted"
+   ],
+   "status": "contradicted"
+  },
+  "IND-005": {
+   "rule_trace": [
+    "R4:blocking_contradiction:unregistered_entrypoint"
+   ],
+   "status": "contradicted"
+  },
+  "IND-006": {
+   "rule_trace": [
+    "R8a:major_defects:guard_order"
+   ],
+   "status": "partial"
+  },
+  "IND-007": {
+   "rule_trace": [
+    "R8b:incomplete_code_grounding"
+   ],
+   "status": "partial"
+  },
+  "IND-008": {
+   "rule_trace": [
+    "R6a:todo_only_contradicted"
+   ],
+   "status": "contradicted"
+  },
+  "IND-009": {
+   "rule_trace": [
+    "R8b:incomplete_code_grounding"
+   ],
+   "status": "partial"
+  },
+  "IND-010": {
+   "rule_trace": [
+    "R9:all_criteria_grounded_and_tested"
+   ],
+   "status": "verified"
+  },
+  "IND-011": {
+   "rule_trace": [
+    "R8b:incomplete_code_grounding"
+   ],
+   "status": "partial"
+  },
+  "IND-012": {
+   "rule_trace": [
+    "R9:all_criteria_grounded_and_tested"
+   ],
+   "status": "verified"
+  },
+  "IND-013": {
+   "rule_trace": [
+    "R9:all_criteria_grounded_and_tested"
+   ],
+   "status": "verified"
+  },
+  "IND-014": {
+   "rule_trace": [
+    "R8a:major_defects:unreachable"
+   ],
+   "status": "partial"
+  },
+  "IND-015": {
+   "rule_trace": [
+    "R8a:major_defects:unreachable"
+   ],
+   "status": "partial"
+  },
+  "IND-016": {
+   "rule_trace": [
+    "R8a:major_defects:unreachable"
+   ],
+   "status": "partial"
+  },
+  "IND-017": {
+   "rule_trace": [
+    "R4:blocking_contradiction:generated_only"
+   ],
+   "status": "contradicted"
+  },
+  "IND-018": {
+   "rule_trace": [
+    "R9:all_criteria_grounded_and_tested"
+   ],
+   "status": "verified"
+  },
+  "IND-019": {
+   "rule_trace": [
+    "R8b:incomplete_code_grounding"
+   ],
+   "status": "partial"
+  },
+  "IND-020": {
+   "rule_trace": [
+    "R4:blocking_contradiction:unregistered_entrypoint"
+   ],
+   "status": "contradicted"
+  },
+  "IND-021": {
+   "rule_trace": [
+    "R8b:incomplete_code_grounding"
+   ],
+   "status": "partial"
+  },
+  "IND-022": {
+   "rule_trace": [
+    "R9:all_criteria_grounded_and_tested"
+   ],
+   "status": "verified"
+  },
+  "IND-023": {
+   "rule_trace": [
+    "R8c:missing_or_ineffective_tests"
+   ],
+   "status": "partial"
+  },
+  "IND-024": {
+   "rule_trace": [
+    "R9:all_criteria_grounded_and_tested"
+   ],
+   "status": "verified"
+  },
+  "IND-025": {
+   "rule_trace": [
+    "R3a:diff_unavailable_or_truncated"
+   ],
+   "status": "inconclusive"
+  },
+  "IND-026": {
+   "rule_trace": [
+    "R4:blocking_contradiction:flag_off"
+   ],
+   "status": "contradicted"
+  },
+  "IND-027": {
+   "rule_trace": [
+    "R8b:incomplete_code_grounding"
+   ],
+   "status": "partial"
+  },
+  "IND-028": {
+   "rule_trace": [
+    "R4:blocking_contradiction:stub"
+   ],
+   "status": "contradicted"
+  },
+  "IND-029": {
+   "rule_trace": [
+    "R8b:incomplete_code_grounding"
+   ],
+   "status": "partial"
+  },
+  "IND-030": {
+   "rule_trace": [
+    "R8a:major_defects:tautological_test,todo"
+   ],
+   "status": "partial"
+  },
+  "IND-031": {
+   "rule_trace": [
+    "R8b:incomplete_code_grounding"
+   ],
+   "status": "partial"
+  },
+  "IND-032": {
+   "rule_trace": [
+    "R1:unverifiable_requirement"
+   ],
+   "status": "unverifiable"
+  },
+  "IND-033": {
+   "rule_trace": [
+    "R8b:incomplete_code_grounding"
+   ],
+   "status": "partial"
+  },
+  "IND-034": {
+   "rule_trace": [
+    "R1:unverifiable_requirement"
+   ],
+   "status": "unverifiable"
+  },
+  "IND-035": {
+   "rule_trace": [
+    "R8b:incomplete_code_grounding"
+   ],
+   "status": "partial"
+  },
+  "IND-036": {
+   "rule_trace": [
+    "R8b:incomplete_code_grounding"
+   ],
+   "status": "partial"
+  },
+  "IND-037": {
+   "rule_trace": [
+    "R9:all_criteria_grounded_and_tested"
+   ],
+   "status": "verified"
+  },
+  "IND-038": {
+   "rule_trace": [
+    "R3a:diff_unavailable_or_truncated"
+   ],
+   "status": "inconclusive"
+  },
+  "IND-039": {
+   "rule_trace": [
+    "R8a:major_defects:tautological_test,todo"
+   ],
+   "status": "partial"
+  },
+  "IND-040": {
+   "rule_trace": [
+    "R8a:major_defects:mocked_subject,todo"
+   ],
+   "status": "partial"
+  },
+  "IND-041": {
+   "rule_trace": [
+    "R8b:incomplete_code_grounding"
+   ],
+   "status": "partial"
+  },
+  "IND-042": {
+   "rule_trace": [
+    "R4:blocking_contradiction:doc_or_style_only"
+   ],
+   "status": "contradicted"
+  },
+  "IND-043": {
+   "rule_trace": [
+    "R4:blocking_contradiction:unregistered_entrypoint"
+   ],
+   "status": "contradicted"
+  },
+  "IND-044": {
+   "rule_trace": [
+    "R4:blocking_contradiction:flag_off"
+   ],
+   "status": "contradicted"
+  },
+  "IND-045": {
+   "rule_trace": [
+    "R1:unverifiable_requirement"
+   ],
+   "status": "unverifiable"
+  },
+  "IND-046": {
+   "rule_trace": [
+    "R4:blocking_contradiction:stub"
+   ],
+   "status": "contradicted"
+  },
+  "IND-047": {
+   "rule_trace": [
+    "R8b:incomplete_code_grounding"
+   ],
+   "status": "partial"
+  },
+  "IND-048": {
+   "rule_trace": [
+    "R4:blocking_contradiction:unregistered_entrypoint"
+   ],
+   "status": "contradicted"
+  },
+  "IND-049": {
+   "rule_trace": [
+    "R4:blocking_contradiction:doc_or_style_only"
+   ],
+   "status": "contradicted"
+  },
+  "IND-050": {
+   "rule_trace": [
+    "R6a:todo_only_contradicted"
+   ],
+   "status": "contradicted"
+  },
+  "IND-051": {
+   "rule_trace": [
+    "R8a:major_defects:unreachable"
+   ],
+   "status": "partial"
+  },
+  "IND-052": {
+   "rule_trace": [
+    "R8a:major_defects:guard_order"
+   ],
+   "status": "partial"
+  },
+  "IND-053": {
+   "rule_trace": [
+    "R4:blocking_contradiction:doc_or_style_only"
+   ],
+   "status": "contradicted"
+  },
+  "IND-054": {
+   "rule_trace": [
+    "R6c:no_matching_code_missing"
+   ],
+   "status": "missing"
+  },
+  "IND-055": {
+   "rule_trace": [
+    "R8a:major_defects:todo"
+   ],
+   "status": "partial"
+  },
+  "IND-056": {
+   "rule_trace": [
+    "R4:blocking_contradiction:generated_only"
+   ],
+   "status": "contradicted"
+  },
+  "IND-057": {
+   "rule_trace": [
+    "R6c:no_matching_code_missing"
+   ],
+   "status": "missing"
+  },
+  "IND-058": {
+   "rule_trace": [
+    "R5b:truncated_diff_inconclusive"
+   ],
+   "status": "inconclusive"
+  },
+  "IND-059": {
+   "rule_trace": [
+    "R8b:incomplete_code_grounding"
+   ],
+   "status": "partial"
+  },
+  "IND-060": {
+   "rule_trace": [
+    "R1:unverifiable_requirement"
+   ],
+   "status": "unverifiable"
+  },
+  "IND-061": {
+   "rule_trace": [
+    "R4:blocking_contradiction:flag_off"
+   ],
+   "status": "contradicted"
+  },
+  "IND-062": {
+   "rule_trace": [
+    "R8b:incomplete_code_grounding"
+   ],
+   "status": "partial"
+  },
+  "IND-063": {
+   "rule_trace": [
+    "R4:blocking_contradiction:flag_off"
+   ],
+   "status": "contradicted"
+  },
+  "IND-064": {
+   "rule_trace": [
+    "R4:blocking_contradiction:flag_off"
+   ],
+   "status": "contradicted"
+  },
+  "IND-065": {
+   "rule_trace": [
+    "R6a:todo_only_contradicted"
+   ],
+   "status": "contradicted"
+  },
+  "IND-066": {
+   "rule_trace": [
+    "R4:blocking_contradiction:doc_or_style_only"
+   ],
+   "status": "contradicted"
+  },
+  "IND-067": {
+   "rule_trace": [
+    "R9:all_criteria_grounded_and_tested"
+   ],
+   "status": "verified"
+  },
+  "IND-068": {
+   "rule_trace": [
+    "R4:blocking_contradiction:stub"
+   ],
+   "status": "contradicted"
+  },
+  "IND-069": {
+   "rule_trace": [
+    "R4:blocking_contradiction:doc_or_style_only"
+   ],
+   "status": "contradicted"
+  },
+  "IND-070": {
+   "rule_trace": [
+    "R9:all_criteria_grounded_and_tested"
+   ],
+   "status": "verified"
+  },
+  "IND-071": {
+   "rule_trace": [
+    "R8b:incomplete_code_grounding"
+   ],
+   "status": "partial"
+  },
+  "IND-072": {
+   "rule_trace": [
+    "R1:unverifiable_requirement"
+   ],
+   "status": "unverifiable"
+  },
+  "IND-073": {
+   "rule_trace": [
+    "R8b:incomplete_code_grounding"
+   ],
+   "status": "partial"
+  },
+  "IND-074": {
+   "rule_trace": [
+    "R8b:incomplete_code_grounding"
+   ],
+   "status": "partial"
+  },
+  "IND-075": {
+   "rule_trace": [
+    "R9:all_criteria_grounded_and_tested"
+   ],
+   "status": "verified"
+  },
+  "IND-076": {
+   "rule_trace": [
+    "R8b:incomplete_code_grounding"
+   ],
+   "status": "partial"
+  },
+  "IND-077": {
+   "rule_trace": [
+    "R8c:missing_or_ineffective_tests"
+   ],
+   "status": "partial"
+  },
+  "IND-078": {
+   "rule_trace": [
+    "R9:all_criteria_grounded_and_tested"
+   ],
+   "status": "verified"
+  },
+  "IND-079": {
+   "rule_trace": [
+    "R5b:truncated_diff_inconclusive"
+   ],
+   "status": "inconclusive"
+  },
+  "IND-080": {
+   "rule_trace": [
+    "R1:unverifiable_requirement"
+   ],
+   "status": "unverifiable"
+  },
+  "IND-081": {
+   "rule_trace": [
+    "R4:blocking_contradiction:flag_off"
+   ],
+   "status": "contradicted"
+  },
+  "IND-082": {
+   "rule_trace": [
+    "R6a:todo_only_contradicted"
+   ],
+   "status": "contradicted"
+  },
+  "IND-083": {
+   "rule_trace": [
+    "R1:unverifiable_requirement"
+   ],
+   "status": "unverifiable"
+  },
+  "IND-084": {
+   "rule_trace": [
+    "R4:blocking_contradiction:unregistered_entrypoint"
+   ],
+   "status": "contradicted"
+  },
+  "IND-085": {
+   "rule_trace": [
+    "R4:blocking_contradiction:doc_or_style_only"
+   ],
+   "status": "contradicted"
+  },
+  "IND-086": {
+   "rule_trace": [
+    "R6c:no_matching_code_missing"
+   ],
+   "status": "missing"
+  },
+  "IND-087": {
+   "rule_trace": [
+    "R8b:incomplete_code_grounding"
+   ],
+   "status": "partial"
+  },
+  "IND-088": {
+   "rule_trace": [
+    "R8b:incomplete_code_grounding"
+   ],
+   "status": "partial"
+  },
+  "IND-089": {
+   "rule_trace": [
+    "R6c:no_matching_code_missing"
+   ],
+   "status": "missing"
+  },
+  "IND-090": {
+   "rule_trace": [
+    "R4:blocking_contradiction:generated_only"
+   ],
+   "status": "contradicted"
+  },
+  "IND-091": {
+   "rule_trace": [
+    "R4:blocking_contradiction:doc_or_style_only"
+   ],
+   "status": "contradicted"
+  },
+  "IND-092": {
+   "rule_trace": [
+    "R3a:diff_unavailable_or_truncated"
+   ],
+   "status": "inconclusive"
+  },
+  "IND-093": {
+   "rule_trace": [
+    "R4:blocking_contradiction:generated_only"
+   ],
+   "status": "contradicted"
+  },
+  "IND-094": {
+   "rule_trace": [
+    "R8b:incomplete_code_grounding"
+   ],
+   "status": "partial"
+  },
+  "IND-095": {
+   "rule_trace": [
+    "R4:blocking_contradiction:unregistered_entrypoint"
+   ],
+   "status": "contradicted"
+  },
+  "IND-096": {
+   "rule_trace": [
+    "R8a:major_defects:todo"
+   ],
+   "status": "partial"
+  },
+  "IND-097": {
+   "rule_trace": [
+    "R8a:major_defects:unreachable"
+   ],
+   "status": "partial"
+  },
+  "IND-098": {
+   "rule_trace": [
+    "R9:all_criteria_grounded_and_tested"
+   ],
+   "status": "verified"
+  },
+  "IND-099": {
+   "rule_trace": [
+    "R4:blocking_contradiction:doc_or_style_only"
+   ],
+   "status": "contradicted"
+  },
+  "IND-100": {
+   "rule_trace": [
+    "R4:blocking_contradiction:flag_off"
+   ],
+   "status": "contradicted"
+  }
+ },
+ "protocol": "v2-e2e-diff"
+}

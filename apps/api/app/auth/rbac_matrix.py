@@ -213,6 +213,23 @@ RBAC_MATRIX: dict[str, CapabilityRule] = {
         write=ADMIN_ONLY,
         notes="Subscription rows are billing-adjacent configuration; the spend report itself is a read.",
     ),
+    "runtime_jobs": CapabilityRule(
+        read=ALL_INTERNAL,
+        write=(UserRole.WORKSPACE_ADMIN, UserRole.MANAGER, UserRole.REVIEWER),  # + OWNER implicitly
+        notes=(
+            "Requesting/cancelling an isolated runtime run of a repository (ADR-0009). It spends the workspace's "
+            "runner budget and produces evidence used to judge a delivery, so DEVELOPER is excluded (an engineer "
+            "should not commission the evidence for their own work); every internal role can read results."
+        ),
+    ),
+    "runtime_test_targets": CapabilityRule(
+        read=ALL_INTERNAL,
+        write=ADMIN_ONLY,
+        notes=(
+            "Confirming a URL as a test environment authorises VeriSprint to drive HTTP/browser traffic at it. "
+            "Security-relevant workspace configuration: admin-only."
+        ),
+    ),
     "job_triggers": CapabilityRule(
         read=ALL_INTERNAL,
         write=ALL_INTERNAL,

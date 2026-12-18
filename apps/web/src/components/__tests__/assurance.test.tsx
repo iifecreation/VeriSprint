@@ -419,6 +419,52 @@ describe("AssurancePage", () => {
     expect(screen.queryByText("User registration")).not.toBeInTheDocument();
   });
 
+  it("shows each evidence level distinctly and never as equivalent (ADR-0008)", async () => {
+    const [verified, missing] = SAMPLE_PROJECT.requirements;
+    const v3 = (level: string, extra: object = {}) => ({
+      ...verified.latest_verification,
+      method: "evidence_v3",
+      engine_version: "3.0.0-alpha.1",
+      evidence_level: level,
+      ...extra,
+    });
+    const project = {
+      ...SAMPLE_PROJECT,
+      requirements: [
+        { ...verified, latest_verification: v3("executed_test", {
+          criteria_evidence: [{ index: 0, text: "Login rejects a wrong password", status: "satisfied",
+            evidence_level: "executed_test", relevance: "relevant", mandatory: true }],
+        }) },
+        { ...missing, key: "REQ-3", id: "req-3", latest_verification: { ...v3("static", { repository_view: "partial" }), requirement_id: "req-3" } },
+        { ...missing, key: "REQ-4", id: "req-4", title: "Legacy row" },
+        { ...missing, key: "REQ-5", id: "req-5", title: "Needs a person", latest_verification: {
+          ...missing.latest_verification, engine_version: "3.0.0-alpha.1", status: "inconclusive",
+          evidence_level: "none", needs_human_review: true, review_reasons: ["Route wiring could not be seen."] } },
+      ],
+    };
+    mockListProjects.mockResolvedValue([project]);
+    mockGetProject.mockResolvedValue(project);
+    render(<AssurancePage />);
+    fireEvent.click(screen.getByRole("button", { name: "Select Repo" }));
+    expect(await screen.findByTestId("evidence-level-REQ-1")).toHaveTextContent("Executed test");
+    expect(screen.getByTestId("evidence-level-REQ-3")).toHaveTextContent("Static code only");
+    expect(screen.getByTestId("evidence-level-REQ-4")).toHaveTextContent("Evidence not graded");
+    expect(screen.getByTestId("evidence-level-REQ-5")).toHaveTextContent("No qualifying evidence");
+    expect(screen.getByText("Human review required")).toBeInTheDocument();
+    // The status itself says what a "verified" rests on; code is never shown as observed behaviour.
+    expect(screen.getByText("Verified (test executed)")).toBeInTheDocument();
+    expect(screen.getByText("Verified (implementation only)")).toBeInTheDocument();
+    expect(screen.queryByText("Verified (behaviour observed)")).not.toBeInTheDocument();
+    expect(screen.getAllByText("Partial repository view")).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Toggle evidence for REQ-1" }));
+    expect(screen.getByText("Evidence by criterion")).toBeInTheDocument();
+    expect(screen.getByText("Login rejects a wrong password")).toBeInTheDocument();
+    expect(screen.getByText(/satisfied · cited lines address it/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Toggle evidence for REQ-5" }));
+    expect(screen.getByText(/Route wiring could not be seen\./)).toBeInTheDocument();
+  });
+
   it("requires an explicit override and a reason to approve a not-ready delivery (A16)", async () => {
     const project = { ...SAMPLE_PROJECT, contractor_name: "Acme Dev Studio", approval_status: "pending_review" };
     mockListProjects.mockResolvedValue([project]);

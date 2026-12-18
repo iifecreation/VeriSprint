@@ -1,0 +1,503 @@
+{
+  "release_gate": "NOT_RELEASE_GATE",
+  "synthetic": true,
+  "max_files": 150,
+  "rows": [
+    {
+      "modules": 20,
+      "repo_files": 108,
+      "case": "wired",
+      "snapshot": "selected",
+      "files_seen": 108,
+      "complete": true,
+      "view_fetched": true,
+      "status": "verified",
+      "correct": true,
+      "ms": 77.9,
+      "peak_mb": 0.7,
+      "slowest_stages": [
+        [
+          "reachability",
+          24.3
+        ],
+        [
+          "index",
+          15.5
+        ],
+        [
+          "tests",
+          8.9
+        ],
+        [
+          "call_closure",
+          7.8
+        ]
+      ]
+    },
+    {
+      "modules": 20,
+      "repo_files": 108,
+      "case": "dead",
+      "snapshot": "selected",
+      "files_seen": 108,
+      "complete": true,
+      "view_fetched": true,
+      "status": "contradicted",
+      "correct": true,
+      "ms": 68.3,
+      "peak_mb": 0.4,
+      "slowest_stages": [
+        [
+          "reachability",
+          23.3
+        ],
+        [
+          "index",
+          15.2
+        ],
+        [
+          "call_closure",
+          7.9
+        ],
+        [
+          "tests",
+          6.5
+        ]
+      ]
+    },
+    {
+      "modules": 20,
+      "repo_files": 108,
+      "case": "wired",
+      "snapshot": "full",
+      "files_seen": 108,
+      "complete": true,
+      "view_fetched": true,
+      "status": "verified",
+      "correct": true,
+      "ms": 71.5,
+      "peak_mb": 0.4,
+      "slowest_stages": [
+        [
+          "reachability",
+          23.6
+        ],
+        [
+          "index",
+          15.1
+        ],
+        [
+          "call_closure",
+          7.7
+        ],
+        [
+          "tests",
+          6.3
+        ]
+      ]
+    },
+    {
+      "modules": 20,
+      "repo_files": 108,
+      "case": "dead",
+      "snapshot": "full",
+      "files_seen": 108,
+      "complete": true,
+      "view_fetched": true,
+      "status": "contradicted",
+      "correct": true,
+      "ms": 68.1,
+      "peak_mb": 0.4,
+      "slowest_stages": [
+        [
+          "reachability",
+          23.1
+        ],
+        [
+          "index",
+          15.3
+        ],
+        [
+          "call_closure",
+          7.9
+        ],
+        [
+          "tests",
+          6.5
+        ]
+      ]
+    },
+    {
+      "modules": 200,
+      "repo_files": 1008,
+      "case": "wired",
+      "snapshot": "selected",
+      "files_seen": 150,
+      "complete": false,
+      "view_fetched": true,
+      "status": "verified",
+      "correct": true,
+      "ms": 138.9,
+      "peak_mb": 1.5,
+      "slowest_stages": [
+        [
+          "tests",
+          36.6
+        ],
+        [
+          "reachability",
+          35.6
+        ],
+        [
+          "index",
+          30.7
+        ],
+        [
+          "ingest",
+          5.1
+        ]
+      ]
+    },
+    {
+      "modules": 200,
+      "repo_files": 1008,
+      "case": "dead",
+      "snapshot": "selected",
+      "files_seen": 150,
+      "complete": false,
+      "view_fetched": true,
+      "status": "partial",
+      "correct": true,
+      "ms": 132.7,
+      "peak_mb": 1.4,
+      "slowest_stages": [
+        [
+          "tests",
+          36.5
+        ],
+        [
+          "reachability",
+          33.4
+        ],
+        [
+          "index",
+          30.7
+        ],
+        [
+          "ingest",
+          5.1
+        ]
+      ]
+    },
+    {
+      "modules": 200,
+      "repo_files": 1008,
+      "case": "wired",
+      "snapshot": "full",
+      "files_seen": 1008,
+      "complete": true,
+      "view_fetched": true,
+      "status": "verified",
+      "correct": true,
+      "ms": 615.9,
+      "peak_mb": 4.2,
+      "slowest_stages": [
+        [
+          "reachability",
+          244.6
+        ],
+        [
+          "index",
+          143.5
+        ],
+        [
+          "call_closure",
+          77.6
+        ],
+        [
+          "tests",
+          58.5
+        ]
+      ]
+    },
+    {
+      "modules": 200,
+      "repo_files": 1008,
+      "case": "dead",
+      "snapshot": "full",
+      "files_seen": 1008,
+      "complete": true,
+      "view_fetched": true,
+      "status": "contradicted",
+      "correct": true,
+      "ms": 640.0,
+      "peak_mb": 4.0,
+      "slowest_stages": [
+        [
+          "reachability",
+          241.2
+        ],
+        [
+          "index",
+          147.3
+        ],
+        [
+          "call_closure",
+          83.6
+        ],
+        [
+          "tests",
+          65.9
+        ]
+      ]
+    },
+    {
+      "modules": 1000,
+      "repo_files": 5008,
+      "case": "wired",
+      "snapshot": "selected",
+      "files_seen": 150,
+      "complete": false,
+      "view_fetched": true,
+      "status": "verified",
+      "correct": true,
+      "ms": 331.0,
+      "peak_mb": 6.9,
+      "slowest_stages": [
+        [
+          "reachability",
+          133.0
+        ],
+        [
+          "index",
+          74.6
+        ],
+        [
+          "tests",
+          36.4
+        ],
+        [
+          "call_closure",
+          21.5
+        ]
+      ]
+    },
+    {
+      "modules": 1000,
+      "repo_files": 5008,
+      "case": "dead",
+      "snapshot": "selected",
+      "files_seen": 150,
+      "complete": false,
+      "view_fetched": true,
+      "status": "partial",
+      "correct": true,
+      "ms": 313.8,
+      "peak_mb": 6.8,
+      "slowest_stages": [
+        [
+          "reachability",
+          127.8
+        ],
+        [
+          "index",
+          70.8
+        ],
+        [
+          "tests",
+          35.1
+        ],
+        [
+          "call_closure",
+          21.5
+        ]
+      ]
+    },
+    {
+      "modules": 1000,
+      "repo_files": 5008,
+      "case": "wired",
+      "snapshot": "full",
+      "files_seen": 5008,
+      "complete": true,
+      "view_fetched": true,
+      "status": "verified",
+      "correct": true,
+      "ms": 3454.8,
+      "peak_mb": 22.0,
+      "slowest_stages": [
+        [
+          "reachability",
+          1634.8
+        ],
+        [
+          "index",
+          725.1
+        ],
+        [
+          "call_closure",
+          387.7
+        ],
+        [
+          "tests",
+          286.1
+        ]
+      ]
+    },
+    {
+      "modules": 1000,
+      "repo_files": 5008,
+      "case": "dead",
+      "snapshot": "full",
+      "files_seen": 5008,
+      "complete": true,
+      "view_fetched": true,
+      "status": "contradicted",
+      "correct": true,
+      "ms": 3423.4,
+      "peak_mb": 20.6,
+      "slowest_stages": [
+        [
+          "reachability",
+          1591.7
+        ],
+        [
+          "index",
+          736.3
+        ],
+        [
+          "call_closure",
+          387.9
+        ],
+        [
+          "tests",
+          285.6
+        ]
+      ]
+    },
+    {
+      "modules": 3000,
+      "repo_files": 15008,
+      "case": "wired",
+      "snapshot": "selected",
+      "files_seen": 150,
+      "complete": false,
+      "view_fetched": true,
+      "status": "verified",
+      "correct": true,
+      "ms": 813.5,
+      "peak_mb": 20.6,
+      "slowest_stages": [
+        [
+          "reachability",
+          384.8
+        ],
+        [
+          "index",
+          182.9
+        ],
+        [
+          "call_closure",
+          64.8
+        ],
+        [
+          "ingest",
+          38.4
+        ]
+      ]
+    },
+    {
+      "modules": 3000,
+      "repo_files": 15008,
+      "case": "dead",
+      "snapshot": "selected",
+      "files_seen": 150,
+      "complete": false,
+      "view_fetched": true,
+      "status": "partial",
+      "correct": true,
+      "ms": 802.8,
+      "peak_mb": 20.2,
+      "slowest_stages": [
+        [
+          "reachability",
+          373.5
+        ],
+        [
+          "index",
+          190.0
+        ],
+        [
+          "call_closure",
+          65.8
+        ],
+        [
+          "ingest",
+          38.1
+        ]
+      ]
+    },
+    {
+      "modules": 3000,
+      "repo_files": 15008,
+      "case": "wired",
+      "snapshot": "full",
+      "files_seen": 15008,
+      "complete": true,
+      "view_fetched": true,
+      "status": "verified",
+      "correct": true,
+      "ms": 13161.0,
+      "peak_mb": 64.9,
+      "slowest_stages": [
+        [
+          "reachability",
+          7584.2
+        ],
+        [
+          "index",
+          2230.7
+        ],
+        [
+          "call_closure",
+          1188.2
+        ],
+        [
+          "tests",
+          857.9
+        ]
+      ]
+    },
+    {
+      "modules": 3000,
+      "repo_files": 15008,
+      "case": "dead",
+      "snapshot": "full",
+      "files_seen": 15008,
+      "complete": true,
+      "view_fetched": true,
+      "status": "contradicted",
+      "correct": true,
+      "ms": 13108.8,
+      "peak_mb": 62.0,
+      "slowest_stages": [
+        [
+          "reachability",
+          7573.1
+        ],
+        [
+          "index",
+          2211.3
+        ],
+        [
+          "call_closure",
+          1191.3
+        ],
+        [
+          "tests",
+          856.7
+        ]
+      ]
+    }
+  ]
+}

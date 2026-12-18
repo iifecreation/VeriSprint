@@ -69,3 +69,9 @@ line-length = 120
 [tool.ruff.lint]
 # FastAPI injects dependencies cleanly via `Depends(...)` defaults (B008).
 ignore = ["B008"]
+
+[tool.ruff.lint.per-file-ignores]
+# The per-file index cache pickles and unpickles only objects this process built itself, never external input.
+"app/verification/v3/index_cache.py" = ["S301", "S403"]
+# The fleet conformance probe writes a marker in /tmp on purpose: it checks that /tmp does not survive between jobs.
+"app/runtime_runner/conformance_probe.py" = ["S108"]

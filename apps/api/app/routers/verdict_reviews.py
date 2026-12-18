@@ -27,6 +27,8 @@ from app.db.models import (
     VerdictReview,
 )
 from app.db.session import get_db
+from app.verification.contract import latest_by_requirement
+from app.verification.contract import view as contract_view
 
 router = APIRouter(prefix="/assurance", tags=["verdict-review"], dependencies=[Depends(require_active_access)])
 
@@ -73,10 +75,10 @@ def _out(r: VerdictReview) -> ReviewOut:
 
 
 async def _latest(db: AsyncSession, requirement_id: UUID) -> RequirementVerification | None:
-    return (await db.execute(
+    rows = (await db.execute(
         select(RequirementVerification).where(RequirementVerification.requirement_id == requirement_id)
-        .order_by(RequirementVerification.verified_at.desc(), RequirementVerification.id.desc()).limit(1)
-    )).scalar_one_or_none()
+    )).scalars().all()
+    return latest_by_requirement(rows).get(requirement_id)
 
 
 async def _requirement_for_user(db: AsyncSession, requirement_id: UUID, user: User) -> ProjectRequirement:
@@ -165,8 +167,8 @@ async def review_queue(
         if ver is None or ver.method == "manual":
             continue
         d = _details(ver)
-        needs = bool(d.get("needs_human_review"))
-        if not needs:
+        shown = contract_view(ver)
+        if not shown.needs_human_review:
             continue
         reviewed = (await db.execute(select(VerdictReview.id).where(VerdictReview.verification_id == ver.id).limit(1))
                     ).scalar_one_or_none()
@@ -174,6 +176,6 @@ async def review_queue(
             continue
         queue.append(QueueItem(verification_id=ver.id, requirement_id=req.id, key=req.key, title=req.title,
                                status=ver.status, engine_version=ver.engine_version,
-                               review_reasons=list(d.get("review_reasons") or []),
+                               review_reasons=shown.review_reasons or ["The engine abstained (blocked)."],
                                security_critical=bool(d.get("security_critical"))))
     return queue

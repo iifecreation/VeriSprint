@@ -291,6 +291,9 @@ async def _handle_installation_deleted(db: AsyncSession, body: dict) -> None:
     workspace (not delete it) so its history/reports/audit trail survive a
     reinstall, per the append-only audit trail guarantee."""
     installation = body["installation"]
+    from app.verification.v3.snapshot_store import STORE
+
+    STORE.forget_installation(int(installation["id"]))   # this process's cached repository snapshots
     result = await db.execute(select(Workspace).where(Workspace.github_installation_id == installation["id"]))
     workspace = result.scalar_one_or_none()
     if workspace is None:

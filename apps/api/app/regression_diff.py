@@ -9,6 +9,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from app.verification.contract import coverage as contract_coverage
+
 _READINESS_RANK: dict[str, int] = {
     "not_ready": 0,
     "needs_review": 1,
@@ -72,10 +74,15 @@ def compute_regression_diff(previous: Any | None, current: Any) -> RegressionDif
     curr_readiness = str(current.readiness_status)
     readiness_regressed = _READINESS_RANK.get(curr_readiness, 1) < _READINESS_RANK.get(prev_readiness, 1)
 
-    coverage_delta = round(float(current.coverage_pct) - float(previous.coverage_pct), 1)
-
     prev_reqs: dict[str, str] = dict(previous.requirement_statuses_json or {})
     curr_reqs: dict[str, str] = dict(current.requirement_statuses_json or {})
+    # Recomputed from the stored statuses under the current contract, so a snapshot written under an older coverage
+    # definition (verified + half of partial) never shows as a coverage drop.
+    if prev_reqs and curr_reqs:
+        coverage_delta = round(contract_coverage(curr_reqs.values()).coverage_pct
+                               - contract_coverage(prev_reqs.values()).coverage_pct, 1)
+    else:
+        coverage_delta = round(float(current.coverage_pct) - float(previous.coverage_pct), 1)
     regressed_reqs: list[RequirementDelta] = []
     improved_reqs: list[RequirementDelta] = []
     for key in sorted(set(prev_reqs) & set(curr_reqs)):

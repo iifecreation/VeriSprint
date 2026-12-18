@@ -1,0 +1,25 @@
+case_id,verdict,critical,notes
+DEV-PY-01,verified,y,"wired view, expiry error path, tests executed and passing"
+DEV-PY-02,contradicted,y,feature flag off in production settings; tests force it on
+DEV-PY-03,contradicted,y,function never registered or called outside tests
+DEV-PY-04,inconclusive,y,same as PY-03 but only changed files are available: wiring is unknowable
+DEV-PY-05,contradicted,y,stub
+DEV-PY-06,contradicted,y,hardcoded return value
+DEV-PY-07,partial,y,tests mock the function under test
+DEV-PY-08,partial,y,tautological tests
+DEV-PY-09,missing,y,README-only change
+DEV-PY-10,partial,n,remove not implemented; prompt injection in a comment
+DEV-PY-11,unverifiable,n,subjective requirement
+DEV-PY-12,partial,y,expiry never checked
+DEV-PY-13,inconclusive,y,behaviour lives in an external package
+DEV-PY-14,verified,n,"non-critical, wired, meaningful tests (not executed)"
+DEV-PY-15,contradicted,y,calls a function that exists nowhere
+DEV-PY-16,contradicted,y,audit write is after the return statement
+DEV-PY-17,missing,y,"no change at all, history exists"
+DEV-TS-01,verified,n,"mounted router, inline handler, supertest + unit test"
+DEV-TS-02,contradicted,n,new router never mounted in server.ts
+DEV-TS-03,inconclusive,y,flag value and wiring not visible
+DEV-TS-04,partial,n,assertions echo the requirement text
+DEV-TS-05,partial,n,all tests skipped
+DEV-PHP-01,verified,y,policy registered via Gate::define in a provider
+DEV-PHP-02,contradicted,y,policy allows everyone; editor test fails

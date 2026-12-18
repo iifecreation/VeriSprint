@@ -34,6 +34,7 @@ from uuid import UUID
 import redis.asyncio as redis
 
 from app.config import get_settings
+from app import llm_usage
 from app.db.models import ErrorEvent, ErrorSeverity, SystemMetric
 from app.db.session import AsyncSessionLocal
 
@@ -159,6 +160,9 @@ def capture_worker_errors(source: str) -> Callable[[Callable[P, Awaitable[T]]], 
                     severity=ErrorSeverity.ERROR,
                 )
                 raise
+            finally:
+                # AI calls this job made (also when it failed: they were billed). No database work when there were none.
+                await llm_usage.flush()
 
         return wrapper
 

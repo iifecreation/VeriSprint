@@ -2,11 +2,8 @@
 System-health metrics collection (spec Section 7): real Redis queue depth and
 real workspace/repo activity counts, recorded on a frequent cron so the
 Super-Admin Dashboard's system-health panel has an actual time series rather
-than a single live snapshot. LLM cost/latency-per-call is a known gap — the
-LLM client's completion calls are synchronous (blocking, called from arq job
-threads) and don't yet have a metrics hook; adding one means threading an
-async DB write through every call site in app/integrations/llm_client.py,
-deferred rather than done partially here.
+than a single live snapshot. LLM calls, tokens and cost are recorded by the job
+that made them (`llm_*` metrics, app/llm_usage.py), not here.
 """
 from sqlalchemy import func, select
 

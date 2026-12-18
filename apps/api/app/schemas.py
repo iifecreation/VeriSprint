@@ -7,6 +7,9 @@ from urllib.parse import urlparse
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
+from app.verification.contract import CONTRACT_VERSION, ENFORCEMENT
+from app.verification.contract import view as contract_view
+
 
 class RepoOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -1236,10 +1239,11 @@ class AssuranceCoverageSummary(BaseModel):
     partial: int
     missing: int
     unverifiable: int
-    pending: int
-    coverage_pct: float
+    pending: int                     # not checked: never run, or the requirement changed in a newer baseline
+    coverage_pct: float              # verified / total (contract 1.0.0: a partial requirement is not half verified)
     contradicted: int = 0  # ADR-0002: the claimed implementation is a stub/placeholder
     inconclusive: int = 0  # ADR-0002: claims only, or no history to establish absence
+    contract_version: str = CONTRACT_VERSION
 
 
 class RequirementVerificationOut(BaseModel):
@@ -1258,6 +1262,65 @@ class RequirementVerificationOut(BaseModel):
     matched_files: list[str]
     gaps: list[str]
     verified_at: datetime
+    engine_version: str | None = None
+    # Strongest kind of evidence the requirement attained, taken as its weakest mandatory criterion. These levels are
+    # not interchangeable: `static` (relevant code found), `test` (a meaningful test exists but was not run),
+    # `executed_test` (it ran and passed against the revision), `runtime` (an authorised check of the running
+    # application passed). `unassessed`: engine v1/v2, which do not grade evidence; treat as advisory, unvalidated.
+    evidence_level: Literal["runtime", "executed_test", "test", "static", "none", "unassessed"] = "unassessed"
+    needs_human_review: bool = False
+    review_reasons: list[str] = Field(default_factory=list)
+    criteria_evidence: list["CriterionEvidenceOut"] = Field(default_factory=list)
+    # complete: the whole repository at the newest commit was analysed; partial: only selected files were, so a
+    # missing caller or registration is unknown rather than absent. None: not recorded (v1/v2, older v3 rows).
+    repository_view: Literal["complete", "partial"] | None = None
+    # What a `verified` rests on (behaviour | tested | implementation | ungraded); None for other statuses.
+    verified_basis: str | None = None
+    contract_version: str = CONTRACT_VERSION
+    enforcement: str = ENFORCEMENT
+
+    @model_validator(mode="before")
+    @classmethod
+    def _from_verdict_details(cls, data: Any) -> Any:
+        if isinstance(data, dict):
+            return data
+        details = getattr(data, "verdict_details_json", None) or {}
+        engine = getattr(data, "engine_version", None)
+        out = {k: getattr(data, k) for k in ("id", "requirement_id", "status", "confidence_band", "score", "method",
+                                             "rationale", "evidence_item_ids", "matched_files", "gaps", "verified_at")}
+        out["engine_version"] = engine
+        shown = contract_view(data)          # one definition for API, queue, MCP, reports and alerts
+        out["needs_human_review"] = shown.needs_human_review
+        out["review_reasons"] = shown.review_reasons
+        out["verified_basis"] = shown.verified_basis
+        if engine and engine.startswith("3.") and isinstance(details, dict):
+            out["evidence_level"] = details.get("evidence_level") or "none"
+            crit: list[dict[str, Any]] = []
+            for c in details.get("criteria") or []:
+                ob = c.get("obligation") or {}
+                if not ob.get("checkable", True):
+                    continue
+                crit.append({"index": ob.get("index", len(crit)), "text": str(ob.get("text", ""))[:300],
+                             "status": c.get("status", "unproven"), "evidence_level": c.get("evidence_level", "none"),
+                             "relevance": c.get("evidence_relevance", "unassessed"),
+                             "mandatory": bool(ob.get("mandatory", True))})
+            out["criteria_evidence"] = crit
+            cov = details.get("coverage") or {}
+            if "snapshot_complete" in cov:
+                out["repository_view"] = "complete" if cov["snapshot_complete"] else "partial"
+        return out
+
+
+class CriterionEvidenceOut(BaseModel):
+    index: int
+    text: str
+    status: str
+    evidence_level: Literal["runtime", "executed_test", "test", "static", "none"] = "none"
+    relevance: Literal["relevant", "weak", "irrelevant", "unassessed"] = "unassessed"
+    mandatory: bool = True
+
+
+RequirementVerificationOut.model_rebuild()
 
 
 class RequirementOut(BaseModel):

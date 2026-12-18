@@ -1,0 +1,49 @@
+{
+ "what": "Local rehearsal of start and rollback. Real Postgres, Redis and arq worker; GitHub stubbed; one synthetic workspace.",
+ "on": "2026-12-18T12:20:24+00:00",
+ "start": {
+  "queued": [
+   "dispatched"
+  ],
+  "shadow_results": 5
+ },
+ "rollback": {
+  "queued_before_switch_off": [
+   "dispatched"
+  ],
+  "shadow_results_after": 5,
+  "new_work_queued": [],
+  "seconds": 0.11
+ },
+ "customer_verdicts_unchanged": true,
+ "report": {
+  "outcome": "insufficient_data",
+  "stop_reasons": [],
+  "runs": {
+   "shadow_results": 5,
+   "verdicts_in_period": 10,
+   "lost": 5,
+   "engine_crashes": 0,
+   "blocked": 0,
+   "partial_snapshot": 0,
+   "latency_ms": {
+    "p50": 5,
+    "p95": 5
+   },
+   "engine_versions": {
+    "3.0.0-alpha.1": 5
+   }
+  },
+  "versus_human": {
+   "labels": 0,
+   "v3_verified": 0,
+   "v3_false_approvals": 0,
+   "v3_false_approval_rate_upper_95": 1.0,
+   "v3_withheld_but_human_verified": 0,
+   "primary_false_approvals": 0
+  },
+  "seals": {
+   "valid": 5
+  }
+ }
+}
